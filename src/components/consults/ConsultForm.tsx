@@ -11,7 +11,7 @@ import { IsRequiredStar } from "@/components/IsRequiredStar";
 import {
   DIAGNOSIS_CATEGORY_OPTIONS,
   DiagnosisCategory,
-} from "@/lib/constants/diagnosisCategories";
+} from "@/lib/constants/consults";
 import { REFERRAL_CATEGORY_OPTIONS } from "@/lib/constants/referralCategories";
 import { useState } from "react";
 import OrderModal from "./OrderModal";
