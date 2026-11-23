@@ -1,6 +1,6 @@
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
-import type { Dental } from "@/db/schema/dental";
+import type { DentalWithDiagnoses } from "@/db/schema/dental";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/interactive/Button/Button";
 import {
@@ -34,7 +34,9 @@ const defaultValues: DentalConsultationFormValues = {
  * Form values share the record's column types, so loading a record is just
  * picking the form's columns from it (missing ones fall back to the default).
  */
-const toFormValues = (record: Dental | null): DentalConsultationFormValues =>
+const toFormValues = (
+  record: DentalWithDiagnoses | null,
+): DentalConsultationFormValues =>
   record
     ? (Object.fromEntries(
         Object.entries(defaultValues).map(([key, fallback]) => [
@@ -78,7 +80,7 @@ function DentalConsultationFormBody({
   record,
 }: {
   visitId: number;
-  record: Dental | null;
+  record: DentalWithDiagnoses | null;
 }) {
   const methods = useForm<DentalConsultationFormValues>({
     defaultValues: toFormValues(record),
@@ -88,7 +90,7 @@ function DentalConsultationFormBody({
   const utils = trpc.useUtils();
 
   const mutationOptions = {
-    onSuccess: (saved: Dental) => {
+    onSuccess: (saved: DentalWithDiagnoses) => {
       // Write the saved row straight into the cache so a second save updates
       // this record instead of creating a duplicate while a refetch is pending.
       utils.dentalRouter.getByVisitId.setData({ visitId }, saved);
