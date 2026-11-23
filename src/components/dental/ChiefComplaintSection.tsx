@@ -1,5 +1,6 @@
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
+import { nullableTextOptions } from "@/components/dental/dentalFormUtils";
 import { chiefComplaintSchema, nullDefaults } from "@/lib/validation/dental";
 
 export const chiefComplaintDefaultValues = nullDefaults(chiefComplaintSchema);
@@ -20,10 +21,7 @@ export function ChiefComplaintSection() {
         type="text"
         placeholder="What brings the patient to the dental station?"
         maxLength={255}
-        // Store blank input as `null` so clearing the field clears the column.
-        registerOptions={{
-          setValueAs: (value: string | null) => value?.trim() || null,
-        }}
+        registerOptions={nullableTextOptions}
       />
     </FormSection>
   );
