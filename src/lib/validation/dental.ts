@@ -43,6 +43,10 @@ export const dentalHistorySchema = z.object({
   otherDentalHistory: textField,
 });
 
+export const chiefComplaintSchema = z.object({
+  chiefComplaint: textField,
+});
+
 export const extraoralExamSchema = z.object({
   facialSymmetry: enumField(facialSymmetryValues),
   facialSwelling: booleanField,
@@ -79,16 +83,17 @@ export const dentalTreatmentSchema = z.object({
 
 /** Every editable `dental` column (all but `id`, `visitId` and `createdAt`). */
 export const dentalSchema = dentalHistorySchema
+  .extend(chiefComplaintSchema.shape)
   .extend(extraoralExamSchema.shape)
   .extend(intraoralExamSchema.shape)
   .extend(dentalTreatmentSchema.shape)
   .extend({
-    chiefComplaint: textField,
     remarks: textField,
     image: z.string().nullable(),
   });
 
 export type DentalHistory = z.infer<typeof dentalHistorySchema>;
+export type ChiefComplaint = z.infer<typeof chiefComplaintSchema>;
 export type ExtraoralExam = z.infer<typeof extraoralExamSchema>;
 export type IntraoralExam = z.infer<typeof intraoralExamSchema>;
 export type DentalTreatment = z.infer<typeof dentalTreatmentSchema>;
