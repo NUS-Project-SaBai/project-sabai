@@ -13,6 +13,12 @@ import {
   clinicalExaminationDefaultValues,
 } from "@/components/dental/ClinicalExaminationSection";
 import {
+  type DentalDiagnosisFormValues,
+  DentalDiagnosisSection,
+  toDentalDiagnosisFormValues,
+  toDentalDiagnosisPayload,
+} from "@/components/dental/DentalDiagnosisSection";
+import {
   DentalHistorySection,
   dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
@@ -20,31 +26,46 @@ import type { ChiefComplaint, DentalHistory } from "@/lib/validation/dental";
 import { trpc } from "@/utils/trpc";
 
 // Extend with each new section's values as the remaining sections are built.
-type DentalConsultationFormValues = DentalHistory &
+type DentalColumnValues = DentalHistory &
   ChiefComplaint &
   ClinicalExaminationFormValues;
 
-const defaultValues: DentalConsultationFormValues = {
+type DentalConsultationFormValues = DentalColumnValues &
+  DentalDiagnosisFormValues;
+
+const columnDefaults: DentalColumnValues = {
   ...dentalHistoryDefaultValues,
   ...chiefComplaintDefaultValues,
   ...clinicalExaminationDefaultValues,
 };
 
 /**
- * Form values share the record's column types, so loading a record is just
- * picking the form's columns from it (missing ones fall back to the default).
+ * Column values share the record's column types, so loading them is just
+ * picking the form's columns from the record (missing ones fall back to the
+ * default). Diagnoses live in their own table and are mapped separately.
  */
 const toFormValues = (
   record: DentalWithDiagnoses | null,
-): DentalConsultationFormValues =>
-  record
+): DentalConsultationFormValues => ({
+  ...(record
     ? (Object.fromEntries(
-        Object.entries(defaultValues).map(([key, fallback]) => [
+        Object.entries(columnDefaults).map(([key, fallback]) => [
           key,
-          record[key as keyof DentalConsultationFormValues] ?? fallback,
+          record[key as keyof DentalColumnValues] ?? fallback,
         ]),
-      ) as DentalConsultationFormValues)
-    : defaultValues;
+      ) as DentalColumnValues)
+    : columnDefaults),
+  ...toDentalDiagnosisFormValues(record),
+});
+
+/** Column values go to the router as they are; diagnoses are mapped. */
+const toPayload = ({
+  diagnoses,
+  ...columns
+}: DentalConsultationFormValues) => ({
+  ...columns,
+  ...toDentalDiagnosisPayload({ diagnoses }),
+});
 
 /**
  * Loads and saves the dental consultation for one visit. Render it with
@@ -109,10 +130,11 @@ function DentalConsultationFormBody({
       toast("No form field changed!");
       return;
     }
+    const payload = toPayload(values);
     if (record) {
-      updateMutation.mutate({ id: record.id, ...values });
+      updateMutation.mutate({ id: record.id, ...payload });
     } else {
-      createMutation.mutate({ visitId, ...values });
+      createMutation.mutate({ visitId, ...payload });
     }
   };
 
@@ -122,6 +144,7 @@ function DentalConsultationFormBody({
         <DentalHistorySection />
         <ChiefComplaintSection />
         <ClinicalExaminationSection />
+        <DentalDiagnosisSection />
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
           <Button
             title="Reset Form"
