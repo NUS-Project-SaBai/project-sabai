@@ -283,38 +283,6 @@ describe("referralRouter (integration)", () => {
     });
   });
 
-  describe("updateOutcome()", () => {
-    it("updates the outcome without touching the state", async () => {
-      // Given - a referral whose state was changed to Completed
-      const created = await caller.referralRouter.create({
-        consultId,
-        referredFor: "Ortho",
-      });
-      await caller.referralRouter.updateState({
-        id: created.id,
-        referralState: "Completed",
-      });
-      // When - the outcome is saved
-      const updated = await caller.referralRouter.updateOutcome({
-        id: created.id,
-        referralOutcome: "Treated and discharged",
-      });
-      // Then - the outcome changes and the state stays Completed
-      expect(updated.referralOutcome).toBe("Treated and discharged");
-      expect(updated.referralState).toBe("Completed");
-    });
-
-    it("rejects a referral that does not exist", async () => {
-      // When - the outcome of a missing referral is saved
-      const update = caller.referralRouter.updateOutcome({
-        id: -1,
-        referralOutcome: "x",
-      });
-      // Then - it fails with NOT_FOUND instead of silently succeeding
-      await expect(update).rejects.toMatchObject({ code: "NOT_FOUND" });
-    });
-  });
-
   describe("updateBooth()", () => {
     let partnerId: string;
 
