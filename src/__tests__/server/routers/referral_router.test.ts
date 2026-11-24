@@ -463,7 +463,7 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         memberOnRunId: userId,
         presentAtReferralParty: true,
-        referralPartyResults: "  Seen by surgeon  ",
+        referralOutcome: "  Seen by surgeon  ",
         followUp: true,
         doctorsUpdated: true,
       });
@@ -471,7 +471,7 @@ describe("referralRouter (integration)", () => {
       expect(updated).toMatchObject({
         memberOnRunId: userId,
         presentAtReferralParty: true,
-        referralPartyResults: "Seen by surgeon",
+        referralOutcome: "Seen by surgeon",
         followUp: true,
         doctorsUpdated: true,
         memberInChargeId: userId,
@@ -484,7 +484,7 @@ describe("referralRouter (integration)", () => {
       expect(found).toMatchObject({
         memberOnRunId: userId,
         presentAtReferralParty: true,
-        referralPartyResults: "Seen by surgeon",
+        referralOutcome: "Seen by surgeon",
         followUp: true,
         doctorsUpdated: true,
       });
@@ -500,7 +500,7 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         memberOnRunId: userId,
         presentAtReferralParty: true,
-        referralPartyResults: "Seen",
+        referralOutcome: "Seen",
         followUp: true,
         doctorsUpdated: true,
       });
@@ -509,7 +509,7 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         memberOnRunId: null,
         presentAtReferralParty: false,
-        referralPartyResults: "   ",
+        referralOutcome: "   ",
         followUp: false,
         doctorsUpdated: false,
       });
@@ -517,7 +517,7 @@ describe("referralRouter (integration)", () => {
       expect(updated).toMatchObject({
         memberOnRunId: null,
         presentAtReferralParty: false,
-        referralPartyResults: null,
+        referralOutcome: null,
         followUp: false,
         doctorsUpdated: false,
       });
@@ -548,7 +548,7 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         memberOnRunId: userId,
         presentAtReferralParty: true,
-        referralPartyResults: "Seen",
+        referralOutcome: "Seen",
         followUp: true,
         doctorsUpdated: false,
       });
@@ -566,7 +566,7 @@ describe("referralRouter (integration)", () => {
         memberWhoPaidId: userId,
         memberOnRunId: userId,
         presentAtReferralParty: true,
-        referralPartyResults: "Seen",
+        referralOutcome: "Seen",
         followUp: true,
       });
       // And - getById returns them for the money form

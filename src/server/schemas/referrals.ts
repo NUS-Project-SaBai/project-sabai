@@ -29,7 +29,7 @@ export const updateReferralPartyInput = z.object({
   id: z.number().int(),
   memberOnRunId: z.uuid().nullable(),
   presentAtReferralParty: z.boolean(),
-  referralPartyResults: optionalText,
+  referralOutcome: optionalText,
   followUp: z.boolean(),
   doctorsUpdated: z.boolean(),
 });

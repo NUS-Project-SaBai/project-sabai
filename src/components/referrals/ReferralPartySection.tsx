@@ -11,7 +11,7 @@ export type ReferralParty = {
   id: number;
   memberOnRunId: string | null;
   presentAtReferralParty: boolean;
-  referralPartyResults: string | null;
+  referralOutcome: string | null;
   followUp: boolean;
   doctorsUpdated: boolean;
 };
@@ -19,14 +19,14 @@ export type ReferralParty = {
 type PartyFormValues = {
   memberOnRunId: string;
   presentAtReferralParty: boolean;
-  referralPartyResults: string;
+  referralOutcome: string;
   followUp: boolean;
   doctorsUpdated: boolean;
 };
 
 /**
  * Referral party section of the referral details accordion: who from PN was
- * on the run, whether the patient turned up, the results, and the follow-up
+ * on the run, whether the patient turned up, the outcome, and the follow-up
  * checks. Saves only the party fields.
  */
 export function ReferralPartySection({
@@ -49,7 +49,7 @@ export function ReferralPartySection({
     defaultValues: {
       memberOnRunId: referral.memberOnRunId ?? "",
       presentAtReferralParty: referral.presentAtReferralParty,
-      referralPartyResults: referral.referralPartyResults ?? "",
+      referralOutcome: referral.referralOutcome ?? "",
       followUp: referral.followUp,
       doctorsUpdated: referral.doctorsUpdated,
     },
@@ -60,7 +60,7 @@ export function ReferralPartySection({
       id: referral.id,
       memberOnRunId: data.memberOnRunId || null,
       presentAtReferralParty: data.presentAtReferralParty,
-      referralPartyResults: data.referralPartyResults,
+      referralOutcome: data.referralOutcome,
       followUp: data.followUp,
       doctorsUpdated: data.doctorsUpdated,
     });
@@ -90,10 +90,10 @@ export function ReferralPartySection({
 
         <div className="pt-2">
           <RHFTextArea
-            name="referralPartyResults"
-            label="Referral party results"
+            name="referralOutcome"
+            label="Referral outcome"
             rows={4}
-            placeholder="Type the results from the referral party..."
+            placeholder="Type the outcome of the referral..."
           />
         </div>
 

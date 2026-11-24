@@ -29,7 +29,6 @@ const enrichedReferralQuery = () =>
       referredFor: referrals.referredFor,
       referralNotes: referrals.referralNotes,
       referralState: referrals.referralState,
-      referralOutcome: referrals.referralOutcome,
       consultId: referrals.consultId,
       createdAt: referrals.createdAt,
       updatedAt: referrals.updatedAt,
@@ -44,7 +43,7 @@ const enrichedReferralQuery = () =>
       // Referral party section
       memberOnRunId: referrals.memberOnRunId,
       presentAtReferralParty: referrals.presentAtReferralParty,
-      referralPartyResults: referrals.referralPartyResults,
+      referralOutcome: referrals.referralOutcome,
       followUp: referrals.followUp,
       doctorsUpdated: referrals.doctorsUpdated,
       // Money section
