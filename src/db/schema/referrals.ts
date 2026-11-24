@@ -34,7 +34,6 @@ Referrals Table:
 - referredToId: Foreign key referencing the referral partner the patient is referred to. Deleting a partner that still has referrals is blocked (restrict); deactivate it instead.
 - referralNotes: Free-text notes about the referral.
 - referralState: Lifecycle state of the referral (e.g. 'New', 'Completed').
-- referralOutcome: Free-text result of the referral.
 - consultId: Foreign key referencing the consult. Deleting a consult that still has referrals is blocked (restrict).
 - createdAt: Timestamp of when the referral was created.
 - updatedAt: Timestamp of the last update to the referral (set by Drizzle on update).
@@ -50,7 +49,7 @@ Referral booth section:
 Referral party section (booleans default to false):
 - memberOnRunId: Foreign key referencing the user (public.users) on the referral run.
 - presentAtReferralParty: Whether the patient was present at the referral party.
-- referralPartyResults: Free-text results from the referral party.
+- referralOutcome: Free-text outcome of the referral, as reported at the referral party.
 - followUp: Whether the patient needs a follow-up.
 - doctorsUpdated: Whether the doctors have been updated on the results.
 
@@ -67,7 +66,6 @@ export const referrals = pgTable("referrals", {
   }),
   referralNotes: text("referral_notes"),
   referralState: referralStateEnum("referral_state").default("New").notNull(),
-  referralOutcome: text("referral_outcome"),
   consultId: integer("consult_id")
     .notNull()
     .references(() => consults.id, {
@@ -92,7 +90,7 @@ export const referrals = pgTable("referrals", {
   presentAtReferralParty: boolean("present_at_referral_party")
     .default(false)
     .notNull(),
-  referralPartyResults: text("referral_party_results"),
+  referralOutcome: text("referral_outcome"),
   followUp: boolean("follow_up").default(false).notNull(),
   doctorsUpdated: boolean("doctors_updated").default(false).notNull(),
 
