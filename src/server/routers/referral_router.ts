@@ -156,31 +156,6 @@ export const referralRouter = router({
       return result;
     }),
 
-  // Update only the outcome, so saving it can never overwrite a status that
-  // changed since the caller loaded the referral
-  updateOutcome: protectedProcedure
-    .input(
-      z.object({
-        id: z.number().int(),
-        referralOutcome: z.string(),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      const [result] = await db
-        .update(referrals)
-        .set({ referralOutcome: input.referralOutcome })
-        .where(eq(referrals.id, input.id))
-        .returning();
-
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
-      }
-      return result;
-    }),
-
   // Update only the referral booth fields, so saving the booth section can
   // never overwrite other sections that changed since the caller loaded it
   updateBooth: protectedProcedure
