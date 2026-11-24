@@ -35,7 +35,7 @@ const BLANK_PARTY: ReferralParty = {
   id: 11,
   memberOnRunId: null,
   presentAtReferralParty: false,
-  referralPartyResults: null,
+  referralOutcome: null,
   followUp: false,
   doctorsUpdated: false,
 };
@@ -87,7 +87,7 @@ describe("ReferralPartySection", () => {
     for (const name of CHECKBOXES) {
       expect(screen.getByRole("checkbox", { name })).not.toBeChecked();
     }
-    expect(screen.getByLabelText("Referral party results")).toHaveValue("");
+    expect(screen.getByLabelText("Referral outcome")).toHaveValue("");
   });
 
   it("shows saved party details", () => {
@@ -95,7 +95,7 @@ describe("ReferralPartySection", () => {
     renderParty({
       ...BLANK_PARTY,
       presentAtReferralParty: true,
-      referralPartyResults: "Seen by surgeon",
+      referralOutcome: "Seen by surgeon",
       followUp: true,
       doctorsUpdated: true,
     });
@@ -103,7 +103,7 @@ describe("ReferralPartySection", () => {
     for (const name of CHECKBOXES) {
       expect(screen.getByRole("checkbox", { name })).toBeChecked();
     }
-    expect(screen.getByLabelText("Referral party results")).toHaveValue(
+    expect(screen.getByLabelText("Referral outcome")).toHaveValue(
       "Seen by surgeon",
     );
   });
@@ -136,7 +136,7 @@ describe("ReferralPartySection", () => {
       await user.click(screen.getByRole("checkbox", { name }));
     }
     await user.type(
-      screen.getByLabelText("Referral party results"),
+      screen.getByLabelText("Referral outcome"),
       "Seen by surgeon",
     );
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -145,7 +145,7 @@ describe("ReferralPartySection", () => {
       id: 11,
       memberOnRunId: PN_MEMBER,
       presentAtReferralParty: true,
-      referralPartyResults: "Seen by surgeon",
+      referralOutcome: "Seen by surgeon",
       followUp: true,
       doctorsUpdated: true,
     });
@@ -173,7 +173,7 @@ describe("ReferralPartySection", () => {
       id: 11,
       memberOnRunId: null,
       presentAtReferralParty: false,
-      referralPartyResults: "",
+      referralOutcome: "",
       followUp: false,
       doctorsUpdated: false,
     });
