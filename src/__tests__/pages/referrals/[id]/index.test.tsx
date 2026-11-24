@@ -21,7 +21,6 @@ const mockTrpc = vi.hoisted(() => ({
   referralRouter: {
     getById: { useQuery: vi.fn() },
     updateState: { useMutation: vi.fn() },
-    updateOutcome: { useMutation: vi.fn() },
     updateBooth: { useMutation: vi.fn() },
     updateParty: { useMutation: vi.fn() },
   },
@@ -68,7 +67,6 @@ const MOCK_REFERRAL = {
   remarksAtBooth: null,
   memberOnRunId: null,
   presentAtReferralParty: false,
-  referralPartyResults: null,
   followUp: false,
   doctorsUpdated: false,
 };
@@ -98,10 +96,6 @@ describe("ReferralDetailsPage", () => {
       query: { id: "11" },
     } as unknown as ReturnType<typeof useRouter>);
     mockTrpc.referralRouter.updateState.useMutation.mockReturnValue({
-      mutate: vi.fn(),
-      isPending: false,
-    });
-    mockTrpc.referralRouter.updateOutcome.useMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
     });
