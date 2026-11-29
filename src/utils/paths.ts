@@ -8,6 +8,7 @@ export const paths = {
   vitalsDetail: (patientId: number) => `/vitals/${patientId}`,
   vision: () => "/vision",
   dental: () => "/dental",
+  dentalDetail: (patientId: number) => `/dental/${patientId}`,
   visionUpdateVision: (patientId: number) =>
     `/vision/update-vision/${patientId}`,
   consults: () => "/consults",
@@ -18,6 +19,8 @@ export const paths = {
   medicationBrands: () => "/medication-brands",
   medicationActiveIngredients: () => "/medication-active-ingredients",
   orders: () => "/orders",
+  notifications: () => "/notifications",
   settings: () => "/settings",
   settingsVillageCodes: () => "/settings/village-codes",
+  settingsReferralPartners: () => "/settings/referral-partners",
 };
