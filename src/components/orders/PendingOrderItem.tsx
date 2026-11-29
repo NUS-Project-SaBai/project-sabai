@@ -53,7 +53,8 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
                 <p>Expiry: {formatExpiry(item.expiry)}</p>
                 <p>Location: {item.location}</p>
                 <p>
-                  Quantity: {item.quantity} {unit}
+                  Quantity: {item.quantity}
+                  {unit}
                 </p>
               </li>
             ))}
