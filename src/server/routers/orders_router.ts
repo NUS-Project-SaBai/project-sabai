@@ -69,6 +69,141 @@ type PendingVisit = {
   orders: PendingOrder[];
 };
 
+/** Every PENDING order with its visit, patient and village, oldest visit first. */
+function fetchPendingOrders() {
+  return db
+    .select({
+      orderId: orders.id,
+      quantity: orders.quantity,
+      dosageInstructions: orders.dosageInstructions,
+      visitId: visits.id,
+      visitDate: visits.date,
+      patientId: patients.id,
+      patientName: patients.name,
+      patientImagePublicId: patients.patientImagePublicId,
+      villageCode: villageCodes.code,
+      villageColorHex: villageCodes.colorHex,
+    })
+    .from(orders)
+    .innerJoin(consults, eq(orders.consultId, consults.id))
+    .innerJoin(visits, eq(consults.visitId, visits.id))
+    .innerJoin(patients, eq(visits.patientId, patients.id))
+    .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
+    .where(eq(orders.status, "PENDING"))
+    .orderBy(asc(visits.date), asc(visits.id), asc(orders.id));
+}
+
+type PendingOrderRow = Awaited<ReturnType<typeof fetchPendingOrders>>[number];
+
+/** The stock rows reserved by the given orders, earliest expiry first. */
+function fetchReservedItems(orderIds: number[]) {
+  return db
+    .select({
+      orderId: orderItems.orderId,
+      stockId: medicationStock.id,
+      quantity: medicationStock.quantity,
+      expiry: medicationStock.expiry,
+      location: medicationStock.location,
+      brandName: medicationBrands.name,
+      activeIngredientName: medicationActiveIngredients.name,
+      unitOfMeasurement: medicationActiveIngredients.unitOfMeasurement,
+    })
+    .from(orderItems)
+    .innerJoin(medicationStock, eq(orderItems.stockId, medicationStock.id))
+    .innerJoin(
+      medicationBrands,
+      eq(medicationStock.medicationBrandId, medicationBrands.id),
+    )
+    .innerJoin(
+      medicationActiveIngredients,
+      eq(medicationBrands.activeIngredientId, medicationActiveIngredients.id),
+    )
+    .where(inArray(orderItems.orderId, orderIds))
+    .orderBy(asc(medicationStock.expiry), asc(medicationStock.id));
+}
+
+type ReservedItemRow = Awaited<ReturnType<typeof fetchReservedItems>>[number];
+
+/** The diagnoses from every consult of the given visits, in consult order. */
+function fetchVisitDiagnoses(visitIds: number[]) {
+  return db
+    .select({
+      id: diagnosis.id,
+      details: diagnosis.details,
+      category: diagnosis.category,
+      visitId: consults.visitId,
+    })
+    .from(diagnosis)
+    .innerJoin(consults, eq(diagnosis.consultId, consults.id))
+    .where(inArray(consults.visitId, visitIds))
+    .orderBy(asc(consults.date), asc(diagnosis.id));
+}
+
+type VisitDiagnosisRow = Awaited<
+  ReturnType<typeof fetchVisitDiagnoses>
+>[number];
+
+function uniqueVisitIds(pendingOrders: PendingOrderRow[]) {
+  return [...new Set(pendingOrders.map((order) => order.visitId))];
+}
+
+/**
+ * Groups pending orders under their visit, attaching each visit's diagnoses
+ * and each order's reserved stock. Keeps the order of `pendingOrders`, so
+ * visits stay oldest first.
+ */
+function groupByVisit(
+  pendingOrders: PendingOrderRow[],
+  reservedItems: ReservedItemRow[],
+  diagnoses: VisitDiagnosisRow[],
+): PendingVisit[] {
+  // Map keeps insertion order.
+  const visitsById = new Map<number, PendingVisit>();
+
+  for (const order of pendingOrders) {
+    let visit = visitsById.get(order.visitId);
+    if (!visit) {
+      const { patientImageUrl } = getPatientWithImageUrl(order);
+      visit = {
+        visitId: order.visitId,
+        visitDate: order.visitDate,
+        patientId: order.patientId,
+        patientName: order.patientName,
+        patientImageUrl,
+        villageCode: order.villageCode,
+        villageColorHex: order.villageColorHex,
+        diagnoses: diagnoses
+          .filter((d) => d.visitId === order.visitId)
+          .map(({ id, details, category }) => ({ id, details, category })),
+        orders: [],
+      };
+      visitsById.set(order.visitId, visit);
+    }
+
+    const reserved = reservedItems.filter(
+      (item) => item.orderId === order.orderId,
+    );
+    visit.orders.push({
+      id: order.orderId,
+      quantity: order.quantity,
+      dosageInstructions: order.dosageInstructions,
+      activeIngredientName: reserved[0]?.activeIngredientName ?? null,
+      unitOfMeasurement: reserved[0]?.unitOfMeasurement ?? null,
+      items: reserved.map(
+        ({ stockId, brandName, expiry, location, quantity }) => ({
+          stockId,
+          brandName,
+          expiry,
+          location,
+          quantity,
+        }),
+      ),
+    });
+  }
+
+  return [...visitsById.values()];
+}
+
 export const ordersRouter = router({
   /**
    * Lists every visit with at least one PENDING order, oldest visit first.
@@ -79,114 +214,15 @@ export const ordersRouter = router({
    * reserved stock row.
    */
   listPending: protectedProcedure.query(async (): Promise<PendingVisit[]> => {
-    const pendingOrders = await db
-      .select({
-        orderId: orders.id,
-        quantity: orders.quantity,
-        dosageInstructions: orders.dosageInstructions,
-        visitId: visits.id,
-        visitDate: visits.date,
-        patientId: patients.id,
-        patientName: patients.name,
-        patientImagePublicId: patients.patientImagePublicId,
-        villageCode: villageCodes.code,
-        villageColorHex: villageCodes.colorHex,
-      })
-      .from(orders)
-      .innerJoin(consults, eq(orders.consultId, consults.id))
-      .innerJoin(visits, eq(consults.visitId, visits.id))
-      .innerJoin(patients, eq(visits.patientId, patients.id))
-      .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
-      .where(eq(orders.status, "PENDING"))
-      .orderBy(asc(visits.date), asc(visits.id), asc(orders.id));
-
+    const pendingOrders = await fetchPendingOrders();
     if (pendingOrders.length === 0) return [];
 
-    const orderIds = pendingOrders.map((order) => order.orderId);
-    const visitIds = [...new Set(pendingOrders.map((order) => order.visitId))];
-
-    const [items, visitDiagnoses] = await Promise.all([
-      db
-        .select({
-          orderId: orderItems.orderId,
-          stockId: medicationStock.id,
-          quantity: medicationStock.quantity,
-          expiry: medicationStock.expiry,
-          location: medicationStock.location,
-          brandName: medicationBrands.name,
-          activeIngredientName: medicationActiveIngredients.name,
-          unitOfMeasurement: medicationActiveIngredients.unitOfMeasurement,
-        })
-        .from(orderItems)
-        .innerJoin(medicationStock, eq(orderItems.stockId, medicationStock.id))
-        .innerJoin(
-          medicationBrands,
-          eq(medicationStock.medicationBrandId, medicationBrands.id),
-        )
-        .innerJoin(
-          medicationActiveIngredients,
-          eq(
-            medicationBrands.activeIngredientId,
-            medicationActiveIngredients.id,
-          ),
-        )
-        .where(inArray(orderItems.orderId, orderIds))
-        .orderBy(asc(medicationStock.expiry), asc(medicationStock.id)),
-      db
-        .select({
-          id: diagnosis.id,
-          details: diagnosis.details,
-          category: diagnosis.category,
-          visitId: consults.visitId,
-        })
-        .from(diagnosis)
-        .innerJoin(consults, eq(diagnosis.consultId, consults.id))
-        .where(inArray(consults.visitId, visitIds))
-        .orderBy(asc(consults.date), asc(diagnosis.id)),
+    const [reservedItems, diagnoses] = await Promise.all([
+      fetchReservedItems(pendingOrders.map((order) => order.orderId)),
+      fetchVisitDiagnoses(uniqueVisitIds(pendingOrders)),
     ]);
 
-    // Map keeps insertion order, so visits stay oldest first.
-    const visitsById = new Map<number, PendingVisit>();
-    for (const order of pendingOrders) {
-      let visit = visitsById.get(order.visitId);
-      if (!visit) {
-        const { patientImageUrl } = getPatientWithImageUrl(order);
-        visit = {
-          visitId: order.visitId,
-          visitDate: order.visitDate,
-          patientId: order.patientId,
-          patientName: order.patientName,
-          patientImageUrl,
-          villageCode: order.villageCode,
-          villageColorHex: order.villageColorHex,
-          diagnoses: visitDiagnoses
-            .filter((d) => d.visitId === order.visitId)
-            .map(({ id, details, category }) => ({ id, details, category })),
-          orders: [],
-        };
-        visitsById.set(order.visitId, visit);
-      }
-
-      const reserved = items.filter((item) => item.orderId === order.orderId);
-      visit.orders.push({
-        id: order.orderId,
-        quantity: order.quantity,
-        dosageInstructions: order.dosageInstructions,
-        activeIngredientName: reserved[0]?.activeIngredientName ?? null,
-        unitOfMeasurement: reserved[0]?.unitOfMeasurement ?? null,
-        items: reserved.map(
-          ({ stockId, brandName, expiry, location, quantity }) => ({
-            stockId,
-            brandName,
-            expiry,
-            location,
-            quantity,
-          }),
-        ),
-      });
-    }
-
-    return [...visitsById.values()];
+    return groupByVisit(pendingOrders, reservedItems, diagnoses);
   }),
 
   /**
