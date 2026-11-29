@@ -50,8 +50,11 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           <ul className="space-y-0.5">
             {order.items.map((item) => (
               <li key={item.stockId}>
-                {formatExpiry(item.expiry)} - {item.location} - {item.quantity}
-                {unit}
+                <p>Expiry: {formatExpiry(item.expiry)}</p>
+                <p>Location: {item.location}</p>
+                <p>
+                  Quantity: {item.quantity} {unit}
+                </p>
               </li>
             ))}
           </ul>
