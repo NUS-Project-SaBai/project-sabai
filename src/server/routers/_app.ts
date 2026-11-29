@@ -18,6 +18,7 @@ import { ordersRouter } from "./orders_router";
 import { filesRouter } from "./files_router";
 import { broadcastsRouter } from "./broadcasts_router";
 import { dentalRouter } from "./dental_router";
+import { usersRouter } from "./users_router";
 
 export const appRouter = router({
   healthcheck: publicProcedure.query(() => "yay!"),
@@ -38,6 +39,7 @@ export const appRouter = router({
   filesRouter: filesRouter,
   broadcastsRouter: broadcastsRouter,
   dentalRouter: dentalRouter,
+  usersRouter: usersRouter,
 });
 
 export const createCaller = createCallerFactory(appRouter);
