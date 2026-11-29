@@ -160,6 +160,20 @@ function expectStockItem(
   expect(fields.getByText(`Quantity: ${item.quantity}`)).toBeInTheDocument();
 }
 
+// jsdom has no <dialog> implementation, and Modal calls showModal() on mount.
+// The stubs must toggle `open`, or the dialog's contents stay hidden from
+// Testing Library's role queries.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.open = true;
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.open = false;
+  });
+});
+
 describe("OrdersPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -245,12 +259,59 @@ describe("OrdersPage", () => {
     expect(mutate).toHaveBeenCalledWith({ orderId: 31, status: "APPROVED" });
   });
 
-  it("cancels an order with the cross button", () => {
-    render(<OrdersPage />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Cancel Paracetamol 500mg" }),
-    );
-    expect(mutate).toHaveBeenCalledWith({ orderId: 31, status: "CANCELLED" });
+  describe("rejecting an order", () => {
+    async function openRejectModal() {
+      render(<OrdersPage />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Cancel Paracetamol 500mg" }),
+      );
+      return within(await screen.findByRole("dialog"));
+    }
+
+    it("asks for confirmation instead of rejecting straight away", async () => {
+      const dialog = await openRejectModal();
+
+      expect(
+        dialog.getByRole("heading", { name: "Confirm Rejection?" }),
+      ).toBeInTheDocument();
+      expect(dialog.getByText("Paracetamol 500mg")).toBeInTheDocument();
+      expect(dialog.getByText("10 tablets")).toBeInTheDocument();
+      expect(dialog.getByText("1 tab daily")).toBeInTheDocument();
+      expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it("cancels the order once confirmed", async () => {
+      const dialog = await openRejectModal();
+      fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
+      expect(mutate).toHaveBeenCalledWith({ orderId: 31, status: "CANCELLED" });
+    });
+
+    it("leaves the order alone when the modal is cancelled", async () => {
+      const dialog = await openRejectModal();
+      fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it("disables the confirm button while the rejection is saving", async () => {
+      // Open the modal while idle (Reject is disabled once pending), then
+      // re-render as if the mutation has started.
+      const { rerender } = render(<OrdersPage />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Cancel Paracetamol 500mg" }),
+      );
+      mockTrpc.ordersRouter.resolve.useMutation.mockReturnValue({
+        mutate,
+        isPending: true,
+      });
+      rerender(<OrdersPage />);
+
+      expect(
+        within(await screen.findByRole("dialog")).getByRole("button", {
+          name: "Rejecting...",
+        }),
+      ).toBeDisabled();
+    });
   });
 
   it("disables the buttons while an order is being resolved", () => {
@@ -363,7 +424,7 @@ describe("OrdersPage", () => {
       ).toBeInTheDocument();
     });
 
-    it("resolves the order from the visit whose button was pressed", () => {
+    it("resolves the order from the visit whose button was pressed", async () => {
       render(<OrdersPage />);
       const secondVisit = within(getBodyRows()[2]);
 
@@ -374,6 +435,11 @@ describe("OrdersPage", () => {
 
       fireEvent.click(
         secondVisit.getByRole("button", { name: "Cancel Amoxicillin 500mg" }),
+      );
+      fireEvent.click(
+        within(await screen.findByRole("dialog")).getByRole("button", {
+          name: "Confirm",
+        }),
       );
       expect(mutate).toHaveBeenCalledWith({ orderId: 33, status: "CANCELLED" });
     });
