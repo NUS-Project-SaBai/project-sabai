@@ -16,6 +16,10 @@ import { villageCodes } from "@/db/schema/villageCodes";
 import { TRPCError } from "@trpc/server";
 import { allocateStock } from "@/lib/utils/medication-stock";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
+import {
+  RESOLVED_ORDER_STATUSES,
+  RESOLVED_STOCK_STATUS,
+} from "@/lib/constants/order";
 
 /**
  * Input for placing an order from the consult form.
@@ -34,14 +38,8 @@ const createOrderInput = z.object({
  */
 const resolveOrderInput = z.object({
   orderId: z.number().int().positive(),
-  status: z.enum(["APPROVED", "CANCELLED"]),
+  status: z.enum(RESOLVED_ORDER_STATUSES),
 });
-
-/** Stock status the order's reserved stock moves to when the order is resolved. */
-const RESOLVED_STOCK_STATUS = {
-  APPROVED: "dispensed",
-  CANCELLED: "active",
-} as const;
 
 type PendingOrder = {
   id: number;
