@@ -148,6 +148,18 @@ function getBodyRows() {
   return within(table).getAllByRole("row").slice(1);
 }
 
+/** Asserts one reserved stock item lists its expiry, location and quantity together. */
+function expectStockItem(
+  row: ReturnType<typeof within>,
+  item: { expiry: string; location: string; quantity: string },
+) {
+  const stockItem = row.getByText(`Expiry: ${item.expiry}`).closest("li");
+  expect(stockItem).not.toBeNull();
+  const fields = within(stockItem!);
+  expect(fields.getByText(`Location: ${item.location}`)).toBeInTheDocument();
+  expect(fields.getByText(`Quantity: ${item.quantity}`)).toBeInTheDocument();
+}
+
 describe("OrdersPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -206,14 +218,18 @@ describe("OrdersPage", () => {
     expect(row.getByText("Diagnosis 2")).toBeInTheDocument();
     expect(row.getByText("Cough")).toBeInTheDocument();
 
-    // Brands are deduplicated; each reserved stock gets an expiry-location-qty line
+    // Brands are deduplicated; each reserved stock lists its expiry, location and qty
     expect(row.getByText("Paracetamol 500mg (Panadol)")).toBeInTheDocument();
-    expect(
-      row.getByText("31/03/2027 - Shelf A - 4 tablets"),
-    ).toBeInTheDocument();
-    expect(
-      row.getByText("31/12/2027 - Shelf B - 6 tablets"),
-    ).toBeInTheDocument();
+    expectStockItem(row, {
+      expiry: "31/03/2027",
+      location: "Shelf A",
+      quantity: "4 tablets",
+    });
+    expectStockItem(row, {
+      expiry: "31/12/2027",
+      location: "Shelf B",
+      quantity: "6 tablets",
+    });
     expect(row.getByText("1 tab daily")).toBeInTheDocument();
 
     // An order with no reserved stock still shows, flagged as such
@@ -310,9 +326,11 @@ describe("OrdersPage", () => {
       expect(
         secondVisit.getByText("Amoxicillin 500mg (Amoxil)"),
       ).toBeInTheDocument();
-      expect(
-        secondVisit.getByText("30/06/2027 - Shelf C - 21 capsules"),
-      ).toBeInTheDocument();
+      expectStockItem(secondVisit, {
+        expiry: "30/06/2027",
+        location: "Shelf C",
+        quantity: "21 capsules",
+      });
       expect(
         secondVisit.getByText("1 cap three times daily"),
       ).toBeInTheDocument();
