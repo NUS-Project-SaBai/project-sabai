@@ -1,7 +1,9 @@
+import { useState } from "react";
 import toast from "react-hot-toast";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { trpc } from "@/utils/trpc";
+import RejectConfirmModal from "./RejectConfirmModal";
 
 export type PendingVisit =
   inferRouterOutputs<AppRouter>["ordersRouter"]["listPending"][number];
@@ -14,9 +16,11 @@ function formatExpiry(expiry: Date) {
 
 /**
  * One pending prescription with buttons to approve (dispense its reserved
- * stock) or cancel it (return its reserved stock to the shelf).
+ * stock) or cancel it (return its reserved stock to the shelf). Rejecting
+ * asks for confirmation first.
  */
 export function PendingOrderItem({ order }: { order: PendingOrder }) {
+  const [isConfirmingReject, setIsConfirmingReject] = useState(false);
   const utils = trpc.useUtils();
   const resolve = trpc.ordersRouter.resolve.useMutation({
     onSuccess: (_, { status }) => {
@@ -27,6 +31,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
     onError: (error) => toast.error(error.message),
     // Refresh on error too: a CONFLICT means the list is stale.
     onSettled: async () => {
+      setIsConfirmingReject(false);
       await Promise.all([
         utils.ordersRouter.listPending.invalidate(),
         utils.medicationStockRouter.invalidate(),
@@ -90,14 +95,24 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           aria-label={`Cancel ${medication}`}
           title="Reject"
           disabled={resolve.isPending}
-          onClick={() =>
-            resolve.mutate({ orderId: order.id, status: "CANCELLED" })
-          }
+          onClick={() => setIsConfirmingReject(true)}
           className="rounded-lg bg-red-600 p-3 text-white transition hover:bg-red-700 disabled:cursor-wait disabled:opacity-50"
         >
           Reject
         </button>
       </div>
+      {isConfirmingReject && (
+        <RejectConfirmModal
+          medication={medication}
+          quantity={`${order.quantity}${unit}`}
+          dosageInstructions={order.dosageInstructions}
+          isRejecting={resolve.isPending}
+          onCancel={() => setIsConfirmingReject(false)}
+          onConfirm={() =>
+            resolve.mutate({ orderId: order.id, status: "CANCELLED" })
+          }
+        />
+      )}
     </li>
   );
 }
