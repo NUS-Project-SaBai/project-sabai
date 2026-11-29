@@ -21,7 +21,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
   const resolve = trpc.ordersRouter.resolve.useMutation({
     onSuccess: (_, { status }) => {
       toast.success(
-        status === "APPROVED" ? "Order approved" : "Order cancelled",
+        status === "APPROVED" ? "Order approved" : "Order rejected",
       );
     },
     onError: (error) => toast.error(error.message),
@@ -84,7 +84,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
         <button
           type="button"
           aria-label={`Cancel ${medication}`}
-          title="Cancel"
+          title="Reject"
           disabled={resolve.isPending}
           onClick={() =>
             resolve.mutate({ orderId: order.id, status: "CANCELLED" })
