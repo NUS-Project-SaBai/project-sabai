@@ -17,6 +17,7 @@ import { formatPatientCode } from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
+import PatientDocuments from "@/components/patient-documents/PatientDocuments";
 
 function ReferralDetailsPage() {
   const router = useRouter();
@@ -66,6 +67,7 @@ function ReferralDetailsPage() {
         ]}
         title="Referral Details"
         description={"Viewing Referral Details"}
+        actions={<PatientDocuments patientId={referral.patientId} />}
       />
 
       <div className="mb-4 divide-y divide-slate-300 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
