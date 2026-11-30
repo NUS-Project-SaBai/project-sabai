@@ -1020,10 +1020,7 @@ describe("ScanFacePage", () => {
     );
 
     await openLinkExistingPatient(user);
-    await user.type(
-      screen.getByPlaceholderText("Search by name or ID"),
-      "Ada",
-    );
+    await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
     await user.click(
       await screen.findByRole("button", { name: "Update face" }),
     );
@@ -1063,10 +1060,7 @@ describe("ScanFacePage", () => {
     );
 
     await openLinkExistingPatient(user);
-    await user.type(
-      screen.getByPlaceholderText("Search by name or ID"),
-      "Ada",
-    );
+    await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
     await user.click(
       await screen.findByRole("button", { name: "Update face" }),
     );
@@ -1096,10 +1090,7 @@ describe("ScanFacePage", () => {
     );
 
     await openLinkExistingPatient(user);
-    await user.type(
-      screen.getByPlaceholderText("Search by name or ID"),
-      "Ada",
-    );
+    await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
     await user.click(
       await screen.findByRole("button", { name: "Update face" }),
     );
@@ -1125,15 +1116,14 @@ describe("ScanFacePage", () => {
     );
 
     await openLinkExistingPatient(user);
-    await user.type(
-      screen.getByPlaceholderText("Search by name or ID"),
-      "Ada",
-    );
+    await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
 
     expect(
       await screen.findByRole("button", { name: "Updating..." }),
     ).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Match Instead" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Match Instead" }),
+    ).toBeDisabled();
   });
 
   it("confirms before creating a second visit when one was just recorded", async () => {
@@ -1165,10 +1155,7 @@ describe("ScanFacePage", () => {
     );
 
     await openLinkExistingPatient(user);
-    await user.type(
-      screen.getByPlaceholderText("Search by name or ID"),
-      "Ada",
-    );
+    await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
     await user.click(
       await screen.findByRole("button", { name: "Update face" }),
     );
