@@ -5,11 +5,17 @@ import type { z } from "zod";
 import { trpc } from "@/utils/trpc";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
-import { RHFRadio } from "@/components/interactive/RHF/RHFRadio";
+import {
+  RHFRadio,
+  type RadioOption,
+} from "@/components/interactive/RHF/RHFRadio";
 import { Button } from "@/components/interactive/Button/Button";
 import {
   BROADCAST_BODY_MAX_LENGTH,
+  BROADCAST_SEVERITIES,
+  BROADCAST_SEVERITY_LABELS,
   BROADCAST_TITLE_MAX_LENGTH,
+  type BroadcastSeverity,
 } from "@/lib/constants/broadcasts";
 import {
   sendBroadcastSchema,
@@ -24,11 +30,11 @@ const DEFAULT_VALUES: SendBroadcastInput = {
   severity: "info",
 };
 
-const SEVERITY_OPTIONS = [
-  { label: "Info", value: "info" },
-  { label: "Warning", value: "warning" },
-  { label: "Critical", value: "critical" },
-];
+const SEVERITY_OPTIONS: RadioOption<BroadcastSeverity>[] =
+  BROADCAST_SEVERITIES.map((severity) => ({
+    label: BROADCAST_SEVERITY_LABELS[severity],
+    value: severity,
+  }));
 
 export default function ComposeBroadcastForm() {
   const form = useForm<SendBroadcastInput, unknown, SendBroadcastOutput>({

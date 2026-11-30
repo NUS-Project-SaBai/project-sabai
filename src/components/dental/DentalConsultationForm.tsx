@@ -6,19 +6,30 @@ import { Button } from "@/components/interactive/Button/Button";
 import {
   DentalHistoryFormValues,
   DentalHistorySection,
-  toDentalHistoryFormValues,
-  toDentalHistoryPayload,
+  dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
 import { trpc } from "@/utils/trpc";
 
 // Extend with each new section's values as the remaining sections are built.
 type DentalConsultationFormValues = DentalHistoryFormValues;
 
-const toFormValues = (record: Dental | null): DentalConsultationFormValues =>
-  toDentalHistoryFormValues(record);
+const defaultValues: DentalConsultationFormValues = {
+  ...dentalHistoryDefaultValues,
+};
 
-const toPayload = (values: DentalConsultationFormValues) =>
-  toDentalHistoryPayload(values);
+/**
+ * Form values share the record's column types, so loading a record is just
+ * picking the form's columns from it (missing ones fall back to the default).
+ */
+const toFormValues = (record: Dental | null): DentalConsultationFormValues =>
+  record
+    ? (Object.fromEntries(
+        Object.entries(defaultValues).map(([key, fallback]) => [
+          key,
+          record[key as keyof DentalConsultationFormValues] ?? fallback,
+        ]),
+      ) as DentalConsultationFormValues)
+    : defaultValues;
 
 /**
  * Loads and saves the dental consultation for one visit. Render it with
@@ -83,11 +94,10 @@ function DentalConsultationFormBody({
       toast("No form field changed!");
       return;
     }
-    const payload = toPayload(values);
     if (record) {
-      updateMutation.mutate({ id: record.id, ...payload });
+      updateMutation.mutate({ id: record.id, ...values });
     } else {
-      createMutation.mutate({ visitId, ...payload });
+      createMutation.mutate({ visitId, ...values });
     }
   };
 

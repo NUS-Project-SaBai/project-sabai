@@ -1,107 +1,61 @@
 import type { Dental } from "@/db/schema/dental";
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFRadio } from "@/components/interactive/RHF/RHFRadio";
+import {
+  RHFRadio,
+  type RadioOption,
+} from "@/components/interactive/RHF/RHFRadio";
 import {
   brushingFrequencyValues,
   sugarConsumptionValues,
   yesNoUnknownValues,
 } from "@/lib/constants/dental";
 
-type YesNoUnknown = (typeof yesNoUnknownValues)[number];
-type BrushingFrequency = (typeof brushingFrequencyValues)[number];
-type SugarConsumption = (typeof sugarConsumptionValues)[number];
-/** Boolean DB columns are held as strings by RHFRadio; "" means unanswered. */
-type BooleanString = "true" | "false";
-
-export type DentalHistoryFormValues = {
-  previousDentalVisit: YesNoUnknown | "";
-  previousDentalTreatment: YesNoUnknown | "";
-  toothache: BooleanString | "";
-  extraction: BooleanString | "";
-  dentalTrauma: BooleanString | "";
-  currentToothache: BooleanString | "";
-  toothSensitivity: BooleanString | "";
-  bleedingGums: BooleanString | "";
-  brushingFrequency: BrushingFrequency | "";
-  fluorideToothpaste: YesNoUnknown | "";
-  sugarConsumption: SugarConsumption | "";
-  otherDentalHistory: string;
-};
+/**
+ * Form values mirror the DB columns exactly (`null` = unanswered), so saved
+ * records load straight into the form and submitted values go straight to the
+ * router.
+ */
+export type DentalHistoryFormValues = Pick<
+  Dental,
+  | "previousDentalVisit"
+  | "previousDentalTreatment"
+  | "toothache"
+  | "extraction"
+  | "dentalTrauma"
+  | "currentToothache"
+  | "toothSensitivity"
+  | "bleedingGums"
+  | "brushingFrequency"
+  | "fluorideToothpaste"
+  | "sugarConsumption"
+  | "otherDentalHistory"
+>;
 
 export const dentalHistoryDefaultValues: DentalHistoryFormValues = {
-  previousDentalVisit: "",
-  previousDentalTreatment: "",
-  toothache: "",
-  extraction: "",
-  dentalTrauma: "",
-  currentToothache: "",
-  toothSensitivity: "",
-  bleedingGums: "",
-  brushingFrequency: "",
-  fluorideToothpaste: "",
-  sugarConsumption: "",
-  otherDentalHistory: "",
+  previousDentalVisit: null,
+  previousDentalTreatment: null,
+  toothache: null,
+  extraction: null,
+  dentalTrauma: null,
+  currentToothache: null,
+  toothSensitivity: null,
+  bleedingGums: null,
+  brushingFrequency: null,
+  fluorideToothpaste: null,
+  sugarConsumption: null,
+  otherDentalHistory: null,
 };
-
-type DentalHistoryRecord = Pick<Dental, keyof DentalHistoryFormValues>;
-
-const fromBoolean = (value: boolean | null | undefined): BooleanString | "" =>
-  value == null ? "" : value ? "true" : "false";
-const toBoolean = (value: BooleanString | ""): boolean | null =>
-  value === "" ? null : value === "true";
-
-/** Maps a saved record (or none) to form values; `null` columns become "". */
-export function toDentalHistoryFormValues(
-  record: DentalHistoryRecord | null,
-): DentalHistoryFormValues {
-  if (!record) return dentalHistoryDefaultValues;
-  return {
-    previousDentalVisit: record.previousDentalVisit ?? "",
-    previousDentalTreatment: record.previousDentalTreatment ?? "",
-    toothache: fromBoolean(record.toothache),
-    extraction: fromBoolean(record.extraction),
-    dentalTrauma: fromBoolean(record.dentalTrauma),
-    currentToothache: fromBoolean(record.currentToothache),
-    toothSensitivity: fromBoolean(record.toothSensitivity),
-    bleedingGums: fromBoolean(record.bleedingGums),
-    brushingFrequency: record.brushingFrequency ?? "",
-    fluorideToothpaste: record.fluorideToothpaste ?? "",
-    sugarConsumption: record.sugarConsumption ?? "",
-    otherDentalHistory: record.otherDentalHistory ?? "",
-  };
-}
-
-/**
- * Maps form values to the router payload. Unanswered fields are sent as
- * `null` (not `undefined`) so clearing a field actually clears it on update.
- */
-export function toDentalHistoryPayload(values: DentalHistoryFormValues) {
-  return {
-    previousDentalVisit: values.previousDentalVisit || null,
-    previousDentalTreatment: values.previousDentalTreatment || null,
-    toothache: toBoolean(values.toothache),
-    extraction: toBoolean(values.extraction),
-    dentalTrauma: toBoolean(values.dentalTrauma),
-    currentToothache: toBoolean(values.currentToothache),
-    toothSensitivity: toBoolean(values.toothSensitivity),
-    bleedingGums: toBoolean(values.bleedingGums),
-    brushingFrequency: values.brushingFrequency || null,
-    fluorideToothpaste: values.fluorideToothpaste || null,
-    sugarConsumption: values.sugarConsumption || null,
-    otherDentalHistory: values.otherDentalHistory.trim() || null,
-  };
-}
 
 const capitalise = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1);
 
-const toOptions = (values: readonly string[]) =>
+const toOptions = <T extends string>(values: readonly T[]): RadioOption<T>[] =>
   values.map((value) => ({ label: capitalise(value), value }));
 
-const yesNoOptions = [
-  { label: "Yes", value: "true" },
-  { label: "No", value: "false" },
+const yesNoOptions: RadioOption<boolean>[] = [
+  { label: "Yes", value: true },
+  { label: "No", value: false },
 ];
 const yesNoUnknownOptions = toOptions(yesNoUnknownValues);
 
@@ -109,7 +63,7 @@ const yesNoUnknownOptions = toOptions(yesNoUnknownValues);
 const historyFields: {
   name: Exclude<keyof DentalHistoryFormValues, "otherDentalHistory">;
   label: string;
-  options: { label: string; value: string }[];
+  options: RadioOption[];
 }[] = [
   {
     name: "previousDentalVisit",
@@ -179,6 +133,10 @@ export function DentalHistorySection() {
         type="text"
         placeholder="e.g. braces, previous filling..."
         maxLength={255}
+        // Store blank input as `null` so clearing the field clears the column.
+        registerOptions={{
+          setValueAs: (value: string | null) => value?.trim() || null,
+        }}
       />
     </FormSection>
   );
