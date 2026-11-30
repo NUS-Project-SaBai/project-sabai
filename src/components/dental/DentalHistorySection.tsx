@@ -1,4 +1,3 @@
-import type { Dental } from "@/db/schema/dental";
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import {
@@ -10,42 +9,13 @@ import {
   sugarConsumptionValues,
   yesNoUnknownValues,
 } from "@/lib/constants/dental";
+import {
+  type DentalHistory,
+  dentalHistorySchema,
+  nullDefaults,
+} from "@/lib/validation/dental";
 
-/**
- * Form values mirror the DB columns exactly (`null` = unanswered), so saved
- * records load straight into the form and submitted values go straight to the
- * router.
- */
-export type DentalHistoryFormValues = Pick<
-  Dental,
-  | "previousDentalVisit"
-  | "previousDentalTreatment"
-  | "toothache"
-  | "extraction"
-  | "dentalTrauma"
-  | "currentToothache"
-  | "toothSensitivity"
-  | "bleedingGums"
-  | "brushingFrequency"
-  | "fluorideToothpaste"
-  | "sugarConsumption"
-  | "otherDentalHistory"
->;
-
-export const dentalHistoryDefaultValues: DentalHistoryFormValues = {
-  previousDentalVisit: null,
-  previousDentalTreatment: null,
-  toothache: null,
-  extraction: null,
-  dentalTrauma: null,
-  currentToothache: null,
-  toothSensitivity: null,
-  bleedingGums: null,
-  brushingFrequency: null,
-  fluorideToothpaste: null,
-  sugarConsumption: null,
-  otherDentalHistory: null,
-};
+export const dentalHistoryDefaultValues = nullDefaults(dentalHistorySchema);
 
 const capitalise = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1);
@@ -61,7 +31,7 @@ const yesNoUnknownOptions = toOptions(yesNoUnknownValues);
 
 // Ordered to match the mockup's row-by-row reading order.
 const historyFields: {
-  name: Exclude<keyof DentalHistoryFormValues, "otherDentalHistory">;
+  name: Exclude<keyof DentalHistory, "otherDentalHistory">;
   label: string;
   options: RadioOption[];
 }[] = [
@@ -108,7 +78,7 @@ const historyFields: {
 
 /**
  * **Important:** Must be rendered inside a `FormProvider` whose values include
- * `DentalHistoryFormValues`.
+ * `DentalHistory`.
  */
 export function DentalHistorySection() {
   return (

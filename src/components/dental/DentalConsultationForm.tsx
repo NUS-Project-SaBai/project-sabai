@@ -4,14 +4,14 @@ import type { Dental } from "@/db/schema/dental";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/interactive/Button/Button";
 import {
-  DentalHistoryFormValues,
   DentalHistorySection,
   dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
+import type { DentalHistory } from "@/lib/validation/dental";
 import { trpc } from "@/utils/trpc";
 
 // Extend with each new section's values as the remaining sections are built.
-type DentalConsultationFormValues = DentalHistoryFormValues;
+type DentalConsultationFormValues = DentalHistory;
 
 const defaultValues: DentalConsultationFormValues = {
   ...dentalHistoryDefaultValues,

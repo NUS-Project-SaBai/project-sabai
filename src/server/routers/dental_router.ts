@@ -4,83 +4,10 @@ import { desc, eq, getTableColumns } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { dental } from "@/db/schema";
-import {
-  absentPresentNotAssessedValues,
-  brushingFrequencyValues,
-  cariesValues,
-  doneNotDoneValues,
-  facialSymmetryValues,
-  healthyInflamedBleedingValues,
-  malocclusionValues,
-  normalLimitedValues,
-  oralHygieneValues,
-  plaqueValues,
-  sugarConsumptionValues,
-  yesNoUnknownValues,
-} from "@/lib/constants/dental";
+import { dentalSchema } from "@/lib/validation/dental";
 
 /** Every dental field is optional; `null` explicitly clears it on update. */
-const enumField = <T extends readonly [string, ...string[]]>(values: T) =>
-  z.enum(values).nullable().optional();
-const booleanField = z.boolean().nullable().optional();
-/** Mirrors the `varchar(255)` columns. */
-const textField = z.string().max(255).nullable().optional();
-
-const dentalFields = z.object({
-  // Dental history
-  previousDentalVisit: enumField(yesNoUnknownValues),
-  extraction: booleanField,
-  previousDentalTreatment: enumField(yesNoUnknownValues),
-  toothache: booleanField,
-  dentalTrauma: booleanField,
-  currentToothache: booleanField,
-  toothSensitivity: booleanField,
-  bleedingGums: booleanField,
-  brushingFrequency: enumField(brushingFrequencyValues),
-  fluorideToothpaste: enumField(yesNoUnknownValues),
-  sugarConsumption: enumField(sugarConsumptionValues),
-  otherDentalHistory: textField,
-
-  // Chief complaint
-  chiefComplaint: textField,
-
-  // Clinical examination: extraoral
-  facialSymmetry: enumField(facialSymmetryValues),
-  facialSwelling: booleanField,
-  lymphadenopathy: enumField(absentPresentNotAssessedValues),
-  mouthOpening: enumField(normalLimitedValues),
-
-  // Clinical examination: intraoral
-  oralHygiene: enumField(oralHygieneValues),
-  plaque: enumField(plaqueValues),
-  calculus: booleanField,
-  gingivalCondition: enumField(healthyInflamedBleedingValues),
-  caries: enumField(cariesValues),
-  missingTeeth: booleanField,
-  fracturedTeeth: booleanField,
-  mucosalLesions: booleanField,
-  malocclusion: enumField(malocclusionValues),
-
-  // Treatment provided
-  fluorideStatus: enumField(doneNotDoneValues),
-  fluorideOperator: textField,
-  fluorideToothNumber: textField,
-  sealantStatus: enumField(doneNotDoneValues),
-  sealantOperator: textField,
-  sealantToothNumber: textField,
-  sdfStatus: enumField(doneNotDoneValues),
-  sdfOperator: textField,
-  sdfToothNumber: textField,
-  scalingStatus: enumField(doneNotDoneValues),
-  scalingOperator: textField,
-  scalingToothNumber: textField,
-
-  // Remarks
-  remarks: textField,
-
-  // Additional fields
-  image: z.string().nullable().optional(),
-});
+const dentalFields = dentalSchema.partial();
 
 const createDentalInput = dentalFields.extend({
   visitId: z.number().int().positive(),
