@@ -1,13 +1,8 @@
 import { clsx } from "clsx";
-import type { BroadcastNotification } from "@/lib/validation/broadcasts";
-
-type Severity = BroadcastNotification["severity"];
-
-const SEVERITY_LABEL: Record<Severity, string> = {
-  info: "Info",
-  warning: "Warning",
-  critical: "Critical",
-};
+import {
+  BROADCAST_SEVERITY_LABELS,
+  type BroadcastSeverity as Severity,
+} from "@/lib/constants/broadcasts";
 
 // Same colour per severity as the broadcast toast outline.
 const SEVERITY_CLASS: Record<Severity, string> = {
@@ -24,7 +19,7 @@ export default function SeverityPill({ severity }: { severity: Severity }) {
         SEVERITY_CLASS[severity],
       )}
     >
-      {SEVERITY_LABEL[severity]}
+      {BROADCAST_SEVERITY_LABELS[severity]}
     </span>
   );
 }

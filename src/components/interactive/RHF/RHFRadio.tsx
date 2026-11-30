@@ -1,13 +1,21 @@
 import { IsRequiredStar } from "@/components/IsRequiredStar";
 import { clsx } from "clsx";
-import { DetailedHTMLProps, HTMLAttributes } from "react";
+import { DetailedHTMLProps, HTMLAttributes, useId } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import { FaCheck } from "react-icons/fa";
 
-type RHFRadioProps = {
+/** Values an option can hold; they are stored in form state as-is. */
+export type RadioValue = string | number | boolean;
+
+export type RadioOption<T extends RadioValue = RadioValue> = {
+  label: string;
+  value: T;
+};
+
+type RHFRadioProps<T extends RadioValue> = {
   name: string;
   label: string;
-  radioOptions: { label: string; value: string }[];
+  radioOptions: readonly RadioOption<T>[];
   isRequired?: boolean;
   className?: DetailedHTMLProps<
     HTMLAttributes<HTMLDivElement>,
@@ -26,9 +34,13 @@ type RHFRadioProps = {
  * manages form state through React Hook Form's `Controller` and displays visual
  * feedback for selected options.
  *
+ * The selected option's `value` is stored in form state unchanged, so options can
+ * hold booleans or enum members directly (no string round-tripping). An unanswered
+ * field holds `null`, which lines up with nullable DB columns.
+ *
  * @param {string} name - The field name for form control registration
  * @param {string} label - The label text displayed above the radio group
- * @param {Array<{value: string, label: string}>} radioOptions - Array of radio button options with value and label
+ * @param {Array<{value: T, label: string}>} radioOptions - Array of radio button options with value and label
  * @param {boolean} [isRequired=false] - Whether the field is required; shows validation error if true
  * @param {string} [className=""] - Additional CSS classes to apply to the container
  * @param {number} [numberOfColumns] - Number of grid columns for the radio options. If undefined, defaults to responsive grid (2 cols, 3 md, 4 lg)
@@ -45,8 +57,18 @@ type RHFRadioProps = {
  *   radioOptions={options}
  *   isRequired={true}
  * />
+ *
+ * // Boolean column: form state holds `true` / `false` / `null`.
+ * <RHFRadio
+ *   name="toothache"
+ *   label="Toothache"
+ *   radioOptions={[
+ *     { value: true, label: "Yes" },
+ *     { value: false, label: "No" },
+ *   ]}
+ * />
  */
-export function RHFRadio({
+export function RHFRadio<T extends RadioValue>({
   name,
   label,
   radioOptions,
@@ -54,16 +76,19 @@ export function RHFRadio({
   className = "",
   numberOfColumns = undefined,
   inline = false,
-}: RHFRadioProps) {
+}: RHFRadioProps<T>) {
   const { control, formState } = useFormContext();
   const fieldError = formState?.errors[name];
+  const labelId = useId();
   return (
     <div className={className}>
-      <label>
+      <label id={labelId}>
         {label}
         <IsRequiredStar isRequired={isRequired} />
       </label>
       <div
+        role="radiogroup"
+        aria-labelledby={labelId}
         className={clsx([
           "gap-2 p-1",
           inline ? "flex flex-wrap" : "grid",
@@ -83,17 +108,24 @@ export function RHFRadio({
         <Controller
           name={name}
           control={control}
-          defaultValue={""}
+          defaultValue={null}
           rules={{
-            required: isRequired ? `Missing ${label}!` : false,
+            // Not `required`: RHF treats a `false` value as missing, which
+            // would reject a "No" answer on boolean fields.
+            validate: isRequired
+              ? (selected) => selected != null || `Missing ${label}!`
+              : undefined,
           }}
           render={({ field: { value, onChange } }) => (
             <>
               {radioOptions.map((option) => (
-                <div
-                  key={option.value}
+                <button
+                  key={String(option.value)}
+                  type="button"
+                  role="radio"
+                  aria-checked={value === option.value}
                   className={clsx([
-                    "flex items-center gap-2 px-4 py-2 border border-gray-300 w-fit rounded hover:cursor-pointer hover:shadow",
+                    "flex items-center gap-2 px-4 py-2 border border-gray-300 w-fit rounded hover:cursor-pointer hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400",
                     value === option.value
                       ? "border-blue-500 bg-blue-100 font-semibold"
                       : "bg-gray-50 text-gray-500",
@@ -101,12 +133,12 @@ export function RHFRadio({
                   onClick={() => onChange(option.value)}
                 >
                   {value === option.value ? (
-                    <FaCheck className="w-3 h-3" />
+                    <FaCheck className="w-3 h-3" aria-hidden="true" />
                   ) : (
-                    <div className="w-3 h-3" />
+                    <span className="w-3 h-3" aria-hidden="true" />
                   )}
-                  <p>{option.label}</p>
-                </div>
+                  <span>{option.label}</span>
+                </button>
               ))}
             </>
           )}

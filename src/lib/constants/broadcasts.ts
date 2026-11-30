@@ -1,5 +1,12 @@
 // Also the values of the broadcast_severity Postgres enum.
 export const BROADCAST_SEVERITIES = ["info", "warning", "critical"] as const;
+export type BroadcastSeverity = (typeof BROADCAST_SEVERITIES)[number];
+
+export const BROADCAST_SEVERITY_LABELS: Record<BroadcastSeverity, string> = {
+  info: "Info",
+  warning: "Warning",
+  critical: "Critical",
+};
 
 export const BROADCAST_TITLE_MAX_LENGTH = 255;
 // Keeps every broadcast far below Supabase Realtime's payload limit.
