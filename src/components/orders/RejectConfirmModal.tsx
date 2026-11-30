@@ -39,7 +39,7 @@ export default function RejectConfirmModal({
           </tr>
         </tbody>
       </table>
-      <div className="flex flex-row gap-2">
+      <div className="flex flex-row gap-2 mt-4">
         <Button
           onClick={onCancel}
           colour="red"
