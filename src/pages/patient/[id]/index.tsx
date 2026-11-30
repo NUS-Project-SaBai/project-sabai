@@ -5,9 +5,6 @@ import PatientDetailSkeleton from "@/components/PatientDetailSkeleton";
 import { trpc } from "@/utils/trpc";
 import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
-import { useState } from "react";
-import Modal from "@/components/interactive/Modal";
-import EditPatientForm from "@/components/patient/EditPatientForm";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { paths } from "@/utils/paths";
 import { calculateAge, formatPatientId } from "@/lib/utils/patient";
@@ -26,7 +23,6 @@ function parsePatientId(id: string | string[] | undefined) {
 export default function PatientPage() {
   const router = useRouter();
   const patientId = parsePatientId(router.query.id);
-  const [isEditingPatient, setIsEditingPatient] = useState(false);
 
   const {
     data: patient,
@@ -122,19 +118,6 @@ export default function PatientPage() {
             </div>
             <EditPatientDetailsButton patient={patient} />
           </div>
-
-          {isEditingPatient && (
-            <Modal
-              title="Edit Patient Details"
-              onClose={() => setIsEditingPatient(false)}
-              maxWidthClassName="max-w-2xl"
-            >
-              <EditPatientForm
-                patient={patient}
-                onSuccess={() => setIsEditingPatient(false)}
-              />
-            </Modal>
-          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {details.map((detail) => (
