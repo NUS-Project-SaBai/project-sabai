@@ -13,7 +13,6 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import TableHeader from "@/components/TableHeader";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
-import { formatPatientCode } from "@/lib/utils/patient";
 
 function StartConsultButton({ onClick }: { onClick: () => void }) {
   return (
@@ -87,22 +86,15 @@ function ConsultsPage() {
               {patients.map((patient) => (
                 <TableRow key={patient.id}>
                   <TableCell>
-                    <span className="inline-flex items-center gap-2 text-sm font-medium text-slate-900">
-                      {patient.villageColorHex && (
-                        <span
-                          className="h-3 w-3 rounded-full"
-                          style={{ backgroundColor: patient.villageColorHex }}
-                          title={patient.villageCode ?? undefined}
-                        />
-                      )}
-                      {formatPatientCode(patient.villageCode, patient.id)}
-                    </span>
+                    <PatientCode
+                      villageCode={patient.villageCode}
+                      villageColorHex={patient.villageColorHex}
+                      id={patient.id}
+                      className="text-sm font-medium text-slate-900"
+                    />
                   </TableCell>
                   <TableCell>
-                    <PatientPhoto
-                      pictureUrl={patient.patientImageUrl}
-                      className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
-                    />
+                    <PatientPhoto pictureUrl={patient.patientImageUrl} />
                   </TableCell>
                   <TableCell>
                     <span className="text-sm font-medium text-slate-900">

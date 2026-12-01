@@ -12,7 +12,6 @@ import TableHeader from "@/components/TableHeader";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
-import { formatPatientCode } from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
@@ -117,23 +116,16 @@ function ReferralsPage() {
               {referrals.map((referral) => (
                 <TableRow key={referral.id}>
                   <TableCell>
-                    <PatientPhoto
-                      pictureUrl={referral.patientImageUrl}
-                      className="h-12 w-12 rounded-lg border border-slate-200 object-cover sm:h-16 sm:w-16"
-                    />
+                    <PatientPhoto pictureUrl={referral.patientImageUrl} />
                   </TableCell>
                   <TableCell>
                     <div className="w-28 space-y-1 whitespace-normal text-sm sm:w-auto">
-                      <p className="inline-flex items-center gap-2 font-medium text-slate-900">
-                        <span
-                          className="h-3 w-3 shrink-0 rounded-full"
-                          style={{ backgroundColor: referral.villageColorHex }}
-                          title={referral.villageCode}
+                      <p className="font-medium text-slate-900">
+                        <PatientCode
+                          villageCode={referral.villageCode}
+                          villageColorHex={referral.villageColorHex}
+                          id={referral.patientId}
                         />
-                        {formatPatientCode(
-                          referral.villageCode,
-                          referral.patientId,
-                        )}
                       </p>
                       <p className="text-slate-900">{referral.patientName}</p>
                       <p className="text-slate-600">
