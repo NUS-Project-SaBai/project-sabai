@@ -1,0 +1,4 @@
+<template>
+  <PwaUpdateBanner />
+  <slot />
+</template>

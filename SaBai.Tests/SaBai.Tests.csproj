@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TUnit.Aspire" Version="1.7*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SaBai.AppHost\SaBai.AppHost.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\SaBai.API\SaBai.API.csproj" />
+    <ProjectReference Include="..\SaBai.Import\SaBai.Import.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Import\Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System.Net" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Aspire.Hosting.ApplicationModel" />
+    <Using Include="Aspire.Hosting.Testing" />
+  </ItemGroup>
+</Project>
