@@ -37,7 +37,7 @@ export default function FileDropzone({
         if (!disabled) onFiles(e.dataTransfer.files);
       }}
       className={clsx(
-        "rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-within:ring-2 focus-within:ring-indigo-400",
+        "relative overflow-clip rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-within:ring-2 focus-within:ring-indigo-400",
         disabled
           ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60"
           : isDragging
