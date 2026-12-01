@@ -23,7 +23,8 @@ vi.mock("@/components/PatientDetailSkeleton", () => ({
   default: () => <div data-testid="patient-detail-skeleton" />,
 }));
 
-// tests only cover how this page opens and closes it. But does not test the logic of the ediut form
+// The form is rendered by EditPatientDetailsButton; these tests only cover opening
+// and closing it from this page, not the form's own logic (see EditPatientForm.test.tsx).
 vi.mock("@/components/patient/EditPatientForm", () => ({
   default: ({ onSuccess }: { onSuccess: () => void }) => (
     <div data-testid="edit-patient-form">
