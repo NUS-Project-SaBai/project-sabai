@@ -129,6 +129,19 @@ describe("SidebarLayout", () => {
     );
   });
 
+  it("keeps the persisted preference in sync when toggles are batched", () => {
+    renderLayout();
+    const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
+
+    act(() => {
+      fireEvent.click(toggle);
+      fireEvent.click(toggle);
+    });
+
+    expect(desktopSidebar()).toHaveClass("w-64");
+    expect(localStorage.getItem("sidebarCollapsed")).toBe("false");
+  });
+
   it("persists both collapsed and expanded preferences across remounts", async () => {
     const user = userEvent.setup();
     const first = renderLayout();

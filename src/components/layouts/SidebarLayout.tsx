@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { supabase } from "@/lib/supabaseClient";
 import { AiOutlineSetting, AiOutlineUser } from "react-icons/ai";
@@ -28,25 +28,29 @@ const SIDEBAR_COLLAPSED_STORAGE_KEY = "sidebarCollapsed";
 export default function SidebarLayout({ children }: SidebarLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const isCollapsedRef = useRef(false);
 
   useEffect(() => {
     try {
       // Restore after hydration so the first client render matches the server.
+      const restoredIsCollapsed =
+        window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
+      isCollapsedRef.current = restoredIsCollapsed;
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setIsCollapsed(
-        window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true",
-      );
+      setIsCollapsed(restoredIsCollapsed);
     } catch {
       // Keep the default when browser storage is unavailable.
     }
   }, []);
 
   const toggleSidebar = () => {
-    setIsCollapsed(!isCollapsed);
+    const nextIsCollapsed = !isCollapsedRef.current;
+    isCollapsedRef.current = nextIsCollapsed;
+    setIsCollapsed((old) => !old);
     try {
       window.localStorage.setItem(
         SIDEBAR_COLLAPSED_STORAGE_KEY,
-        String(!isCollapsed),
+        String(nextIsCollapsed),
       );
     } catch {
       // The toggle still works when browser storage is unavailable.
