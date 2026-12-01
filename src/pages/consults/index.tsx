@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import { paths } from "@/utils/paths";
 import { HiOutlinePencilSquare } from "react-icons/hi2";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
+import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { trpc } from "@/utils/trpc";
 import { PatientPhoto } from "@/components/PatientPhoto";
@@ -60,10 +61,7 @@ function ConsultsPage() {
                   </span>
                 </TableCell>
                 <TableCell>
-                  <PatientPhoto
-                    pictureUrl={patient.patientImageUrl}
-                    className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
-                  />
+                  <PatientPhoto pictureUrl={patient.patientImageUrl} />
                 </TableCell>
                 <TableCell>
                   <span className="text-sm font-medium text-slate-900">
@@ -90,7 +88,7 @@ function ConsultsPage() {
   }
 
   return (
-    <div className="min-h-screen flex-1 p-4 sm:p-6">
+    <div className="min-h-screen flex-1 p-8">
       <Breadcrumbs
         items={[{ label: "Home", href: "/" }, { label: "Consults" }]}
       />
@@ -107,6 +105,11 @@ function ConsultsPage() {
   );
 }
 
-ConsultsPage.getLayout = (page: ReactNode) => withDefaultLayout(page);
+ConsultsPage.getLayout = (page: React.ReactNode) =>
+  withDefaultLayout(
+    <PatientTopMenuLayout getPatientLink={(id) => `/consults/${id}`}>
+      {page}
+    </PatientTopMenuLayout>,
+  );
 
 export default ConsultsPage;

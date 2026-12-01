@@ -13,6 +13,7 @@
     "seed:db": "supabase db reset",
     "seed:users": "tsx supabase/scripts/seed-users.ts",
     "seed:all": "pnpm seed:db && pnpm seed:users",
+    "import:users": "tsx supabase/scripts/import-users.ts",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
@@ -21,6 +22,9 @@
   },
   "dependencies": {
     "@aws-sdk/client-rekognition": "^3.1060.0",
+    "@aws-sdk/client-s3": "^3.1152.0",
+    "@aws-sdk/s3-presigned-post": "^3.1152.0",
+    "@aws-sdk/s3-request-presigner": "^3.1152.0",
     "@hookform/resolvers": "^5.9.1",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.91.1",
@@ -33,7 +37,8 @@
     "cloudinary": "^2.9.0",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.1",
-    "next": "16.3.3",
+    "minisearch": "^7.2.0",
+    "next": "16.4.5",
     "postgres": "^3.4.8",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -41,7 +46,7 @@
     "react-hot-toast": "^2.6.0",
     "react-webcam": "^7.2.0",
     "superjson": "^2.2.6",
-    "zod": "^4.3.6",
+    "zod": "^4.6.6",
     "zod-form-data": "^3.0.1"
   },
   "devDependencies": {
@@ -69,9 +74,13 @@
     "tailwindcss": "^4",
     "tsx": "^4.22.4",
     "typescript": "^5",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.11"
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx}": "eslint --fix"
+    "*.{js,jsx,ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.json": "prettier --write"
   }
 }

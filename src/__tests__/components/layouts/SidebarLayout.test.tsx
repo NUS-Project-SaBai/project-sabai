@@ -264,13 +264,10 @@ describe("SidebarLayout", () => {
     for (const [name] of navigation) {
       expect(within(mobileNav).getByText(name)).not.toHaveClass("sr-only");
     }
-    fireEvent.mouseDown(
-      within(mobileNav).getByRole("link", { name: "Patient" }),
-    );
+    await user.click(within(mobileNav).getByRole("link", { name: "Patient" }));
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    await user.click(menuButton);
     expect(menuButton).toHaveAttribute("aria-expanded", "true");
-    await user.click(menuButton);
-    expect(mobileNav).toHaveClass("hidden");
-    await user.click(menuButton);
     fireEvent.mouseDown(screen.getByRole("main"));
     expect(mobileNav).toHaveClass("hidden");
     expect(desktopSidebar()).toHaveClass("w-20");

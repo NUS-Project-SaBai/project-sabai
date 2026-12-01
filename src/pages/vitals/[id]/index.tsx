@@ -25,6 +25,11 @@ import EditPatientForm from "@/components/patient/EditPatientForm";
 import { HeightWeightChart } from "@/components/vitals/HeightWeightChart";
 import clsx from "clsx";
 import type { Gender } from "@/types/patient";
+import { HiExclamationTriangle } from "react-icons/hi2";
+import {
+  classifyBloodPressure,
+  describeBloodPressureThreshold,
+} from "@/lib/utils/vitals";
 
 type VitalsFormValues = {
   height?: string | null;
@@ -34,7 +39,7 @@ type VitalsFormValues = {
   diastolic?: string | number | null;
   heartRate?: string | number | null;
   hemocueCount?: string | null;
-  diabetesMellitus: string;
+  diabetesMellitus: boolean | null;
   urineTest?: string | null;
   bloodGlucoseNonFasting?: string | null;
   bloodGlucoseFasting?: string | null;
@@ -99,8 +104,8 @@ export default function PatientVitalsPage() {
     : null;
 
   return (
-    <div className="min-h-screen flex-1 p-4 bg-slate-50">
-      <div className="w-full mx-auto max-w-5xl has-[[data-growth-chart]]:max-w-7xl">
+    <div className="min-h-screen flex-1 p-8 bg-slate-50">
+      <div className="w-full max-w-5xl has-[[data-growth-chart]]:max-w-7xl">
         <Breadcrumbs
           items={[
             { label: "Home", href: "/" },
@@ -117,7 +122,7 @@ export default function PatientVitalsPage() {
             title="Edit Patient Details"
             colour="indigo"
             onClick={() => setIsEditingPatient(true)}
-            className="shrink-0"
+            className="shrink-0 max-w-min text-center sm:max-w-none"
           />
         </div>
 
@@ -218,6 +223,24 @@ function VitalsForm({
   const chartWeight = weightValue ? parseFloat(String(weightValue)) : null;
   const showChart = patientAge >= 2 && patientAge <= 18;
 
+  // Track input values typed by user
+  const watchedSystolic = useWatch({ name: "systolic" });
+  const watchedDiastolic = useWatch({ name: "diastolic" });
+
+  const systolicValue =
+    watchedSystolic === "" || watchedSystolic == null
+      ? null
+      : Number(watchedSystolic);
+  const diastolicValue =
+    watchedDiastolic === "" || watchedDiastolic == null
+      ? null
+      : Number(watchedDiastolic);
+
+  const bloodPressureStatus =
+    systolicValue !== null && diastolicValue !== null
+      ? classifyBloodPressure(systolicValue, diastolicValue)
+      : null;
+
   const { data: vitalData, isLoading: vitalsLoading } =
     trpc.vitalsRouter.getByVisitId.useQuery(
       { visitId: visitId },
@@ -250,12 +273,6 @@ function VitalsForm({
     if (vitalData) {
       reset({
         ...vitalData,
-        diabetesMellitus:
-          vitalData.diabetesMellitus === true
-            ? "true"
-            : vitalData.diabetesMellitus === false
-              ? "false"
-              : "",
         visitSelect: visitId.toString(), // Keeps the dropdown populated with the active data
       });
     } else if (!vitalsLoading) {
@@ -267,7 +284,7 @@ function VitalsForm({
         diastolic: "",
         heartRate: "",
         hemocueCount: "",
-        diabetesMellitus: "",
+        diabetesMellitus: null,
         urineTest: "",
         bloodGlucoseNonFasting: "",
         bloodGlucoseFasting: "",
@@ -299,9 +316,7 @@ function VitalsForm({
       diastolic: data.diastolic ? Number(data.diastolic) : null,
       heartRate: data.heartRate ? Number(data.heartRate) : null,
       hemocueCount: data.hemocueCount || null,
-      diabetesMellitus: data.diabetesMellitus
-        ? data.diabetesMellitus === "true"
-        : null,
+      diabetesMellitus: data.diabetesMellitus,
       urineTest: data.urineTest || null,
       bloodGlucoseNonFasting: data.bloodGlucoseNonFasting || null,
       bloodGlucoseFasting: data.bloodGlucoseFasting || null,
@@ -352,10 +367,11 @@ function VitalsForm({
       </FormSection>
 
       {/* Growth chart: below Body Measurements on narrow screens, pinned in a
-          side column spanning every form row on wide screens. */}
+          side column spanning every form row on wide screens, offset below the
+          sticky patient search bar. */}
       {showChart && (
         <div
-          className="min-[1128px]:col-start-2 min-[1128px]:row-start-1 min-[1128px]:row-span-6 self-start sticky top-4"
+          className="min-[1128px]:col-start-2 min-[1128px]:row-start-1 min-[1128px]:row-span-6 self-start min-[1128px]:sticky min-[1128px]:top-20"
           data-growth-chart
         >
           <FormSection
@@ -390,6 +406,29 @@ function VitalsForm({
           />
           <RHFInput name="heartRate" label="Heart Rate (BPM)" type="number" />
         </div>
+
+        {bloodPressureStatus && (
+          <div className="mt-4 flex items-center gap-2">
+            <span
+              className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset
+                  ${
+                    bloodPressureStatus === "Pre-HTN"
+                      ? "bg-warning-subtle text-warning"
+                      : "bg-danger-subtle text-danger"
+                  }`}
+            >
+              <HiExclamationTriangle
+                aria-hidden="true"
+                className="mr-1 h-4 w-4"
+              />
+              {bloodPressureStatus}
+            </span>
+
+            <span className="text-xs text-text-muted">
+              {describeBloodPressureThreshold(bloodPressureStatus)}
+            </span>
+          </div>
+        )}
       </FormSection>
 
       {/* Blood & metabolic */}
@@ -428,8 +467,8 @@ function VitalsForm({
             name="diabetesMellitus"
             label="Diabetes Mellitus History Status Flag"
             radioOptions={[
-              { label: "Positive", value: "true" },
-              { label: "Negative", value: "false" },
+              { label: "Positive", value: true },
+              { label: "Negative", value: false },
             ]}
           />
         </div>

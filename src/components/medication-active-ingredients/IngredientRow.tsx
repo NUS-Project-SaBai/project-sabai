@@ -117,7 +117,7 @@ export default function IngredientRow(ingredient: MedicationActiveIngredient) {
             />
           </span>
         </TableCell>
-        <TableCell>
+        <TableCell className="!whitespace-normal max-w-xs break-words">
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
               isEditing={isEditing}
@@ -125,11 +125,12 @@ export default function IngredientRow(ingredient: MedicationActiveIngredient) {
               type="text"
               value={form.getValues().remarks}
               label=""
+              multiline
             />
           </span>
         </TableCell>
         <TableCell>
-          <div className="flex items-left gap-2">
+          <div className="flex gap-2">
             {isEditing ? (
               <Button
                 colour="emerald"

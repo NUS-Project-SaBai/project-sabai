@@ -10,6 +10,7 @@ import ChangeModal from "@/components/village-codes/ChangeModal";
 import { FormFields } from "@/types/village-codes";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/interactive/Button/Button";
+import { paths } from "@/utils/paths";
 
 function Content({
   showHidden,
@@ -101,18 +102,18 @@ function VillageCodesPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">
-      <div className="max-w-5xl mx-auto">
+      <div className="max-w-5xl">
         <Breadcrumbs
           items={[
             { label: "Home", href: "/" },
-            { label: "Settings" },
+            { label: "Settings", href: paths.settings() },
             { label: "Village Codes" },
           ]}
         />
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
           <h1 className="text-3xl font-bold text-slate-900">Village Codes</h1>
-          <div className="flex items-center gap-4">
-            <label className="flex items-center gap-2 text-sm text-slate-600">
+          <div className="flex flex-col items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-slate-600 whitespace-nowrap">
               <input
                 type="checkbox"
                 checked={showHidden}
@@ -128,7 +129,7 @@ function VillageCodesPage() {
             />
           </div>
         </div>
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-5xl">
           {mode === "editing" && (
             <ChangeModal onClose={closeModal} activeForm={activeForm} />
           )}

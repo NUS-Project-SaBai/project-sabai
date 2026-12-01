@@ -181,6 +181,127 @@ describe("MedicationStockPage", () => {
     ]);
   });
 
+  it("does not show Edit or Split buttons for dispensed stock", () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: [{ ...MOCK_STOCK[0], stockStatus: "dispensed" }],
+        isLoading: false,
+      },
+    );
+
+    renderPage();
+
+    expect(screen.getByRole("cell", { name: "dispensed" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Split" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Manage in Orders page")).not.toBeInTheDocument();
+  });
+
+  it("shows management text instead of Edit and Split buttons for reserved stock", () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: [{ ...MOCK_STOCK[0], stockStatus: "reserved" }],
+        isLoading: false,
+      },
+    );
+
+    renderPage();
+
+    expect(screen.getByText("Manage in Orders page")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Split" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each(["active", "discarded", "donated"] as const)(
+    "shows Edit and Split buttons for %s stock",
+    (status) => {
+      mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+        {
+          data: [{ ...MOCK_STOCK[0], stockStatus: status }],
+          isLoading: false,
+        },
+      );
+
+      renderPage();
+
+      expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Split" })).toBeInTheDocument();
+      expect(
+        screen.queryByText("Manage in Orders page"),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("highlights low stock rows in red", () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: [{ ...MOCK_STOCK[0], isLowStock: true }],
+        isLoading: false,
+      },
+    );
+
+    renderPage();
+    const row = screen.getByRole("cell", { name: "Shelf 1" }).closest("tr");
+    expect(row).toHaveClass("bg-red-50", "hover:!bg-red-100");
+  });
+
+  it("does not highlight rows without a low-stock flag", () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: [{ ...MOCK_STOCK[0], isLowStock: false }],
+        isLoading: false,
+      },
+    );
+
+    renderPage();
+    const row = screen.getByRole("cell", { name: "Shelf 1" }).closest("tr");
+    expect(row).not.toHaveClass("bg-red-50");
+    expect(row).not.toHaveClass("hover:!bg-red-100");
+  });
+
+  it("highlights only flagged rows when displaying mixed stock", () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: [
+          {
+            ...MOCK_STOCK[0],
+            id: 1,
+            location: "Low stock shelf",
+            isLowStock: true,
+          },
+          {
+            ...MOCK_STOCK[0],
+            id: 2,
+            location: "Normal stock shelf",
+            isLowStock: false,
+          },
+        ],
+        isLoading: false,
+      },
+    );
+
+    renderPage();
+
+    const lowStockRow = screen
+      .getByRole("cell", { name: "Low stock shelf" })
+      .closest("tr");
+    const normalStockRow = screen
+      .getByRole("cell", { name: "Normal stock shelf" })
+      .closest("tr");
+
+    expect(lowStockRow).toHaveClass("bg-red-50", "hover:!bg-red-100");
+    expect(normalStockRow).not.toHaveClass("bg-red-50");
+    expect(normalStockRow).not.toHaveClass("hover:!bg-red-100");
+  });
+
   it("opens a modal to add new stock when the Add Stock button is clicked", async () => {
     const user = userEvent.setup();
 
@@ -210,6 +331,44 @@ describe("MedicationStockPage", () => {
     expect(
       screen.getByRole("heading", { name: "Add New Stock" }),
     ).toBeInTheDocument();
+  });
+
+  it("only offers active, discarded and donated statuses when adding stock", async () => {
+    const user = userEvent.setup();
+
+    mockTrpc.medicationBrandRouter.listWithActiveIngredientName.useQuery.mockReturnValue(
+      {
+        data: [],
+        isLoading: false,
+      },
+    );
+
+    mockTrpc.medicationStockRouter.create.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: "Add Stock" }));
+
+    const dialog = await screen.findByRole("dialog");
+    const statusButton = dialog.querySelector(
+      'button[name="stockStatus-dropdown-button"]',
+    );
+
+    expect(statusButton).toBeInTheDocument();
+    await user.click(statusButton!);
+
+    const options = dialog.querySelectorAll(
+      'button[name^="stockStatus-"][name$="-dropdown-option"]',
+    );
+
+    expect(Array.from(options, (option) => option.textContent)).toEqual([
+      "active",
+      "discarded",
+      "donated",
+    ]);
   });
 
   it("closes the add new stock modal when the cross button or the cancel button is clicked", async () => {
@@ -421,8 +580,11 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
-    // Location and remarks field (free text)
-    expect(document.querySelectorAll("input").length).toBe(2);
+    // Location field (free text input) and remarks field (free text textarea)
+    expect(document.querySelectorAll("input").length).toBe(1);
+    expect(document.querySelectorAll('textarea[name="remarks"]').length).toBe(
+      1,
+    );
 
     // Dropdown field
     expect(
@@ -430,6 +592,31 @@ describe("MedicationStockPage", () => {
     ).toBeInTheDocument();
 
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+  });
+
+  it("only offers active, discarded and donated statuses when editing stock", async () => {
+    const user = userEvent.setup();
+
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+
+    const statusButton = document.querySelector(
+      'button[name="stockStatus-dropdown-button"]',
+    );
+
+    expect(statusButton).toBeInTheDocument();
+    await user.click(statusButton!);
+
+    const options = document.querySelectorAll(
+      'button[name^="stockStatus-"][name$="-dropdown-option"]',
+    );
+
+    expect(Array.from(options, (option) => option.textContent)).toEqual([
+      "active",
+      "discarded",
+      "donated",
+    ]);
   });
 
   it("disallows saves if the Save button is clicked when no fields are dirty", async () => {
@@ -510,7 +697,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
-    const remarksInput = document.querySelector('input[name="remarks"]');
+    const remarksInput = document.querySelector('textarea[name="remarks"]');
 
     await user.type(remarksInput!, "valid remarks");
 
@@ -589,7 +776,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
-    const remarksInput = document.querySelector('input[name="remarks"]');
+    const remarksInput = document.querySelector('textarea[name="remarks"]');
 
     await user.type(remarksInput!, "valid remarks");
 
@@ -753,9 +940,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Split" }));
 
-    expect(
-      screen.getByText("Add a split to begin."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Add a split to begin.")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
 
     await waitFor(() => {

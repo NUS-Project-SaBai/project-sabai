@@ -9,11 +9,12 @@ import {
   uuid,
   primaryKey,
   check,
+  index,
 } from "drizzle-orm/pg-core";
 
 import { sql } from "drizzle-orm";
 
-import { authUsers } from "./auth";
+import { users } from "./users";
 
 import { consults } from "./consults";
 
@@ -57,7 +58,7 @@ export const medicationActiveIngredients = pgTable(
     fallBelow: integer("fall_below").notNull(),
     remarks: text("remarks"),
   },
-);
+).enableRLS();
 
 export type MedicationActiveIngredient =
   typeof medicationActiveIngredients.$inferSelect;
@@ -80,7 +81,7 @@ export const medicationBrands = pgTable("medication_brands", {
       onDelete: "restrict",
     }),
   remarks: text("remarks"),
-});
+}).enableRLS();
 
 export type MedicationBrand = typeof medicationBrands.$inferSelect;
 export type NewMedicationBrand = typeof medicationBrands.$inferInsert;
@@ -107,7 +108,7 @@ export const medicationStock = pgTable("medication_stock", {
   location: varchar("location", { length: 255 }).notNull(),
   stockStatus: medicationStatusEnum("stock_status").default("active").notNull(),
   remarks: text("remarks"),
-});
+}).enableRLS();
 
 export type MedicationStock = typeof medicationStock.$inferSelect;
 export type NewMedicationStock = typeof medicationStock.$inferInsert;
@@ -122,19 +123,25 @@ Stock Changes Table:
 - userId: Foreign key referencing the user who changed the field.
 - createdAt: The timestamp of when the field was changed.
 */
-export const stockChanges = pgTable("stock_changes", {
-  id: serial("id").primaryKey(),
-  stockId: integer("stock_id")
-    .notNull()
-    .references(() => medicationStock.id),
-  field: stockChangeFieldEnum("field").notNull(),
-  previousValue: varchar("previous_value").notNull(),
-  newValue: varchar("new_value").notNull(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => authUsers.id),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const stockChanges = pgTable(
+  "stock_changes",
+  {
+    id: serial("id").primaryKey(),
+    stockId: integer("stock_id")
+      .notNull()
+      .references(() => medicationStock.id),
+    field: stockChangeFieldEnum("field").notNull(),
+    previousValue: varchar("previous_value").notNull(),
+    newValue: varchar("new_value").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("stock_changes_stock_id_id_idx").on(table.stockId, table.id),
+  ],
+).enableRLS();
 
 export type StockChange = typeof stockChanges.$inferSelect;
 export type NewStockChange = typeof stockChanges.$inferInsert;
@@ -159,7 +166,7 @@ export const orders = pgTable(
     quantity: integer("quantity").notNull(),
   },
   (table) => [check("quantity_check", sql`${table.quantity} > 0`)],
-);
+).enableRLS();
 
 export type Order = typeof orders.$inferSelect;
 export type NewOrder = typeof orders.$inferInsert;
@@ -167,7 +174,7 @@ export type NewOrder = typeof orders.$inferInsert;
 /**
 Order Items Table:
 - orderId: The ID of the order.
-- stockChangeId: The order ID of the stock_changes table row that contains the entry changing state from 'active' to 'reserved'
+- stockId: The ID of the medication_stock row reserved for the order.
  */
 export const orderItems = pgTable(
   "order_items",
@@ -175,12 +182,12 @@ export const orderItems = pgTable(
     orderId: integer("order_id")
       .notNull()
       .references(() => orders.id),
-    stockChangeId: integer("stock_change_id")
+    stockId: integer("stock_id")
       .notNull()
-      .references(() => stockChanges.id),
+      .references(() => medicationStock.id),
   },
-  (table) => [primaryKey({ columns: [table.orderId, table.stockChangeId] })],
-);
+  (table) => [primaryKey({ columns: [table.orderId, table.stockId] })],
+).enableRLS();
 
 export type OrderItem = typeof orderItems.$inferSelect;
 export type NewOrderItem = typeof orderItems.$inferInsert;

@@ -3,14 +3,15 @@ import { zfd } from "zod-form-data";
 import {
   uploadToCloudinary,
   deleteFromCloudinary,
+  getPatientWithImageUrl,
 } from "@/server/utils/cloudinary";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { patients, genderValues, visits } from "@/db/schema/patients";
 import { vitals, childVitals, puberty } from "@/db/schema/vitals";
 import { villageCodes } from "@/db/schema/villageCodes";
-import serverEnv from "@/lib/envVariables";
 import { TRPCError } from "@trpc/server";
+import { dateOfBirthInput } from "@/server/schemas/patients";
 import { eq, and, ne, desc, inArray, isNotNull } from "drizzle-orm";
 import {
   generateFaceprint,
@@ -20,49 +21,7 @@ import {
 } from "@/lib/utils/facialRecognition";
 import { calculateAge } from "@/lib/utils/patient";
 
-const cloudinaryUrlPrefix = serverEnv.CLOUDINARY_URL_PREFIX;
-
-/**
- * Transforms a patient object by adding a complete image URL.
- *
- * @param patient - The patient object to transform
- * @returns A new patient object with the `patientImageUrl` property added. If the patient has a `patientImagePublicId`,
- *          the URL is constructed as `{cloudinaryUrl}/{patientImagePublicId}`. Otherwise, `patientImageUrl` is `null`.
- */
-const getPatientWithImageUrl = <
-  T extends { patientImagePublicId: string | null },
->(
-  patient: T,
-) => ({
-  ...patient,
-  patientImageUrl: patient.patientImagePublicId
-    ? `${cloudinaryUrlPrefix}/${patient.patientImagePublicId}`
-    : null,
-});
-
 export const patientsRouter = router({
-  // List all of patients (no visit data)
-  list: protectedProcedure.query(async () => {
-    const result = await db
-      .select({
-        id: patients.id,
-        name: patients.name,
-        identificationNumber: patients.identificationNumber,
-        contactNo: patients.contactNo,
-        gender: patients.gender,
-        dateOfBirth: patients.dateOfBirth,
-        hasPoorCard: patients.hasPoorCard,
-        hasBS2Card: patients.hasBS2Card,
-        drugAllergy: patients.drugAllergy,
-        hasSabaiCard: patients.hasSabaiCard,
-        patientImagePublicId: patients.patientImagePublicId,
-        rekognitionFaceId: patients.rekognitionFaceId,
-      })
-      .from(patients);
-
-    return result.map(getPatientWithImageUrl);
-  }),
-
   // List all patients, along with village info from their most recent visit
   listWithLatestVisit: protectedProcedure.query(async () => {
     // DISTINCT ON keeps one row per patient, the latest by visit date
@@ -142,7 +101,7 @@ export const patientsRouter = router({
           name: zfd.text(),
           identificationNumber: zfd.text(),
           gender: zfd.text(z.enum(genderValues)),
-          dateOfBirth: zfd.text(z.coerce.date()),
+          dateOfBirth: zfd.text(dateOfBirthInput),
           drugAllergy: zfd.text(),
           hasPoorCard: z.boolean(),
           hasBS2Card: z.boolean(),
@@ -264,7 +223,7 @@ export const patientsRouter = router({
         identificationNumber: zfd.text(z.string().optional()),
         contactNo: zfd.text(z.string().optional()),
         gender: zfd.text(z.enum(genderValues).optional()),
-        dateOfBirth: zfd.text(z.coerce.date().optional()),
+        dateOfBirth: zfd.text(dateOfBirthInput.optional()),
         drugAllergy: zfd.text(z.string().optional()),
         hasPoorCard: z.boolean().optional(),
         hasBS2Card: z.boolean().optional(),
