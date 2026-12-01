@@ -14,6 +14,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { users } from "@/db/schema";
 import type { Context } from "./context";
+import newrelic from "newrelic";
 
 const t = initTRPC.context<Context>().create({
   /**
@@ -34,11 +35,21 @@ const t = initTRPC.context<Context>().create({
  */
 export const router = t.router;
 
+const tracingMiddleware = t.middleware(async ({ ctx, path, type, next }) =>
+  newrelic.startSegment(`tRPC/${type}/${path}`, true, async () => {
+    if (ctx.user) {
+      newrelic.addCustomAttribute("enduser.id", ctx.user.id);
+    }
+
+    return next();
+  }),
+);
+
 /**
  * Create an unprotected procedure
  * @see https://trpc.io/docs/v11/procedures
  **/
-export const publicProcedure = t.procedure;
+export const publicProcedure = t.procedure.use(tracingMiddleware);
 
 const isAuthed = t.middleware(async ({ ctx, next }) => {
   if (!ctx.user) {
@@ -73,7 +84,9 @@ const isAuthed = t.middleware(async ({ ctx, next }) => {
   });
 });
 
-export const protectedProcedure = t.procedure.use(isAuthed);
+export const protectedProcedure = t.procedure
+  .use(tracingMiddleware)
+  .use(isAuthed);
 
 /**
  * Merge multiple routers together

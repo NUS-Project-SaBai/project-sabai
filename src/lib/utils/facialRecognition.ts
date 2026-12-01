@@ -11,6 +11,7 @@ import {
   DeleteFacesCommandInput,
 } from "@aws-sdk/client-rekognition";
 import env from "@/lib/envVariables";
+import { traceExternalCall } from "@/server/newRelicTracing";
 
 const client: RekognitionClient = new RekognitionClient();
 
@@ -29,7 +30,10 @@ export async function generateFaceprint(str: string) {
   const command = new IndexFacesCommand(input);
 
   try {
-    const results: IndexFacesCommandOutput = await client.send(command);
+    const results: IndexFacesCommandOutput = await traceExternalCall(
+      "AWS/Rekognition/index-faces",
+      () => client.send(command),
+    );
     return results.FaceRecords?.[0]?.Face?.FaceId;
   } catch (err) {
     console.error(err);
@@ -49,7 +53,9 @@ export async function deleteFaceprint(faceId: string) {
   const command = new DeleteFacesCommand(input);
 
   try {
-    await client.send(command);
+    await traceExternalCall("AWS/Rekognition/delete-faces", () =>
+      client.send(command),
+    );
   } catch (err) {
     console.error(err);
   }
@@ -69,7 +75,10 @@ export async function searchFaceprint(str: string) {
   };
   const command = new SearchFacesByImageCommand(input);
   try {
-    const results: SearchFacesByImageCommandOutput = await client.send(command);
+    const results: SearchFacesByImageCommandOutput = await traceExternalCall(
+      "AWS/Rekognition/search-faces",
+      () => client.send(command),
+    );
 
     return results.FaceMatches;
   } catch (err) {
