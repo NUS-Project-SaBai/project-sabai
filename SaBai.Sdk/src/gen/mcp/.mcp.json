@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "SaBai.API | v1": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "tsx",
+        "./src/gen/mcp/start.ts"
+      ]
+    }
+  }
+}

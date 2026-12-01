@@ -1,0 +1,175 @@
+services:
+  compose-dashboard:
+    image: "mcr.microsoft.com/aspire/nightly/dashboard:17.0"
+    environment:
+      ASPIRE_DASHBOARD_TELEMETRY_OPTOUT: "true"
+    ports:
+      - "18888:18888"
+    expose:
+      - "18889"
+      - "18890"
+    networks:
+      - "aspire"
+    restart: "always"
+  qdrant:
+    image: "docker.io/qdrant/qdrant:v1.20.0"
+    environment:
+      QDRANT__SERVICE__API_KEY: "${QDRANT_KEY}"
+      QDRANT__SERVICE__ENABLE_STATIC_CONTENT: "0"
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    expose:
+      - "6334"
+      - "6333"
+    volumes:
+      - type: "volume"
+        target: "/qdrant/storage"
+        source: "sabai.apphost-993ba38cf5-qdrant-data"
+        read_only: false
+    networks:
+      - "aspire"
+  postgres:
+    image: "docker.io/library/postgres:18.6"
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+      POSTGRES_USER: "postgres"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      POSTGRES_DB: "sabai"
+    expose:
+      - "5432"
+    volumes:
+      - type: "volume"
+        target: "/var/lib/postgresql"
+        source: "sabai.apphost-993ba38cf5-postgres-data"
+        read_only: false
+    networks:
+      - "aspire"
+  pgadmin:
+    image: "docker.io/dpage/pgadmin4:9.19.0"
+    environment:
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_DEFAULT_EMAIL: "admin@domain.com"
+      PGADMIN_DEFAULT_PASSWORD: "admin"
+    ports:
+      - "5050:80"
+    expose:
+      - "80"
+    networks:
+      - "aspire"
+    configs:
+      - source: "pgadmin__pgadmin4_servers.json"
+        target: "/pgadmin4/servers.json"
+        mode: 0644
+  fs:
+    image: "rustfs/rustfs:latest"
+    environment:
+      RUSTFS_VOLUMES: "/data/rustfs0"
+      RUSTFS_ADDRESS: "0.0.0.0:9000"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CORS_ALLOWED_ORIGINS: "*"
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
+      RUSTFS_ACCESS_KEY: "${RUSTFSACCESSKEY}"
+      RUSTFS_SECRET_KEY: "${RUSTFSSECRETKEY}"
+      RUSTFS_OBS_LOGGER_LEVEL: "info"
+    ports:
+      - "9001:9001"
+    expose:
+      - "9000"
+      - "9001"
+    volumes:
+      - type: "volume"
+        target: "/data"
+        source: "fs-data"
+        read_only: false
+      - type: "volume"
+        target: "/app/logs"
+        source: "fs-logs"
+        read_only: false
+    networks:
+      - "aspire"
+  api:
+    build:
+      context: "."
+      dockerfile: "SaBai.API/Dockerfile"
+    environment:
+      OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: "in_memory"
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      HTTP_PORTS: "${API_PORT}"
+      ConnectionStrings__qdrant: "Endpoint=http://qdrant:6334;Key=${QDRANT_KEY}"
+      QDRANT_GRPCHOST: "qdrant"
+      QDRANT_GRPCPORT: "6334"
+      QDRANT_HTTPHOST: "qdrant"
+      QDRANT_HTTPPORT: "6333"
+      QDRANT_APIKEY: "${QDRANT_KEY}"
+      QDRANT_URI: "http://qdrant:6334"
+      QDRANT_HTTPURI: "http://qdrant:6333"
+      ConnectionStrings__qdrant_http: "Endpoint=http://qdrant:6333;Key=${QDRANT_KEY}"
+      ConnectionStrings__sabai: "Host=postgres;Port=5432;Username=postgres;Password=${POSTGRES_PASSWORD};Database=sabai"
+      SABAI_HOST: "postgres"
+      SABAI_PORT: "5432"
+      SABAI_USERNAME: "postgres"
+      SABAI_PASSWORD: "${POSTGRES_PASSWORD}"
+      SABAI_URI: "postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/sabai"
+      SABAI_JDBCCONNECTIONSTRING: "jdbc:postgresql://postgres:5432/sabai"
+      SABAI_DATABASENAME: "sabai"
+      FS_S3: "http://fs:9000"
+      services__fs__s3__0: "http://fs:9000"
+      ConnectionStrings__fs-sabai: "Endpoint=http://fs:9000;AccessKey=${RUSTFSACCESSKEY};SecretKey=${RUSTFSSECRETKEY};Bucket=sabai"
+      Auth__BootstrapAdmin__UserName: "${ADMINUSERNAME}"
+      Auth__BootstrapAdmin__Password: "${ADMINPASSWORD}"
+      Push__Subject: "${PUSHSUBJECT}"
+      Push__PublicKey: "${PUSHPUBLICKEY}"
+      Push__PrivateKey: "${PUSHPRIVATEKEY}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://compose-dashboard:18889"
+      OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+      OTEL_SERVICE_NAME: "api"
+    ports:
+      - "8080:8080"
+    expose:
+      - "${API_PORT}"
+    depends_on:
+      postgres:
+        condition: "service_started"
+      fs:
+        condition: "service_started"
+    networks:
+      - "aspire"
+  frontend:
+    build:
+      context: "."
+      dockerfile: "SaBai.Web.Nuxt/Dockerfile"
+    environment:
+      NUXT_API_URL: "http://api:${API_PORT}"
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://compose-dashboard:18889"
+      OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+      OTEL_SERVICE_NAME: "frontend"
+    ports:
+      - "3000:3000"
+    expose:
+      - "3000"
+    depends_on:
+      api:
+        condition: "service_started"
+    networks:
+      - "aspire"
+networks:
+  aspire:
+    driver: "bridge"
+volumes:
+  sabai.apphost-993ba38cf5-qdrant-data:
+    driver: "local"
+  sabai.apphost-993ba38cf5-postgres-data:
+    driver: "local"
+  fs-data:
+    driver: "local"
+  fs-logs:
+    driver: "local"
+configs:
+  pgadmin__pgadmin4_servers.json:
+    content: "{\n  \"Servers\": {\n    \"1\": {\n      \"Name\": \"postgres\",\n      \"Group\": \"Servers\",\n      \"Host\": \"postgres\",\n      \"Port\": 5432,\n      \"Username\": \"postgres\",\n      \"SSLMode\": \"prefer\",\n      \"MaintenanceDB\": \"postgres\",\n      \"PasswordExecCommand\": \"echo \\u0027_Gh6)rT(hZCb))M1Jzj_P)\\u0027\"\n    }\n  }\n}"

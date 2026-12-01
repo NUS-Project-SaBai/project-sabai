@@ -1,0 +1,391 @@
+
+
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+/* Keyboard hints only where a keyboard is likely: wide screen + precise pointer. */
+@custom-variant kb (@media (min-width: 640px) and (pointer: fine));
+/* Phone-sized or touch: roomier, more readable controls. */
+@custom-variant touch (@media (max-width: 639px), (pointer: coarse));
+
+@theme inline {
+  /*
+   * Atkinson Hyperlegible (Braille Institute) was drawn so similar glyphs
+   * never get confused — 1/l/I, 0/O, 5/S, 8/B — which is exactly what matters
+   * when reading patient IDs, doses and readings at arm's length on a phone in
+   * a field clinic. Proportional text for reading; the matching mono for IDs,
+   * codes and keycaps. Noto Sans Khmer (plus OS Khmer UI fallbacks) covers
+   * Khmer script everywhere in the app. All web fonts are served by @nuxt/fonts.
+   */
+  --font-khmer: "Noto Sans Khmer", "Khmer OS Battambang", "Khmer OS Content", "Khmer OS", "Leelawadee UI", "Koh Santepheap";
+  --font-sans: "Atkinson Hyperlegible Next", var(--font-khmer), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", var(--font-khmer), ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /*
+   * Lyra sizes most controls and table text with text-xs. 12px is too small to
+   * read comfortably at arm's length, so the two smallest steps go up a notch
+   * on every screen (phones step up further below). Line heights leave vertical
+   * room for Khmer above-base vowels and below-base subscript consonants (coeng).
+   */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.90625rem;
+  --text-sm--line-height: 1.4375rem;
+  --color-chrome: var(--chrome);
+  --color-chrome-foreground: var(--chrome-foreground);
+  --color-chrome-hover: var(--chrome-hover);
+  --color-band: var(--band);
+  --color-band-border: var(--band-border);
+  --color-banner: var(--banner);
+  --color-stripe: var(--stripe);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-border: var(--warning-border);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /*
+   * Clinical theme, modelled on EHR software (EPIC Hyperspace): navy
+   * application chrome, light-blue section bands, near-square corners, dense
+   * gridded tables and colour reserved for meaning (status, alerts, actions).
+   */
+  --radius: 0;
+  --background: #eef1f5;
+  --foreground: #1b2430;
+  --card: #ffffff;
+  --card-foreground: #1b2430;
+  --popover: #ffffff;
+  --popover-foreground: #1b2430;
+  --primary: #1d5fb4;
+  --primary-foreground: #ffffff;
+  --secondary: #e9edf2;
+  --secondary-foreground: #1b2430;
+  --muted: #f3f5f8;
+  --muted-foreground: #556273;
+  --accent: #e3edf9;
+  --accent-foreground: #133f78;
+  --destructive: #b42318;
+  --border: #c3ccd8;
+  --input: #8d9aab;
+  --ring: #0b6bdc;
+  --chart-1: #1d5fb4;
+  --chart-2: #217a3c;
+  --chart-3: #8a5a00;
+  --chart-4: #b42318;
+  --chart-5: #6b4fa0;
+  --sidebar: #f7f9fc;
+  --sidebar-foreground: #1b2430;
+  --sidebar-primary: #1f3a5f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dbe7f6;
+  --sidebar-accent-foreground: #133f78;
+  --sidebar-border: #c3ccd8;
+  --sidebar-ring: #0b6bdc;
+
+  /* Clinical extras */
+  --chrome: #1f3a5f;
+  --chrome-foreground: #e8eef6;
+  --chrome-hover: #2c4f7c;
+  --band: #e6eef8;
+  --band-border: #b9cce3;
+  --banner: #dde8f4;
+  --stripe: #f6f8fb;
+  --success: #217a3c;
+  --success-subtle: #e3f3e7;
+  --warning: #8a5a00;
+  --warning-subtle: #fff4d6;
+  --warning-border: #e9c46a;
+  --destructive-subtle: #fdecea;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    --app-header-h: 3rem;
+    /* Anchor jumps land below the sticky app bar and section tabs. */
+    scroll-padding-top: calc(var(--app-header-h) + 3rem);
+  }
+  body {
+    @apply bg-background text-foreground text-sm antialiased;
+    font-optical-sizing: auto;
+  }
+  /* Numbers line up in columns everywhere (counts, times, readings). */
+  .tabular-nums,
+  td,
+  [data-slot="table"] {
+    font-variant-numeric: tabular-nums;
+  }
+  /* One focus treatment everywhere: thick, high-contrast, never hidden. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Dense gridded data table (EHR worklist style). */
+  .grid-table thead th {
+    @apply sticky top-0 z-[1] h-8 border-b border-input bg-band text-xs font-semibold text-chrome;
+  }
+  .grid-table tbody tr:nth-child(even) {
+    @apply bg-stripe;
+  }
+  .grid-table tbody tr:hover {
+    @apply bg-accent/50;
+  }
+  .grid-table tbody tr:focus-within {
+    @apply bg-accent;
+  }
+}
+
+/*
+ * Dense rows: ~36px with a small button instead of 45px. Unlayered so it beats
+ * the table cell's own padding utility; the phone card layout below overrides it.
+ */
+.grid-table tbody td {
+  padding-block: 0.25rem;
+}
+
+/* Wrapped labels and Khmer glyph stacks must not collide (Lyra's Label is leading-none). */
+[data-slot="label"] {
+  line-height: 1.45;
+}
+
+/*
+ * Phones and touch devices. Lyra is tuned for dense desktop use (12px text,
+ * 32px controls); on a phone that is hard to read and to hit. Here text steps
+ * up to 15–16px, controls to 44px (Apple/Google minimum touch target), and
+ * inputs to 16px so iOS does not zoom on focus. Desktop density is unchanged.
+ */
+@media (max-width: 639px), (pointer: coarse) {
+  body {
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  [data-slot="button"],
+  [data-slot="toggle-group-item"] {
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+  }
+  [data-slot="input"],
+  [data-slot="textarea"],
+  [data-slot="native-select"],
+  [data-slot="command-input"] {
+    font-size: 1rem;
+  }
+  [data-slot="input"],
+  [data-slot="native-select"] {
+    min-height: 2.75rem;
+  }
+  [data-slot="label"] {
+    font-size: 0.875rem;
+  }
+  [data-slot="command-item"] {
+    min-height: 2.75rem;
+    font-size: 0.9375rem;
+  }
+  [data-slot="table"] {
+    font-size: 0.875rem;
+  }
+  [data-slot="breadcrumb-list"] {
+    font-size: 0.8125rem;
+  }
+}
+
+/*
+ * Stacked tables: below 768px a `.stack-table` turns each row into a card and
+ * each cell into a "label: value" line (label from the cell's data-label), so
+ * wide tables never scroll sideways on a phone. Cells marked
+ * `data-stack="actions"` become a full-width button row. Cells marked
+ * `data-stack="detail"` or rows marked `data-stack="detail-row"` span the full
+ * card width for expanded details.
+ */
+@media (max-width: 767px) {
+  .stack-table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .stack-table,
+  .stack-table > tbody {
+    display: block;
+    width: 100%;
+  }
+  .stack-table > tbody > tr {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .stack-table > tbody > tr[data-stack="detail-row"] {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .stack-table > tbody > tr > td {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 36%) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    text-align: left;
+  }
+  .stack-table > tbody > tr > td::before {
+    content: attr(data-label);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .stack-table > tbody > tr > td[data-stack="title"] {
+    display: block;
+    font-size: 1rem;
+    font-weight: 700;
+    padding-bottom: 0.4rem;
+  }
+  .stack-table > tbody > tr > td[data-stack="title"]::before,
+  .stack-table > tbody > tr > td[data-stack="actions"]::before,
+  .stack-table > tbody > tr > td[data-stack="detail"]::before,
+  .stack-table > tbody > tr > td[colspan]::before {
+    content: none;
+  }
+  .stack-table > tbody > tr > td[data-stack="detail"],
+  .stack-table > tbody > tr > td[colspan] {
+    display: block;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+  }
+  .stack-table > tbody > tr > td[data-stack="actions"] {
+    display: block;
+    padding-top: 0.5rem;
+  }
+  .stack-table > tbody > tr > td[data-stack="actions"] > div {
+    justify-content: stretch;
+  }
+  .stack-table > tbody > tr > td[data-stack="actions"] [data-slot="button"] {
+    flex: 1 1 0;
+  }
+
+  /* Nested tables inside stacked table cells keep their standard table layout */
+  .stack-table table {
+    display: table;
+    width: 100%;
+  }
+  .stack-table table thead {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    display: table-header-group;
+  }
+  .stack-table table tbody {
+    display: table-row-group;
+  }
+  .stack-table table tr {
+    display: table-row;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .stack-table table td,
+  .stack-table table th {
+    display: table-cell;
+    padding: 0.25rem 0.5rem;
+  }
+  .stack-table table td::before,
+  .stack-table table th::before {
+    content: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
