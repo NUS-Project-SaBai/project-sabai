@@ -92,7 +92,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
         </button>
         <button
           type="button"
-          aria-label={`Cancel ${medication}`}
+          aria-label={`Reject ${medication}`}
           title="Reject"
           disabled={resolve.isPending}
           onClick={() => setIsConfirmingReject(true)}
