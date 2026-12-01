@@ -30,12 +30,7 @@ export function PatientCard({
 }) {
   return (
     <li className="flex items-center gap-4 p-4">
-      <PatientPhoto
-        pictureUrl={pictureUrl}
-        height={128}
-        width={128}
-        className="h-32 w-32 max-w-none shrink-0 rounded-lg border border-slate-200 object-cover"
-      />
+      <PatientPhoto pictureUrl={pictureUrl} />
       <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
         <div className="text-xs font-medium text-slate-500">{patientCode}</div>
         <div className="break-words text-sm font-medium text-slate-900">
