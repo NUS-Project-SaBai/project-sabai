@@ -65,6 +65,7 @@ export function ConsultForm({ visitId }: { visitId: number }) {
     setIsSaving(true);
 
     let consult;
+    const unfilled: string[] = [];
     try {
       consult = await createConsult.mutateAsync({
         visitId,
@@ -77,41 +78,40 @@ export function ConsultForm({ visitId }: { visitId: number }) {
           category: d.category as DiagnosisCategory,
         })),
       });
+
+      if (data.referredFor !== "Not Referred") {
+        createReferral.mutate(
+          {
+            consultId: consult.id,
+            referredFor: data.referredFor,
+            referralNotes: data.referralNotes?.trim() || undefined,
+          },
+          {
+            onSuccess: () => toast.success("Referral submitted!"),
+            onError: () => toast.error("Failed to create referral."),
+          },
+        );
+      }
+
+      // Orders are created one at a time against the saved consult. A short order later in the seq does not impact the other orders or the consult.
+      for (const order of data.orders) {
+        try {
+          await createOrder.mutateAsync({
+            consultId: consult.id,
+            activeIngredientId: Number(order.activeIngredientId),
+            quantity: order.quantity,
+            dosageInstructions: order.dosageInstructions.trim(),
+          });
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "unknown error";
+          unfilled.push(`${order.activeIngredientName} (${message})`);
+        }
+      }
     } catch {
       setIsSaving(false);
       toast.error("Failed to save consult.");
       return;
-    }
-
-    if (data.referredFor !== "Not Referred") {
-      createReferral.mutate(
-        {
-          consultId: consult.id,
-          referredFor: data.referredFor,
-          referralNotes: data.referralNotes?.trim() || undefined,
-        },
-        {
-          onSuccess: () => toast.success("Referral submitted!"),
-          onError: () => toast.error("Failed to create referral."),
-        },
-      );
-    }
-
-    // Orders are created one at a time against the saved consult. A short order later in the seq does not impact the other orders or the consult.
-    const unfilled: string[] = [];
-    for (const order of data.orders) {
-      try {
-        await createOrder.mutateAsync({
-          consultId: consult.id,
-          activeIngredientId: Number(order.activeIngredientId),
-          quantity: order.quantity,
-          dosageInstructions: order.dosageInstructions.trim(),
-        });
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "unknown error";
-        unfilled.push(`${order.activeIngredientName} (${message})`);
-      }
     }
 
     utils.consultsRouter.getByVisitId.invalidate({ visitId });
