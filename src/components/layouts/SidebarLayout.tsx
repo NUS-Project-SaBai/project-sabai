@@ -42,12 +42,11 @@ export default function SidebarLayout({ children }: SidebarLayoutProps) {
   }, []);
 
   const toggleSidebar = () => {
-    const nextIsCollapsed = !isCollapsed;
-    setIsCollapsed(nextIsCollapsed);
+    setIsCollapsed(!isCollapsed);
     try {
       window.localStorage.setItem(
         SIDEBAR_COLLAPSED_STORAGE_KEY,
-        String(nextIsCollapsed),
+        String(!isCollapsed),
       );
     } catch {
       // The toggle still works when browser storage is unavailable.
