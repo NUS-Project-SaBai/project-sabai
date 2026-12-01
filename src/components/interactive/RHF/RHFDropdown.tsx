@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { IsRequiredStar } from "@/components/IsRequiredStar";
 import { Controller, useFormContext } from "react-hook-form";
 import { clsx } from "clsx";
@@ -57,6 +58,9 @@ export function RHFDropdown({
   placeholder = "Select an option",
 }: RHFDropdownProps) {
   const formContext = useFormContext();
+  // A form can render the same field name more than once (e.g. medication stock rows),
+  // so the name alone can't be used as the id that links the label to the select.
+  const id = useId();
 
   if (!formContext) {
     throw new Error("RHFDropdown must be used within a FormProvider context");
@@ -67,7 +71,7 @@ export function RHFDropdown({
 
   return (
     <div className={clsx("flex flex-col gap-2", className)}>
-      <label htmlFor={name}>
+      <label htmlFor={id}>
         {label}
         <IsRequiredStar isRequired={isRequired} />
       </label>
@@ -81,7 +85,7 @@ export function RHFDropdown({
           }}
           render={({ field: { value, onChange, onBlur, ref } }) => (
             <select
-              id={name}
+              id={id}
               name={name}
               ref={ref}
               value={value ?? ""}
