@@ -54,8 +54,6 @@ export function ConsultForm({ visitId }: { visitId: number }) {
 
   const utils = trpc.useUtils();
   const createConsult = trpc.consultsRouter.create.useMutation();
-  const createReferral = trpc.referralRouter.create.useMutation();
-  const createOrder = trpc.ordersRouter.create.useMutation();
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   const onInvalid = () =>
@@ -64,8 +62,7 @@ export function ConsultForm({ visitId }: { visitId: number }) {
   const onSubmit = async (data: ConsultFormValues) => {
     setIsSaving(true);
 
-    let consult;
-    const unfilled: string[] = [];
+    let consult: Awaited<ReturnType<typeof createConsult.mutateAsync>>;
     try {
       consult = await createConsult.mutateAsync({
         visitId,
@@ -77,42 +74,33 @@ export function ConsultForm({ visitId }: { visitId: number }) {
           details: d.details,
           category: d.category as DiagnosisCategory,
         })),
+        referral:
+          data.referredFor === "Not Referred"
+            ? undefined
+            : {
+                referredFor: data.referredFor,
+                referralNotes: data.referralNotes?.trim() || undefined,
+              },
+        orders: data.orders.map((order) => ({
+          activeIngredientId: Number(order.activeIngredientId),
+          quantity: order.quantity,
+          dosageInstructions: order.dosageInstructions.trim(),
+        })),
       });
-
-      if (data.referredFor !== "Not Referred") {
-        createReferral.mutate(
-          {
-            consultId: consult.id,
-            referredFor: data.referredFor,
-            referralNotes: data.referralNotes?.trim() || undefined,
-          },
-          {
-            onSuccess: () => toast.success("Referral submitted!"),
-            onError: () => toast.error("Failed to create referral."),
-          },
-        );
-      }
-
-      // Orders are created one at a time against the saved consult. A short order later in the seq does not impact the other orders or the consult.
-      for (const order of data.orders) {
-        try {
-          await createOrder.mutateAsync({
-            consultId: consult.id,
-            activeIngredientId: Number(order.activeIngredientId),
-            quantity: order.quantity,
-            dosageInstructions: order.dosageInstructions.trim(),
-          });
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : "unknown error";
-          unfilled.push(`${order.activeIngredientName} (${message})`);
-        }
-      }
     } catch {
       setIsSaving(false);
       toast.error("Failed to save consult.");
       return;
     }
+
+    if (data.referredFor !== "Not Referred") {
+      toast.success("Referral submitted!");
+    }
+
+    const unfilled = (consult.failedOrders ?? []).map(
+      ({ index, message }) =>
+        `${data.orders[index]?.activeIngredientName ?? "Medication"} (${message})`,
+    );
 
     utils.consultsRouter.getByVisitId.invalidate({ visitId });
     // Placing an order reserves and splits medication_stock rows, so invalidate the stock page
@@ -304,7 +292,7 @@ export function ConsultForm({ visitId }: { visitId: number }) {
               title="Save Consult"
               colour="emerald"
               variant="filled"
-              loading={isSaving || createReferral.isPending}
+              loading={isSaving}
             />
           </div>
         </div>

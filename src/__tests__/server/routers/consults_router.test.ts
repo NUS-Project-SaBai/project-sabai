@@ -118,25 +118,28 @@ describe("consultsRouter (integration)", () => {
       expect(rows[0].details).toBe("Hypertension");
     });
 
-    it("returned id is usable as a referral consultId FK", async () => {
-      // Given - a consult created via the tRPC procedure (not a raw DB insert)
+    it("creates a referral in the same consult mutation", async () => {
       const consult = await caller.consultsRouter.create({
         visitId,
         diagnoses: [
           { details: "Chronic back pain", category: "Musculoskeletal" },
         ],
+        referral: {
+          referredFor: "Diagnostic",
+          referralNotes: "Persistent symptoms",
+        },
       });
 
-      // When - the returned id is used to create a referral (mirroring ConsultForm)
-      const referral = await caller.referralRouter.create({
+      const [referral] = await db
+        .select()
+        .from(referrals)
+        .where(eq(referrals.consultId, consult.id));
+      expect(referral).toMatchObject({
         consultId: consult.id,
-        referredFor: "Orthopaedic",
+        referredFor: "Diagnostic",
         referralNotes: "Persistent symptoms",
+        referralState: "New",
       });
-
-      // Then - the referral is persisted with the correct consultId
-      expect(referral.consultId).toBe(consult.id);
-      expect(referral.referralState).toBe("New");
     });
 
     it("rolls back diagnoses when the transaction fails", async () => {
