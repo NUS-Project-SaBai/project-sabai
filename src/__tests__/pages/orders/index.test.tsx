@@ -263,7 +263,7 @@ describe("OrdersPage", () => {
     async function openRejectModal() {
       render(<OrdersPage />);
       fireEvent.click(
-        screen.getByRole("button", { name: "Cancel Paracetamol 500mg" }),
+        screen.getByRole("button", { name: "Reject Paracetamol 500mg" }),
       );
       return within(await screen.findByRole("dialog"));
     }
@@ -298,7 +298,7 @@ describe("OrdersPage", () => {
       // re-render as if the mutation has started.
       const { rerender } = render(<OrdersPage />);
       fireEvent.click(
-        screen.getByRole("button", { name: "Cancel Paracetamol 500mg" }),
+        screen.getByRole("button", { name: "Reject Paracetamol 500mg" }),
       );
       mockTrpc.ordersRouter.resolve.useMutation.mockReturnValue({
         mutate,
@@ -324,7 +324,7 @@ describe("OrdersPage", () => {
       screen.getByRole("button", { name: "Approve Paracetamol 500mg" }),
     ).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: "Cancel Paracetamol 500mg" }),
+      screen.getByRole("button", { name: "Reject Paracetamol 500mg" }),
     ).toBeDisabled();
   });
 
@@ -434,7 +434,7 @@ describe("OrdersPage", () => {
       expect(mutate).toHaveBeenCalledWith({ orderId: 33, status: "APPROVED" });
 
       fireEvent.click(
-        secondVisit.getByRole("button", { name: "Cancel Amoxicillin 500mg" }),
+        secondVisit.getByRole("button", { name: "Reject Amoxicillin 500mg" }),
       );
       fireEvent.click(
         within(await screen.findByRole("dialog")).getByRole("button", {
