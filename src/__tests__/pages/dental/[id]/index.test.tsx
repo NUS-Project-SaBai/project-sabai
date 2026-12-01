@@ -298,8 +298,10 @@ test("loads each visit's saved record when switching visits and discards unsaved
   expect(otherHistoryInput()).toHaveValue("Braces");
   await user.click(radio("Bleeding gums", "Yes"));
 
-  await user.click(screen.getByRole("button", { name: latestDate }));
-  await user.click(screen.getByRole("button", { name: olderDate }));
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: /Choose visit/ }),
+    olderDate,
+  );
   expect(dentalQuery).toHaveBeenLastCalledWith({ visitId: older.id });
   expect(radio("Toothache", "No")).toHaveAttribute("aria-checked", "true");
   expect(radio("Brushing frequency", "Twice")).toHaveAttribute(
@@ -312,8 +314,10 @@ test("loads each visit's saved record when switching visits and discards unsaved
   );
   expect(otherHistoryInput()).toHaveValue("");
 
-  await user.click(screen.getByRole("button", { name: olderDate }));
-  await user.click(screen.getByRole("button", { name: latestDate }));
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: /Choose visit/ }),
+    latestDate,
+  );
   expect(radio("Toothache", "Yes")).toHaveAttribute("aria-checked", "true");
   expect(radio("Bleeding gums", "Yes")).toHaveAttribute(
     "aria-checked",
