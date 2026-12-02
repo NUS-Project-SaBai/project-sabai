@@ -4,7 +4,7 @@ import { withUserTransaction } from "@/db/withUserTransaction";
 import { createOrderInput } from "@/server/schemas/orders";
 import { createOrderInTransaction } from "@/server/utils/createOrder";
 import { db } from "@/db/drizzle";
-import { eq, and, gt, gte, asc, inArray } from "drizzle-orm";
+import { eq, and, asc, inArray } from "drizzle-orm";
 import {
   medicationActiveIngredients,
   medicationBrands,
