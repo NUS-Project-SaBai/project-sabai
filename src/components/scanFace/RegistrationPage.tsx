@@ -8,6 +8,7 @@ import { Mode } from "@/types/scan";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
 import { Button } from "@/components/interactive/Button/Button";
 import { calculateAge } from "@/lib/utils/patient";
+import { isFutureDate } from "@/lib/utils/date";
 import { genderDropdown, type Gender } from "@/types/patient";
 import {
   PEDIATRIC_AGE_THRESHOLD,
@@ -162,6 +163,10 @@ export default function RegistrationPage({
             label="Date of Birth"
             type="date"
             isRequired
+            registerOptions={{
+              validate: (value: string) =>
+                !isFutureDate(value) || "Date of Birth cannot be in the future",
+            }}
           />
           {isPediatric && (
             <div className="rounded-lg border border-gray-500 p-4 space-y-4">
