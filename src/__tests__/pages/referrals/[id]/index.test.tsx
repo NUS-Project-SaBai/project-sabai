@@ -21,7 +21,15 @@ const mockTrpc = vi.hoisted(() => ({
   referralRouter: {
     getById: { useQuery: vi.fn() },
     updateState: { useMutation: vi.fn() },
-    updateOutcome: { useMutation: vi.fn() },
+    updateBooth: { useMutation: vi.fn() },
+    updateParty: { useMutation: vi.fn() },
+    updateMoney: { useMutation: vi.fn() },
+  },
+  referralPartnersRouter: {
+    list: { useQuery: vi.fn(() => ({ data: [] })) },
+  },
+  usersRouter: {
+    list: { useQuery: vi.fn(() => ({ data: [] })) },
   },
 }));
 
@@ -51,6 +59,20 @@ const MOCK_REFERRAL = {
   villageCodeId: 1,
   villageCode: "SB",
   villageColorHex: "#C0392B",
+  referredToId: null,
+  memberInChargeId: null,
+  guardiansContacted: null,
+  classOfService: null,
+  descriptionOfService: null,
+  patientSummaryFromScreening: null,
+  remarksAtBooth: null,
+  memberOnRunId: null,
+  presentAtReferralParty: false,
+  followUp: false,
+  doctorsUpdated: false,
+  amountPaidUsd: null,
+  amountPaidRiels: null,
+  memberWhoPaidId: null,
 };
 
 function mockReferral(referral: Record<string, unknown> | null) {
@@ -81,7 +103,15 @@ describe("ReferralDetailsPage", () => {
       mutate: vi.fn(),
       isPending: false,
     });
-    mockTrpc.referralRouter.updateOutcome.useMutation.mockReturnValue({
+    mockTrpc.referralRouter.updateBooth.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    mockTrpc.referralRouter.updateParty.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    mockTrpc.referralRouter.updateMoney.useMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
     });
@@ -152,6 +182,34 @@ describe("ReferralDetailsPage", () => {
     expect(getOverviewValue("Cards")).toHaveTextContent("No cards");
     expect(getOverviewValue("Referral Notes")).toHaveTextContent(
       "No notes entered",
+    );
+  });
+
+  it("shows the referral booth section collapsed below patient details", () => {
+    // Given - a referral is opened
+    render(<ReferralDetailsPage />);
+    // Then - the booth section is there but starts collapsed
+    expect(
+      screen.getByRole("button", { name: "Referral Booth" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows the referral party section collapsed below the booth", () => {
+    // Given - a referral is opened
+    render(<ReferralDetailsPage />);
+    // Then - the party section is there but starts collapsed
+    expect(
+      screen.getByRole("button", { name: "Referral Party" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows the money section collapsed below the referral party", () => {
+    // Given - a referral is opened
+    render(<ReferralDetailsPage />);
+    // Then - the money section is there but starts collapsed
+    expect(screen.getByRole("button", { name: "Money" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
     );
   });
 
