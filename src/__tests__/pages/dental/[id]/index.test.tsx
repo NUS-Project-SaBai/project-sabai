@@ -240,7 +240,7 @@ test("renders every clinical examination question with its options", () => {
     Calculus: ["Absent", "Present"],
     "Gingival condition": ["Healthy", "Inflamed", "Bleeding"],
     Caries: ["Absent", "Non-cavitated", "Cavitated"],
-    "Missing teeth": ["Absent", "Present"],
+    "Missing teeth": ["Yes", "No"],
     "Fractured teeth": ["Absent", "Present"],
     "Mucosal lesions": ["Absent", "Present"],
     Malocclusion: ["Not suspected", "Suspected"],
