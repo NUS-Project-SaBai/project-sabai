@@ -14,6 +14,27 @@ vi.mock("@/components/layouts/withDefaultLayout", () => ({
 vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
+// Stands in for the camera: "uploads" a photo as file 77 as soon as it opens.
+const CAPTURED = "data:image/jpeg;base64,aGVsbG8=";
+vi.mock("@/components/patient-documents/TakePhotoModal", () => ({
+  default: ({
+    onUploaded,
+    onClose,
+  }: {
+    onUploaded: (photo: { fileId: number; dataUrl: string }) => void;
+    onClose: () => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onUploaded({ fileId: 77, dataUrl: CAPTURED });
+        onClose();
+      }}
+    >
+      Fake capture
+    </button>
+  ),
+}));
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(),
@@ -36,8 +57,10 @@ const updateMutation = vi.mocked(trpc.dentalRouter.update.useMutation);
 const latest = { id: 20, date: new Date("2025-06-15T10:30:00") };
 const older = { id: 10, date: new Date("2024-06-15T10:30:00") };
 
+type DentalRecord = Dental & { imageUrl: string | null };
+
 /** A saved dental row; columns the form doesn't read are left out. */
-const dentalRecord = (fields: Partial<Dental>) => fields as Dental;
+const dentalRecord = (fields: Partial<DentalRecord>) => fields as DentalRecord;
 
 // Saved records per visit id; a missing entry means no record yet.
 let savedRecords: Record<number, Dental> = {};
@@ -375,6 +398,7 @@ test("creates a record for a visit without one, sending unanswered fields as nul
     sugarConsumption: null,
     otherDentalHistory: "Braces",
     chiefComplaint: "Bleeding when brushing",
+    imageFileId: null,
   });
   expect(updateMutate).not.toHaveBeenCalled();
 
@@ -471,4 +495,67 @@ test("shows loading and error states for the visit's dental record", () => {
   expect(
     screen.queryByRole("button", { name: "Save Dental Consultation" }),
   ).not.toBeInTheDocument();
+});
+
+test("shows the saved mouth photo", () => {
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      imageFileId: 3,
+      imageUrl: "https://bucket.s3.example.com/mouth.jpg",
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    "https://bucket.s3.example.com/mouth.jpg",
+  );
+  expect(
+    screen.getByRole("button", { name: "Retake Photo" }),
+  ).toBeInTheDocument();
+});
+
+test("says so when the saved photo's file was deleted", () => {
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      imageFileId: 3,
+      imageUrl: null,
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  expect(
+    screen.getByText(/This photo is no longer available/),
+  ).toBeInTheDocument();
+});
+
+test("a taken photo previews straight away and is linked on save", async () => {
+  const user = userEvent.setup();
+  savedRecords = {
+    [latest.id]: dentalRecord({ id: 7, visitId: latest.id, imageFileId: null }),
+  };
+  render(<PatientDentalPage />);
+
+  expect(screen.getByText("No photo taken yet.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Take Photo" }));
+  await user.click(screen.getByRole("button", { name: "Fake capture" }));
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    CAPTURED,
+  );
+  expect(
+    screen.getByText("Save the dental consultation to attach this photo."),
+  ).toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(updateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 7, imageFileId: 77 }),
+  );
 });

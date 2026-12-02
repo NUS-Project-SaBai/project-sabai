@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { desc, eq, getTableColumns } from "drizzle-orm";
+import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
-import { dental } from "@/db/schema";
+import { dental, files, visits, type Dental } from "@/db/schema";
 import { dentalSchema } from "@/lib/validation/dental";
+import { fileStorage } from "@/server/utils/s3";
 
 /** Every dental field is optional; `null` explicitly clears it on update. */
 const dentalFields = dentalSchema.partial();
@@ -17,6 +18,55 @@ const updateDentalInput = dentalFields.extend({
   id: z.number().int().positive(),
 });
 
+/**
+ * Rejects a mouth photo that isn't one of the visit's patient's (non-deleted) files, so a
+ * record can't point at another patient's document.
+ */
+async function assertPhotoBelongsToVisit(
+  visitId: number | null,
+  imageFileId: number | null | undefined,
+) {
+  if (imageFileId == null) return;
+  const [match] =
+    visitId === null
+      ? []
+      : await db
+          .select({ id: files.id })
+          .from(files)
+          .innerJoin(visits, eq(visits.patientId, files.patientId))
+          .where(
+            and(
+              eq(files.id, imageFileId),
+              eq(files.isDeleted, false),
+              eq(visits.id, visitId),
+            ),
+          )
+          .limit(1);
+  if (!match) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Mouth photo does not belong to this patient",
+    });
+  }
+}
+
+/**
+ * Adds a view link for the record's mouth photo, or `null` if it has none or the file was
+ * deleted. Links expire after an hour, so refetch rather than storing them.
+ */
+async function withImageUrl(record: Dental) {
+  if (record.imageFileId === null) return { ...record, imageUrl: null };
+  const [file] = await db
+    .select()
+    .from(files)
+    .where(and(eq(files.id, record.imageFileId), eq(files.isDeleted, false)))
+    .limit(1);
+  const imageUrl = file
+    ? await fileStorage.getViewUrl(file.s3Key, file.fileName, file.contentType)
+    : null;
+  return { ...record, imageUrl };
+}
+
 export const dentalRouter = router({
   /**
    * Creates a dental consultation record for a patient visit.
@@ -24,8 +74,9 @@ export const dentalRouter = router({
   create: protectedProcedure
     .input(createDentalInput)
     .mutation(async ({ input }) => {
+      await assertPhotoBelongsToVisit(input.visitId, input.imageFileId);
       const [dentalRecord] = await db.insert(dental).values(input).returning();
-      return dentalRecord;
+      return withImageUrl(dentalRecord);
     }),
 
   /**
@@ -43,7 +94,7 @@ export const dentalRouter = router({
         .orderBy(desc(dental.id))
         .limit(1);
 
-      return dentalRecord ?? null;
+      return dentalRecord ? withImageUrl(dentalRecord) : null;
     }),
 
   /**
@@ -54,6 +105,23 @@ export const dentalRouter = router({
     .input(updateDentalInput)
     .mutation(async ({ input }) => {
       const { id, ...updateData } = input;
+
+      if (updateData.imageFileId != null) {
+        const [existing] = await db
+          .select({ visitId: dental.visitId })
+          .from(dental)
+          .where(eq(dental.id, id));
+        if (!existing) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: `Dental record ${id} not found`,
+          });
+        }
+        await assertPhotoBelongsToVisit(
+          existing.visitId,
+          updateData.imageFileId,
+        );
+      }
 
       const [updatedDental] = await db
         .update(dental)
@@ -67,7 +135,7 @@ export const dentalRouter = router({
           message: `Dental record ${id} not found`,
         });
       }
-      return updatedDental;
+      return withImageUrl(updatedDental);
     }),
 });
 
