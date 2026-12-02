@@ -7,6 +7,7 @@ import {
   text,
   pgEnum,
   integer,
+  index,
 } from "drizzle-orm/pg-core";
 
 import { villageCodes } from "./villageCodes";
@@ -50,7 +51,7 @@ export const patients = pgTable("patients", {
   hasSabaiCard: boolean("has_sabai_card").notNull(),
   patientImagePublicId: text("patient_image_public_id").notNull(),
   rekognitionFaceId: text("rekognition_face_id"),
-});
+}).enableRLS();
 
 export type Patient = typeof patients.$inferSelect;
 export type NewPatient = typeof patients.$inferInsert;
@@ -62,16 +63,27 @@ Visits Table:
 - patientId: Foreign key referencing the patient.
 - villageCodeId: Foreign key referencing the village code.
  */
-export const visits = pgTable("visits", {
-  id: serial("id").primaryKey(),
-  date: timestamp("date", { withTimezone: true }).defaultNow().notNull(),
-  patientId: integer("patient_id")
-    .notNull()
-    .references(() => patients.id),
-  villageCodeId: integer("village_code_id")
-    .notNull()
-    .references(() => villageCodes.id),
-});
+export const visits = pgTable(
+  "visits",
+  {
+    id: serial("id").primaryKey(),
+    date: timestamp("date", { withTimezone: true }).defaultNow().notNull(),
+    patientId: integer("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    villageCodeId: integer("village_code_id")
+      .notNull()
+      .references(() => villageCodes.id),
+  },
+  // Per-patient visit lookups filter by patient and sort newest first;
+  // listWithLatestVisit's DISTINCT ON uses the same ordering.
+  (table) => [
+    index("visits_patient_id_date_idx").on(
+      table.patientId,
+      table.date.desc().nullsFirst(),
+    ),
+  ],
+).enableRLS();
 
 export type Visit = typeof visits.$inferSelect;
 export type NewVisit = typeof visits.$inferInsert;

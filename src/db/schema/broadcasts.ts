@@ -11,15 +11,15 @@ import {
 
 import { users } from "./users";
 
-import { BROADCAST_TITLE_MAX_LENGTH } from "@/lib/constants/broadcasts";
+import {
+  BROADCAST_SEVERITIES,
+  BROADCAST_TITLE_MAX_LENGTH,
+} from "@/lib/constants/broadcasts";
 
-export const broadcastSeverityEnum = pgEnum("broadcast_severity", [
-  "info",
-  "warning",
-  "critical",
-]);
-
-export const broadcastSeverityValues = broadcastSeverityEnum.enumValues;
+export const broadcastSeverityEnum = pgEnum(
+  "broadcast_severity",
+  BROADCAST_SEVERITIES,
+);
 
 /*
 Broadcasts Table:
@@ -47,7 +47,7 @@ export const broadcasts = pgTable("broadcasts", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   publishedAt: timestamp("published_at"),
   attempts: integer("attempts").default(0).notNull(),
-});
+}).enableRLS();
 
 export type Broadcast = typeof broadcasts.$inferSelect;
 export type NewBroadcast = typeof broadcasts.$inferInsert;

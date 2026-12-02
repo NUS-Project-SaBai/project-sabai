@@ -28,7 +28,12 @@ export default function MatchingPatients({
   const utils = trpc.useUtils();
   const searchPatientsByPictureQuery =
     trpc.patientsRouter.searchPatientsByPicture.useMutation();
-  const createVisitMutation = trpc.visitsRouter.create.useMutation();
+  const createVisitMutation = trpc.visitsRouter.create.useMutation({
+    onSuccess() {
+      void utils.patientsRouter.invalidate();
+      void utils.visitsRouter.invalidate();
+    },
+  });
 
   async function handleCreateVisit(patientId: number) {
     setIsCheckingDuplicate(true);
@@ -130,10 +135,7 @@ export default function MatchingPatients({
                 </div>
               </TableCell>
               <TableCell>
-                <PatientPhoto
-                  pictureUrl={patient.patientImageUrl}
-                  className="rounded-lg border border-slate-200"
-                />
+                <PatientPhoto pictureUrl={patient.patientImageUrl} />
               </TableCell>
               <TableCell>
                 <div className="text-sm font-medium text-slate-900">

@@ -8,6 +8,7 @@ import { Mode } from "@/types/scan";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
 import { Button } from "@/components/interactive/Button/Button";
 import { calculateAge } from "@/lib/utils/patient";
+import { isFutureDate } from "@/lib/utils/date";
 import { genderDropdown, type Gender } from "@/types/patient";
 import {
   PEDIATRIC_AGE_THRESHOLD,
@@ -22,7 +23,7 @@ export type PatientForm = {
   contactNo: string;
   gender: Gender;
   drugAllergy: string;
-  dateOfBirth: Date;
+  dateOfBirth: string;
   hasPoorCard: boolean;
   hasBS2Card: boolean;
   hasSabaiCard: boolean;
@@ -43,7 +44,12 @@ export default function RegistrationPage({
 }) {
   const form = useForm<PatientForm>();
 
-  const createMutation = trpc.patientsRouter.create.useMutation();
+  const utils = trpc.useUtils();
+  const createMutation = trpc.patientsRouter.create.useMutation({
+    onSuccess() {
+      void utils.patientsRouter.invalidate();
+    },
+  });
 
   const { selectedVillageCodeId } = useVillageCode();
 
@@ -62,7 +68,7 @@ export default function RegistrationPage({
   // UTC midnight, which produces wrong age near the 18th-birthday boundary for
   // users west of UTC.
   const patientAge = dobValue
-    ? calculateAge(new Date((dobValue as unknown as string) + "T00:00:00"))
+    ? calculateAge(new Date(dobValue + "T00:00:00"))
     : undefined;
 
   const isPediatric =
@@ -157,6 +163,10 @@ export default function RegistrationPage({
             label="Date of Birth"
             type="date"
             isRequired
+            registerOptions={{
+              validate: (value: string) =>
+                !isFutureDate(value) || "Date of Birth cannot be in the future",
+            }}
           />
           {isPediatric && (
             <div className="rounded-lg border border-gray-500 p-4 space-y-4">
