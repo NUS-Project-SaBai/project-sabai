@@ -68,20 +68,22 @@ function renderBooth(referral: ReferralBooth) {
   return render(<ReferralBoothSection referral={referral} />);
 }
 
-// RHFDropdown buttons have no accessible name of their own; find them by
-// their form field name instead.
-function openDropdown(container: HTMLElement, name: string) {
-  const button = container.querySelector<HTMLButtonElement>(
-    `[name="${name}-dropdown-button"]`,
-  );
-  if (!button) throw new Error(`No dropdown named ${name}`);
-  return button;
+const CLINIC = "Clinic referred to";
+const SERVICE_CLASS = "Class of service";
+const MEMBER_IN_CHARGE = "PN member in charge";
+
+// RHFDropdown is a native <select> labelled by its label prop.
+function dropdown(label: string) {
+  return screen.getByRole("combobox", { name: label });
 }
 
-function dropdownOptionLabels(container: HTMLElement, name: string) {
-  return Array.from(
-    container.querySelectorAll(`[name^="${name}-"][name$="-dropdown-option"]`),
-  ).map((option) => option.textContent);
+// The options a user can pick. An empty dropdown also shows a disabled
+// placeholder, which is left out here.
+function dropdownOptionLabels(label: string) {
+  return within(dropdown(label))
+    .getAllByRole<HTMLOptionElement>("option")
+    .filter((option) => !option.disabled)
+    .map((option) => option.textContent);
 }
 
 describe("ReferralBoothSection", () => {
@@ -157,15 +159,12 @@ describe("ReferralBoothSection", () => {
   describe("dropdowns", () => {
     it("offers only active clinics, plus the one already saved", async () => {
       // Given - a referral saved against a clinic that was since deactivated
-      const user = userEvent.setup();
-      const { container } = renderBooth({
+      renderBooth({
         ...MINOR_REFERRAL,
         referredToId: PARTNER_SAVED_INACTIVE,
       });
-      // When - the clinic dropdown is opened
-      await user.click(openDropdown(container, "referredToId"));
-      // Then - other inactive clinics are left out
-      expect(dropdownOptionLabels(container, "referredToId")).toEqual([
+      // Then - other inactive clinics are left out of the clinic dropdown
+      expect(dropdownOptionLabels(CLINIC)).toEqual([
         "Not selected",
         "Angkor Hospital",
         "Old Clinic (inactive)",
@@ -174,12 +173,9 @@ describe("ReferralBoothSection", () => {
 
     it("offers every class of service", async () => {
       // Given - the booth section is open
-      const user = userEvent.setup();
-      const { container } = renderBooth(MINOR_REFERRAL);
-      // When - the class of service dropdown is opened
-      await user.click(openDropdown(container, "classOfService"));
+      renderBooth(MINOR_REFERRAL);
       // Then - all four classes are offered, Imaging/Diagnostics as one
-      expect(dropdownOptionLabels(container, "classOfService")).toEqual([
+      expect(dropdownOptionLabels(SERVICE_CLASS)).toEqual([
         "Not selected",
         "Chronic Management",
         "Imaging/Diagnostics",
@@ -190,15 +186,12 @@ describe("ReferralBoothSection", () => {
 
     it("offers only PN members, plus the one already saved", async () => {
       // Given - a referral saved against someone who has since left PN
-      const user = userEvent.setup();
-      const { container } = renderBooth({
+      renderBooth({
         ...MINOR_REFERRAL,
         memberInChargeId: FORMER_PN_MEMBER,
       });
-      // When - the member dropdown is opened
-      await user.click(openDropdown(container, "memberInChargeId"));
       // Then - only PN members and the saved member are offered
-      expect(dropdownOptionLabels(container, "memberInChargeId")).toEqual([
+      expect(dropdownOptionLabels(MEMBER_IN_CHARGE)).toEqual([
         "Not selected",
         "Pat Nguyen",
         "Sam Former",
@@ -210,16 +203,11 @@ describe("ReferralBoothSection", () => {
     it("saves every booth field for a minor", async () => {
       // Given - a minor's booth section
       const user = userEvent.setup();
-      const { container } = renderBooth(MINOR_REFERRAL);
+      renderBooth(MINOR_REFERRAL);
       // When - every field is filled in and saved
-      await user.click(openDropdown(container, "referredToId"));
-      await user.click(screen.getByRole("button", { name: "Angkor Hospital" }));
-      await user.click(openDropdown(container, "classOfService"));
-      await user.click(
-        screen.getByRole("button", { name: "Imaging/Diagnostics" }),
-      );
-      await user.click(openDropdown(container, "memberInChargeId"));
-      await user.click(screen.getByRole("button", { name: "Pat Nguyen" }));
+      await user.selectOptions(dropdown(CLINIC), "Angkor Hospital");
+      await user.selectOptions(dropdown(SERVICE_CLASS), "Imaging/Diagnostics");
+      await user.selectOptions(dropdown(MEMBER_IN_CHARGE), "Pat Nguyen");
       await user.click(
         screen.getByRole("checkbox", { name: "Guardians contacted" }),
       );
@@ -278,16 +266,12 @@ describe("ReferralBoothSection", () => {
     it("can clear a saved clinic", async () => {
       // Given - a referral with a saved clinic
       const user = userEvent.setup();
-      const { container } = renderBooth({
+      renderBooth({
         ...MINOR_REFERRAL,
         referredToId: PARTNER_ACTIVE,
       });
       // When - the clinic is set back to Not selected and saved
-      await user.click(openDropdown(container, "referredToId"));
-      const menu = openDropdown(container, "referredToId").parentElement!;
-      await user.click(
-        within(menu).getByRole("button", { name: "Not selected" }),
-      );
+      await user.selectOptions(dropdown(CLINIC), "Not selected");
       await user.click(screen.getByRole("button", { name: "Save" }));
       // Then - the clinic is cleared
       expect(mockMutate).toHaveBeenCalledWith(
