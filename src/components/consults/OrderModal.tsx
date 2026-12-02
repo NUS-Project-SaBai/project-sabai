@@ -12,10 +12,12 @@ export default function OrderModal({
   setOrderModalIsOpen,
   onSave,
   stagedOrders,
+  drugAllergy,
 }: {
   setOrderModalIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onSave: (order: OrderFormValue) => void;
   stagedOrders: OrderFormValue[];
+  drugAllergy: string;
 }) {
   const { data, isLoading, isError } =
     trpc.medicationStockRouter.listGroupByActiveIngredient.useQuery();
@@ -64,7 +66,10 @@ export default function OrderModal({
   return (
     <Modal onClose={() => setOrderModalIsOpen(false)}>
       <h2 className="text-xl font-bold mb-4">Add Order</h2>
-      Patient allergies placeholder
+      <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <span className="font-semibold">Drug Allergies:</span>{" "}
+        {drugAllergy.trim() || "Not recorded"}
+      </div>
       {isError && (
         <h1 className="text-red-500">
           An error has occurred while loading medicine.
