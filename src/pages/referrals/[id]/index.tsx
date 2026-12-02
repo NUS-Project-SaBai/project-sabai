@@ -12,6 +12,7 @@ import { ReferralBoothSection } from "@/components/referrals/ReferralBoothSectio
 import { ReferralPartySection } from "@/components/referrals/ReferralPartySection";
 import { ReferralMoneySection } from "@/components/referrals/ReferralMoneySection";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
+import { ReferralRunDropdown } from "@/components/referrals/ReferralRunDropdown";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
 import { formatPatientCode } from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
@@ -94,6 +95,14 @@ function ReferralDetailsPage() {
               <ReferralStateDropdown
                 referralId={referral.id}
                 referralState={referral.referralState}
+              />
+            </div>
+          </DetailRow>
+          <DetailRow label="Bus Run">
+            <div className="max-w-xs">
+              <ReferralRunDropdown
+                referralId={referral.id}
+                referralRunId={referral.referralRunId}
               />
             </div>
           </DetailRow>

@@ -20,6 +20,7 @@ import {
   patients,
   villageCodes,
   referralPartners,
+  referralRuns,
 } from "@/db/schema";
 import { getLinkedTestUser } from "./testUsers";
 
@@ -47,6 +48,10 @@ const LATER_VILLAGE_CODE = {
   name: "SATBL Village",
   colorHex: "#2E86C1",
 };
+
+// Far-future date, so the test run never clashes with runs made by hand in
+// local dev.
+const RUN_DATE = "2099-02-01";
 
 const EXPECTED_IMAGE_URL = `${serverEnv.CLOUDINARY_URL_PREFIX}/${SEED_PATIENT.patientImagePublicId}`;
 
@@ -107,6 +112,7 @@ describe("referralRouter (integration)", () => {
   // Tear down the seed chain in FK-dependency order.
   afterAll(async () => {
     await db.delete(referrals).where(eq(referrals.consultId, consultId));
+    await db.delete(referralRuns).where(eq(referralRuns.date, RUN_DATE));
     await db.delete(consults).where(eq(consults.id, consultId));
     await db.delete(visits).where(eq(visits.id, visitId));
     await db.delete(patients).where(eq(patients.id, patientId));
@@ -619,6 +625,91 @@ describe("referralRouter (integration)", () => {
         amountPaidUsd: null,
         amountPaidRiels: null,
         memberWhoPaidId: null,
+      });
+      // Then - it fails with NOT_FOUND instead of silently succeeding
+      await expect(update).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("updateRun()", () => {
+    let runId: number;
+
+    beforeAll(async () => {
+      [{ id: runId }] = await db
+        .insert(referralRuns)
+        .values({ date: RUN_DATE, time: "09:00" })
+        .returning({ id: referralRuns.id });
+    });
+
+    it("schedules a referral on a run, and the list shows the run", async () => {
+      // Given - an unscheduled referral
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "ENT",
+      });
+      const before = await caller.referralRouter.getById({ id: created.id });
+      expect(before).toMatchObject({
+        referralRunId: null,
+        runDate: null,
+        runTime: null,
+      });
+      // When - it is put on the 9am run
+      const updated = await caller.referralRouter.updateRun({
+        id: created.id,
+        referralRunId: runId,
+      });
+      // Then - the referral and the list both carry the run's date and time
+      expect(updated.referralRunId).toBe(runId);
+      const rows = await caller.referralRouter.list();
+      expect(rows.find((r) => r.id === created.id)).toMatchObject({
+        referralRunId: runId,
+        runDate: RUN_DATE,
+        runTime: "09:00:00",
+      });
+    });
+
+    it("unschedules a referral with null", async () => {
+      // Given - a referral on the 9am run
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "ENT",
+      });
+      await caller.referralRouter.updateRun({
+        id: created.id,
+        referralRunId: runId,
+      });
+      // When - its run is cleared
+      const updated = await caller.referralRouter.updateRun({
+        id: created.id,
+        referralRunId: null,
+      });
+      // Then - it is no longer scheduled
+      expect(updated.referralRunId).toBeNull();
+    });
+
+    it("rejects a run that does not exist", async () => {
+      // Given - a referral
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "ENT",
+      });
+      // When - it is put on a run id that does not exist
+      const update = caller.referralRouter.updateRun({
+        id: created.id,
+        referralRunId: -1,
+      });
+      // Then - it fails with BAD_REQUEST rather than a database error
+      await expect(update).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Referral run not found",
+      });
+    });
+
+    it("rejects a referral that does not exist", async () => {
+      // When - a missing referral is scheduled
+      const update = caller.referralRouter.updateRun({
+        id: -1,
+        referralRunId: runId,
       });
       // Then - it fails with NOT_FOUND instead of silently succeeding
       await expect(update).rejects.toMatchObject({ code: "NOT_FOUND" });

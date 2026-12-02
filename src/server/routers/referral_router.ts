@@ -7,6 +7,7 @@ import {
   visits,
   patients,
   villageCodes,
+  referralRuns,
   referralStateEnum,
 } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
@@ -20,8 +21,11 @@ import {
 
 const referralStateSchema = z.enum(referralStateEnum.enumValues);
 
-// Referral joined to its consult, visit, patient, and the village code of the
-// visit the referral was made at (not the patient's latest visit).
+const FOREIGN_KEY_VIOLATION = "23503";
+
+// Referral joined to its consult, visit, patient, the village code of the
+// visit the referral was made at (not the patient's latest visit), and the bus
+// run it is scheduled on, if any.
 const enrichedReferralQuery = () =>
   db
     .select({
@@ -63,12 +67,16 @@ const enrichedReferralQuery = () =>
       villageCodeId: visits.villageCodeId,
       villageCode: villageCodes.code,
       villageColorHex: villageCodes.colorHex,
+      referralRunId: referrals.referralRunId,
+      runDate: referralRuns.date,
+      runTime: referralRuns.time,
     })
     .from(referrals)
     .innerJoin(consults, eq(referrals.consultId, consults.id))
     .innerJoin(visits, eq(consults.visitId, visits.id))
     .innerJoin(patients, eq(visits.patientId, patients.id))
     .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
+    .leftJoin(referralRuns, eq(referrals.referralRunId, referralRuns.id))
     .$dynamic();
 
 export const referralRouter = router({
@@ -209,6 +217,45 @@ export const referralRouter = router({
         .set(moneyData)
         .where(eq(referrals.id, id))
         .returning();
+
+      if (!result) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Referral not found",
+        });
+      }
+      return result;
+    }),
+
+  // Schedule a referral on a bus run, or unschedule it with null. Only the run
+  // changes, so this never overwrites other fields edited since the caller
+  // loaded the referral
+  updateRun: protectedProcedure
+    .input(
+      z.object({
+        id: z.number().int(),
+        referralRunId: z.number().int().nullable(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      let result;
+      try {
+        [result] = await db
+          .update(referrals)
+          .set({ referralRunId: input.referralRunId })
+          .where(eq(referrals.id, input.id))
+          .returning();
+      } catch (error) {
+        // Drizzle wraps the driver error, so the code may be on the cause.
+        const dbError = error as { code?: string; cause?: { code?: string } };
+        if ((dbError.cause?.code ?? dbError.code) === FOREIGN_KEY_VIOLATION) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Referral run not found",
+          });
+        }
+        throw error;
+      }
 
       if (!result) {
         throw new TRPCError({
