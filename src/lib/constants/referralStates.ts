@@ -13,3 +13,17 @@ export const REFERRAL_STATES = [
 ] as const;
 
 export type ReferralState = (typeof REFERRAL_STATES)[number];
+
+// States of a referral that is finished, whatever the result. Finished
+// referrals no longer need a bus run.
+export const COMPLETED_REFERRAL_STATES = [
+  "CompletedSuccess",
+  "CompletedFailure",
+  "Completed",
+] as const satisfies readonly ReferralState[];
+
+export function isCompletedReferralState(state: ReferralState) {
+  return (COMPLETED_REFERRAL_STATES as readonly ReferralState[]).includes(
+    state,
+  );
+}
