@@ -1,8 +1,6 @@
 import FormSection from "@/components/interactive/inputs/FormSection";
-import {
-  nullableTextOptions,
-  RHFInput,
-} from "@/components/interactive/RHF/RHFInput";
+import { RHFInput } from "@/components/interactive/RHF/RHFInput";
+import { nullableTextOptions } from "@/components/interactive/RHF/useRHFRegister";
 import {
   RHFRadio,
   type RadioOption,
