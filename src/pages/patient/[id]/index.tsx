@@ -1,16 +1,15 @@
+import { formatDate } from "@/lib/utils/date";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import PatientDetailSkeleton from "@/components/PatientDetailSkeleton";
-import { calculateAge } from "@/lib/utils/patient";
 import { trpc } from "@/utils/trpc";
 import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
-import { useState } from "react";
-import Modal from "@/components/interactive/Modal";
-import EditPatientForm from "@/components/patient/EditPatientForm";
-import { Button } from "@/components/interactive/Button/Button";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { paths } from "@/utils/paths";
+import { calculateAge, formatPatientId } from "@/lib/utils/patient";
+import { genderDropdown } from "@/types/patient";
+import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
 
 function parsePatientId(id: string | string[] | undefined) {
   if (typeof id !== "string") {
@@ -24,13 +23,8 @@ function parsePatientId(id: string | string[] | undefined) {
 export default function PatientPage() {
   const router = useRouter();
   const patientId = parsePatientId(router.query.id);
-  const [isEditingPatient, setIsEditingPatient] = useState(false);
 
-  const {
-    data: patient,
-    isLoading,
-    isRefetching,
-  } = trpc.patientsRouter.getById.useQuery(
+  const { data: patient, isLoading } = trpc.patientsRouter.getById.useQuery(
     { id: patientId ?? 0 },
     { enabled: !!patientId },
   );
@@ -41,7 +35,7 @@ export default function PatientPage() {
       { enabled: !!patientId },
     );
 
-  if (!router.isReady || !patientId || isLoading || isRefetching) {
+  if (!router.isReady || !patientId || isLoading) {
     return <PatientDetailSkeleton />;
   }
 
@@ -70,24 +64,28 @@ export default function PatientPage() {
   }
 
   const details = [
-    { label: "ID", value: patient.id.toString() },
+    { label: "ID", value: formatPatientId(patient.id) },
     { label: "Name", value: patient.name },
     {
       label: "Identification Number",
       value: patient.identificationNumber || "-",
     },
     { label: "Contact Number", value: patient.contactNo || "-" },
-    { label: "Gender", value: patient.gender },
+    {
+      label: "Gender",
+      value:
+        genderDropdown.find((g) => g.value === patient.gender)?.label ??
+        patient.gender,
+    },
     {
       label: "Date of Birth",
-      value: new Date(patient.dateOfBirth).toLocaleDateString(),
+      value: formatDate(patient.dateOfBirth),
     },
     { label: "Age", value: `${calculateAge(patient.dateOfBirth)} years` },
     { label: "Drug Allergy", value: patient.drugAllergy },
-    { label: "POOR", value: patient.hasPoorCard },
-    { label: "BS2", value: patient.hasBS2Card },
-    { label: "Sabai Card", value: patient.hasSabaiCard },
-    { label: "Patient Image URL", value: patient.patientImageUrl },
+    { label: "POOR", value: patient.hasPoorCard ? "Yes" : "No" },
+    { label: "BS2", value: patient.hasBS2Card ? "Yes" : "No" },
+    { label: "Sabai Card", value: patient.hasSabaiCard ? "Yes" : "No" },
   ];
 
   return (
@@ -114,26 +112,8 @@ export default function PatientPage() {
               </h1>
               <p className="text-slate-600">Simple patient profile details</p>
             </div>
-            <Button
-              title="Edit Patient Details"
-              colour="indigo"
-              onClick={() => setIsEditingPatient(true)}
-              className="shrink-0 max-w-min text-center sm:max-w-none"
-            />
+            <EditPatientDetailsButton patient={patient} />
           </div>
-
-          {isEditingPatient && (
-            <Modal
-              title="Edit Patient Details"
-              onClose={() => setIsEditingPatient(false)}
-              maxWidthClassName="max-w-2xl"
-            >
-              <EditPatientForm
-                patient={patient}
-                onSuccess={() => setIsEditingPatient(false)}
-              />
-            </Modal>
-          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {details.map((detail) => (
@@ -191,7 +171,7 @@ export default function PatientPage() {
 
                   <div className="text-right">
                     <p className="text-sm font-medium text-slate-900">
-                      {new Date(visit.date).toLocaleDateString()}
+                      {formatDate(visit.date, { timeZone: null })}
                     </p>
                     <p className="text-xs text-slate-500">
                       {new Date(visit.date).toLocaleTimeString()}
