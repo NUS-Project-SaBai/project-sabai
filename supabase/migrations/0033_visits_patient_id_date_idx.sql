@@ -1,0 +1,1 @@
+CREATE INDEX "visits_patient_id_date_idx" ON "visits" USING btree ("patient_id","date" DESC NULLS FIRST);
