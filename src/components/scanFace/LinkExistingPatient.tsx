@@ -9,27 +9,7 @@ import { Mode } from "@/types/scan";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
 import useDebounce from "@/hooks/useDebounce";
 import { formatPatientId } from "@/lib/utils/patient";
-import { PatientsRouterListWithLatestVisitItem } from "@/utils/trpc-types";
-
-function patientMatchesSearch(
-  patient: PatientsRouterListWithLatestVisitItem,
-  searchText: string,
-) {
-  const normalized = searchText.trim().toLowerCase();
-  if (!normalized) {
-    return false;
-  }
-
-  const identificationNumber =
-    patient.identificationNumber?.toLowerCase() ?? "";
-
-  return (
-    patient.name.toLowerCase().includes(normalized) ||
-    patient.id.toString().includes(normalized) ||
-    formatPatientId(patient.id).toLowerCase().includes(normalized) ||
-    identificationNumber.includes(normalized)
-  );
-}
+import { createPatientSearch } from "@/lib/utils/patient-search";
 
 export default function LinkExistingPatient({
   imgDetails,
@@ -51,7 +31,7 @@ export default function LinkExistingPatient({
   const { selectedVillageCodeId } = useVillageCode();
   const utils = trpc.useUtils();
   const {
-    data: patients = [],
+    data: patients,
     isLoading,
     isError,
   } = trpc.patientsRouter.listWithLatestVisit.useQuery();
@@ -59,11 +39,14 @@ export default function LinkExistingPatient({
 
   const isBusy = isCheckingDuplicate || updateFaceMutation.isPending;
 
-  const filteredPatients = useMemo(() => {
-    return patients
-      .filter((patient) => patientMatchesSearch(patient, debouncedSearchText))
-      .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
-  }, [patients, debouncedSearchText]);
+  const searchPatients = useMemo(
+    () => createPatientSearch(patients ?? []),
+    [patients],
+  );
+  const filteredPatients = useMemo(
+    () => searchPatients(debouncedSearchText),
+    [searchPatients, debouncedSearchText],
+  );
 
   async function handleUpdateFace(patientId: number) {
     if (isCheckingDuplicate || updateFaceMutation.isPending) {
