@@ -17,6 +17,16 @@ export type ReferralOverview = {
   referralNotes: string | null;
 };
 
+/** Cards a patient can hold, in display order. */
+const CARDS = [
+  { label: "POOR", field: "patientHasPoorCard" },
+  { label: "BS2", field: "patientHasBS2Card" },
+  { label: "Sabai Card", field: "patientHasSabaiCard" },
+] as const satisfies readonly {
+  label: string;
+  field: keyof ReferralOverview;
+}[];
+
 const Placeholder = ({ text }: { text: string }) => (
   <span className="text-slate-500">{text}</span>
 );
@@ -30,11 +40,7 @@ export function ReferralOverviewSection({
 }: {
   referral: ReferralOverview;
 }) {
-  const cards = [
-    { label: "POOR", held: referral.patientHasPoorCard },
-    { label: "BS2", held: referral.patientHasBS2Card },
-    { label: "Sabai Card", held: referral.patientHasSabaiCard },
-  ].filter((card) => card.held);
+  const cards = CARDS.filter((card) => referral[card.field]);
 
   return (
     <>
