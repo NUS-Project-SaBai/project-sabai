@@ -328,12 +328,9 @@ describe("shared patient query", () => {
         target: { value },
       });
     }
-    fireEvent.click(
-      container.querySelector('button[name="gender-dropdown-button"]')!,
-    );
-    fireEvent.click(
-      container.querySelector('button[name="gender-male-dropdown-option"]')!,
-    );
+    fireEvent.change(container.querySelector('select[name="gender"]')!, {
+      target: { value: "male" },
+    });
     fireEvent.submit(container.querySelector("form")!);
     await waitFor(() =>
       expect(tableNames()).toEqual(["Somchai Phuket", "New Patient"]),
