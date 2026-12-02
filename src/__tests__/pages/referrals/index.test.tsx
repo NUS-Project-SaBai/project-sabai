@@ -1,9 +1,15 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useRouter } from "next/router";
 import ReferralsPage from "@/pages/referrals";
 import {
   assertBreadcrumbs,
   assertLoadingSpinner,
 } from "@/__tests__/utils/helper-functions";
+
+vi.mock("next/router", () => ({
+  useRouter: vi.fn(),
+}));
 
 // Hoisted so the mock factory and the tests share one typed object.
 const mockTrpc = vi.hoisted(() => ({
@@ -16,49 +22,95 @@ const mockTrpc = vi.hoisted(() => ({
   referralRouter: {
     list: { useQuery: vi.fn() },
     updateState: { useMutation: vi.fn() },
+    updateRun: { useMutation: vi.fn() },
+  },
+  referralRunsRouter: {
+    list: { useQuery: vi.fn() },
   },
 }));
 
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
 
-const MOCK_REFERRALS = [
-  {
-    id: 11,
-    referredFor: "Chronic",
-    referralNotes: "Follow up",
-    referralState: "New",
-    referralOutcome: null,
-    consultId: 5,
-    createdAt: new Date("2026-10-12T09:00:00"),
-    consultDate: new Date("2026-10-12T08:30:00"),
-    doctorId: "user-1",
-    patientId: 12,
-    patientName: "Alice Tan",
-    patientImagePublicId: "p/alice",
-    patientImageUrl: "https://img/p/alice",
-    villageCodeId: 1,
-    villageCode: "SB",
-    villageColorHex: "#C0392B",
-  },
-  {
-    id: 10,
-    referredFor: "Acute",
-    referralNotes: null,
-    referralState: "Seen",
-    referralOutcome: null,
-    consultId: 4,
-    createdAt: new Date("2026-10-11T09:00:00"),
-    consultDate: new Date("2026-10-11T08:30:00"),
-    doctorId: "user-1",
-    patientId: 34,
-    patientName: "Bob Lim",
-    patientImagePublicId: "p/bob",
-    patientImageUrl: "https://img/p/bob",
-    villageCodeId: 2,
-    villageCode: "PC",
-    villageColorHex: "#2E86C1",
-  },
+const BASE_REFERRAL = {
+  referralNotes: null,
+  referralState: "New",
+  referralOutcome: null,
+  doctorId: "user-1",
+  villageCodeId: 1,
+  villageCode: "SB",
+  villageColorHex: "#C0392B",
+  referralRunId: null,
+  runDate: null,
+  runTime: null,
+};
+
+const ALICE = {
+  ...BASE_REFERRAL,
+  id: 11,
+  referredFor: "Chronic",
+  referralNotes: "Follow up",
+  consultId: 5,
+  createdAt: new Date("2026-10-12T09:00:00"),
+  consultDate: new Date("2026-10-12T08:30:00"),
+  patientId: 12,
+  patientName: "Alice Tan",
+  patientImagePublicId: "p/alice",
+  patientImageUrl: "https://img/p/alice",
+};
+
+const BOB = {
+  ...BASE_REFERRAL,
+  id: 10,
+  referredFor: "Acute",
+  referralState: "Seen",
+  consultId: 4,
+  createdAt: new Date("2026-10-11T09:00:00"),
+  consultDate: new Date("2026-10-11T08:30:00"),
+  patientId: 34,
+  patientName: "Bob Lim",
+  patientImagePublicId: "p/bob",
+  patientImageUrl: "https://img/p/bob",
+  villageCodeId: 2,
+  villageCode: "PC",
+  villageColorHex: "#2E86C1",
+};
+
+const MOCK_REFERRALS = [ALICE, BOB];
+
+const MORNING_RUN = {
+  referralRunId: 1,
+  runDate: "2026-12-08",
+  runTime: "09:00:00",
+};
+const AFTERNOON_RUN = {
+  referralRunId: 2,
+  runDate: "2026-12-08",
+  runTime: "13:00:00",
+};
+const NEXT_DAY_RUN = {
+  referralRunId: 3,
+  runDate: "2026-12-09",
+  runTime: "09:00:00",
+};
+
+// Alice is referred three times: twice on day one, once on day two. Bob has
+// no run yet.
+const SCHEDULED_REFERRALS = [
+  { ...ALICE, id: 21, referredFor: "Eyes", ...NEXT_DAY_RUN },
+  { ...ALICE, id: 20, referredFor: "Ears", ...AFTERNOON_RUN },
+  { ...ALICE, id: 11, ...MORNING_RUN },
+  BOB,
 ];
+
+const replace = vi.fn();
+
+function mockRouter(query: Record<string, string> = {}) {
+  vi.mocked(useRouter).mockReturnValue({
+    pathname: "/referrals",
+    query,
+    replace,
+  } as unknown as ReturnType<typeof useRouter>);
+}
 
 function mockList(result: Record<string, unknown>) {
   mockTrpc.referralRouter.list.useQuery.mockReturnValue({
@@ -69,18 +121,22 @@ function mockList(result: Record<string, unknown>) {
   });
 }
 
-function getBodyRows() {
-  const table = screen.getByRole("table");
+function getBodyRows(container: HTMLElement = document.body) {
+  const table = within(container).getByRole("table");
   return within(table).getAllByRole("row").slice(1);
 }
 
 describe("ReferralsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockTrpc.referralRouter.updateState.useMutation.mockReturnValue({
-      mutate: vi.fn(),
-      isPending: false,
-    });
+    mockRouter();
+    for (const mutation of ["updateState", "updateRun"] as const) {
+      mockTrpc.referralRouter[mutation].useMutation.mockReturnValue({
+        mutate: vi.fn(),
+        isPending: false,
+      });
+    }
+    mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({ data: [] });
     mockList({ data: MOCK_REFERRALS });
   });
 
@@ -129,7 +185,7 @@ describe("ReferralsPage", () => {
   it("lists each referral with its patient summary and actions", () => {
     // Given - two referrals exist
     render(<ReferralsPage />);
-    // Then - each gets a row with patient code, name, referral reason, links and status
+    // Then - each gets a row with patient code, name, referral reason, links, status and bus run
     const rows = getBodyRows();
     expect(rows).toHaveLength(2);
 
@@ -146,5 +202,110 @@ describe("ReferralsPage", () => {
     expect(
       first.getByRole("combobox", { name: "Referral status" }),
     ).toHaveValue("New");
+    expect(first.getByRole("combobox", { name: "Bus run" })).toHaveValue("");
+  });
+
+  describe("view toggle", () => {
+    it("shows the list view by default", () => {
+      // Given - the page is opened with no view in the URL
+      render(<ReferralsPage />);
+      // Then - List is pressed and no run groups show
+      expect(screen.getByRole("button", { name: "List" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(
+        screen.getByRole("button", { name: "By bus run" }),
+      ).toHaveAttribute("aria-pressed", "false");
+      expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    });
+
+    it("puts the bus run view in the URL", async () => {
+      // Given - the list view
+      render(<ReferralsPage />);
+      // When - By bus run is clicked
+      await userEvent.click(screen.getByRole("button", { name: "By bus run" }));
+      // Then - the URL is updated without a full navigation
+      expect(replace).toHaveBeenCalledWith(
+        { pathname: "/referrals", query: { view: "runs" } },
+        undefined,
+        { shallow: true },
+      );
+    });
+
+    it("drops the view from the URL when going back to the list", async () => {
+      // Given - the bus run view
+      mockRouter({ view: "runs" });
+      render(<ReferralsPage />);
+      // When - List is clicked
+      await userEvent.click(screen.getByRole("button", { name: "List" }));
+      // Then - the view is removed from the URL
+      expect(replace).toHaveBeenCalledWith(
+        { pathname: "/referrals", query: {} },
+        undefined,
+        { shallow: true },
+      );
+    });
+  });
+
+  describe("bus run view", () => {
+    beforeEach(() => {
+      mockRouter({ view: "runs" });
+      mockList({ data: SCHEDULED_REFERRALS });
+    });
+
+    it("groups referrals by day, then by run time, in the order they leave", () => {
+      // Given - referrals on three runs over two days, and one with no run
+      render(<ReferralsPage />);
+      // Then - days, then runs within them, then the unscheduled group
+      expect(
+        screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+      ).toEqual([
+        "Tue 8 Dec 2026",
+        "Wed 9 Dec 2026",
+        "Not scheduled · 1 referral",
+      ]);
+      expect(
+        screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
+      ).toEqual([
+        "9:00 AM · 1 referral",
+        "1:00 PM · 1 referral",
+        "9:00 AM · 1 referral",
+      ]);
+    });
+
+    it("shows a patient once for each referral, under its own run", () => {
+      // Given - Alice has a referral on each of the three runs
+      render(<ReferralsPage />);
+      // Then - she appears under every run, with that run's referral
+      const firstDay = screen.getByRole("region", { name: "Tue 8 Dec 2026" });
+      const runs = within(firstDay).getAllByRole("region");
+
+      expect(
+        within(getBodyRows(runs[0])[0]).getByText("Referred for: Chronic"),
+      ).toBeInTheDocument();
+      expect(
+        within(getBodyRows(runs[1])[0]).getByText("Referred for: Ears"),
+      ).toBeInTheDocument();
+
+      const secondDay = screen.getByRole("region", { name: "Wed 9 Dec 2026" });
+      const [aliceOnDayTwo] = getBodyRows(secondDay);
+      expect(within(aliceOnDayTwo).getByText("Alice Tan")).toBeInTheDocument();
+      expect(
+        within(aliceOnDayTwo).getByText("Referred for: Eyes"),
+      ).toBeInTheDocument();
+    });
+
+    it("lists referrals with no run under not scheduled", () => {
+      // Given - Bob has no run
+      render(<ReferralsPage />);
+      // Then - he is the only one under Not scheduled
+      const unscheduled = screen.getByRole("region", {
+        name: "Not scheduled · 1 referral",
+      });
+      const rows = getBodyRows(unscheduled);
+      expect(rows).toHaveLength(1);
+      expect(within(rows[0]).getByText("Bob Lim")).toBeInTheDocument();
+    });
   });
 });
