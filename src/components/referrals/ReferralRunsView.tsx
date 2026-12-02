@@ -3,6 +3,7 @@ import {
   ReferralList,
   type ReferralListItem,
 } from "@/components/referrals/ReferralList";
+import { isCompletedReferralState } from "@/lib/constants/referralStates";
 import {
   formatRunDate,
   formatRunTime,
@@ -58,13 +59,26 @@ function DaySection({
  * Referrals grouped by the day of their bus run, then by run time, so the
  * team can see who goes out on each run. A patient with several referrals
  * shows up once per referral. Referrals with no run are listed last.
+ * Completed referrals are left out, since they no longer need a run.
  */
 export function ReferralRunsView({
   referrals,
 }: {
   referrals: ReferralListItem[];
 }) {
-  const { days, unscheduled } = groupReferralsByRun(referrals);
+  const { days, unscheduled } = groupReferralsByRun(
+    referrals.filter(
+      (referral) => !isCompletedReferralState(referral.referralState),
+    ),
+  );
+
+  if (days.length === 0 && unscheduled.length === 0) {
+    return (
+      <div className="p-12 text-center text-slate-500">
+        Every referral is completed. None need a bus run.
+      </div>
+    );
+  }
 
   return (
     <div className="divide-y divide-slate-300">

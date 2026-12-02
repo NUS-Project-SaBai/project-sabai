@@ -94,12 +94,19 @@ const NEXT_DAY_RUN = {
 };
 
 // Alice is referred three times: twice on day one, once on day two. Bob has
-// no run yet.
+// no run yet. Bob's earlier referral is completed, so it needs no run.
 const SCHEDULED_REFERRALS = [
   { ...ALICE, id: 21, referredFor: "Eyes", ...NEXT_DAY_RUN },
   { ...ALICE, id: 20, referredFor: "Ears", ...AFTERNOON_RUN },
   { ...ALICE, id: 11, ...MORNING_RUN },
   BOB,
+  {
+    ...BOB,
+    id: 9,
+    referredFor: "Dental",
+    referralState: "CompletedSuccess",
+    ...MORNING_RUN,
+  },
 ];
 
 const replace = vi.fn();
@@ -304,6 +311,43 @@ describe("ReferralsPage", () => {
       const rows = getBodyRows(unscheduled);
       expect(rows).toHaveLength(1);
       expect(within(rows[0]).getByText("Bob Lim")).toBeInTheDocument();
+    });
+
+    it("leaves out completed referrals", () => {
+      // Given - Bob's dental referral on the 9am run is completed
+      render(<ReferralsPage />);
+      // Then - only Alice is on the 9am run
+      const firstDay = screen.getByRole("region", { name: "Tue 8 Dec 2026" });
+      const [morningRun] = within(firstDay).getAllByRole("region");
+      const rows = getBodyRows(morningRun);
+      expect(rows).toHaveLength(1);
+      expect(within(rows[0]).getByText("Alice Tan")).toBeInTheDocument();
+      expect(
+        screen.queryByText("Referred for: Dental"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("says so when every referral is completed", () => {
+      // Given - the only referral is completed
+      mockList({
+        data: [{ ...ALICE, referralState: "Completed", ...MORNING_RUN }],
+      });
+      render(<ReferralsPage />);
+      // Then - no groups show, only a message
+      expect(
+        screen.getByText("Every referral is completed. None need a bus run."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    });
+
+    it("still shows completed referrals in the list view", () => {
+      // Given - the list view, with Bob's completed referral
+      mockRouter();
+      render(<ReferralsPage />);
+      // Then - the completed referral is listed
+      expect(
+        within(screen.getByRole("table")).getByText("Referred for: Dental"),
+      ).toBeInTheDocument();
     });
   });
 });
