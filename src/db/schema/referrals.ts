@@ -16,6 +16,7 @@ import { REFERRAL_SERVICE_CLASSES } from "@/lib/constants/referralServiceClasses
 import { consults } from "./consults";
 import { users } from "./users";
 import { referralPartners } from "./referralPartners";
+import { referralRuns } from "./referralRuns";
 
 export const referralStateEnum = pgEnum("referral_state", REFERRAL_STATES);
 export const guardiansContactedEnum = pgEnum(
@@ -45,6 +46,7 @@ Referral booth section:
 - descriptionOfService: Description of the service the patient is referred for.
 - patientSummaryFromScreening: Summary of the patient carried over from screening.
 - remarksAtBooth: Free-text remarks made at the booth.
+- referralRunId: Foreign key referencing the bus run the patient goes out on. Null until scheduled. Deleting a run that still has referrals is blocked (restrict); deactivate it instead.
 
 Referral party section (booleans default to false):
 - memberOnRunId: Foreign key referencing the user (public.users) on the referral run.
@@ -84,6 +86,9 @@ export const referrals = pgTable("referrals", {
   descriptionOfService: text("description_of_service"),
   patientSummaryFromScreening: text("patient_summary_from_screening"),
   remarksAtBooth: text("remarks_at_booth"),
+  referralRunId: integer("referral_run_id").references(() => referralRuns.id, {
+    onDelete: "restrict",
+  }),
 
   // Referral party section
   memberOnRunId: uuid("member_on_run_id").references(() => users.id),
