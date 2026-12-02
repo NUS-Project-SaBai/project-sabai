@@ -83,7 +83,7 @@ export default function OrderModal({
           <form onSubmit={form.handleSubmit(handleSubmit)}>
             <RHFDropdown
               name="activeIngredientId"
-              label="Medicine:"
+              label="Medicine"
               dropdownOptions={(data ?? []).map((ingredient) => ({
                 value: `${ingredient.id}`,
                 label: `${ingredient.activeIngredientName}, (${ingredient.unitOfMeasurement}) (Qty: ${remainingFor(ingredient)})`,
