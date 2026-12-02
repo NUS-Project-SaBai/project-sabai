@@ -1,4 +1,10 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import { VillageCodeProvider } from "@/lib/context/VillageCodeContext";
@@ -28,10 +34,24 @@ vi.mock("@/utils/trpc", () => ({
   },
 }));
 
+// A village code is always selected so a valid form reaches the mutation.
+vi.mock("@/lib/context/VillageCodeContext", () => ({
+  VillageCodeProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
+  useVillageCode: () => ({ selectedVillageCodeId: 1 }),
+}));
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
 
 const noop = vi.fn();
+
+const PALLOR = /^Pallor/;
+const VOICE_CHANGE = /^Voice Change/;
+const PUBARCHE = /^Pubarche/;
+const MENARCHE = /^Menarche/;
+const THELARCHE = /^Thelarche/;
+const PUBERTY_LABELS = [VOICE_CHANGE, PUBARCHE, MENARCHE, THELARCHE];
 
 function renderPage(imgDetails: string | null = "data:image/jpeg;base64,x") {
   return render(
@@ -50,6 +70,46 @@ function dobYearsAgo(years: number): string {
   const d = new Date();
   d.setFullYear(d.getFullYear() - years);
   return d.toISOString().slice(0, 10);
+}
+
+/** The yes/no radio group with the given label, or null if not rendered. */
+function queryYesNo(label: RegExp) {
+  return screen.queryByRole("radiogroup", { name: label });
+}
+
+/** Answers the yes/no radio group with the given label. */
+async function answer(
+  user: ReturnType<typeof userEvent.setup>,
+  label: RegExp,
+  option: "Yes" | "No",
+) {
+  await user.click(
+    within(screen.getByRole("radiogroup", { name: label })).getByRole("radio", {
+      name: option,
+    }),
+  );
+}
+
+/** Enters a pediatric DOB and the given gender, then waits for child vitals. */
+async function setupPediatric(
+  user: ReturnType<typeof userEvent.setup>,
+  container: HTMLElement,
+  gender: "male" | "female",
+  age = 10,
+) {
+  await user.type(
+    container.querySelector('input[name="dateOfBirth"]')!,
+    dobYearsAgo(age),
+  );
+  await user.selectOptions(
+    container.querySelector('select[name="gender"]')!,
+    gender,
+  );
+  await waitFor(() => {
+    expect(
+      container.querySelector('select[name="scoliosis"]'),
+    ).toBeInTheDocument();
+  });
 }
 
 describe("RegistrationPage — child vitals conditional visibility", () => {
@@ -77,12 +137,10 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     expect(
       container.querySelector('select[name="scoliosis"]'),
     ).not.toBeInTheDocument();
-    expect(
-      container.querySelector('select[name="pallor"]'),
-    ).not.toBeInTheDocument();
-    expect(
-      container.querySelector('select[name="pubarche"]'),
-    ).not.toBeInTheDocument();
+    expect(queryYesNo(PALLOR)).not.toBeInTheDocument();
+    for (const label of PUBERTY_LABELS) {
+      expect(queryYesNo(label)).not.toBeInTheDocument();
+    }
   });
 
   it("does not show child vitals section for an adult DOB", async () => {
@@ -102,27 +160,87 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     });
   });
 
-  it("shows child vitals section (Scoliosis, Pallor, Pubarche) for a pediatric DOB", async () => {
+  it("shows Scoliosis and Pallor but no puberty items for a pediatric DOB without gender", async () => {
     // Given: the registration form is rendered
     const user = userEvent.setup();
     const { container } = renderPage();
 
-    // When: a pediatric DOB (age < 18) is entered
+    // When: a pediatric DOB (age < 18) is entered and no gender is selected
     const dobInput = container.querySelector('input[name="dateOfBirth"]')!;
     await user.type(dobInput, dobYearsAgo(10));
 
-    // Then: all three child vitals dropdowns are visible
+    // Then: Scoliosis and Pallor are visible, with a prompt to select gender
     await waitFor(() => {
       expect(
         container.querySelector('select[name="scoliosis"]'),
       ).toBeInTheDocument();
-      expect(
-        container.querySelector('select[name="pallor"]'),
-      ).toBeInTheDocument();
-      expect(
-        container.querySelector('select[name="pubarche"]'),
-      ).toBeInTheDocument();
     });
+    expect(queryYesNo(PALLOR)).toBeInTheDocument();
+    expect(
+      screen.getByText("Select a gender to screen for puberty."),
+    ).toBeInTheDocument();
+    for (const label of PUBERTY_LABELS) {
+      expect(queryYesNo(label)).not.toBeInTheDocument();
+    }
+  });
+
+  it("shows Voice Change and Pubarche for a male pediatric patient", async () => {
+    // Given: the registration form is rendered
+    const user = userEvent.setup();
+    const { container } = renderPage();
+
+    // When: a pediatric DOB and male gender are entered
+    await setupPediatric(user, container, "male");
+
+    // Then: only the male puberty items are visible
+    expect(queryYesNo(VOICE_CHANGE)).toBeInTheDocument();
+    expect(queryYesNo(PUBARCHE)).toBeInTheDocument();
+    expect(queryYesNo(MENARCHE)).not.toBeInTheDocument();
+    expect(queryYesNo(THELARCHE)).not.toBeInTheDocument();
+  });
+
+  it("shows Menarche and Thelarche for a female pediatric patient", async () => {
+    // Given: the registration form is rendered
+    const user = userEvent.setup();
+    const { container } = renderPage();
+
+    // When: a pediatric DOB and female gender are entered
+    await setupPediatric(user, container, "female");
+
+    // Then: only the female puberty items are visible
+    expect(queryYesNo(MENARCHE)).toBeInTheDocument();
+    expect(queryYesNo(THELARCHE)).toBeInTheDocument();
+    expect(queryYesNo(VOICE_CHANGE)).not.toBeInTheDocument();
+    expect(queryYesNo(PUBARCHE)).not.toBeInTheDocument();
+  });
+
+  it("clears male puberty answers when gender is switched to female and back", async () => {
+    // Given: a male pediatric patient with pubarche answered "Yes"
+    const user = userEvent.setup();
+    const { container } = renderPage();
+    await setupPediatric(user, container, "male");
+    await answer(user, PUBARCHE, "Yes");
+
+    // When: gender is switched to female and then back to male
+    await user.selectOptions(
+      container.querySelector('select[name="gender"]')!,
+      "female",
+    );
+    await waitFor(() => {
+      expect(queryYesNo(MENARCHE)).toBeInTheDocument();
+    });
+    await user.selectOptions(
+      container.querySelector('select[name="gender"]')!,
+      "male",
+    );
+
+    // Then: the earlier pubarche answer has been cleared
+    await waitFor(() => {
+      expect(queryYesNo(PUBARCHE)).toBeInTheDocument();
+    });
+    for (const radio of within(queryYesNo(PUBARCHE)!).getAllByRole("radio")) {
+      expect(radio).toHaveAttribute("aria-checked", "false");
+    }
   });
 
   it("hides child vitals section when DOB is changed from pediatric to adult", async () => {
@@ -150,19 +268,13 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     });
   });
 
-  it("does not show pubarcheAge field when pubarche is not yet selected", async () => {
-    // Given: a pediatric DOB has been entered and child vitals are visible
+  it("does not show pubarcheAge field when pubarche is not yet answered", async () => {
+    // Given: the registration form is rendered
     const user = userEvent.setup();
     const { container } = renderPage();
 
-    // When: the DOB is set to a pediatric age but pubarche is not selected
-    const dobInput = container.querySelector('input[name="dateOfBirth"]')!;
-    await user.type(dobInput, dobYearsAgo(10));
-    await waitFor(() => {
-      expect(
-        container.querySelector('select[name="pubarche"]'),
-      ).toBeInTheDocument();
-    });
+    // When: a male pediatric patient is entered but pubarche is not answered
+    await setupPediatric(user, container, "male");
 
     // Then: the pubarcheAge input is not visible
     expect(
@@ -171,22 +283,13 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
   });
 
   it("shows pubarcheAge field when pubarche is set to Yes", async () => {
-    // Given: a pediatric DOB has been entered and child vitals are visible
+    // Given: a male pediatric patient
     const user = userEvent.setup();
     const { container } = renderPage();
-    const dobInput = container.querySelector('input[name="dateOfBirth"]')!;
-    await user.type(dobInput, dobYearsAgo(10));
-    await waitFor(() => {
-      expect(
-        container.querySelector('select[name="pubarche"]'),
-      ).toBeInTheDocument();
-    });
+    await setupPediatric(user, container, "male");
 
     // When: pubarche is set to "Yes"
-    await user.selectOptions(
-      container.querySelector('select[name="pubarche"]')!,
-      "yes",
-    );
+    await answer(user, PUBARCHE, "Yes");
 
     // Then: the pubarcheAge input appears
     await waitFor(() => {
@@ -196,21 +299,32 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     });
   });
 
-  it("hides and clears pubarcheAge field when pubarche is changed from Yes to No", async () => {
-    // Given: a pediatric patient with pubarche set to "Yes" and pubarcheAge visible
+  it("shows menarcheAge field when menarche is set to Yes", async () => {
+    // Given: a female pediatric patient
     const user = userEvent.setup();
     const { container } = renderPage();
-    const dobInput = container.querySelector('input[name="dateOfBirth"]')!;
-    await user.type(dobInput, dobYearsAgo(10));
+    await setupPediatric(user, container, "female", 14);
+    expect(
+      container.querySelector('input[name="menarcheAge"]'),
+    ).not.toBeInTheDocument();
+
+    // When: menarche is set to "Yes"
+    await answer(user, MENARCHE, "Yes");
+
+    // Then: the menarcheAge input appears
     await waitFor(() => {
       expect(
-        container.querySelector('select[name="pubarche"]'),
+        container.querySelector('input[name="menarcheAge"]'),
       ).toBeInTheDocument();
     });
-    await user.selectOptions(
-      container.querySelector('select[name="pubarche"]')!,
-      "yes",
-    );
+  });
+
+  it("hides and clears pubarcheAge field when pubarche is changed from Yes to No", async () => {
+    // Given: a male pediatric patient with pubarche set to "Yes" and pubarcheAge visible
+    const user = userEvent.setup();
+    const { container } = renderPage();
+    await setupPediatric(user, container, "male");
+    await answer(user, PUBARCHE, "Yes");
     await waitFor(() => {
       expect(
         container.querySelector('input[name="pubarcheAge"]'),
@@ -222,10 +336,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     );
 
     // When: pubarche is changed to "No"
-    await user.selectOptions(
-      container.querySelector('select[name="pubarche"]')!,
-      "no",
-    );
+    await answer(user, PUBARCHE, "No");
 
     // Then: the pubarcheAge input is hidden
     await waitFor(() => {
@@ -235,10 +346,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     });
 
     // And: switching back to "Yes" shows an empty pubarcheAge (value was cleared)
-    await user.selectOptions(
-      container.querySelector('select[name="pubarche"]')!,
-      "yes",
-    );
+    await answer(user, PUBARCHE, "Yes");
     await waitFor(() => {
       expect(
         container.querySelector<HTMLInputElement>('input[name="pubarcheAge"]')!
@@ -248,20 +356,11 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
   });
 
   it("shows an error when pubarcheAge exceeds the patient's age", async () => {
-    // Given: a 10-year-old patient with pubarche set to "Yes"
+    // Given: a 10-year-old male patient with pubarche set to "Yes"
     const user = userEvent.setup();
     const { container, findByText } = renderPage();
-    const dobInput = container.querySelector('input[name="dateOfBirth"]')!;
-    await user.type(dobInput, dobYearsAgo(10));
-    await waitFor(() => {
-      expect(
-        container.querySelector('select[name="pubarche"]'),
-      ).toBeInTheDocument();
-    });
-    await user.selectOptions(
-      container.querySelector('select[name="pubarche"]')!,
-      "yes",
-    );
+    await setupPediatric(user, container, "male");
+    await answer(user, PUBARCHE, "Yes");
     await waitFor(() => {
       expect(
         container.querySelector('input[name="pubarcheAge"]'),
@@ -282,5 +381,41 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     expect(
       mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate,
     ).not.toHaveBeenCalled();
+  });
+
+  it("submits untouched child vitals as not assessed instead of empty strings or false", async () => {
+    // Given: a male pediatric patient with all required fields filled in
+    const user = userEvent.setup();
+    const { container } = renderPage();
+    await setupPediatric(user, container, "male");
+    for (const [name, value] of [
+      ["name", "Test Child"],
+      ["identificationNumber", "ID123"],
+      ["contactNo", "12345678"],
+      ["drugAllergy", "None"],
+    ]) {
+      await user.type(container.querySelector(`input[name="${name}"]`)!, value);
+    }
+
+    // When: the form is submitted without touching any child vitals field
+    await user.click(container.querySelector('button[type="submit"]')!);
+
+    // Then: every child vitals field is sent as undefined (not assessed)
+    const mutate =
+      mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate;
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    const payload = mutate.mock.calls[0][0];
+    for (const field of [
+      "scoliosis",
+      "pallor",
+      "voiceChange",
+      "voiceChangeAge",
+      "pubarche",
+      "pubarcheAge",
+      "menarche",
+      "thelarche",
+    ]) {
+      expect(payload[field]).toBeUndefined();
+    }
   });
 });
