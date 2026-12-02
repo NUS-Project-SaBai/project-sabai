@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   RIELS_AMOUNT_ERROR,
@@ -42,20 +42,20 @@ function renderMoney(referral: ReferralMoney) {
   return render(<ReferralMoneySection referral={referral} />);
 }
 
-// RHFDropdown buttons have no accessible name of their own; find them by
-// their form field name instead.
-function getDropdownButton(container: HTMLElement, name: string) {
-  const button = container.querySelector<HTMLButtonElement>(
-    `[name="${name}-dropdown-button"]`,
-  );
-  if (!button) throw new Error(`No dropdown named ${name}`);
-  return button;
+const MEMBER_WHO_PAID = "PN member who paid";
+
+// RHFDropdown is a native <select> labelled by its label prop.
+function dropdown(label: string) {
+  return screen.getByRole("combobox", { name: label });
 }
 
-function dropdownOptionLabels(container: HTMLElement, name: string) {
-  return Array.from(
-    container.querySelectorAll(`[name^="${name}-"][name$="-dropdown-option"]`),
-  ).map((option) => option.textContent);
+// The options a user can pick. An empty dropdown also shows a disabled
+// placeholder, which is left out here.
+function dropdownOptionLabels(label: string) {
+  return within(dropdown(label))
+    .getAllByRole<HTMLOptionElement>("option")
+    .filter((option) => !option.disabled)
+    .map((option) => option.textContent);
 }
 
 describe("ReferralMoneySection", () => {
@@ -86,12 +86,9 @@ describe("ReferralMoneySection", () => {
 
   it("offers only PN members as the member who paid", async () => {
     // Given - the money section
-    const user = userEvent.setup();
-    const { container } = renderMoney(BLANK_MONEY);
-    // When - the member dropdown is opened
-    await user.click(getDropdownButton(container, "memberWhoPaidId"));
+    renderMoney(BLANK_MONEY);
     // Then - only PN members are offered
-    expect(dropdownOptionLabels(container, "memberWhoPaidId")).toEqual([
+    expect(dropdownOptionLabels(MEMBER_WHO_PAID)).toEqual([
       "Not selected",
       "Pat Nguyen",
     ]);
@@ -100,12 +97,11 @@ describe("ReferralMoneySection", () => {
   it("saves the USD amount as an exact string and riels as a number", async () => {
     // Given - the money section
     const user = userEvent.setup();
-    const { container } = renderMoney(BLANK_MONEY);
+    renderMoney(BLANK_MONEY);
     // When - both amounts and the member are filled in and saved
     await user.type(screen.getByLabelText("Amount paid (USD)"), "1234.56");
     await user.type(screen.getByLabelText("Amount paid (Riels)"), "40000");
-    await user.click(getDropdownButton(container, "memberWhoPaidId"));
-    await user.click(screen.getByRole("button", { name: "Pat Nguyen" }));
+    await user.selectOptions(dropdown(MEMBER_WHO_PAID), "Pat Nguyen");
     await user.click(screen.getByRole("button", { name: "Save" }));
     // Then - the money fields are sent
     expect(mockMutate).toHaveBeenCalledWith({
@@ -128,8 +124,7 @@ describe("ReferralMoneySection", () => {
     // When - everything is cleared and saved
     await user.clear(screen.getByLabelText("Amount paid (USD)"));
     await user.clear(screen.getByLabelText("Amount paid (Riels)"));
-    await user.click(screen.getByRole("button", { name: "Pat Nguyen" }));
-    await user.click(screen.getByRole("button", { name: "Not selected" }));
+    await user.selectOptions(dropdown(MEMBER_WHO_PAID), "Not selected");
     await user.click(screen.getByRole("button", { name: "Save" }));
     // Then - every money field is null
     expect(mockMutate).toHaveBeenCalledWith({

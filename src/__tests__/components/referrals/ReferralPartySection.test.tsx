@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   ReferralPartySection,
@@ -44,20 +44,20 @@ function renderParty(referral: ReferralParty) {
   return render(<ReferralPartySection referral={referral} />);
 }
 
-// RHFDropdown buttons have no accessible name of their own; find them by
-// their form field name instead.
-function getDropdownButton(container: HTMLElement, name: string) {
-  const button = container.querySelector<HTMLButtonElement>(
-    `[name="${name}-dropdown-button"]`,
-  );
-  if (!button) throw new Error(`No dropdown named ${name}`);
-  return button;
+const MEMBER_ON_RUN = "PN member on run";
+
+// RHFDropdown is a native <select> labelled by its label prop.
+function dropdown(label: string) {
+  return screen.getByRole("combobox", { name: label });
 }
 
-function dropdownOptionLabels(container: HTMLElement, name: string) {
-  return Array.from(
-    container.querySelectorAll(`[name^="${name}-"][name$="-dropdown-option"]`),
-  ).map((option) => option.textContent);
+// The options a user can pick. An empty dropdown also shows a disabled
+// placeholder, which is left out here.
+function dropdownOptionLabels(label: string) {
+  return within(dropdown(label))
+    .getAllByRole<HTMLOptionElement>("option")
+    .filter((option) => !option.disabled)
+    .map((option) => option.textContent);
 }
 
 const CHECKBOXES = [
@@ -110,15 +110,12 @@ describe("ReferralPartySection", () => {
 
   it("offers only PN members on run, plus the one already saved", async () => {
     // Given - a referral saved against someone who has since left PN
-    const user = userEvent.setup();
-    const { container } = renderParty({
+    renderParty({
       ...BLANK_PARTY,
       memberOnRunId: FORMER_PN_MEMBER,
     });
-    // When - the member dropdown is opened
-    await user.click(getDropdownButton(container, "memberOnRunId"));
     // Then - only PN members (any case or spacing) and the saved member show
-    expect(dropdownOptionLabels(container, "memberOnRunId")).toEqual([
+    expect(dropdownOptionLabels(MEMBER_ON_RUN)).toEqual([
       "Not selected",
       "Pat Nguyen",
       "Sam Former",
@@ -128,10 +125,9 @@ describe("ReferralPartySection", () => {
   it("saves every party field", async () => {
     // Given - a new referral's party section
     const user = userEvent.setup();
-    const { container } = renderParty(BLANK_PARTY);
+    renderParty(BLANK_PARTY);
     // When - every field is filled in and saved
-    await user.click(getDropdownButton(container, "memberOnRunId"));
-    await user.click(screen.getByRole("button", { name: "Pat Nguyen" }));
+    await user.selectOptions(dropdown(MEMBER_ON_RUN), "Pat Nguyen");
     for (const name of CHECKBOXES) {
       await user.click(screen.getByRole("checkbox", { name }));
     }
@@ -165,8 +161,7 @@ describe("ReferralPartySection", () => {
     for (const name of CHECKBOXES) {
       await user.click(screen.getByRole("checkbox", { name }));
     }
-    await user.click(screen.getByRole("button", { name: "Pat Nguyen" }));
-    await user.click(screen.getByRole("button", { name: "Not selected" }));
+    await user.selectOptions(dropdown(MEMBER_ON_RUN), "Not selected");
     await user.click(screen.getByRole("button", { name: "Save" }));
     // Then - the checkboxes are false and the member is null
     expect(mockMutate).toHaveBeenCalledWith({
