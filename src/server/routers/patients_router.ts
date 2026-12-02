@@ -425,6 +425,21 @@ export const patientsRouter = router({
         });
       }
 
+      // The point of this flow is to make the patient recognisable next time.
+      // Without a new faceprint, saving the photo would report success while
+      // face matching keeps failing, so reject and ask for a retake instead.
+      if (!uploaded.imageUpdate.rekognitionFaceId) {
+        await deleteFromCloudinary(
+          uploaded.imageUpdate.patientImagePublicId,
+        ).catch((err) =>
+          console.error("Failed to delete unused patient image:", err),
+        );
+        throw new TRPCError({
+          code: "UNPROCESSABLE_CONTENT",
+          message: "No face detected. Please retake the photo.",
+        });
+      }
+
       const saved = await db.transaction(async (tx) => {
         const [updatedPatient] = await tx
           .update(patients)

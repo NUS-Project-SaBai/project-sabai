@@ -101,7 +101,12 @@ export default function LinkExistingPatient({
         },
         onError(error) {
           console.error("Error updating patient face:", error);
-          toast.error("Failed to update face. Please try again.");
+          // A missing face needs a retake, not a retry, so surface it directly.
+          toast.error(
+            error.data?.code === "UNPROCESSABLE_CONTENT"
+              ? error.message
+              : "Failed to update face. Please try again.",
+          );
         },
       },
     );
