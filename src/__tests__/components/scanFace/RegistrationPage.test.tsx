@@ -52,6 +52,14 @@ function dobYearsAgo(years: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Returns a YYYY-MM-DD string (local calendar day) `days` from today. */
+function dateDaysFromToday(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 describe("RegistrationPage — child vitals conditional visibility", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -288,13 +296,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     const user = userEvent.setup();
     const { container, findByText } = renderPage();
     const dobInput = container.querySelector('input[name="dateOfBirth"]')!;
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const pad = (n: number) => n.toString().padStart(2, "0");
-    await user.type(
-      dobInput,
-      `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`,
-    );
+    await user.type(dobInput, dateDaysFromToday(1));
 
     // When: the form is submitted
     await user.click(container.querySelector('button[type="submit"]')!);
