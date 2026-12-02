@@ -17,8 +17,8 @@ import {
   generateFaceprint,
   searchFaceprint,
   deleteFaceprint,
-  dataUrlToFile,
 } from "@/lib/utils/facialRecognition";
+import { dataUrlToFile } from "@/lib/utils/files";
 import { calculateAge } from "@/lib/utils/patient";
 
 export const patientsRouter = router({
