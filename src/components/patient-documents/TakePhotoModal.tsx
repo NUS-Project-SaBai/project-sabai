@@ -41,14 +41,14 @@ export default function TakePhotoModal({
     const [failure] = await uploadFiles([{ file, description }]);
     setIsUploading(false);
 
-    if (!failure) {
-      toast.success("Uploaded photo");
-      onClose();
+    if (failure) {
+      toast.error(`Failed to upload:\n${failure.message}`, {
+        toasterId: "modal",
+      });
       return;
     }
-    toast.error(`Failed to upload:\n${failure.message}`, {
-      toasterId: "modal",
-    });
+    toast.success("Uploaded photo");
+    onClose();
   };
 
   return (
