@@ -10,12 +10,6 @@ vi.mock("@/utils/trpc", () => ({
     consultsRouter: {
       create: { useMutation: vi.fn() },
     },
-    referralRouter: {
-      create: { useMutation: vi.fn() },
-    },
-    ordersRouter: {
-      create: { useMutation: vi.fn() },
-    },
     medicationStockRouter: {
       listGroupByActiveIngredient: { useQuery: vi.fn() },
     },
@@ -52,8 +46,6 @@ const INGREDIENTS = [
 ];
 
 let createConsult: ReturnType<typeof vi.fn>;
-let createOrder: ReturnType<typeof vi.fn>;
-let referralMutate: ReturnType<typeof vi.fn>;
 let invalidate: ReturnType<typeof vi.fn>;
 let invalidateStock: ReturnType<typeof vi.fn>;
 
@@ -119,9 +111,9 @@ describe("ConsultForm", () => {
 
     invalidate = vi.fn();
     invalidateStock = vi.fn();
-    createConsult = vi.fn().mockResolvedValue({ id: CONSULT_ID });
-    createOrder = vi.fn().mockResolvedValue({ id: 1 });
-    referralMutate = vi.fn();
+    createConsult = vi
+      .fn()
+      .mockResolvedValue({ id: CONSULT_ID, failedOrders: [] });
 
     mockTrpc.useUtils.mockReturnValue({
       consultsRouter: { getByVisitId: { invalidate } },
@@ -129,13 +121,6 @@ describe("ConsultForm", () => {
     });
     mockTrpc.consultsRouter.create.useMutation.mockReturnValue({
       mutateAsync: createConsult,
-    });
-    mockTrpc.referralRouter.create.useMutation.mockReturnValue({
-      mutate: referralMutate,
-      isPending: false,
-    });
-    mockTrpc.ordersRouter.create.useMutation.mockReturnValue({
-      mutateAsync: createOrder,
     });
     mockTrpc.medicationStockRouter.listGroupByActiveIngredient.useQuery.mockReturnValue(
       { data: INGREDIENTS, isLoading: false, isError: false },
@@ -188,10 +173,10 @@ describe("ConsultForm", () => {
         treatmentPlan: undefined,
         remarks: undefined,
         diagnoses: [{ details: "Hypertension", category: "Cardiovascular" }],
+        referral: undefined,
+        orders: [],
       }),
     );
-    // no orders staged, so stock is left alone
-    expect(createOrder).not.toHaveBeenCalled();
     expect(invalidateStock).not.toHaveBeenCalled();
   });
 
@@ -241,9 +226,15 @@ describe("ConsultForm", () => {
 
   test("shows the save button in a loading state while saving", async () => {
     const user = userEvent.setup();
-    let releaseConsult: (consult: { id: number }) => void = () => {};
+    let releaseConsult: (consult: {
+      id: number;
+      failedOrders: { index: number; message: string }[];
+    }) => void = () => {};
     createConsult.mockReturnValue(
-      new Promise<{ id: number }>((resolve) => {
+      new Promise<{
+        id: number;
+        failedOrders: { index: number; message: string }[];
+      }>((resolve) => {
         releaseConsult = resolve;
       }),
     );
@@ -258,7 +249,7 @@ describe("ConsultForm", () => {
       ).toBeDisabled(),
     );
 
-    releaseConsult({ id: CONSULT_ID });
+    releaseConsult({ id: CONSULT_ID, failedOrders: [] });
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "Save Consult" }),
@@ -266,7 +257,7 @@ describe("ConsultForm", () => {
     );
   });
 
-  test("stages an order from the modal and creates it against the saved consult", async () => {
+  test("submits staged orders with the consult", async () => {
     const user = userEvent.setup();
     renderForm();
 
@@ -280,13 +271,18 @@ describe("ConsultForm", () => {
 
     await user.click(screen.getByRole("button", { name: "Save Consult" }));
 
-    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1));
-    expect(createOrder).toHaveBeenCalledWith({
-      consultId: CONSULT_ID,
-      activeIngredientId: 3,
-      quantity: 30,
-      dosageInstructions: "Twice daily",
-    });
+    await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
+    expect(createConsult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orders: [
+          {
+            activeIngredientId: 3,
+            quantity: 30,
+            dosageInstructions: "Twice daily",
+          },
+        ],
+      }),
+    );
     expect(invalidateStock).toHaveBeenCalled();
   });
 
@@ -304,7 +300,9 @@ describe("ConsultForm", () => {
     await user.click(screen.getByRole("button", { name: "Save Consult" }));
 
     await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
-    expect(createOrder).not.toHaveBeenCalled();
+    expect(createConsult).toHaveBeenCalledWith(
+      expect.objectContaining({ orders: [] }),
+    );
   });
 
   test("rejects an order larger than the available stock", async () => {
@@ -363,9 +361,12 @@ describe("ConsultForm", () => {
 
   test("keeps the consult and warns when an order cannot be filled", async () => {
     const user = userEvent.setup();
-    createOrder.mockRejectedValue(
-      new Error("Insufficient stock: 10 of 30 available."),
-    );
+    createConsult.mockResolvedValue({
+      id: CONSULT_ID,
+      failedOrders: [
+        { index: 0, message: "Insufficient stock: 10 of 30 available." },
+      ],
+    });
     renderForm();
 
     await fillValidForm(user);
@@ -419,19 +420,21 @@ describe("ConsultForm", () => {
       expect(screen.queryByLabelText(/Referral Notes/)).not.toBeInTheDocument();
     });
 
-    test("does not call createReferral when referral is Not Referred", async () => {
+    test("omits a referral when Not Referred is selected", async () => {
       // Given - form is filled with no referral selected (default)
       const user = userEvent.setup();
       renderForm();
       await fillValidForm(user);
       // When - form is submitted
       await user.click(screen.getByRole("button", { name: "Save Consult" }));
-      // Then - referral mutation is never called
+      // Then - consult creation receives no referral
       await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
-      expect(referralMutate).not.toHaveBeenCalled();
+      expect(createConsult).toHaveBeenCalledWith(
+        expect.objectContaining({ referral: undefined }),
+      );
     });
 
-    test("calls createReferral with the correct payload after consult is saved", async () => {
+    test("submits referral details with the consult", async () => {
       // Given - form is filled with a referral category and notes
       const user = userEvent.setup();
       renderForm();
@@ -443,17 +446,13 @@ describe("ConsultForm", () => {
       );
       // When - form is submitted
       await user.click(screen.getByRole("button", { name: "Save Consult" }));
-      // Then - referral mutation is called with consult id and referral data
-      await waitFor(() => expect(referralMutate).toHaveBeenCalledTimes(1));
-      expect(referralMutate).toHaveBeenCalledWith(
-        {
-          consultId: CONSULT_ID,
-          referredFor: "Diagnostic",
-          referralNotes: "Check blood work",
-        },
+      await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
+      expect(createConsult).toHaveBeenCalledWith(
         expect.objectContaining({
-          onSuccess: expect.any(Function),
-          onError: expect.any(Function),
+          referral: {
+            referredFor: "Diagnostic",
+            referralNotes: "Check blood work",
+          },
         }),
       );
     });
@@ -466,13 +465,10 @@ describe("ConsultForm", () => {
       await selectReferralCategory(user, "Acute");
       // When - form is submitted without filling in referral notes
       await user.click(screen.getByRole("button", { name: "Save Consult" }));
-      // Then - referralNotes is undefined in the payload
-      await waitFor(() => expect(referralMutate).toHaveBeenCalledTimes(1));
-      expect(referralMutate).toHaveBeenCalledWith(
-        expect.objectContaining({ referralNotes: undefined }),
+      await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
+      expect(createConsult).toHaveBeenCalledWith(
         expect.objectContaining({
-          onSuccess: expect.any(Function),
-          onError: expect.any(Function),
+          referral: { referredFor: "Acute", referralNotes: undefined },
         }),
       );
     });
@@ -486,27 +482,15 @@ describe("ConsultForm", () => {
       await user.type(screen.getByLabelText(/Referral Notes/), "   ");
       // When
       await user.click(screen.getByRole("button", { name: "Save Consult" }));
-      // Then - referralNotes is undefined, not a whitespace string
-      await waitFor(() => expect(referralMutate).toHaveBeenCalledTimes(1));
-      expect(referralMutate).toHaveBeenCalledWith(
-        expect.objectContaining({ referralNotes: undefined }),
+      await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
+      expect(createConsult).toHaveBeenCalledWith(
         expect.objectContaining({
-          onSuccess: expect.any(Function),
-          onError: expect.any(Function),
+          referral: { referredFor: "Diagnostic", referralNotes: undefined },
         }),
       );
     });
 
     test("shows a referral success toast after the referral is submitted", async () => {
-      // Given - referral mutation auto-resolves
-      referralMutate = vi.fn(
-        (_input: unknown, opts?: { onSuccess?: () => void }) =>
-          opts?.onSuccess?.(),
-      );
-      mockTrpc.referralRouter.create.useMutation.mockReturnValue({
-        mutate: referralMutate,
-        isPending: false,
-      });
       const user = userEvent.setup();
       renderForm();
       await fillValidForm(user);
@@ -522,26 +506,16 @@ describe("ConsultForm", () => {
       });
     });
 
-    test("shows an error toast when referral submission fails", async () => {
-      // Given - referral mutation auto-rejects
-      referralMutate = vi.fn(
-        (_input: unknown, opts?: { onError?: () => void }) => opts?.onError?.(),
-      );
-      mockTrpc.referralRouter.create.useMutation.mockReturnValue({
-        mutate: referralMutate,
-        isPending: false,
-      });
+    test("shows an error toast when the combined submission fails", async () => {
+      createConsult.mockRejectedValue(new Error("Request failed"));
       const user = userEvent.setup();
       renderForm();
       await fillValidForm(user);
-      await selectReferralCategory(user, "Diagnostic");
-      // When - form is submitted
       await user.click(screen.getByRole("button", { name: "Save Consult" }));
-      // Then - a referral error toast is shown
       await waitFor(() => {
         const toasts = screen.getAllByRole("status");
         expect(
-          toasts.some((el) => el.textContent === "Failed to create referral."),
+          toasts.some((el) => el.textContent === "Failed to save consult."),
         ).toBe(true);
       });
     });
@@ -565,19 +539,6 @@ describe("ConsultForm", () => {
       expect(
         screen.getByRole("combobox", { name: /Referred for/ }),
       ).toHaveDisplayValue("Not Referred");
-    });
-
-    test("disables the save button while the referral mutation is pending", () => {
-      // Given - referral mutation is in-flight
-      mockTrpc.referralRouter.create.useMutation.mockReturnValue({
-        mutate: referralMutate,
-        isPending: true,
-      });
-      renderForm();
-      // Then - button is disabled
-      expect(
-        screen.getByRole("button", { name: "Save Consult" }),
-      ).toBeDisabled();
     });
   });
 });
