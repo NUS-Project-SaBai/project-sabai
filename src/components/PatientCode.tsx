@@ -15,7 +15,7 @@ export function PatientCode({
     <span className={`inline-flex items-center gap-2 ${className}`}>
       {villageColorHex && (
         <span
-          className="h-3 w-3 rounded-full"
+          className="h-3 w-3 shrink-0 rounded-full"
           style={{ backgroundColor: villageColorHex }}
           title={villageCode ?? undefined}
         />
