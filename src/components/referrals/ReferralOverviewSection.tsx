@@ -1,20 +1,27 @@
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { DetailRow } from "@/components/referrals/DetailRow";
 import { calculateAge } from "@/lib/utils/patient";
+import type { RouterOutput } from "@/utils/trpc";
 
-export type ReferralOverview = {
-  patientName: string;
+type Referral = NonNullable<RouterOutput["referralRouter"]["getById"]>;
+
+/** The fields of a fetched referral this section shows, plus the display code. */
+export type ReferralOverview = Pick<
+  Referral,
+  | "patientName"
+  | "patientImageUrl"
+  | "patientDateOfBirth"
+  | "patientContactNo"
+  | "patientHasPoorCard"
+  | "patientHasBS2Card"
+  | "patientHasSabaiCard"
+  | "villageCode"
+  | "villageColorHex"
+  | "referredFor"
+  | "referralNotes"
+> & {
+  /** Built from the village code and patient id; not returned by the router. */
   patientCode: string;
-  patientImageUrl: string | null;
-  patientDateOfBirth: Date;
-  patientContactNo: string | null;
-  patientHasPoorCard: boolean;
-  patientHasBS2Card: boolean;
-  patientHasSabaiCard: boolean;
-  villageCode: string;
-  villageColorHex: string;
-  referredFor: string;
-  referralNotes: string | null;
 };
 
 /** Cards a patient can hold, in display order. */
