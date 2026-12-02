@@ -12,6 +12,18 @@ describe("SettingsPage", () => {
     expect(screen.getByText("Manage referral partners.")).toBeInTheDocument();
   });
 
+  it("links to referral runs", () => {
+    render(<SettingsPage />);
+
+    expect(screen.getByRole("link", { name: "Referral Runs" })).toHaveAttribute(
+      "href",
+      "/settings/referral-runs",
+    );
+    expect(
+      screen.getByText("Manage bus run dates and times."),
+    ).toBeInTheDocument();
+  });
+
   it("renders header and links to village codes", () => {
     render(<SettingsPage />);
 
