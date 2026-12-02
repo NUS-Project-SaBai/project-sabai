@@ -1,13 +1,29 @@
 // @vitest-environment node
 // Integration tests against the local Postgres in .env (`supabase start`).
 // Node env because envVariables.ts only exposes DATABASE_URL server-side.
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
-import { eq } from "drizzle-orm";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  afterEach,
+  vi,
+} from "vitest";
+import { eq, inArray } from "drizzle-orm";
 import { appRouter } from "@/server/routers/_app";
 import { db } from "@/db/drizzle";
 import type { Context } from "@/server/context";
 import { getLinkedTestUser } from "./testUsers";
-import { dental, visits, patients, villageCodes } from "@/db/schema";
+import { dental, files, visits, patients, villageCodes } from "@/db/schema";
+
+// No S3 here: view links are faked from the key.
+vi.mock("@/server/utils/s3", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/utils/s3")>()),
+  fileStorage: {
+    getViewUrl: vi.fn(async (key: string) => `https://view.example/${key}`),
+  },
+}));
 
 const SEED_PATIENT = {
   name: "Dental Test Patient",
@@ -49,6 +65,10 @@ describe("dentalRouter (integration)", () => {
   let villageCodeId: number;
   let patientId: number;
   let visitId: number;
+  let otherPatientId: number;
+  let photoId: number;
+  let otherPatientsPhotoId: number;
+  let deletedPhotoId: number;
 
   beforeAll(async () => {
     const { authUserId } = await getLinkedTestUser();
@@ -70,6 +90,28 @@ describe("dentalRouter (integration)", () => {
       .insert(visits)
       .values({ patientId, villageCodeId })
       .returning({ id: visits.id });
+
+    [{ id: otherPatientId }] = await db
+      .insert(patients)
+      .values({ ...SEED_PATIENT, name: "Dental Test Other Patient" })
+      .returning({ id: patients.id });
+
+    const photo = (owner: number, key: string, isDeleted = false) => ({
+      patientId: owner,
+      s3Key: `dental-test/${key}`,
+      contentType: "image/jpeg",
+      fileName: `${key}.jpg`,
+      isDeleted,
+    });
+    [{ id: photoId }, { id: otherPatientsPhotoId }, { id: deletedPhotoId }] =
+      await db
+        .insert(files)
+        .values([
+          photo(patientId, "mouth"),
+          photo(otherPatientId, "other-mouth"),
+          photo(patientId, "deleted-mouth", true),
+        ])
+        .returning({ id: files.id });
   });
 
   afterEach(async () => {
@@ -78,8 +120,15 @@ describe("dentalRouter (integration)", () => {
 
   afterAll(async () => {
     await db.delete(dental).where(eq(dental.visitId, visitId));
+    await db
+      .delete(files)
+      .where(
+        inArray(files.id, [photoId, otherPatientsPhotoId, deletedPhotoId]),
+      );
     await db.delete(visits).where(eq(visits.id, visitId));
-    await db.delete(patients).where(eq(patients.id, patientId));
+    await db
+      .delete(patients)
+      .where(inArray(patients.id, [patientId, otherPatientId]));
     await db.delete(villageCodes).where(eq(villageCodes.id, villageCodeId));
   });
 
@@ -172,6 +221,80 @@ describe("dentalRouter (integration)", () => {
       await expect(
         caller.dentalRouter.update({ id: 2_147_483_647, toothache: true }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("mouth photo", () => {
+    it("links the patient's photo and returns a view link for it", async () => {
+      const created = await caller.dentalRouter.create({
+        visitId,
+        imageFileId: photoId,
+      });
+      expect(created).toMatchObject({
+        imageFileId: photoId,
+        imageUrl: "https://view.example/dental-test/mouth",
+      });
+
+      const row = await caller.dentalRouter.getByVisitId({ visitId });
+      expect(row?.imageUrl).toBe("https://view.example/dental-test/mouth");
+    });
+
+    it("returns a null view link when there is no photo", async () => {
+      const created = await caller.dentalRouter.create({ visitId });
+      expect(created).toMatchObject({ imageFileId: null, imageUrl: null });
+    });
+
+    it("rejects another patient's file on create and update", async () => {
+      await expect(
+        caller.dentalRouter.create({
+          visitId,
+          imageFileId: otherPatientsPhotoId,
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+      const created = await caller.dentalRouter.create({ visitId });
+      await expect(
+        caller.dentalRouter.update({
+          id: created.id,
+          imageFileId: otherPatientsPhotoId,
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("rejects a deleted file", async () => {
+      await expect(
+        caller.dentalRouter.create({ visitId, imageFileId: deletedPhotoId }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("returns a null view link once the linked file is deleted", async () => {
+      await caller.dentalRouter.create({ visitId, imageFileId: photoId });
+      await db
+        .update(files)
+        .set({ isDeleted: true })
+        .where(eq(files.id, photoId));
+
+      try {
+        const row = await caller.dentalRouter.getByVisitId({ visitId });
+        expect(row).toMatchObject({ imageFileId: photoId, imageUrl: null });
+      } finally {
+        await db
+          .update(files)
+          .set({ isDeleted: false })
+          .where(eq(files.id, photoId));
+      }
+    });
+
+    it("can clear the photo on update", async () => {
+      const created = await caller.dentalRouter.create({
+        visitId,
+        imageFileId: photoId,
+      });
+      const updated = await caller.dentalRouter.update({
+        id: created.id,
+        imageFileId: null,
+      });
+      expect(updated).toMatchObject({ imageFileId: null, imageUrl: null });
     });
   });
 });

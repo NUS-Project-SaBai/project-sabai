@@ -1,6 +1,5 @@
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
-import type { Dental } from "@/db/schema/dental";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/interactive/Button/Button";
 import {
@@ -11,22 +10,34 @@ import {
   DentalHistorySection,
   dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
-import type { ChiefComplaint, DentalHistory } from "@/lib/validation/dental";
-import { trpc } from "@/utils/trpc";
+import { MouthPhotoSection } from "@/components/dental/MouthPhotoSection";
+import type {
+  ChiefComplaint,
+  DentalFields,
+  DentalHistory,
+} from "@/lib/validation/dental";
+import { trpc, type RouterOutput } from "@/utils/trpc";
+
+type DentalRecord = NonNullable<RouterOutput["dentalRouter"]["getByVisitId"]>;
 
 // Extend with each new section's values as the remaining sections are built.
-type DentalConsultationFormValues = DentalHistory & ChiefComplaint;
+type DentalConsultationFormValues = DentalHistory &
+  ChiefComplaint &
+  Pick<DentalFields, "imageFileId">;
 
 const defaultValues: DentalConsultationFormValues = {
   ...dentalHistoryDefaultValues,
   ...chiefComplaintDefaultValues,
+  imageFileId: null,
 };
 
 /**
  * Form values share the record's column types, so loading a record is just
  * picking the form's columns from it (missing ones fall back to the default).
  */
-const toFormValues = (record: Dental | null): DentalConsultationFormValues =>
+const toFormValues = (
+  record: DentalRecord | null,
+): DentalConsultationFormValues =>
   record
     ? (Object.fromEntries(
         Object.entries(defaultValues).map(([key, fallback]) => [
@@ -41,7 +52,13 @@ const toFormValues = (record: Dental | null): DentalConsultationFormValues =>
  * `key={visitId}` so switching visits remounts it with that visit's record
  * instead of carrying over the previous visit's form state.
  */
-export function DentalConsultationForm({ visitId }: { visitId: number }) {
+export function DentalConsultationForm({
+  visitId,
+  patientId,
+}: {
+  visitId: number;
+  patientId: number;
+}) {
   const dentalQuery = trpc.dentalRouter.getByVisitId.useQuery({ visitId });
 
   if (dentalQuery.isLoading) {
@@ -60,6 +77,7 @@ export function DentalConsultationForm({ visitId }: { visitId: number }) {
   return (
     <DentalConsultationFormBody
       visitId={visitId}
+      patientId={patientId}
       record={dentalQuery.data ?? null}
     />
   );
@@ -67,10 +85,12 @@ export function DentalConsultationForm({ visitId }: { visitId: number }) {
 
 function DentalConsultationFormBody({
   visitId,
+  patientId,
   record,
 }: {
   visitId: number;
-  record: Dental | null;
+  patientId: number;
+  record: DentalRecord | null;
 }) {
   const methods = useForm<DentalConsultationFormValues>({
     defaultValues: toFormValues(record),
@@ -80,7 +100,7 @@ function DentalConsultationFormBody({
   const utils = trpc.useUtils();
 
   const mutationOptions = {
-    onSuccess: (saved: Dental) => {
+    onSuccess: (saved: DentalRecord) => {
       // Write the saved row straight into the cache so a second save updates
       // this record instead of creating a duplicate while a refetch is pending.
       utils.dentalRouter.getByVisitId.setData({ visitId }, saved);
@@ -111,6 +131,7 @@ function DentalConsultationFormBody({
       <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-6">
         <DentalHistorySection />
         <ChiefComplaintSection />
+        <MouthPhotoSection patientId={patientId} saved={record} />
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
           <Button
             title="Reset Form"

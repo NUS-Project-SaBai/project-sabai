@@ -50,7 +50,7 @@ export default function UploadDocumentsModal({
 
   const handleUpload = async () => {
     setIsUploading(true);
-    const failures = await uploadFiles(selected);
+    const { failures } = await uploadFiles(selected);
     setIsUploading(false);
 
     if (failures.length === 0) {

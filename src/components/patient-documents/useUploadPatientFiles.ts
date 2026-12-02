@@ -10,7 +10,8 @@ function failureMessage(file: File, reason: unknown) {
 
 /**
  * Uploads files for a patient and refreshes the patient's document list. Each file uploads on
- * its own, so one failure doesn't stop the rest; resolves with the files that failed.
+ * its own, so one failure doesn't stop the rest; resolves with the uploaded files (and their
+ * new file ids) and the files that failed.
  */
 export function useUploadPatientFiles(patientId: number) {
   const createUploadUrl = trpc.filesRouter.createUploadUrl.useMutation();
@@ -33,31 +34,33 @@ export function useUploadPatientFiles(patientId: number) {
     const response = await fetch(url, { method: "POST", body: form });
     if (!response.ok) throw new Error(`S3 responded ${response.status}`);
 
-    await confirmUpload.mutateAsync({
+    const { id } = await confirmUpload.mutateAsync({
       patientId,
       key,
       fileName: file.name,
       description: description.trim(),
     });
+    return id;
   };
 
   return async (items: FileToUpload[]) => {
     const results = await Promise.all(
       items.map(async (item) => {
         try {
-          await uploadOne(item);
-          return null;
+          return { ok: true as const, item, fileId: await uploadOne(item) };
         } catch (error) {
           console.error(error);
-          return { item, message: failureMessage(item.file, error) };
+          const message = failureMessage(item.file, error);
+          return { ok: false as const, item, message };
         }
       }),
     );
-    const failures = results.filter((result) => result !== null);
+    const uploaded = results.filter((result) => result.ok);
+    const failures = results.filter((result) => !result.ok);
 
-    if (failures.length < items.length) {
+    if (uploaded.length > 0) {
       utils.filesRouter.listByPatientId.invalidate({ patientId });
     }
-    return failures;
+    return { uploaded, failures };
   };
 }

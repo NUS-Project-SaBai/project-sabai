@@ -87,7 +87,9 @@ function ReferralDetailsPage() {
         ]}
         title="Referral Details"
         description={"Viewing Referral Details"}
-        actions={<PatientDocuments patientId={referral.patientId} />}
+        actions={
+          <PatientDocuments patientId={referral.patientId} showTakePhoto />
+        }
       />
 
       <div className="mb-4 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

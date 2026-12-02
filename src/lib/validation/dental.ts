@@ -90,6 +90,7 @@ export const dentalSchema = dentalHistorySchema
   .extend({
     remarks: textField,
     image: z.string().nullable(),
+    imageFileId: z.number().int().positive().nullable(),
   });
 
 export type DentalHistory = z.infer<typeof dentalHistorySchema>;

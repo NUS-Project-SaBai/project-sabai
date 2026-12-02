@@ -136,6 +136,7 @@ function PatientDentalContent({ id }: { id: string | string[] | undefined }) {
             <DentalConsultationForm
               key={selectedVisit.id}
               visitId={selectedVisit.id}
+              patientId={patient.id}
             />
           </div>
         )}
