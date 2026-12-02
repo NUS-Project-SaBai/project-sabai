@@ -283,4 +283,28 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
       mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate,
     ).not.toHaveBeenCalled();
   });
+  it("blocks submitting a future date of birth", async () => {
+    // Given: the registration form with tomorrow entered as the DOB
+    const user = userEvent.setup();
+    const { container, findByText } = renderPage();
+    const dobInput = container.querySelector('input[name="dateOfBirth"]')!;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const pad = (n: number) => n.toString().padStart(2, "0");
+    await user.type(
+      dobInput,
+      `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`,
+    );
+
+    // When: the form is submitted
+    await user.click(container.querySelector('button[type="submit"]')!);
+
+    // Then: a validation error is shown and the patient is not created
+    expect(
+      await findByText("Date of Birth cannot be in the future"),
+    ).toBeInTheDocument();
+    expect(
+      mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate,
+    ).not.toHaveBeenCalled();
+  });
 });
