@@ -66,7 +66,7 @@ export default function OrderModal({
   return (
     <Modal onClose={() => setOrderModalIsOpen(false)}>
       <h2 className="text-xl font-bold mb-4">Add Order</h2>
-      <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+      <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
         <span className="font-semibold">Drug Allergies:</span>{" "}
         {drugAllergy.trim() || "Not recorded"}
       </div>
