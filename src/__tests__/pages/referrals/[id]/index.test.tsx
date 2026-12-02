@@ -22,6 +22,10 @@ const mockTrpc = vi.hoisted(() => ({
     getById: { useQuery: vi.fn() },
     updateState: { useMutation: vi.fn() },
     updateOutcome: { useMutation: vi.fn() },
+    updateRun: { useMutation: vi.fn() },
+  },
+  referralRunsRouter: {
+    list: { useQuery: vi.fn() },
   },
 }));
 
@@ -51,6 +55,9 @@ const MOCK_REFERRAL = {
   villageCodeId: 1,
   villageCode: "SB",
   villageColorHex: "#C0392B",
+  referralRunId: null,
+  runDate: null,
+  runTime: null,
 };
 
 function mockReferral(referral: Record<string, unknown> | null) {
@@ -85,6 +92,11 @@ describe("ReferralDetailsPage", () => {
       mutate: vi.fn(),
       isPending: false,
     });
+    mockTrpc.referralRouter.updateRun.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({ data: [] });
     mockReferral(MOCK_REFERRAL);
   });
 
@@ -164,5 +176,25 @@ describe("ReferralDetailsPage", () => {
     expect(
       screen.queryByRole("region", { name: "Patient Details" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the bus run the referral is scheduled on", () => {
+    // Given - a referral on the 9am run
+    mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({
+      data: [
+        {
+          id: 1,
+          date: "2026-12-08",
+          time: "09:00:00",
+          isActive: true,
+          createdAt: new Date("2026-11-01"),
+          updatedAt: new Date("2026-11-01"),
+        },
+      ],
+    });
+    mockReferral({ ...MOCK_REFERRAL, referralRunId: 1 });
+    render(<ReferralDetailsPage />);
+    // Then - the bus run dropdown shows that run
+    expect(screen.getByRole("combobox", { name: "Bus run" })).toHaveValue("1");
   });
 });

@@ -11,6 +11,7 @@ import { AccordionSection } from "@/components/interactive/Accordion";
 import { DetailRow } from "@/components/referrals/DetailRow";
 import { ReferralOverviewSection } from "@/components/referrals/ReferralOverviewSection";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
+import { ReferralRunDropdown } from "@/components/referrals/ReferralRunDropdown";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
 import { formatPatientCode } from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
@@ -103,6 +104,14 @@ function ReferralDetailsPage() {
               <ReferralStateDropdown
                 referralId={referral.id}
                 referralState={referral.referralState}
+              />
+            </div>
+          </DetailRow>
+          <DetailRow label="Bus Run">
+            <div className="max-w-xs">
+              <ReferralRunDropdown
+                referralId={referral.id}
+                referralRunId={referral.referralRunId}
               />
             </div>
           </DetailRow>
