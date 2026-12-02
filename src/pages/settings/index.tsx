@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { MdOutlineHandshake, MdOutlineLocationOn } from "react-icons/md";
+import {
+  MdOutlineDirectionsBus,
+  MdOutlineHandshake,
+  MdOutlineLocationOn,
+} from "react-icons/md";
 import PageHeader from "@/components/PageHeader";
 import { paths } from "@/utils/paths";
 
@@ -15,6 +19,12 @@ const settingsItems = [
     href: paths.settingsReferralPartners(),
     icon: MdOutlineHandshake,
     description: "Manage referral partners.",
+  },
+  {
+    name: "Referral Runs",
+    href: paths.settingsReferralRuns(),
+    icon: MdOutlineDirectionsBus,
+    description: "Manage bus run dates and times.",
   },
 ];
 
