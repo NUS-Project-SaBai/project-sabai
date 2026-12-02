@@ -4,6 +4,7 @@ import {
   absentPresentOptions,
   toOptions,
   type RadioOption,
+  yesNoOptions,
 } from "@/components/interactive/RHF/RHFRadio";
 import {
   absentPresentNotAssessedValues,
@@ -76,7 +77,7 @@ const intraoralFields: ExaminationField<IntraoralExam>[] = [
   {
     name: "missingTeeth",
     label: "Missing teeth",
-    options: absentPresentOptions,
+    options: yesNoOptions,
   },
   {
     name: "fracturedTeeth",
