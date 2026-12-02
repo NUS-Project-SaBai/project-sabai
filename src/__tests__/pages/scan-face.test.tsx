@@ -896,12 +896,14 @@ describe("ScanFacePage", () => {
       id: 12,
       name: "Ada Lovelace",
       identificationNumber: "ID-99",
+      villageCode: "PC",
       patientImageUrl: null,
     },
     {
       id: 44,
       name: "Grace Hopper",
       identificationNumber: "GH-1",
+      villageCode: "SV",
       patientImageUrl: null,
     },
   ];
@@ -987,6 +989,11 @@ describe("ScanFacePage", () => {
     await user.type(search, "0012");
     expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
     expect(screen.queryByText("Grace Hopper")).not.toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "SV44");
+    expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
+    expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
 
     await user.clear(search);
     await user.type(search, "zzzz-no-patient");
