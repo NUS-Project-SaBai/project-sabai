@@ -190,10 +190,14 @@ describe("vitalsRouter (integration)", () => {
       ).rejects.toThrow("Heart rate must be at most 2147483647");
     });
 
-    it("rejects negative values", async () => {
+    it.each([
+      ["systolic", -1, "Systolic blood pressure cannot be negative"],
+      ["height", "-170", "Height cannot be negative"],
+      ["weight", -0.01, "Weight cannot be negative"],
+    ])("rejects negative %s values", async (field, value, message) => {
       await expect(
-        caller.vitalsRouter.create({ visitId, systolic: -1 }),
-      ).rejects.toThrow("Systolic blood pressure cannot be negative");
+        caller.vitalsRouter.create({ visitId, [field]: value }),
+      ).rejects.toThrow(message);
     });
 
     it("rejects overflowing values on update too", async () => {
