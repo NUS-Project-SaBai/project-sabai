@@ -75,7 +75,7 @@ export const filesRouter = router({
       return fileStorage.createUploadPost(input.patientId, input.contentType);
     }),
 
-  // Step 2 of an upload: records the file once the browser has uploaded it.
+  // Step 2 of an upload: records the file once the browser has uploaded it. Returns its id.
   confirmUpload: protectedProcedure
     .input(
       z
@@ -109,7 +109,7 @@ export const filesRouter = router({
         throw badRequest(`${input.fileName} - ${error}`);
       }
 
-      await db
+      const [inserted] = await db
         .insert(files)
         .values({
           patientId: input.patientId,
@@ -120,7 +120,16 @@ export const filesRouter = router({
           description: input.description,
         })
         // A retried confirm leaves the existing row as it is.
-        .onConflictDoNothing({ target: files.s3Key });
+        .onConflictDoNothing({ target: files.s3Key })
+        .returning({ id: files.id });
+      if (inserted) return inserted;
+
+      // Retried confirm: return the row the first attempt recorded.
+      const [existing] = await db
+        .select({ id: files.id })
+        .from(files)
+        .where(eq(files.s3Key, input.key));
+      return existing;
     }),
 
   // Rename a file or change its description. The S3 object is untouched; view links
