@@ -1,14 +1,14 @@
 import FormSection from "@/components/interactive/inputs/FormSection";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
+import {
+  nullableTextOptions,
+  RHFInput,
+} from "@/components/interactive/RHF/RHFInput";
 import {
   RHFRadio,
   type RadioOption,
-} from "@/components/interactive/RHF/RHFRadio";
-import {
-  nullableTextOptions,
   toOptions,
   yesNoOptions,
-} from "@/components/dental/dentalFormUtils";
+} from "@/components/interactive/RHF/RHFRadio";
 import {
   brushingFrequencyValues,
   sugarConsumptionValues,

@@ -1,6 +1,8 @@
 import FormSection from "@/components/interactive/inputs/FormSection";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { nullableTextOptions } from "@/components/dental/dentalFormUtils";
+import {
+  nullableTextOptions,
+  RHFInput,
+} from "@/components/interactive/RHF/RHFInput";
 import { chiefComplaintSchema, nullDefaults } from "@/lib/validation/dental";
 
 export const chiefComplaintDefaultValues = nullDefaults(chiefComplaintSchema);

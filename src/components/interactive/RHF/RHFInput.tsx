@@ -4,6 +4,14 @@ import { useRHFRegister } from "./useRHFRegister";
 import { IsRequiredStar } from "@/components/IsRequiredStar";
 import { clsx } from "clsx";
 
+/**
+ * Register options for a nullable text column: trims the input and stores a
+ * blank one as `null`, so clearing the field clears the column.
+ */
+export const nullableTextOptions: RegisterOptions = {
+  setValueAs: (value: string | null) => value?.trim() || null,
+};
+
 type RHFInputProps = {
   name: string;
   label: string;
