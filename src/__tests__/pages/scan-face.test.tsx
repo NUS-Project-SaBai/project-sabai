@@ -1053,9 +1053,14 @@ describe("ScanFacePage", () => {
     selectVillage(1);
     mockPatientSearch();
     mockTrpc.patientsRouter.updateFace.useMutation.mockReturnValue({
-      mutate: vi.fn((_input: unknown, options: { onError: () => void }) => {
-        options.onError();
-      }),
+      mutate: vi.fn(
+        (_input: unknown, options: { onError: (error: unknown) => void }) => {
+          options.onError({
+            message: "boom",
+            data: { code: "INTERNAL_SERVER_ERROR" },
+          });
+        },
+      ),
       isPending: false,
     });
 
@@ -1074,6 +1079,43 @@ describe("ScanFacePage", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Failed to update face. Please try again.",
+    );
+    expect(
+      screen.getByRole("button", { name: "Update face" }),
+    ).toBeInTheDocument();
+  });
+
+  it("asks for a retake when no face is detected in the photo", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockPatientSearch();
+    mockTrpc.patientsRouter.updateFace.useMutation.mockReturnValue({
+      mutate: vi.fn(
+        (_input: unknown, options: { onError: (error: unknown) => void }) => {
+          options.onError({
+            message: "No face detected. Please retake the photo.",
+            data: { code: "UNPROCESSABLE_CONTENT" },
+          });
+        },
+      ),
+      isPending: false,
+    });
+
+    render(
+      <VillageCodeProvider>
+        <ScanFacePage />
+        <Toaster />
+      </VillageCodeProvider>,
+    );
+
+    await openLinkExistingPatient(user);
+    await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
+    await user.click(
+      await screen.findByRole("button", { name: "Update face" }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "No face detected. Please retake the photo.",
     );
     expect(
       screen.getByRole("button", { name: "Update face" }),
