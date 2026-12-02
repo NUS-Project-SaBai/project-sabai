@@ -32,3 +32,63 @@ export function formatRunTime(time: string) {
 export function toTimeInputValue(time: string) {
   return time.slice(0, 5);
 }
+
+/** The run fields a referral from the referral list carries. */
+type SchedulableReferral = {
+  referralRunId: number | null;
+  runDate: string | null;
+  runTime: string | null;
+};
+
+export type ReferralRunGroup<T> = {
+  runId: number;
+  time: string;
+  referrals: T[];
+};
+
+export type ReferralRunDay<T> = {
+  date: string;
+  runs: ReferralRunGroup<T>[];
+};
+
+/**
+ * Groups referrals by the day of their bus run, then by the run itself, both
+ * in the order they leave. Each referral is its own entry, so a patient with
+ * several referrals shows up once per referral. Referrals keep their input
+ * order within a run. Referrals with no run are returned separately.
+ */
+export function groupReferralsByRun<T extends SchedulableReferral>(
+  referrals: T[],
+): { days: ReferralRunDay<T>[]; unscheduled: T[] } {
+  const runsByDate = new Map<string, Map<number, ReferralRunGroup<T>>>();
+  const unscheduled: T[] = [];
+
+  for (const referral of referrals) {
+    const { referralRunId, runDate, runTime } = referral;
+    if (referralRunId === null || runDate === null || runTime === null) {
+      unscheduled.push(referral);
+    } else {
+      const runs = runsByDate.get(runDate) ?? new Map();
+      const run = runs.get(referralRunId) ?? {
+        runId: referralRunId,
+        time: runTime,
+        referrals: [],
+      };
+      run.referrals.push(referral);
+      runs.set(referralRunId, run);
+      runsByDate.set(runDate, runs);
+    }
+  }
+
+  // Zero-padded yyyy-MM-dd and HH:MM:SS strings sort chronologically.
+  const days = [...runsByDate.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, runs]) => ({
+      date,
+      runs: [...runs.values()].sort(
+        (a, b) => a.time.localeCompare(b.time) || a.runId - b.runId,
+      ),
+    }));
+
+  return { days, unscheduled };
+}
