@@ -11,7 +11,10 @@ interface BreadcrumbsProps {
 
 export default function Breadcrumbs({ items }: BreadcrumbsProps) {
   return (
-    <nav className="flex items-center gap-2 text-sm mb-6">
+    <nav
+      aria-label="Breadcrumb"
+      className="flex items-center gap-2 text-sm mb-6"
+    >
       {items.map((item, index) => (
         <div key={index} className="flex items-center gap-2">
           {item.href ? (

@@ -24,6 +24,7 @@ import {
   medicationActiveIngredients,
 } from "@/db/schema/pharmacy";
 import type { StockStatus } from "@/types/medication-stock";
+import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
 
 // Sentinel expiry that marks rows created by this file (splits inherit it from
 // their parent), so tests can find and clean up only their own stock.
@@ -44,6 +45,35 @@ function callerFor(authUserId: string) {
   return appRouter.createCaller({
     user: { id: authUserId },
   } as unknown as Context);
+}
+
+type Caller = ReturnType<typeof callerFor>;
+type StockListItem = Awaited<
+  ReturnType<
+    Caller["medicationStockRouter"]["listWithBrandAndActiveIngredient"]
+  >
+>["items"][number];
+
+// Reads every page of the stock list, so tests can find their own rows
+// wherever they sort among the seeded stock.
+async function listAllStock(caller: Caller) {
+  const items: StockListItem[] = [];
+  let total = Infinity;
+
+  for (let page = 1; items.length < total; page++) {
+    const result =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page,
+        pageSize: MAX_STOCK_PAGE_SIZE,
+      });
+    if (result.items.length === 0) {
+      throw new Error("Stock list ran out of pages before reaching its total");
+    }
+    items.push(...result.items);
+    total = result.total;
+  }
+
+  return items;
 }
 
 describe("medicationStockRouter + stock change trigger (integration)", () => {
@@ -812,8 +842,7 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
   }
 
   async function fetchBatches(ids: number[]) {
-    const rows =
-      await caller.medicationStockRouter.listWithBrandAndActiveIngredient();
+    const rows = await listAllStock(caller);
 
     // Return only this test's records, in the requested order.
     return ids.map((id) => {
@@ -905,6 +934,22 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
 
     // Each batch is below 100, but their combined total is 120.
     expect(rows.map((row) => row.isLowStock)).toEqual([false, false]);
+  });
+
+  it("counts active batches on other pages towards the total", async () => {
+    await createBatch(brandA, 60); // Older, so it falls on page 2.
+    const newer = await createBatch(brandA, 60);
+
+    // The newest active batch sorts first, so a one-row page holds only it.
+    const { items } =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page: 1,
+        pageSize: 1,
+      });
+
+    expect(items.map((row) => row.id)).toEqual([newer.id]);
+    // 60 on its own is below the threshold of 100; both batches total 120.
+    expect(items[0].isLowStock).toBe(false);
   });
 
   it("keeps totals and thresholds separate for different ingredients", async () => {
@@ -1017,8 +1062,7 @@ describe("medicationStockRouter list ordering (integration)", () => {
         (stock) => stock.id,
       ),
     );
-    const rows =
-      await caller.medicationStockRouter.listWithBrandAndActiveIngredient();
+    const rows = await listAllStock(caller);
 
     expect(
       rows.filter((row) => ownIds.has(row.id)).map((row) => row.id),
@@ -1030,5 +1074,76 @@ describe("medicationStockRouter list ordering (integration)", () => {
       discarded.id,
       dispensed.id,
     ]);
+  });
+  it("splits the ordered list into consecutive pages", async () => {
+    for (const status of [
+      "active",
+      "reserved",
+      "donated",
+      "dispensed",
+    ] as const) {
+      await createBatch(status);
+    }
+
+    const all = await listAllStock(caller);
+    const pages = await Promise.all(
+      [1, 2].map((page) =>
+        caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+          page,
+          pageSize: 2,
+        }),
+      ),
+    );
+
+    expect(pages.flatMap((page) => page.items.map((row) => row.id))).toEqual(
+      all.slice(0, 4).map((row) => row.id),
+    );
+  });
+
+  it("reports the total number of listed stock, excluding empty batches", async () => {
+    await createBatch("active");
+    const before = await listAllStock(caller);
+
+    await createBatch("active");
+    await withUserTransaction(userId, async (tx) => {
+      await tx
+        .insert(medicationStock)
+        .values({ ...SEED_STOCK, medicationBrandId: brandId, quantity: 0 });
+    });
+
+    const { total } =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page: 1,
+        pageSize: 1,
+      });
+
+    expect(total).toBe(before.length + 1);
+  });
+
+  it("returns no rows for a page past the end", async () => {
+    const { total } =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page: 1,
+        pageSize: MAX_STOCK_PAGE_SIZE,
+      });
+
+    const pastEnd =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page: Math.floor(total / MAX_STOCK_PAGE_SIZE) + 2,
+        pageSize: MAX_STOCK_PAGE_SIZE,
+      });
+
+    expect(pastEnd).toEqual({ items: [], total });
+  });
+
+  it.each([
+    { page: 0, pageSize: 10 },
+    { page: 1, pageSize: 0 },
+    { page: 1, pageSize: MAX_STOCK_PAGE_SIZE + 1 },
+    { page: 1.5, pageSize: 10 },
+  ])("rejects page $page with page size $pageSize", async (input) => {
+    await expect(
+      caller.medicationStockRouter.listWithBrandAndActiveIngredient(input),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });

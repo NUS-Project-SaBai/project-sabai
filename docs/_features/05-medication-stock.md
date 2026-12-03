@@ -8,6 +8,12 @@ permalink: /features/medication-stock/
 
 The Medication Stock page handles the medication stock. The page contains two buttons to configure the medication brands and medication active ingredients, both whose product documentation lies in a different page.
 
+## Viewing Medication Stock
+
+Stock is listed by status: active first, then reserved, then discarded and donated, then dispensed. Within each status, the most recently added stock is shown first. Stock that has been fully split (quantity 0) is hidden.
+
+The list shows 25 rows per page. Use the 'Previous' and 'Next' buttons below the table to move between pages. Rows are highlighted red when their active ingredient is low on stock, counting active stock on every page, not just the one shown.
+
 ## Adding Medication Stock
 
 To add a stock, an 'Add Stock' button is on the top right of the screen. Upon clicking the button, a modal will display on the screen. The fields are:

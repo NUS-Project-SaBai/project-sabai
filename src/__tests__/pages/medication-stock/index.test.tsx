@@ -15,7 +15,11 @@ import {
   assertLoadingSpinner,
   assertTableContents,
 } from "@/__tests__/utils/helper-functions";
-import { MAX_SPLITS, MIN_SPLITS } from "@/lib/constants/medicationStock";
+import {
+  MAX_SPLITS,
+  MIN_SPLITS,
+  STOCK_PAGE_SIZE,
+} from "@/lib/constants/medicationStock";
 
 const MOCK_STOCK = [
   {
@@ -30,6 +34,11 @@ const MOCK_STOCK = [
     medicationActiveIngredientName: "Paracetamol",
   },
 ];
+
+// Shapes stock rows like one page of the paginated list query.
+function stockPage<T>(items: T[], total = items.length) {
+  return { items, total };
+}
 
 // Mock tRPC
 vi.mock("@/utils/trpc", () => ({
@@ -88,7 +97,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockImplementation(
       () => ({
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       }),
     );
@@ -133,7 +142,7 @@ describe("MedicationStockPage", () => {
   it("displays a message that there is no stock if there is no data", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: [],
+        data: stockPage([]),
         isLoading: false,
       },
     );
@@ -149,7 +158,7 @@ describe("MedicationStockPage", () => {
   it("displays stock in table", async () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -184,7 +193,7 @@ describe("MedicationStockPage", () => {
   it("does not show Edit or Split buttons for dispensed stock", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: [{ ...MOCK_STOCK[0], stockStatus: "dispensed" }],
+        data: stockPage([{ ...MOCK_STOCK[0], stockStatus: "dispensed" }]),
         isLoading: false,
       },
     );
@@ -204,7 +213,7 @@ describe("MedicationStockPage", () => {
   it("shows management text instead of Edit and Split buttons for reserved stock", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: [{ ...MOCK_STOCK[0], stockStatus: "reserved" }],
+        data: stockPage([{ ...MOCK_STOCK[0], stockStatus: "reserved" }]),
         isLoading: false,
       },
     );
@@ -225,7 +234,7 @@ describe("MedicationStockPage", () => {
     (status) => {
       mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
         {
-          data: [{ ...MOCK_STOCK[0], stockStatus: status }],
+          data: stockPage([{ ...MOCK_STOCK[0], stockStatus: status }]),
           isLoading: false,
         },
       );
@@ -243,7 +252,7 @@ describe("MedicationStockPage", () => {
   it("highlights low stock rows in red", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: [{ ...MOCK_STOCK[0], isLowStock: true }],
+        data: stockPage([{ ...MOCK_STOCK[0], isLowStock: true }]),
         isLoading: false,
       },
     );
@@ -256,7 +265,7 @@ describe("MedicationStockPage", () => {
   it("does not highlight rows without a low-stock flag", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: [{ ...MOCK_STOCK[0], isLowStock: false }],
+        data: stockPage([{ ...MOCK_STOCK[0], isLowStock: false }]),
         isLoading: false,
       },
     );
@@ -270,7 +279,7 @@ describe("MedicationStockPage", () => {
   it("highlights only flagged rows when displaying mixed stock", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: [
+        data: stockPage([
           {
             ...MOCK_STOCK[0],
             id: 1,
@@ -283,7 +292,7 @@ describe("MedicationStockPage", () => {
             location: "Normal stock shelf",
             isLowStock: false,
           },
-        ],
+        ]),
         isLoading: false,
       },
     );
@@ -307,7 +316,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -371,7 +380,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -403,7 +412,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -466,7 +475,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -539,7 +548,7 @@ describe("MedicationStockPage", () => {
     const user = userEvent.setup();
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -587,7 +596,7 @@ describe("MedicationStockPage", () => {
     const user = userEvent.setup();
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -606,7 +615,7 @@ describe("MedicationStockPage", () => {
     const user = userEvent.setup();
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -641,7 +650,7 @@ describe("MedicationStockPage", () => {
     const user = userEvent.setup();
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -676,7 +685,7 @@ describe("MedicationStockPage", () => {
     const user = userEvent.setup();
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -711,7 +720,7 @@ describe("MedicationStockPage", () => {
     const user = userEvent.setup();
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -751,7 +760,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -783,7 +792,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -851,7 +860,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -889,7 +898,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -912,7 +921,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -956,7 +965,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -986,7 +995,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -1026,7 +1035,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -1064,7 +1073,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -1085,7 +1094,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -1106,7 +1115,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -1142,7 +1151,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -1193,7 +1202,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: MOCK_STOCK,
+        data: stockPage(MOCK_STOCK),
         isLoading: false,
       },
     );
@@ -1225,5 +1234,119 @@ describe("MedicationStockPage", () => {
     expect(toastEl).toHaveTextContent(mockError.message);
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  describe("pagination", () => {
+    const stockQueryMock = () =>
+      mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery;
+
+    function lastRequestedPage() {
+      return stockQueryMock().mock.lastCall[0];
+    }
+
+    it("requests the first page on load", () => {
+      renderPage();
+
+      expect(lastRequestedPage()).toEqual({
+        page: 1,
+        pageSize: STOCK_PAGE_SIZE,
+      });
+    });
+
+    it("shows the rows on the page and the total", () => {
+      stockQueryMock().mockReturnValue({
+        data: stockPage(MOCK_STOCK, STOCK_PAGE_SIZE * 2 + 5),
+        isLoading: false,
+      });
+
+      renderPage();
+
+      expect(
+        screen.getByText(
+          `Showing 1–${STOCK_PAGE_SIZE} of ${STOCK_PAGE_SIZE * 2 + 5}`,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
+    });
+
+    it("moves between pages with Next and Previous", async () => {
+      const user = userEvent.setup();
+      stockQueryMock().mockReturnValue({
+        data: stockPage(MOCK_STOCK, STOCK_PAGE_SIZE * 2 + 5),
+        isLoading: false,
+      });
+
+      renderPage();
+      const previous = screen.getByRole("button", { name: "Previous" });
+      const next = screen.getByRole("button", { name: "Next" });
+
+      expect(previous).toBeDisabled();
+
+      await user.click(next);
+      expect(lastRequestedPage()).toEqual({
+        page: 2,
+        pageSize: STOCK_PAGE_SIZE,
+      });
+      expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+
+      await user.click(next);
+      expect(lastRequestedPage().page).toBe(3);
+      expect(next).toBeDisabled();
+      expect(
+        screen.getByText(
+          `Showing ${STOCK_PAGE_SIZE * 2 + 1}–${STOCK_PAGE_SIZE * 2 + 5} of ${STOCK_PAGE_SIZE * 2 + 5}`,
+        ),
+      ).toBeInTheDocument();
+
+      await user.click(previous);
+      expect(lastRequestedPage().page).toBe(2);
+    });
+
+    it("disables both buttons when everything fits on one page", () => {
+      renderPage();
+
+      expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    });
+
+    it("moves back to the last page when the total shrinks below the current page", async () => {
+      const user = userEvent.setup();
+      let total = STOCK_PAGE_SIZE * 2 + 5;
+      stockQueryMock().mockImplementation(() => ({
+        data: stockPage(MOCK_STOCK, total),
+        isLoading: false,
+      }));
+
+      const { rerender } = renderPage();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(lastRequestedPage().page).toBe(3);
+
+      total = STOCK_PAGE_SIZE + 5;
+      rerender(
+        <>
+          <MedicationStockBasePage />
+          <Toaster />
+        </>,
+      );
+
+      await waitFor(() => expect(lastRequestedPage().page).toBe(2));
+      expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    });
+
+    it("dims the table while the next page loads", () => {
+      stockQueryMock().mockReturnValue({
+        data: stockPage(MOCK_STOCK),
+        isLoading: false,
+        isPlaceholderData: true,
+      });
+
+      renderPage();
+
+      const table = screen.getByRole("table");
+      expect(table).toHaveClass("opacity-60");
+      expect(table).toHaveAttribute("aria-busy", "true");
+    });
   });
 });

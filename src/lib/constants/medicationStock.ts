@@ -3,6 +3,9 @@ import type { medicationStatusValues } from "@/db/schema/pharmacy";
 export const MAX_SPLITS = 10;
 export const MIN_SPLITS = 2;
 
+export const STOCK_PAGE_SIZE = 25;
+export const MAX_STOCK_PAGE_SIZE = 100;
+
 export const stockPageStatusValues = [
   "active",
   "discarded",
