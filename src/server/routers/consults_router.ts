@@ -3,20 +3,24 @@ import { eq, desc, inArray } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { consults, diagnosis } from "@/db/schema/consults";
+import { referrals } from "@/db/schema/referrals";
+import { TRPCError } from "@trpc/server";
+import { withUserTransaction } from "@/db/withUserTransaction";
+import { createOrderInTransaction } from "@/server/utils/createOrder";
 import { createConsultInput } from "@/server/schemas/consults";
 
 export const consultsRouter = router({
   /**
-   * Creates a consult and all of its diagnoses in a single transaction.
-   * If any insert fails, the whole operation rolls back so nothing is
-   * persisted. `doctorId` is the public.users id of the logged-in account.
+   * Creates a consult, diagnoses, referral, and fulfilled orders in one
+   * transaction. Order stock conflicts are returned without rolling back
+   * other successful work. `doctorId` is the public.users id of the logged-in account.
    */
   create: protectedProcedure
     .input(createConsultInput)
     .mutation(async ({ input, ctx }) => {
-      const { diagnoses, ...consultData } = input;
+      const { diagnoses, referral, orders, ...consultData } = input;
 
-      return db.transaction(async (tx) => {
+      return withUserTransaction(ctx.appUser.id, async (tx) => {
         const [consult] = await tx
           .insert(consults)
           .values({ ...consultData, doctorId: ctx.appUser.id })
@@ -32,7 +36,32 @@ export const consultsRouter = router({
           );
         }
 
-        return consult;
+        if (referral) {
+          await tx.insert(referrals).values({
+            consultId: consult.id,
+            referredFor: referral.referredFor,
+            referralNotes: referral.referralNotes ?? null,
+            referralState: "New",
+          });
+        }
+
+        const failedOrders: { index: number; message: string }[] = [];
+        for (const [index, order] of orders.entries()) {
+          try {
+            await createOrderInTransaction(tx, {
+              ...order,
+              consultId: consult.id,
+            });
+          } catch (error) {
+            if (error instanceof TRPCError && error.code === "CONFLICT") {
+              failedOrders.push({ index, message: error.message });
+              continue;
+            }
+            throw error;
+          }
+        }
+
+        return { ...consult, failedOrders };
       });
     }),
 

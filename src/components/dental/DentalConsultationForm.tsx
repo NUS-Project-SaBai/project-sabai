@@ -4,17 +4,30 @@ import type { Dental } from "@/db/schema/dental";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/interactive/Button/Button";
 import {
+  ChiefComplaintSection,
+  chiefComplaintDefaultValues,
+} from "@/components/dental/ChiefComplaintSection";
+import {
+  type ClinicalExaminationFormValues,
+  ClinicalExaminationSection,
+  clinicalExaminationDefaultValues,
+} from "@/components/dental/ClinicalExaminationSection";
+import {
   DentalHistorySection,
   dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
-import type { DentalHistory } from "@/lib/validation/dental";
+import type { ChiefComplaint, DentalHistory } from "@/lib/validation/dental";
 import { trpc } from "@/utils/trpc";
 
 // Extend with each new section's values as the remaining sections are built.
-type DentalConsultationFormValues = DentalHistory;
+type DentalConsultationFormValues = DentalHistory &
+  ChiefComplaint &
+  ClinicalExaminationFormValues;
 
 const defaultValues: DentalConsultationFormValues = {
   ...dentalHistoryDefaultValues,
+  ...chiefComplaintDefaultValues,
+  ...clinicalExaminationDefaultValues,
 };
 
 /**
@@ -105,6 +118,8 @@ function DentalConsultationFormBody({
     <FormProvider {...methods}>
       <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-6">
         <DentalHistorySection />
+        <ChiefComplaintSection />
+        <ClinicalExaminationSection />
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
           <Button
             title="Reset Form"

@@ -33,6 +33,7 @@ type RHFTextAreaProps = {
  * @param {boolean} [isRequired=false] - Whether the field is required for form validation
  * @param {string} [className=""] - Additional CSS classes to apply to the wrapper div
  * @param {RegisterOptions} [registerOptions={}] - React Hook Form register options for validation rules
+ * @param {number} [textAreaRows] - Visible height of the textarea in rows (the `rows` attribute)
  * @param {React.TextareaHTMLAttributes<HTMLTextAreaElement>} props - Standard HTML textarea attributes
  *
  * @example
@@ -50,6 +51,7 @@ export function RHFTextArea({
   isRequired = false,
   className = "",
   registerOptions = {},
+  textAreaRows,
   ...props
 }: RHFTextAreaProps) {
   const registerProps = useRHFRegister(
@@ -74,6 +76,7 @@ export function RHFTextArea({
           fieldError &&
             "border-red-400 focus:ring-red-300 focus:border-red-400",
         ])}
+        rows={textAreaRows}
         {...registerProps}
         {...props}
       />

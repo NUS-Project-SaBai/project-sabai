@@ -1,8 +1,11 @@
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
+import { nullableTextOptions } from "@/components/interactive/RHF/useRHFRegister";
 import {
   RHFRadio,
   type RadioOption,
+  toOptions,
+  yesNoOptions,
 } from "@/components/interactive/RHF/RHFRadio";
 import {
   brushingFrequencyValues,
@@ -17,16 +20,6 @@ import {
 
 export const dentalHistoryDefaultValues = nullDefaults(dentalHistorySchema);
 
-const capitalise = (value: string) =>
-  value.charAt(0).toUpperCase() + value.slice(1);
-
-const toOptions = <T extends string>(values: readonly T[]): RadioOption<T>[] =>
-  values.map((value) => ({ label: capitalise(value), value }));
-
-const yesNoOptions: RadioOption<boolean>[] = [
-  { label: "Yes", value: true },
-  { label: "No", value: false },
-];
 const yesNoUnknownOptions = toOptions(yesNoUnknownValues);
 
 // Ordered to match the mockup's row-by-row reading order.
@@ -103,10 +96,7 @@ export function DentalHistorySection() {
         type="text"
         placeholder="e.g. braces, previous filling..."
         maxLength={255}
-        // Store blank input as `null` so clearing the field clears the column.
-        registerOptions={{
-          setValueAs: (value: string | null) => value?.trim() || null,
-        }}
+        registerOptions={nullableTextOptions}
       />
     </FormSection>
   );

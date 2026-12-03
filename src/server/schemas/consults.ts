@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DIAGNOSIS_CATEGORIES } from "@/lib/constants/diagnosisCategories";
 import { REFERRAL_CATEGORIES } from "@/lib/constants/referralCategories";
+import { createConsultOrderInput } from "@/server/schemas/orders";
 
 export const diagnosisInput = z.object({
   details: z.string().trim().min(1, "Diagnosis details are required"),
@@ -16,6 +17,13 @@ export const createConsultInput = z.object({
   diagnoses: z
     .array(diagnosisInput)
     .min(1, "At least one diagnosis is required"),
+  referral: z
+    .object({
+      referredFor: z.enum(REFERRAL_CATEGORIES),
+      referralNotes: z.string().optional(),
+    })
+    .optional(),
+  orders: z.array(createConsultOrderInput).default([]),
 });
 
 export type CreateConsultInput = z.infer<typeof createConsultInput>;
@@ -23,7 +31,7 @@ export type CreateConsultInput = z.infer<typeof createConsultInput>;
 // Form variant: relaxes category to z.string() so "" is a valid blank default.
 // The server re-validates with z.enum() before any DB write.
 export const consultFormSchema = createConsultInput
-  .omit({ visitId: true })
+  .omit({ visitId: true, orders: true, referral: true })
   .extend({
     diagnoses: z.array(
       z.object({
@@ -33,7 +41,6 @@ export const consultFormSchema = createConsultInput
     ),
     referredFor: z.enum(REFERRAL_CATEGORIES),
     referralNotes: z.string().optional(),
-    // Pending orders are validated in OrderModal and again by the orders router on submit.
     orders: z.array(
       z.object({
         quantity: z.number().int().positive(),
