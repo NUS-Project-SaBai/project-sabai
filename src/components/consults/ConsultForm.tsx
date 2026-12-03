@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FormProvider, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
@@ -11,20 +11,15 @@ import { Button } from "@/components/interactive/Button/Button";
 import { IsRequiredStar } from "@/components/IsRequiredStar";
 import { DIAGNOSIS_CATEGORY_OPTIONS } from "@/lib/constants/consults";
 import { REFERRAL_CATEGORY_OPTIONS } from "@/lib/constants/referralCategories";
-import {
-  toConsultFormValues,
-  toConsultInput,
-} from "@/lib/mappers/consult.mapper";
+import { toConsultInput } from "@/lib/mappers/consult.mapper";
 import OrderModal from "./OrderModal";
-import {
-  BLANK_CONSULT,
-  ConsultFormValues,
-  ConsultWithDiagnoses,
-} from "@/types/consults";
+import { BLANK_CONSULT, ConsultFormValues } from "@/types/consults";
+import type { ConsultWithDiagnoses } from "@/types/consults";
 
 type ConsultFormProps = {
   visitId: number;
   drugAllergy: string;
+  defaultValues?: ConsultFormValues;
   editingConsult?: ConsultWithDiagnoses | null;
   onCancelEdit?: () => void;
 };
@@ -40,6 +35,7 @@ type ConsultFormProps = {
 export function ConsultForm({
   visitId,
   drugAllergy,
+  defaultValues = BLANK_CONSULT,
   editingConsult,
   onCancelEdit,
 }: ConsultFormProps) {
@@ -47,15 +43,9 @@ export function ConsultForm({
 
   const methods = useForm<ConsultFormValues>({
     resolver: zodResolver(consultFormSchema),
-    defaultValues: editingConsult
-      ? toConsultFormValues(editingConsult)
-      : BLANK_CONSULT,
+    defaultValues,
   });
   const { control, handleSubmit, watch, reset } = methods;
-
-  useEffect(() => {
-    reset(editingConsult ? toConsultFormValues(editingConsult) : BLANK_CONSULT);
-  }, [editingConsult, reset]);
 
   const referredFor = watch("referredFor");
   const showReferralNotes = referredFor !== "Not Referred";
@@ -88,7 +78,7 @@ export function ConsultForm({
   const onInvalid = () =>
     toast.error("Please fill in all required fields before saving.");
 
-  const onSubmit = async (data: ConsultFormValues) => {
+  const onSubmit = (data: ConsultFormValues) => {
     // Editing only updates the consult and its diagnoses; orders and referrals
     // are not editable here.
     if (isEditing && editingConsult) {
@@ -109,9 +99,8 @@ export function ConsultForm({
 
     setIsSaving(true);
 
-    let consult: Awaited<ReturnType<typeof createConsult.mutateAsync>>;
-    try {
-      consult = await createConsult.mutateAsync({
+    createConsult.mutate(
+      {
         visitId,
         ...toConsultInput(data),
         referral:
@@ -126,39 +115,42 @@ export function ConsultForm({
           quantity: order.quantity,
           dosageInstructions: order.dosageInstructions.trim(),
         })),
-      });
-    } catch {
-      setIsSaving(false);
-      toast.error("Failed to save consult.");
-      return;
-    }
+      },
+      {
+        onSuccess: (consult) => {
+          if (data.referredFor !== "Not Referred") {
+            toast.success("Referral submitted!");
+          }
 
-    if (data.referredFor !== "Not Referred") {
-      toast.success("Referral submitted!");
-    }
+          const unfilled = (consult.failedOrders ?? []).map(
+            ({ index, message }) =>
+              `${data.orders[index]?.activeIngredientName ?? "Medication"} (${message})`,
+          );
 
-    const unfilled = (consult.failedOrders ?? []).map(
-      ({ index, message }) =>
-        `${data.orders[index]?.activeIngredientName ?? "Medication"} (${message})`,
+          utils.consultsRouter.getByVisitId.invalidate({ visitId });
+          // Placing an order reserves and splits medication_stock rows, so invalidate the stock page
+          if (data.orders.length > 0) {
+            utils.medicationStockRouter.invalidate();
+          }
+
+          if (unfilled.length > 0) {
+            toast.error(
+              `Consult saved, but ${unfilled.length} order(s) could not be filled: ${unfilled.join(", ")}. Please re-order from the pharmacy.`,
+              { duration: 10000 },
+            );
+          } else {
+            toast.success("Consult has been saved successfully!");
+          }
+
+          methods.reset(BLANK_CONSULT);
+          setIsSaving(false);
+        },
+        onError: () => {
+          setIsSaving(false);
+          toast.error("Failed to save consult.");
+        },
+      },
     );
-
-    utils.consultsRouter.getByVisitId.invalidate({ visitId });
-    // Placing an order reserves and splits medication_stock rows, so invalidate the stock page
-    if (data.orders.length > 0) {
-      utils.medicationStockRouter.invalidate();
-    }
-
-    if (unfilled.length > 0) {
-      toast.error(
-        `Consult saved, but ${unfilled.length} order(s) could not be filled: ${unfilled.join(", ")}. Please re-order from the pharmacy.`,
-        { duration: 10000 },
-      );
-    } else {
-      toast.success("Consult has been saved successfully!");
-    }
-
-    methods.reset(BLANK_CONSULT);
-    setIsSaving(false);
   };
 
   const handleCancel = () => {

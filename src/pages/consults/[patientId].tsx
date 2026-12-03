@@ -12,6 +12,8 @@ import { formatPatientId } from "@/lib/utils/patient";
 import { ConsultForm } from "@/components/consults/ConsultForm";
 import { PreviousConsults } from "@/components/consults/PreviousConsults";
 import { VisitSummaryPanel } from "@/components/consults/VisitSummaryPanel";
+import { BLANK_CONSULT } from "@/types/consults";
+import { toConsultFormValues } from "@/lib/mappers/consult.mapper";
 import PatientDocuments from "@/components/patient-documents/PatientDocuments";
 import type { ConsultWithDiagnoses } from "@/types/consults";
 
@@ -142,9 +144,14 @@ function ConsultsPage() {
                 </aside>
                 <div className="overflow-y-auto p-6">
                   <ConsultForm
-                    key={selectedVisitId}
+                    key={`${selectedVisitId}-${editingConsult?.id ?? "new"}`}
                     visitId={selectedVisitId}
                     drugAllergy={patient.drugAllergy}
+                    defaultValues={
+                      editingConsult
+                        ? toConsultFormValues(editingConsult)
+                        : BLANK_CONSULT
+                    }
                     editingConsult={editingConsult}
                     onCancelEdit={() => setEditingState(null)}
                   />
