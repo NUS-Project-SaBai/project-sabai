@@ -22,8 +22,8 @@ export default function UploadDocumentsModal({
   onClose: () => void;
 }) {
   const [selected, setSelected] = useState<SelectedFile[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
-  const uploadFiles = useUploadPatientFiles(patientId);
+  const upload = useUploadPatientFiles(patientId);
+  const isUploading = upload.isPending;
 
   // Rejects invalid files before they reach S3, and skips files already in the list.
   const addFiles = (files: FileList) => {
@@ -48,23 +48,21 @@ export default function UploadDocumentsModal({
   const removeFile = (index: number) =>
     setSelected((prev) => prev.filter((_, i) => i !== index));
 
-  const handleUpload = async () => {
-    setIsUploading(true);
-    const failures = await uploadFiles(selected);
-    setIsUploading(false);
-
-    if (failures.length === 0) {
-      const count = selected.length;
-      toast.success(`Uploaded ${count} file${count === 1 ? "" : "s"}`);
-      onClose();
-      return;
-    }
-
-    // Keep only the failed files so they can be retried.
-    setSelected(failures.map(({ item }) => item));
-    const lines = failures.map(({ message }) => message).join("\n");
-    toast.error(`Failed to upload:\n${lines}`, { toasterId: "modal" });
-  };
+  const handleUpload = () =>
+    upload.mutate(selected, {
+      onSuccess: (failures, items) => {
+        if (failures.length > 0) {
+          // Keep only the failed files so they can be retried.
+          setSelected(failures.map(({ item }) => item));
+          const lines = failures.map(({ message }) => message).join("\n");
+          toast.error(`Failed to upload:\n${lines}`, { toasterId: "modal" });
+          return;
+        }
+        const count = items.length;
+        toast.success(`Uploaded ${count} file${count === 1 ? "" : "s"}`);
+        onClose();
+      },
+    });
 
   return (
     <Modal

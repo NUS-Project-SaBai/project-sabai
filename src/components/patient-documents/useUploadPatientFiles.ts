@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { trpc } from "@/utils/trpc";
 
 type FileToUpload = { file: File; description: string };
@@ -10,7 +11,7 @@ function failureMessage(file: File, reason: unknown) {
 
 /**
  * Uploads files for a patient and refreshes the patient's document list. Each file uploads on
- * its own, so one failure doesn't stop the rest; resolves with the files that failed.
+ * its own, so one failure doesn't stop the rest; the mutation resolves with the files that failed.
  */
 export function useUploadPatientFiles(patientId: number) {
   const createUploadUrl = trpc.filesRouter.createUploadUrl.useMutation();
@@ -41,23 +42,24 @@ export function useUploadPatientFiles(patientId: number) {
     });
   };
 
-  return async (items: FileToUpload[]) => {
-    const results = await Promise.all(
-      items.map(async (item) => {
-        try {
-          await uploadOne(item);
-          return null;
-        } catch (error) {
-          console.error(error);
-          return { item, message: failureMessage(item.file, error) };
-        }
-      }),
-    );
-    const failures = results.filter((result) => result !== null);
-
-    if (failures.length < items.length) {
+  return useMutation({
+    mutationFn: async (items: FileToUpload[]) => {
+      const results = await Promise.all(
+        items.map(async (item) => {
+          try {
+            await uploadOne(item);
+            return null;
+          } catch (error) {
+            console.error(error);
+            return { item, message: failureMessage(item.file, error) };
+          }
+        }),
+      );
+      return results.filter((result) => result !== null);
+    },
+    onSuccess: (failures, items) => {
+      if (failures.length === items.length) return;
       utils.filesRouter.listByPatientId.invalidate({ patientId });
-    }
-    return failures;
-  };
+    },
+  });
 }
