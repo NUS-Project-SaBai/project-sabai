@@ -29,6 +29,17 @@ const stockStatusDisplayRank = sql`CASE ${medicationStock.stockStatus} ${sql.joi
   sql` `,
 )} END`;
 
+// Active stock is listed in the order orders allocate it (soonest expiry, then
+// oldest batch), so the top active row of an ingredient is the next one taken.
+// The CASE leaves other statuses NULL here, so they fall through to newest first.
+const isActiveStock = sql`${medicationStock.stockStatus} = 'active'`;
+const stockListOrder = [
+  stockStatusDisplayRank,
+  sql`CASE WHEN ${isActiveStock} THEN ${medicationStock.expiry} END`,
+  sql`CASE WHEN ${isActiveStock} THEN ${medicationStock.id} END`,
+  desc(medicationStock.id),
+];
+
 export const medicationStockRouter = router({
   list: protectedProcedure.query(async () => {
     const result = await db
@@ -108,7 +119,7 @@ export const medicationStockRouter = router({
             eq(activeTotals.activeIngredientId, medicationActiveIngredients.id),
           )
           .where(listedStock)
-          .orderBy(stockStatusDisplayRank, desc(medicationStock.id))
+          .orderBy(...stockListOrder)
           .limit(pageSize)
           .offset((page - 1) * pageSize),
         db.$count(medicationStock, listedStock),

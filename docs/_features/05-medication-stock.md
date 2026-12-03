@@ -10,7 +10,7 @@ The Medication Stock page handles the medication stock. The page contains two bu
 
 ## Viewing Medication Stock
 
-Stock is listed by status: active first, then reserved, then discarded and donated, then dispensed. Within each status, the most recently added stock is shown first. Stock that has been fully split (quantity 0) is hidden.
+Stock is listed by status: active first, then reserved, then discarded and donated, then dispensed. Active stock is sorted by soonest expiry, then oldest batch first. This is the same order orders take stock in, so the top active row of an ingredient is the next one to be used, and expired stock appears at the top of the list. Other statuses show the most recently added stock first. Stock that has been fully split (quantity 0) is hidden.
 
 The list shows 25 rows per page. Use the 'Previous' and 'Next' buttons below the table to move between pages. Rows are highlighted red when their active ingredient is low on stock, counting active stock on every page, not just the one shown.
 

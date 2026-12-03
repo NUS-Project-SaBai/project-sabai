@@ -937,17 +937,21 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
   });
 
   it("counts active batches on other pages towards the total", async () => {
-    await createBatch(brandA, 60); // Older, so it falls on page 2.
-    const newer = await createBatch(brandA, 60);
+    await createBatch(brandA, 60);
+    const batch = await createBatch(brandA, 60);
 
-    // The newest active batch sorts first, so a one-row page holds only it.
+    // Request a one-row page that holds only `batch`, so the other batch is
+    // on a different page.
+    const position = (await listAllStock(caller)).findIndex(
+      (row) => row.id === batch.id,
+    );
     const { items } =
       await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
-        page: 1,
+        page: position + 1,
         pageSize: 1,
       });
 
-    expect(items.map((row) => row.id)).toEqual([newer.id]);
+    expect(items.map((row) => row.id)).toEqual([batch.id]);
     // 60 on its own is below the threshold of 100; both batches total 120.
     expect(items[0].isLowStock).toBe(false);
   });
@@ -1001,34 +1005,45 @@ describe("medicationStockRouter list ordering (integration)", () => {
   let caller: ReturnType<typeof callerFor>;
   let userId: string;
   let brandId: number;
+  // Tracked by id because some batches here use expiries other than TEST_EXPIRY.
+  let createdIds: number[] = [];
 
-  async function createBatch(stockStatus: StockStatus) {
-    return withUserTransaction(userId, async (tx) => {
-      const [stock] = await tx
+  async function createBatch(stockStatus: StockStatus, expiry = TEST_EXPIRY) {
+    const stock = await withUserTransaction(userId, async (tx) => {
+      const [row] = await tx
         .insert(medicationStock)
-        .values({ ...SEED_STOCK, medicationBrandId: brandId, stockStatus })
+        .values({
+          ...SEED_STOCK,
+          medicationBrandId: brandId,
+          stockStatus,
+          expiry,
+        })
         .returning();
 
-      return stock;
+      return row;
     });
+
+    createdIds.push(stock.id);
+    return stock;
+  }
+
+  // IDs of the given batches, in the order the stock list shows them.
+  async function listedOrderOf(batches: { id: number }[]) {
+    const ids = new Set(batches.map((batch) => batch.id));
+    const rows = await listAllStock(caller);
+    return rows.filter((row) => ids.has(row.id)).map((row) => row.id);
   }
 
   async function cleanUpBatches() {
-    const rows = await db
-      .select({ id: medicationStock.id })
-      .from(medicationStock)
-      .where(
-        and(
-          eq(medicationStock.medicationBrandId, brandId),
-          eq(medicationStock.expiry, TEST_EXPIRY),
-        ),
-      );
+    if (createdIds.length === 0) return;
 
-    const ids = rows.map((row) => row.id);
-    if (ids.length === 0) return;
-
-    await db.delete(stockChanges).where(inArray(stockChanges.stockId, ids));
-    await db.delete(medicationStock).where(inArray(medicationStock.id, ids));
+    await db
+      .delete(stockChanges)
+      .where(inArray(stockChanges.stockId, createdIds));
+    await db
+      .delete(medicationStock)
+      .where(inArray(medicationStock.id, createdIds));
+    createdIds = [];
   }
 
   beforeAll(async () => {
@@ -1048,33 +1063,41 @@ describe("medicationStockRouter list ordering (integration)", () => {
 
   afterEach(cleanUpBatches);
 
-  it("lists active, then reserved, then discarded/donated, then dispensed, newest first within each", async () => {
+  it("lists active, then reserved, then discarded/donated, then dispensed", async () => {
     // Created in an order that differs from the expected display order.
     const dispensed = await createBatch("dispensed");
-    const olderActive = await createBatch("active");
     const discarded = await createBatch("discarded");
     const reserved = await createBatch("reserved");
     const donated = await createBatch("donated");
-    const newerActive = await createBatch("active");
-
-    const ownIds = new Set(
-      [dispensed, olderActive, discarded, reserved, donated, newerActive].map(
-        (stock) => stock.id,
-      ),
-    );
-    const rows = await listAllStock(caller);
+    const active = await createBatch("active");
 
     expect(
-      rows.filter((row) => ownIds.has(row.id)).map((row) => row.id),
-    ).toEqual([
-      newerActive.id,
-      olderActive.id,
-      reserved.id,
-      donated.id,
-      discarded.id,
-      dispensed.id,
-    ]);
+      await listedOrderOf([dispensed, discarded, reserved, donated, active]),
+    ).toEqual([active.id, reserved.id, donated.id, discarded.id, dispensed.id]);
   });
+
+  it("lists active stock by soonest expiry, then oldest batch first", async () => {
+    const SOONER_EXPIRY = new Date("2099-06-30");
+
+    const laterExpiry = await createBatch("active");
+    const soonerOlder = await createBatch("active", SOONER_EXPIRY);
+    const soonerNewer = await createBatch("active", SOONER_EXPIRY);
+
+    // Matches the order orders allocate active stock in.
+    expect(
+      await listedOrderOf([laterExpiry, soonerOlder, soonerNewer]),
+    ).toEqual([soonerOlder.id, soonerNewer.id, laterExpiry.id]);
+  });
+
+  it.each(["reserved", "discarded", "donated", "dispensed"] as const)(
+    "lists %s stock newest first regardless of expiry",
+    async (status) => {
+      const older = await createBatch(status, new Date("2099-06-30"));
+      const newer = await createBatch(status);
+
+      expect(await listedOrderOf([older, newer])).toEqual([newer.id, older.id]);
+    },
+  );
   it("splits the ordered list into consecutive pages", async () => {
     for (const status of [
       "active",
