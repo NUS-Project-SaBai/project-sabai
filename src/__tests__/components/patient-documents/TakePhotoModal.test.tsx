@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "react-hot-toast";
 import userEvent from "@testing-library/user-event";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -52,10 +53,10 @@ const fetchMock = vi.fn();
 async function renderModal() {
   const onClose = vi.fn();
   render(
-    <>
+    <QueryClientProvider client={new QueryClient()}>
       <TakePhotoModal patientId={PATIENT_ID} onClose={onClose} />
       <Toaster />
-    </>,
+    </QueryClientProvider>,
   );
   const user = userEvent.setup();
   await screen.findByRole("button", { name: "Upload" });
