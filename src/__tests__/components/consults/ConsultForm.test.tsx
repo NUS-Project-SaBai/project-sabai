@@ -53,7 +53,7 @@ function renderForm() {
   return render(
     <>
       <Toaster />
-      <ConsultForm visitId={VISIT_ID} />
+      <ConsultForm visitId={VISIT_ID} drugAllergy="NKDA" />
     </>,
   );
 }
