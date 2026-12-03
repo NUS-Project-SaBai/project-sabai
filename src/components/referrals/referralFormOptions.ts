@@ -10,23 +10,33 @@ export const NOT_SELECTED: DropdownOption = {
 };
 
 /**
+ * Whether a user's team is PN. Team is matched ignoring case and surrounding
+ * spaces, since it is free text.
+ * @param team - The user's team, if any.
+ */
+function isPnTeam(team: string | null | undefined): boolean {
+  if (!team) return false;
+  return team.trim().toUpperCase() === PN_TEAM;
+}
+
+/**
  * Dropdown options for picking a PN member on a referral. Only PN members can
  * be picked, but the member already saved is kept so they still show if they
- * have since moved team. Team is matched ignoring case and spaces.
+ * have since moved team.
  * @param savedMemberId - The member currently saved on the referral, if any.
  */
 export function usePnMemberOptions(
   savedMemberId: string | null,
 ): DropdownOption[] {
-  const { data: users } = trpc.usersRouter.list.useQuery();
+  const { data: users = [] } = trpc.usersRouter.list.useQuery();
 
-  return [
-    NOT_SELECTED,
-    ...(users ?? [])
-      .filter(
-        (u) =>
-          u.team?.trim().toUpperCase() === PN_TEAM || u.id === savedMemberId,
-      )
-      .map((u) => ({ label: u.name, value: u.id })),
-  ];
+  const pickableUsers = users.filter(
+    (user) => isPnTeam(user.team) || user.id === savedMemberId,
+  );
+  const memberOptions = pickableUsers.map((user) => ({
+    label: user.name,
+    value: user.id,
+  }));
+
+  return [NOT_SELECTED, ...memberOptions];
 }
