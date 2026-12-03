@@ -212,6 +212,61 @@ describe("VitalsForm", () => {
     });
   });
 
+  test("blocks submission and shows an inline error for out-of-range values", async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn();
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+    mockTrpc.vitalsRouter.create.useMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+
+    renderPage();
+
+    const heightInput = await screen.findByLabelText("Height (cm)");
+    await user.type(heightInput, "1700");
+    fireEvent.submit(heightInput.closest("form")!);
+
+    expect(
+      await screen.findByText("Height must be at most 999.99"),
+    ).toBeInTheDocument();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  test("sends parsed values, keeping an explicit 0 as 0", async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn();
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+    mockTrpc.vitalsRouter.create.useMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+
+    renderPage();
+
+    const heightInput = await screen.findByLabelText("Height (cm)");
+    await user.type(heightInput, "170.5");
+    await user.type(screen.getByLabelText("Heart Rate (BPM)"), "0");
+    fireEvent.submit(heightInput.closest("form")!);
+
+    await waitFor(() => {
+      expect(mutate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          visitId: 10,
+          height: "170.5",
+          heartRate: 0,
+          weight: null,
+        }),
+      );
+    });
+  });
+
   test("shows info toast when submitting without changing any field", async () => {
     const user = userEvent.setup();
     mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
