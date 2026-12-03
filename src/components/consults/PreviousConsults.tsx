@@ -33,18 +33,19 @@ type ConsultCardProps = {
 
 /**
  * A read-only card for one saved consult: its date, notes, and diagnoses.
- * Shows an Edit button that is disabled (with a toast explanation) once the
- * 24-hour edit window has passed.
+ * Shows an Edit button that is disabled (with a toast explanation) unless the
+ * current doctor wrote the consult and the 24-hour edit window is still open.
  */
 function ConsultCard({ consult, editingId, onEdit }: ConsultCardProps) {
-  const editable = isWithinConsultEditWindow(consult.date);
+  const editable = consult.isAuthor && isWithinConsultEditWindow(consult.date);
   const isBeingEdited = editingId === consult.id;
+  const disabledReason = !consult.isAuthor
+    ? "Only the doctor who wrote this consult can edit it."
+    : "This consult can no longer be edited (24-hour window has passed).";
 
   const handleEditClick = () => {
     if (!editable) {
-      toast.error(
-        "This consult can no longer be edited (24-hour window has passed).",
-      );
+      toast.error(disabledReason);
       return;
     }
     onEdit(consult);
@@ -64,7 +65,7 @@ function ConsultCard({ consult, editingId, onEdit }: ConsultCardProps) {
         <button
           type="button"
           onClick={handleEditClick}
-          title={editable ? "Edit consult" : "Edit window has passed"}
+          title={editable ? "Edit consult" : disabledReason}
           className={clsx(
             "inline-flex items-center gap-1 rounded p-1 text-sm transition",
             editable

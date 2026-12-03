@@ -70,11 +70,12 @@ export const consultsRouter = router({
     }),
 
   /**
-   * Retrieves all consults for a visit, most recent first.
+   * Retrieves all consults for a visit, most recent first. Each consult
+   * carries `isAuthor` so the UI can block editing by other doctors.
    */
   getByVisitId: protectedProcedure
     .input(z.object({ visitId: z.number().int().positive() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const rows = await db
         .select()
         .from(consults)
@@ -91,6 +92,7 @@ export const consultsRouter = router({
 
       return rows.map((consult) => ({
         ...consult,
+        isAuthor: consult.doctorId === ctx.appUser.id,
         diagnoses: diagnoses.filter((d) => d.consultId === consult.id),
       }));
     }),

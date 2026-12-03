@@ -190,6 +190,38 @@ describe("consultsRouter (integration)", () => {
       expect(diagnosisCounts).toContain(2);
     });
 
+    it("marks only the current doctor's consults as authored by them", async () => {
+      // Given - a consult by the current doctor along with a consult by another doctor
+      const myConsult = await caller.consultsRouter.create({
+        visitId,
+        diagnoses: [{ details: "Fever", category: "Infectious Diseases" }],
+      });
+
+      const [otherDoctor] = await db
+        .insert(users)
+        .values({ name: "Other Test Doctor" })
+        .returning({ id: users.id });
+      const [otherDoctorsConsult] = await db
+        .insert(consults)
+        .values({ visitId, doctorId: otherDoctor.id })
+        .returning({ id: consults.id });
+
+      try {
+        // When
+        const rows = await caller.consultsRouter.getByVisitId({ visitId });
+        const findRow = (id: number) => rows.find((row) => row.id === id);
+
+        // Then
+        expect(findRow(myConsult.id)?.isAuthor).toBe(true);
+        expect(findRow(otherDoctorsConsult.id)?.isAuthor).toBe(false);
+      } finally {
+        await db
+          .delete(consults)
+          .where(eq(consults.id, otherDoctorsConsult.id));
+        await db.delete(users).where(eq(users.id, otherDoctor.id));
+      }
+    });
+
     it("returns an empty array for a visit with no consults", async () => {
       const rows = await caller.consultsRouter.getByVisitId({ visitId });
       expect(rows).toHaveLength(0);
