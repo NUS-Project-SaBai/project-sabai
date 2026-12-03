@@ -3,7 +3,7 @@ import { zfd } from "zod-form-data";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { withUserTransaction } from "@/db/withUserTransaction";
-import { eq, desc, ne, gte, and, sum } from "drizzle-orm";
+import { eq, desc, ne, gte, and, sum, sql } from "drizzle-orm";
 import {
   medicationBrands,
   medicationStock,
@@ -12,7 +12,21 @@ import {
 import { TRPCError } from "@trpc/server";
 import { splitSchema, StockStatusSchema } from "@/types/medication-stock";
 import { validateSplits } from "@/lib/utils/medication-stock";
-import { MAX_SPLITS, MIN_SPLITS } from "@/lib/constants/medicationStock";
+import {
+  MAX_SPLITS,
+  MIN_SPLITS,
+  STOCK_STATUS_DISPLAY_RANK,
+} from "@/lib/constants/medicationStock";
+
+// CASE expression mapping each stock status to its display rank. Statuses and
+// ranks come from a compile-time constant, so inlining them as literals is safe
+// and keeps the ranks numeric (bound parameters would be inferred as text).
+const stockStatusDisplayRank = sql`CASE ${medicationStock.stockStatus} ${sql.join(
+  Object.entries(STOCK_STATUS_DISPLAY_RANK).map(([status, rank]) =>
+    sql.raw(`WHEN '${status}' THEN ${rank}`),
+  ),
+  sql` `,
+)} END`;
 
 export const medicationStockRouter = router({
   list: protectedProcedure.query(async () => {
@@ -56,7 +70,7 @@ export const medicationStockRouter = router({
         eq(medicationActiveIngredients.id, medicationBrands.activeIngredientId),
       )
       .where(ne(medicationStock.quantity, 0))
-      .orderBy(desc(medicationStock.id));
+      .orderBy(stockStatusDisplayRank, desc(medicationStock.id));
 
     const totals = new Map<number, number>();
     for (const item of result) {

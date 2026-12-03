@@ -951,3 +951,84 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
     expect(after.isLowStock).toBe(false);
   });
 });
+
+describe("medicationStockRouter list ordering (integration)", () => {
+  let caller: ReturnType<typeof callerFor>;
+  let userId: string;
+  let brandId: number;
+
+  async function createBatch(stockStatus: StockStatus) {
+    return withUserTransaction(userId, async (tx) => {
+      const [stock] = await tx
+        .insert(medicationStock)
+        .values({ ...SEED_STOCK, medicationBrandId: brandId, stockStatus })
+        .returning();
+
+      return stock;
+    });
+  }
+
+  async function cleanUpBatches() {
+    const rows = await db
+      .select({ id: medicationStock.id })
+      .from(medicationStock)
+      .where(
+        and(
+          eq(medicationStock.medicationBrandId, brandId),
+          eq(medicationStock.expiry, TEST_EXPIRY),
+        ),
+      );
+
+    const ids = rows.map((row) => row.id);
+    if (ids.length === 0) return;
+
+    await db.delete(stockChanges).where(inArray(stockChanges.stockId, ids));
+    await db.delete(medicationStock).where(inArray(medicationStock.id, ids));
+  }
+
+  beforeAll(async () => {
+    const testUser = await getLinkedTestUser();
+    userId = testUser.userId;
+    caller = callerFor(testUser.authUserId);
+
+    const [brand] = await db
+      .select({ id: medicationBrands.id })
+      .from(medicationBrands)
+      .limit(1);
+    if (!brand) {
+      throw new Error("No medication brands found. Seed the database first.");
+    }
+    brandId = brand.id;
+  });
+
+  afterEach(cleanUpBatches);
+
+  it("lists active, then reserved, then discarded/donated, then dispensed, newest first within each", async () => {
+    // Created in an order that differs from the expected display order.
+    const dispensed = await createBatch("dispensed");
+    const olderActive = await createBatch("active");
+    const discarded = await createBatch("discarded");
+    const reserved = await createBatch("reserved");
+    const donated = await createBatch("donated");
+    const newerActive = await createBatch("active");
+
+    const ownIds = new Set(
+      [dispensed, olderActive, discarded, reserved, donated, newerActive].map(
+        (stock) => stock.id,
+      ),
+    );
+    const rows =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient();
+
+    expect(
+      rows.filter((row) => ownIds.has(row.id)).map((row) => row.id),
+    ).toEqual([
+      newerActive.id,
+      olderActive.id,
+      reserved.id,
+      donated.id,
+      discarded.id,
+      dispensed.id,
+    ]);
+  });
+});
