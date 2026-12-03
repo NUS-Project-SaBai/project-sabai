@@ -124,6 +124,7 @@ function ConsultsPage() {
                   <ConsultForm
                     key={selectedVisitId}
                     visitId={selectedVisitId}
+                    drugAllergy={patient.drugAllergy}
                   />
                 </div>
               </div>

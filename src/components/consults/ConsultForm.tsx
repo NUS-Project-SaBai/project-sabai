@@ -21,8 +21,15 @@ import { BLANK_CONSULT, ConsultFormValues } from "@/types/consults";
  * The consultation form for a single visit.
  *
  * @param visitId - The visit this consult belongs to.
+ * @param drugAllergy - The patient's drug allergies, shown when ordering medication.
  */
-export function ConsultForm({ visitId }: { visitId: number }) {
+export function ConsultForm({
+  visitId,
+  drugAllergy,
+}: {
+  visitId: number;
+  drugAllergy: string;
+}) {
   const methods = useForm<ConsultFormValues>({
     resolver: zodResolver(consultFormSchema),
     defaultValues: BLANK_CONSULT,
@@ -128,6 +135,7 @@ export function ConsultForm({ visitId }: { visitId: number }) {
           setOrderModalIsOpen={setOrderModalIsOpen}
           onSave={appendOrder}
           stagedOrders={orderFields}
+          drugAllergy={drugAllergy}
         />
       )}
       <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-8">
