@@ -50,14 +50,12 @@ export default function UploadDocumentsModal({
 
   const handleUpload = () =>
     upload.mutate(selected, {
-      onSuccess: (failures, items) => {
-        if (failures.length > 0) {
-          // Keep only the failed files so they can be retried.
-          setSelected(failures.map(({ item }) => item));
-          const lines = failures.map(({ message }) => message).join("\n");
-          toast.error(`Failed to upload:\n${lines}`, { toasterId: "modal" });
-          return;
-        }
+      onError: (error) => {
+        // Keep only the failed files so they can be retried.
+        setSelected(error.failures.map(({ item }) => item));
+        toast.error(error.message, { toasterId: "modal" });
+      },
+      onSuccess: (_data, items) => {
         const count = items.length;
         toast.success(`Uploaded ${count} file${count === 1 ? "" : "s"}`);
         onClose();
