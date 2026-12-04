@@ -24,14 +24,12 @@ export function FormCheckbox({
 
   return (
     <label
-      htmlFor={name}
       className={clsx(
         "inline-flex items-center gap-3 text-sm font-medium",
         disabled ? "cursor-not-allowed text-slate-400" : "cursor-pointer",
       )}
     >
       <input
-        id={name}
         type="checkbox"
         disabled={disabled}
         aria-describedby={describedBy}
