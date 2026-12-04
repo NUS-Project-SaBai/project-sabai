@@ -18,6 +18,23 @@ const updateDentalInput = dentalFields.extend({
   id: z.number().int().positive(),
 });
 
+function dentalNotFound(id: number) {
+  return new TRPCError({
+    code: "NOT_FOUND",
+    message: `Dental record ${id} not found`,
+  });
+}
+
+/** The visit a dental record belongs to (`null` if it has none). */
+async function fetchDentalVisitId(id: number) {
+  const [record] = await db
+    .select({ visitId: dental.visitId })
+    .from(dental)
+    .where(eq(dental.id, id));
+  if (!record) throw dentalNotFound(id);
+  return record.visitId;
+}
+
 /**
  * Rejects a mouth photo that isn't one of the visit's patient's (non-deleted) files, so a
  * record can't point at another patient's document.
@@ -118,20 +135,8 @@ export const dentalRouter = router({
       const { id, ...updateData } = input;
 
       if (updateData.imageFileId != null) {
-        const [existing] = await db
-          .select({ visitId: dental.visitId })
-          .from(dental)
-          .where(eq(dental.id, id));
-        if (!existing) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: `Dental record ${id} not found`,
-          });
-        }
-        await assertPhotoBelongsToVisit(
-          existing.visitId,
-          updateData.imageFileId,
-        );
+        const visitId = await fetchDentalVisitId(id);
+        await assertPhotoBelongsToVisit(visitId, updateData.imageFileId);
       }
 
       const [updatedDental] = await db
@@ -140,12 +145,7 @@ export const dentalRouter = router({
         .where(eq(dental.id, id))
         .returning();
 
-      if (!updatedDental) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: `Dental record ${id} not found`,
-        });
-      }
+      if (!updatedDental) throw dentalNotFound(id);
       return withImageUrl(updatedDental);
     }),
 });
