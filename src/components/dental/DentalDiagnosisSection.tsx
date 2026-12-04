@@ -1,39 +1,9 @@
 import { useFieldArray, useFormContext } from "react-hook-form";
 import { HiOutlineTrash } from "react-icons/hi";
-import type { DentalDiagnosis } from "@/db/schema/dental";
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { Button } from "@/components/interactive/Button/Button";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
-
-export type DentalDiagnosisFormValues = {
-  // useFieldArray needs objects, so each diagnosis is wrapped.
-  diagnoses: { description: string }[];
-};
-
-type DentalDiagnosisRecord = { diagnoses: DentalDiagnosis[] };
-
-/** Maps a saved record (or none) to form values, keeping entry order. */
-export function toDentalDiagnosisFormValues(
-  record: DentalDiagnosisRecord | null,
-): DentalDiagnosisFormValues {
-  return {
-    diagnoses: (record?.diagnoses ?? []).map(({ description }) => ({
-      description,
-    })),
-  };
-}
-
-/**
- * Maps form values to the router payload. Always sends the full list so the
- * router replaces the saved diagnoses; blank textboxes are dropped.
- */
-export function toDentalDiagnosisPayload(values: DentalDiagnosisFormValues) {
-  return {
-    diagnoses: values.diagnoses
-      .map(({ description }) => description.trim())
-      .filter(Boolean),
-  };
-}
+import type { DentalDiagnosisFormValues } from "@/lib/utils/dental";
 
 /**
  * **Important:** Must be rendered inside a `FormProvider` whose values include

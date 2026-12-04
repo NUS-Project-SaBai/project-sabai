@@ -12,16 +12,16 @@ import {
   ClinicalExaminationSection,
   clinicalExaminationDefaultValues,
 } from "@/components/dental/ClinicalExaminationSection";
-import {
-  type DentalDiagnosisFormValues,
-  DentalDiagnosisSection,
-  toDentalDiagnosisFormValues,
-  toDentalDiagnosisPayload,
-} from "@/components/dental/DentalDiagnosisSection";
+import { DentalDiagnosisSection } from "@/components/dental/DentalDiagnosisSection";
 import {
   DentalHistorySection,
   dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
+import {
+  type DentalDiagnosisFormValues,
+  toDentalConsultationFormValues,
+  toDentalConsultationPayload,
+} from "@/lib/utils/dental";
 import type { ChiefComplaint, DentalHistory } from "@/lib/validation/dental";
 import { trpc } from "@/utils/trpc";
 
@@ -39,33 +39,10 @@ const columnDefaults: DentalColumnValues = {
   ...clinicalExaminationDefaultValues,
 };
 
-/**
- * Column values share the record's column types, so loading them is just
- * picking the form's columns from the record (missing ones fall back to the
- * default). Diagnoses live in their own table and are mapped separately.
- */
 const toFormValues = (
   record: DentalWithDiagnoses | null,
-): DentalConsultationFormValues => ({
-  ...(record
-    ? (Object.fromEntries(
-        Object.entries(columnDefaults).map(([key, fallback]) => [
-          key,
-          record[key as keyof DentalColumnValues] ?? fallback,
-        ]),
-      ) as DentalColumnValues)
-    : columnDefaults),
-  ...toDentalDiagnosisFormValues(record),
-});
-
-/** Column values go to the router as they are; diagnoses are mapped. */
-const toPayload = ({
-  diagnoses,
-  ...columns
-}: DentalConsultationFormValues) => ({
-  ...columns,
-  ...toDentalDiagnosisPayload({ diagnoses }),
-});
+): DentalConsultationFormValues =>
+  toDentalConsultationFormValues(record, columnDefaults);
 
 /**
  * Loads and saves the dental consultation for one visit. Render it with
@@ -130,7 +107,7 @@ function DentalConsultationFormBody({
       toast("No form field changed!");
       return;
     }
-    const payload = toPayload(values);
+    const payload = toDentalConsultationPayload(values);
     if (record) {
       updateMutation.mutate({ id: record.id, ...payload });
     } else {
