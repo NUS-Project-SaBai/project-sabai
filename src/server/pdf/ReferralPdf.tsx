@@ -99,6 +99,8 @@ function Field({ label, value }: { label: string; value?: string | null }) {
 // at least two lines (react-pdf's default orphans), so this keeps the label
 // on the same page as the start of its body.
 const BLOCK_LABEL_PRESENCE = 32;
+// Room for about two rows under a section title, so a title never ends a page.
+const SECTION_TITLE_PRESENCE = 40;
 
 /**
  * Free text that can run long: label on its own line, body may break across pages.
@@ -133,7 +135,7 @@ function Block({
 
 function SectionTitle({ children }: { children: string }) {
   return (
-    <Text style={styles.sectionTitle} minPresenceAhead={40}>
+    <Text style={styles.sectionTitle} minPresenceAhead={SECTION_TITLE_PRESENCE}>
       {children}
     </Text>
   );
