@@ -171,6 +171,21 @@ describe("dentalRouter (integration)", () => {
       expect(row).toMatchObject(examination);
     });
 
+    it("persists remarks up to the varchar(255) limit", async () => {
+      const remarks = "x".repeat(255);
+      await caller.dentalRouter.create({ visitId, remarks });
+
+      const row = await caller.dentalRouter.getByVisitId({ visitId });
+      expect(row?.remarks).toBe(remarks);
+    });
+
+    it("rejects remarks longer than 255 characters and saves nothing", async () => {
+      await expect(
+        caller.dentalRouter.create({ visitId, remarks: "x".repeat(256) }),
+      ).rejects.toThrow();
+      expect(await caller.dentalRouter.getByVisitId({ visitId })).toBeNull();
+    });
+
     it("saves diagnoses in entry order, trimmed, linked to the record", async () => {
       const created = await caller.dentalRouter.create({
         visitId,
@@ -237,6 +252,29 @@ describe("dentalRouter (integration)", () => {
         sugarConsumption: "high",
         otherDentalHistory: null,
       });
+    });
+
+    it("edits remarks, clears them with null, and keeps them when omitted", async () => {
+      const created = await caller.dentalRouter.create({
+        visitId,
+        remarks: "Patient anxious",
+      });
+
+      const edited = await caller.dentalRouter.update({
+        id: created.id,
+        remarks: "Patient anxious; review in 6 months",
+      });
+      expect(edited.remarks).toBe("Patient anxious; review in 6 months");
+
+      const untouched = await caller.dentalRouter.update({
+        id: created.id,
+        toothache: true,
+      });
+      expect(untouched.remarks).toBe("Patient anxious; review in 6 months");
+
+      await caller.dentalRouter.update({ id: created.id, remarks: null });
+      const row = await caller.dentalRouter.getByVisitId({ visitId });
+      expect(row?.remarks).toBeNull();
     });
 
     it("replaces diagnoses when given and leaves them untouched when omitted", async () => {

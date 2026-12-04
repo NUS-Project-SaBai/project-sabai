@@ -22,13 +22,22 @@ import {
   toDentalConsultationFormValues,
   toDentalConsultationPayload,
 } from "@/lib/utils/dental";
-import type { ChiefComplaint, DentalHistory } from "@/lib/validation/dental";
+import {
+  RemarksSection,
+  remarksDefaultValues,
+} from "@/components/dental/RemarksSection";
+import type {
+  ChiefComplaint,
+  DentalHistory,
+  Remarks,
+} from "@/lib/validation/dental";
 import { trpc } from "@/utils/trpc";
 
 // Extend with each new section's values as the remaining sections are built.
 type DentalColumnValues = DentalHistory &
   ChiefComplaint &
-  ClinicalExaminationFormValues;
+  ClinicalExaminationFormValues &
+  Remarks;
 
 type DentalConsultationFormValues = DentalColumnValues &
   DentalDiagnosisFormValues;
@@ -37,6 +46,7 @@ const columnDefaults: DentalColumnValues = {
   ...dentalHistoryDefaultValues,
   ...chiefComplaintDefaultValues,
   ...clinicalExaminationDefaultValues,
+  ...remarksDefaultValues,
 };
 
 const toFormValues = (
@@ -122,6 +132,8 @@ function DentalConsultationFormBody({
         <ChiefComplaintSection />
         <ClinicalExaminationSection />
         <DentalDiagnosisSection />
+        {/* Treatment Provided and Referral go here once built. */}
+        <RemarksSection />
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
           <Button
             title="Reset Form"
