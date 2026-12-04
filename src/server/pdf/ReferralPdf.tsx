@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { ReactNode } from "react";
 import {
   Document,
   Font,
@@ -94,15 +95,39 @@ function Field({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
-// Free text that can run long: label on its own line, body may break across pages.
-function Block({ label, value }: { label: string; value?: string | null }) {
+// Room for two body lines (10.5pt × 1.5 line height). A body that splits keeps
+// at least two lines (react-pdf's default orphans), so this keeps the label
+// on the same page as the start of its body.
+const BLOCK_LABEL_PRESENCE = 32;
+
+/**
+ * Free text that can run long: label on its own line, body may break across pages.
+ * Pass `children` instead of `value` for a body that is not a single string.
+ *
+ * A fragment, not a View: react-pdf only honours minPresenceAhead on an element
+ * with earlier siblings in the same container, so the label must sit in the
+ * page's flow rather than first inside its own View.
+ */
+function Block({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value?: string | null;
+  children?: ReactNode;
+}) {
   return (
-    <View style={styles.block}>
-      <Text style={styles.blockLabel} minPresenceAhead={24}>
+    <>
+      <Text style={styles.blockLabel} minPresenceAhead={BLOCK_LABEL_PRESENCE}>
         {label}
       </Text>
-      <Text style={value ? {} : styles.empty}>{value || NOT_RECORDED}</Text>
-    </View>
+      <View style={styles.block}>
+        {children ?? (
+          <Text style={value ? {} : styles.empty}>{value || NOT_RECORDED}</Text>
+        )}
+      </View>
+    </>
   );
 }
 
@@ -197,10 +222,7 @@ export function ReferralPdf({ data }: { data: ReferralPdfData }) {
         <Field label="Doctor" value={data.doctorName} />
         <Block label="Past Medical History" value={data.pastMedicalHistory} />
         <Block label="Consultation" value={data.consultation} />
-        <View style={styles.block}>
-          <Text style={styles.blockLabel} minPresenceAhead={24}>
-            Diagnoses
-          </Text>
+        <Block label="Diagnoses">
           {data.diagnoses.length === 0 ? (
             <Text style={styles.empty}>{NOT_RECORDED}</Text>
           ) : (
@@ -210,7 +232,7 @@ export function ReferralPdf({ data }: { data: ReferralPdfData }) {
               </Text>
             ))
           )}
-        </View>
+        </Block>
         <Block label="Plan" value={data.treatmentPlan} />
         <Block label="Remarks" value={data.consultRemarks} />
       </Page>
