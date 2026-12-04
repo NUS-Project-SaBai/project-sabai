@@ -44,13 +44,13 @@ const ButtonTWClassName: Record<
   },
   red: {
     filled: "bg-red-700 text-white hover:bg-red-800",
-    outline: "border border-red-700 text-red-700 hover:bg-red-800",
+    outline: "border border-red-700 text-red-700 hover:bg-red-50",
     text: "text-red-700 hover:text-red-800",
     icon: "text-red-700 hover:text-red-800",
   },
   indigo: {
     filled: "bg-indigo-600 text-white hover:bg-indigo-700",
-    outline: "border border-indigo-600 text-indigo-600 hover:bg-indigo-700",
+    outline: "border border-indigo-600 text-indigo-600 hover:bg-indigo-50",
     text: "text-indigo-600 hover:text-indigo-700",
     icon: "text-indigo-600 hover:text-indigo-700",
   },
