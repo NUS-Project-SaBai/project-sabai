@@ -15,11 +15,15 @@ export function WebcamInput({
   setImageDetails,
   cameraIsOpenCallback,
   size = 250,
+  label = "Photo",
+  required = true,
 }: {
   imageDetails: string | null;
   setImageDetails: (picture: string | null) => void;
   cameraIsOpenCallback?: (isOpen: boolean) => void;
   size?: number;
+  label?: string;
+  required?: boolean;
 }) {
   const [cameraIsOpen, toggleCameraOpen, setCameraIsOpen] = useToggle(true);
 
@@ -44,7 +48,8 @@ export function WebcamInput({
   return (
     <div className="flex flex-col items-center">
       <label className="block text-sm font-medium">
-        Photo<span className="text-red-500">*</span>
+        {label}
+        {required && <span className="text-red-500">*</span>}
       </label>
       {!cameraIsOpen && (
         <div
