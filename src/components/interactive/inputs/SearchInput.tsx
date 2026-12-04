@@ -1,35 +1,23 @@
-import clsx from "clsx";
 import { IoSearch } from "react-icons/io5";
 
 export default function SearchInput({
   searchText,
   setSearchText,
-  placeholder = "Search patients...",
-  className,
-  inputClassName,
 }: {
   searchText: string;
   setSearchText: (text: string) => void;
-  placeholder?: string;
-  className?: string;
-  inputClassName?: string;
 }) {
   return (
-    <div
-      className={clsx(
-        "flex flex-row grow bg-neutral-50 border border-neutral-100 rounded-lg",
-        className,
-      )}
-    >
+    <div className="flex flex-row grow bg-neutral-50 border border-neutral-100 rounded-lg">
       <input
-        className={clsx("bg-neutral-50 focus:outline-none", inputClassName)}
+        className="bg-neutral-50 focus:outline-none"
         onChange={(e) => setSearchText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             setSearchText("");
           }
         }}
-        placeholder={placeholder}
+        placeholder="Search patients..."
         value={searchText}
       />
       <div className="p-2">

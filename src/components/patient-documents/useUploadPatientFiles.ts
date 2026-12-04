@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import { trpc } from "@/utils/trpc";
 
 type FileToUpload = { file: File; description: string };
@@ -9,18 +8,9 @@ function failureMessage(file: File, reason: unknown) {
   return message.startsWith(file.name) ? message : `${file.name} - ${message}`;
 }
 
-type UploadFailure = { item: FileToUpload; message: string };
-
-/** Thrown when any file fails; carries the failed files so they can be retried. */
-export class UploadFailedError extends Error {
-  constructor(public failures: UploadFailure[]) {
-    super(`Failed to upload:\n${failures.map((f) => f.message).join("\n")}`);
-  }
-}
-
 /**
  * Uploads files for a patient and refreshes the patient's document list. Each file uploads on
- * its own, so one failure doesn't stop the rest; the mutation then errors with every failure.
+ * its own, so one failure doesn't stop the rest; resolves with the files that failed.
  */
 export function useUploadPatientFiles(patientId: number) {
   const createUploadUrl = trpc.filesRouter.createUploadUrl.useMutation();
@@ -51,26 +41,23 @@ export function useUploadPatientFiles(patientId: number) {
     });
   };
 
-  return useMutation<void, UploadFailedError, FileToUpload[]>({
-    mutationFn: async (items) => {
-      const results = await Promise.all(
-        items.map(async (item) => {
-          try {
-            await uploadOne(item);
-            return null;
-          } catch (error) {
-            console.error(error);
-            return { item, message: failureMessage(item.file, error) };
-          }
-        }),
-      );
-      const failures = results.filter((result) => result !== null);
-      if (failures.length > 0) throw new UploadFailedError(failures);
-    },
-    // Refresh whenever at least one file made it, even if others failed.
-    onSettled: (_data, error, items) => {
-      if (error && error.failures.length === items.length) return;
+  return async (items: FileToUpload[]) => {
+    const results = await Promise.all(
+      items.map(async (item) => {
+        try {
+          await uploadOne(item);
+          return null;
+        } catch (error) {
+          console.error(error);
+          return { item, message: failureMessage(item.file, error) };
+        }
+      }),
+    );
+    const failures = results.filter((result) => result !== null);
+
+    if (failures.length < items.length) {
       utils.filesRouter.listByPatientId.invalidate({ patientId });
-    },
-  });
+    }
+    return failures;
+  };
 }
