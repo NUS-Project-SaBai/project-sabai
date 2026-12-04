@@ -150,7 +150,8 @@ export function ReferralPdf({ data }: { data: ReferralPdfData }) {
           Referred on {clinicDate(data.createdAt)}
         </Text>
 
-        <SectionTitle>Patient</SectionTitle>
+        {/* Labels and section names follow the referral and consult pages. */}
+        <SectionTitle>Patient Details</SectionTitle>
         <Field label="Name" value={data.patientName} />
         <Field label="Patient ID" value={patientCode} />
         <Field label="Village" value={data.villageName} />
@@ -162,8 +163,11 @@ export function ReferralPdf({ data }: { data: ReferralPdfData }) {
         <Field label="Drug Allergy" value={data.patientDrugAllergy} />
 
         <SectionTitle>Referral</SectionTitle>
-        <Field label="Referred For" value={data.referredFor} />
-        <Field label="Referred To" value={data.referredToName} />
+        <Field label="Referral Type" value={data.referredFor} />
+        <Block label="Referral Notes" value={data.referralNotes} />
+
+        <SectionTitle>Referral Booth</SectionTitle>
+        <Field label="Clinic Referred To" value={data.referredToName} />
         <Field
           label="Class of Service"
           value={
@@ -182,12 +186,11 @@ export function ReferralPdf({ data }: { data: ReferralPdfData }) {
           label="Description of Service"
           value={data.descriptionOfService}
         />
-        <Block label="Referral Notes" value={data.referralNotes} />
         <Block
           label="Patient Summary from Screening"
           value={data.patientSummaryFromScreening}
         />
-        <Block label="Remarks at Booth" value={data.remarksAtBooth} />
+        <Block label="Remarks" value={data.remarksAtBooth} />
 
         <SectionTitle>Consultation</SectionTitle>
         <Field label="Date" value={clinicDate(data.consultDate)} />
@@ -196,15 +199,14 @@ export function ReferralPdf({ data }: { data: ReferralPdfData }) {
         <Block label="Consultation" value={data.consultation} />
         <View style={styles.block}>
           <Text style={styles.blockLabel} minPresenceAhead={24}>
-            Diagnosis
+            Diagnoses
           </Text>
           {data.diagnoses.length === 0 ? (
             <Text style={styles.empty}>{NOT_RECORDED}</Text>
           ) : (
             data.diagnoses.map((d, i) => (
               <Text key={i}>
-                • {d.category ? `${d.category}: ` : ""}
-                {d.details}
+                • {d.category ?? "-"}: {d.details}
               </Text>
             ))
           )}
