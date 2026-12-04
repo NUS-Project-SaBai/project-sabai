@@ -9,7 +9,7 @@ import {
   type ReferralPdfData,
 } from "@/server/pdf/ReferralPdf";
 
-const BASE: ReferralPdfData = {
+const MOCK_REFERRAL_PDF_DATA: ReferralPdfData = {
   id: 42,
   referredFor: "Cardiology",
   referralNotes: "Murmur heard.\nPlease arrange echo.",
@@ -40,7 +40,7 @@ const BASE: ReferralPdfData = {
 describe("renderReferralPdf()", () => {
   it("renders a PDF with Khmer and English text", async () => {
     // When
-    const pdf = await renderReferralPdf(BASE);
+    const pdf = await renderReferralPdf(MOCK_REFERRAL_PDF_DATA);
     // Then - a non-trivial PDF document comes back
     expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
     expect(pdf.length).toBeGreaterThan(5_000);
@@ -49,7 +49,7 @@ describe("renderReferralPdf()", () => {
   it("renders when every optional field is empty", async () => {
     // Given - a referral with nothing filled in beyond the required columns
     const sparse: ReferralPdfData = {
-      ...BASE,
+      ...MOCK_REFERRAL_PDF_DATA,
       referralNotes: null,
       referredToName: null,
       guardiansContacted: null,
@@ -70,12 +70,14 @@ describe("renderReferralPdf()", () => {
 
 describe("referralPdfFilename()", () => {
   it("names the file after the referral and patient code", () => {
-    expect(referralPdfFilename(BASE)).toBe("referral42_PC0012.pdf");
+    expect(referralPdfFilename(MOCK_REFERRAL_PDF_DATA)).toBe(
+      "referral42_PC0012.pdf",
+    );
   });
 
   it("replaces characters that would break the download header", () => {
-    expect(referralPdfFilename({ ...BASE, villageCode: 'P"C ក' })).toBe(
-      "referral42_P_C__0012.pdf",
-    );
+    expect(
+      referralPdfFilename({ ...MOCK_REFERRAL_PDF_DATA, villageCode: 'P"C ក' }),
+    ).toBe("referral42_P_C__0012.pdf");
   });
 });
