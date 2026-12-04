@@ -12,6 +12,7 @@ import {
 } from "@aws-sdk/client-rekognition";
 import env from "@/lib/envVariables";
 import { traceExternalCall } from "@/server/newRelicTracing";
+import { toBytes } from "@/lib/utils/files";
 
 const client: RekognitionClient = new RekognitionClient();
 
@@ -88,19 +89,6 @@ export async function searchFaceprint(str: string) {
 }
 
 /**
- * Converts a base64 encoded string to bytes.
- */
-export function toBytes(str: string): Uint8Array<ArrayBuffer> {
-  const base64data = str.includes(",") ? str.split(",")[1] : str;
-  const binary = atob(base64data);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-/**
  * Helper function to convert a Base64 encoded string to an AWS Rekognition Image.
  * @param str Base64 representation
  * @returns the AWS Rekognition Image of a base64 encoded string.
@@ -108,11 +96,4 @@ export function toBytes(str: string): Uint8Array<ArrayBuffer> {
 function toImage(str: string): Image {
   const bytes = toBytes(str);
   return { Bytes: bytes };
-}
-
-export function dataUrlToFile(dataUrl: string, filename: string): File {
-  const [header, base64] = dataUrl.split(",");
-  const mimeType = header.match(/:(.*?);/)?.[1] ?? "image/jpeg";
-  const bytes = toBytes(base64);
-  return new File([bytes], filename, { type: mimeType });
 }
