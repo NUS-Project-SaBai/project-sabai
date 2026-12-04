@@ -2,6 +2,11 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
+import {
+  getPgErrorCode,
+  PG_FOREIGN_KEY_VIOLATION,
+  PG_UNIQUE_VIOLATION,
+} from "@/db/pgErrors";
 import { router, protectedProcedure } from "@/server/trpc";
 import { referralRuns } from "@/db/schema/referralRuns";
 import { DEFAULT_REFERRAL_RUN_TIMES } from "@/lib/constants/referralRunTimes";
@@ -11,22 +16,17 @@ import {
   updateReferralRunInput,
 } from "@/server/schemas/referralRuns";
 
-const UNIQUE_VIOLATION = "23505";
-const FOREIGN_KEY_VIOLATION = "23503";
-
 // Turns the Postgres errors a user can cause into readable tRPC errors.
-// Drizzle wraps the driver error, so the code may be on the cause.
 function handleReferralRunError(error: unknown): never {
-  const dbError = error as { code?: string; cause?: { code?: string } };
-  const code = dbError.cause?.code ?? dbError.code;
+  const code = getPgErrorCode(error);
 
-  if (code === UNIQUE_VIOLATION) {
+  if (code === PG_UNIQUE_VIOLATION) {
     throw new TRPCError({
       code: "CONFLICT",
       message: "A run already exists at this date and time.",
     });
   }
-  if (code === FOREIGN_KEY_VIOLATION) {
+  if (code === PG_FOREIGN_KEY_VIOLATION) {
     throw new TRPCError({
       code: "CONFLICT",
       message:
