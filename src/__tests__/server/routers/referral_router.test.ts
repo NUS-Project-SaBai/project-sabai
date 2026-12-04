@@ -248,11 +248,11 @@ describe("referralRouter (integration)", () => {
       });
       const updated = await caller.referralRouter.updateState({
         id: created.id,
-        referralState: "CompletedSuccess",
+        referralState: "Completed",
         referralOutcome: "Patient seen and treated",
       });
       expect(updated).not.toBeNull();
-      expect(updated!.referralState).toBe("CompletedSuccess");
+      expect(updated!.referralState).toBe("Completed");
       expect(updated!.referralOutcome).toBe("Patient seen and treated");
     });
 
