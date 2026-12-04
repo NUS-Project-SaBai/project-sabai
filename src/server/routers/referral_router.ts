@@ -87,6 +87,61 @@ const enrichedReferralQuery = () =>
     .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
     .$dynamic();
 
+/**
+ * One referral with what the PDF prints from its consult (and that consult's
+ * doctor), patient, village and partner, or undefined if there is no such
+ * referral. The partner is a left join: a referral need not be sent anywhere yet.
+ */
+async function fetchReferralForPdf(id: number) {
+  const [referral] = await db
+    .select({
+      id: referrals.id,
+      referredFor: referrals.referredFor,
+      referralNotes: referrals.referralNotes,
+      createdAt: referrals.createdAt,
+      referredToName: referralPartners.name,
+      guardiansContacted: referrals.guardiansContacted,
+      classOfService: referrals.classOfService,
+      descriptionOfService: referrals.descriptionOfService,
+      patientSummaryFromScreening: referrals.patientSummaryFromScreening,
+      remarksAtBooth: referrals.remarksAtBooth,
+      consultId: consults.id,
+      consultDate: consults.date,
+      pastMedicalHistory: consults.pastMedicalHistory,
+      consultation: consults.consultation,
+      treatmentPlan: consults.treatmentPlan,
+      consultRemarks: consults.remarks,
+      doctorName: users.name,
+      patientId: patients.id,
+      patientName: patients.name,
+      patientGender: patients.gender,
+      patientDateOfBirth: patients.dateOfBirth,
+      patientDrugAllergy: patients.drugAllergy,
+      villageCode: villageCodes.code,
+      villageName: villageCodes.name,
+    })
+    .from(referrals)
+    .innerJoin(consults, eq(referrals.consultId, consults.id))
+    .innerJoin(users, eq(consults.doctorId, users.id))
+    .innerJoin(visits, eq(consults.visitId, visits.id))
+    .innerJoin(patients, eq(visits.patientId, patients.id))
+    .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
+    .leftJoin(referralPartners, eq(referrals.referredToId, referralPartners.id))
+    .where(eq(referrals.id, id))
+    .limit(1);
+
+  return referral;
+}
+
+/** The diagnoses recorded on a consult, in the order they were entered. */
+function fetchConsultDiagnoses(consultId: number) {
+  return db
+    .select({ category: diagnosis.category, details: diagnosis.details })
+    .from(diagnosis)
+    .where(eq(diagnosis.consultId, consultId))
+    .orderBy(asc(diagnosis.id));
+}
+
 export const referralRouter = router({
   // List all referrals enriched with patient, village, and consult details, newest first
   list: protectedProcedure.query(async () => {
@@ -116,46 +171,7 @@ export const referralRouter = router({
   getPdfData: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
-      const [referral] = await db
-        .select({
-          id: referrals.id,
-          referredFor: referrals.referredFor,
-          referralNotes: referrals.referralNotes,
-          createdAt: referrals.createdAt,
-          referredToName: referralPartners.name,
-          guardiansContacted: referrals.guardiansContacted,
-          classOfService: referrals.classOfService,
-          descriptionOfService: referrals.descriptionOfService,
-          patientSummaryFromScreening: referrals.patientSummaryFromScreening,
-          remarksAtBooth: referrals.remarksAtBooth,
-          consultId: consults.id,
-          consultDate: consults.date,
-          pastMedicalHistory: consults.pastMedicalHistory,
-          consultation: consults.consultation,
-          treatmentPlan: consults.treatmentPlan,
-          consultRemarks: consults.remarks,
-          doctorName: users.name,
-          patientId: patients.id,
-          patientName: patients.name,
-          patientGender: patients.gender,
-          patientDateOfBirth: patients.dateOfBirth,
-          patientDrugAllergy: patients.drugAllergy,
-          villageCode: villageCodes.code,
-          villageName: villageCodes.name,
-        })
-        .from(referrals)
-        .innerJoin(consults, eq(referrals.consultId, consults.id))
-        .innerJoin(users, eq(consults.doctorId, users.id))
-        .innerJoin(visits, eq(consults.visitId, visits.id))
-        .innerJoin(patients, eq(visits.patientId, patients.id))
-        .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
-        .leftJoin(
-          referralPartners,
-          eq(referrals.referredToId, referralPartners.id),
-        )
-        .where(eq(referrals.id, input.id))
-        .limit(1);
-
+      const referral = await fetchReferralForPdf(input.id);
       if (!referral) {
         throw new TRPCError({
           code: "NOT_FOUND",
@@ -163,12 +179,7 @@ export const referralRouter = router({
         });
       }
 
-      const diagnoses = await db
-        .select({ category: diagnosis.category, details: diagnosis.details })
-        .from(diagnosis)
-        .where(eq(diagnosis.consultId, referral.consultId))
-        .orderBy(asc(diagnosis.id));
-
+      const diagnoses = await fetchConsultDiagnoses(referral.consultId);
       return { ...referral, diagnoses };
     }),
 
