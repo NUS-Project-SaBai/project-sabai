@@ -1,4 +1,5 @@
 import { HTMLProps } from "react";
+import clsx from "clsx";
 
 export type ButtonColour = "white" | "emerald" | "red" | "indigo";
 
@@ -20,9 +21,12 @@ export const getButtonTwClassName = (
   variant: ButtonVariant,
   size: ButtonSize | undefined = undefined,
 ): string => {
-  return `${ButtonTWClassName[colour][variant]} ${
-    size && ButtonSizeTWClassName[size]
-  } ${BASE_BUTTON_CLASS}`;
+  // No size: the caller sets padding and text size itself.
+  return clsx(
+    ButtonTWClassName[colour][variant],
+    size && ButtonSizeTWClassName[size],
+    BASE_BUTTON_CLASS,
+  );
 };
 
 type TWClassName = HTMLProps<HTMLElement>["className"];
