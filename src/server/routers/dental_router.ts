@@ -24,24 +24,26 @@ const updateDentalInput = dentalFields.extend({
  */
 async function assertPhotoBelongsToVisit(
   visitId: number | null,
-  imageFileId: number | null | undefined,
+  imageFileId: number,
 ) {
-  if (imageFileId == null) return;
-  const [match] =
-    visitId === null
-      ? []
-      : await db
-          .select({ id: files.id })
-          .from(files)
-          .innerJoin(visits, eq(visits.patientId, files.patientId))
-          .where(
-            and(
-              eq(files.id, imageFileId),
-              eq(files.isDeleted, false),
-              eq(visits.id, visitId),
-            ),
-          )
-          .limit(1);
+  if (visitId === null) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Dental record has no visit to check the mouth photo against",
+    });
+  }
+  const [match] = await db
+    .select({ id: files.id })
+    .from(files)
+    .innerJoin(visits, eq(visits.patientId, files.patientId))
+    .where(
+      and(
+        eq(files.id, imageFileId),
+        eq(files.isDeleted, false),
+        eq(visits.id, visitId),
+      ),
+    )
+    .limit(1);
   if (!match) {
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -51,20 +53,27 @@ async function assertPhotoBelongsToVisit(
 }
 
 /**
- * Adds a view link for the record's mouth photo, or `null` if it has none or the file was
- * deleted. Links expire after an hour, so refetch rather than storing them.
+ * A view link for a mouth photo, or `null` if there is no photo or its file was deleted.
+ * Links expire after an hour, so refetch rather than storing them.
  */
-async function withImageUrl(record: Dental) {
-  if (record.imageFileId === null) return { ...record, imageUrl: null };
+async function getImageUrl(imageFileId: number | null) {
+  if (imageFileId === null) return null;
   const [file] = await db
-    .select()
+    .select({
+      s3Key: files.s3Key,
+      fileName: files.fileName,
+      contentType: files.contentType,
+    })
     .from(files)
-    .where(and(eq(files.id, record.imageFileId), eq(files.isDeleted, false)))
+    .where(and(eq(files.id, imageFileId), eq(files.isDeleted, false)))
     .limit(1);
-  const imageUrl = file
-    ? await fileStorage.getViewUrl(file.s3Key, file.fileName, file.contentType)
-    : null;
-  return { ...record, imageUrl };
+  if (!file) return null;
+  return fileStorage.getViewUrl(file.s3Key, file.fileName, file.contentType);
+}
+
+/** Adds the view link for the record's mouth photo (see `getImageUrl`). */
+async function withImageUrl(record: Dental) {
+  return { ...record, imageUrl: await getImageUrl(record.imageFileId) };
 }
 
 export const dentalRouter = router({
@@ -74,7 +83,9 @@ export const dentalRouter = router({
   create: protectedProcedure
     .input(createDentalInput)
     .mutation(async ({ input }) => {
-      await assertPhotoBelongsToVisit(input.visitId, input.imageFileId);
+      if (input.imageFileId != null) {
+        await assertPhotoBelongsToVisit(input.visitId, input.imageFileId);
+      }
       const [dentalRecord] = await db.insert(dental).values(input).returning();
       return withImageUrl(dentalRecord);
     }),
