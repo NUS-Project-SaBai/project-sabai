@@ -1,0 +1,138 @@
+// @vitest-environment node
+//
+// The route's own behaviour: method and id checks, mapping tRPC errors to
+// HTTP statuses, and the PDF response headers. The data query and the PDF
+// layout have their own tests (referral_router.test.ts, ReferralPdf.test.ts).
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { NextApiRequest, NextApiResponse } from "next";
+import { TRPCError } from "@trpc/server";
+import handler from "@/pages/api/referrals/[id]/pdf";
+
+const mocks = vi.hoisted(() => ({
+  getPdfData: vi.fn(),
+  renderReferralPdf: vi.fn(),
+}));
+
+vi.mock("@/server/context", () => ({
+  createContext: vi.fn(async () => ({})),
+}));
+
+vi.mock("@/server/routers/_app", () => ({
+  appRouter: {
+    createCaller: () => ({
+      referralRouter: { getPdfData: mocks.getPdfData },
+    }),
+  },
+}));
+
+// Keep the real referralPdfFilename; skip the slow real render.
+vi.mock("@/server/pdf/ReferralPdf", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/pdf/ReferralPdf")>()),
+  renderReferralPdf: mocks.renderReferralPdf,
+}));
+
+// Only the fields the route reads itself (for the filename).
+const MOCK_PDF_DATA = { id: 11, villageCode: "PC", patientId: 12 };
+const MOCK_PDF_BYTES = Buffer.from("%PDF-1.3 mock");
+
+function createResponse() {
+  const res = {
+    statusCode: 0,
+    headers: {} as Record<string, string>,
+    body: undefined as unknown,
+    status(code: number) {
+      res.statusCode = code;
+      return res;
+    },
+    setHeader(name: string, value: string) {
+      res.headers[name] = value;
+      return res;
+    },
+    json(body: unknown) {
+      res.body = body;
+      return res;
+    },
+    send(body: unknown) {
+      res.body = body;
+      return res;
+    },
+  };
+  return res;
+}
+
+async function callRoute({ method = "GET", id = "11" } = {}) {
+  const req = { method, query: { id }, headers: {} };
+  const res = createResponse();
+  await handler(
+    req as unknown as NextApiRequest,
+    res as unknown as NextApiResponse,
+  );
+  return res;
+}
+
+describe("GET /api/referrals/[id]/pdf", () => {
+  beforeEach(() => {
+    mocks.getPdfData.mockReset().mockResolvedValue(MOCK_PDF_DATA);
+    mocks.renderReferralPdf.mockReset().mockResolvedValue(MOCK_PDF_BYTES);
+  });
+
+  it("serves the referral's PDF inline, never cached", async () => {
+    // When
+    const res = await callRoute();
+    // Then
+    expect(mocks.getPdfData).toHaveBeenCalledWith({ id: 11 });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers).toStrictEqual({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": 'inline; filename="referral11_PC0012.pdf"',
+      "Cache-Control": "private, no-store",
+    });
+    expect(res.body).toBe(MOCK_PDF_BYTES);
+  });
+
+  it("rejects methods other than GET", async () => {
+    // When
+    const res = await callRoute({ method: "POST" });
+    // Then
+    expect(res.statusCode).toBe(405);
+    expect(res.headers.Allow).toBe("GET");
+    expect(mocks.getPdfData).not.toHaveBeenCalled();
+  });
+
+  it("rejects an id that is not an integer", async () => {
+    // When
+    const res = await callRoute({ id: "abc" });
+    // Then
+    expect(res.statusCode).toBe(400);
+    expect(mocks.getPdfData).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { code: "UNAUTHORIZED", status: 401 },
+    { code: "FORBIDDEN", status: 403 },
+    { code: "NOT_FOUND", status: 404 },
+  ] as const)(
+    "answers $status when the query fails with $code",
+    async ({ code, status }) => {
+      // Given
+      mocks.getPdfData.mockRejectedValue(
+        new TRPCError({ code, message: "No access" }),
+      );
+      // When
+      const res = await callRoute();
+      // Then - the status and message come back, and nothing is rendered
+      expect(res.statusCode).toBe(status);
+      expect(res.body).toStrictEqual({ error: "No access" });
+      expect(mocks.renderReferralPdf).not.toHaveBeenCalled();
+    },
+  );
+
+  it("lets errors that are not from tRPC propagate", async () => {
+    // Given
+    mocks.getPdfData.mockRejectedValue(new Error("connection lost"));
+    // When
+    const call = callRoute();
+    // Then - Next.js turns it into a 500
+    await expect(call).rejects.toThrow("connection lost");
+  });
+});
