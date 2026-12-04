@@ -150,7 +150,7 @@ export function referralPdfFilename(data: ReferralPdfData) {
   return `referral${data.id}_${code}.pdf`;
 }
 
-export function ReferralPdf({ data }: { data: ReferralPdfData }) {
+function ReferralPdf({ data }: { data: ReferralPdfData }) {
   const patientCode = formatPatientCode(data.villageCode, data.patientId);
   const ageAtConsult = calculateAge(data.patientDateOfBirth, data.consultDate);
   const clinicDate = (value: Date) =>
