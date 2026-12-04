@@ -156,7 +156,7 @@ export function ReferralPdf({ data }: { data: ReferralPdfData }) {
 
   return (
     <Document
-      title={`Referral Report - ${patientCode}`}
+      title={`Referral Report — ${patientCode}`}
       creator="Project SaBai"
       producer="Project SaBai"
     >
@@ -170,7 +170,7 @@ export function ReferralPdf({ data }: { data: ReferralPdfData }) {
           />
         </View>
 
-        <Text style={styles.title}>Referral Report - {patientCode}</Text>
+        <Text style={styles.title}>Referral Report — {patientCode}</Text>
         <Text style={styles.subtitle}>
           Referred on {clinicDate(data.createdAt)}
         </Text>
