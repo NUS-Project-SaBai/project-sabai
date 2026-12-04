@@ -12,7 +12,7 @@ let userId: string | null = null;
 
 export function setNewRelicUserId(value: string | null) {
   userId = value;
-  browserAgent?.setUserId(value);
+  browserAgent?.setUserId(value, true);
 }
 
 export function initializeNewRelicBrowser(): Promise<void> {
