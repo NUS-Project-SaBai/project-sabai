@@ -14,7 +14,7 @@ export const createReferralRunDayInput = z.object({
 export const createReferralRunInput = z.object({
   date: runDate,
   time: runTime,
-  isActive: z.boolean().default(true),
+  isAcceptingNewReferrals: z.boolean().default(true),
 });
 
 // Every field is sent on save.
@@ -22,7 +22,7 @@ export const updateReferralRunInput = z.object({
   id: z.number().int(),
   date: runDate,
   time: runTime,
-  isActive: z.boolean(),
+  isAcceptingNewReferrals: z.boolean(),
 });
 
 export type CreateReferralRunDayInput = z.input<

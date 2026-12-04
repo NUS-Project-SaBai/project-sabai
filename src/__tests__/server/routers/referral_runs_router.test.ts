@@ -117,10 +117,14 @@ describe("referralRunsRouter (integration)", () => {
       const created = await caller.referralRunsRouter.createDay({ date: DAY });
 
       expect(
-        created.map(({ date, time, isActive }) => ({ date, time, isActive })),
+        created.map(({ date, time, isAcceptingNewReferrals }) => ({
+          date,
+          time,
+          isAcceptingNewReferrals,
+        })),
       ).toEqual([
-        { date: DAY, time: "09:00:00", isActive: true },
-        { date: DAY, time: "13:00:00", isActive: true },
+        { date: DAY, time: "09:00:00", isAcceptingNewReferrals: true },
+        { date: DAY, time: "13:00:00", isAcceptingNewReferrals: true },
       ]);
     });
 
@@ -164,7 +168,7 @@ describe("referralRunsRouter (integration)", () => {
       await caller.referralRunsRouter.create({
         date: DAY,
         time: "13:00",
-        isActive: false,
+        isAcceptingNewReferrals: false,
       });
       await caller.referralRunsRouter.create({ date: DAY, time: "09:00" });
 
@@ -175,7 +179,7 @@ describe("referralRunsRouter (integration)", () => {
         `${DAY} 13:00:00`,
         `${OTHER_DAY} 09:00:00`,
       ]);
-      expect(runs[1].isActive).toBe(false);
+      expect(runs[1].isAcceptingNewReferrals).toBe(false);
     });
   });
 
@@ -190,14 +194,14 @@ describe("referralRunsRouter (integration)", () => {
         id: run.id,
         date: OTHER_DAY,
         time: "09:30",
-        isActive: false,
+        isAcceptingNewReferrals: false,
       });
 
       expect(updated).toMatchObject({
         id: run.id,
         date: OTHER_DAY,
         time: "09:30:00",
-        isActive: false,
+        isAcceptingNewReferrals: false,
       });
     });
 
@@ -210,7 +214,7 @@ describe("referralRunsRouter (integration)", () => {
           id: morning.id,
           date: DAY,
           time: "13:00",
-          isActive: true,
+          isAcceptingNewReferrals: true,
         }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
@@ -221,7 +225,7 @@ describe("referralRunsRouter (integration)", () => {
           id: -1,
           date: DAY,
           time: "09:00",
-          isActive: true,
+          isAcceptingNewReferrals: true,
         }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });

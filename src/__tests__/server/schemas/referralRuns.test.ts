@@ -10,7 +10,11 @@ describe("referral run schemas", () => {
   it("accepts a local date and HH:MM time, and defaults to active", () => {
     expect(
       createReferralRunInput.parse({ date: "2026-12-08", time: "09:00" }),
-    ).toEqual({ date: "2026-12-08", time: "09:00", isActive: true });
+    ).toEqual({
+      date: "2026-12-08",
+      time: "09:00",
+      isAcceptingNewReferrals: true,
+    });
   });
 
   it("rejects dates that do not exist", () => {
