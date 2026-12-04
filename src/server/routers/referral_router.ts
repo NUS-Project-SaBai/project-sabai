@@ -8,6 +8,7 @@ import {
   patients,
   villageCodes,
   referralStateEnum,
+  type NewReferral,
 } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -18,6 +19,23 @@ import {
 } from "@/server/schemas/referrals";
 
 const referralStateSchema = z.enum(referralStateEnum.enumValues);
+
+// Set the given fields on one referral; throws NOT_FOUND if it does not exist
+async function updateReferralFields(id: number, data: Partial<NewReferral>) {
+  const [result] = await db
+    .update(referrals)
+    .set(data)
+    .where(eq(referrals.id, id))
+    .returning();
+
+  if (!result) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Referral not found",
+    });
+  }
+  return result;
+}
 
 // Referral joined to its consult, visit, patient, and the village code of the
 // visit the referral was made at (not the patient's latest visit).
@@ -133,62 +151,26 @@ export const referralRouter = router({
         referralState: referralStateSchema,
       }),
     )
-    .mutation(async ({ input }) => {
+    .mutation(({ input }) => {
       const { id, ...updateData } = input;
-      const [result] = await db
-        .update(referrals)
-        .set(updateData)
-        .where(eq(referrals.id, id))
-        .returning();
-
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
-      }
-      return result;
+      return updateReferralFields(id, updateData);
     }),
 
   // Update only the referral booth fields, so saving the booth section can
   // never overwrite other sections that changed since the caller loaded it
   updateBooth: protectedProcedure
     .input(updateReferralBoothInput)
-    .mutation(async ({ input }) => {
+    .mutation(({ input }) => {
       const { id, ...boothData } = input;
-      const [result] = await db
-        .update(referrals)
-        .set(boothData)
-        .where(eq(referrals.id, id))
-        .returning();
-
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
-      }
-      return result;
+      return updateReferralFields(id, boothData);
     }),
 
   // Update only the referral party fields, so saving the party section can
   // never overwrite other sections that changed since the caller loaded it
   updateParty: protectedProcedure
     .input(updateReferralPartyInput)
-    .mutation(async ({ input }) => {
+    .mutation(({ input }) => {
       const { id, ...partyData } = input;
-      const [result] = await db
-        .update(referrals)
-        .set(partyData)
-        .where(eq(referrals.id, id))
-        .returning();
-
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
-      }
-      return result;
+      return updateReferralFields(id, partyData);
     }),
 });
