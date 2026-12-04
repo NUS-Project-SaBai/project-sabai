@@ -32,7 +32,7 @@ export function ReferralPdfLink({
       )}
     >
       <HiOutlineDocumentText className="h-5 w-5 shrink-0" />
-      Referral PDF
+      View Referral PDF
     </a>
   );
 }

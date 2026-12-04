@@ -130,7 +130,9 @@ describe("ReferralDetailsPage", () => {
     // Given - a referral is opened
     render(<ReferralDetailsPage />);
     // Then - the header links to this referral's PDF
-    const pdfLink = screen.getByRole("link", { name: "Referral PDF" });
+    const pdfLink = screen.getByRole("link", {
+      name: "View Referral PDF",
+    });
     expect(pdfLink).toHaveAttribute("href", "/api/referrals/11/pdf");
     expect(pdfLink).toHaveAttribute("target", "_blank");
   });
