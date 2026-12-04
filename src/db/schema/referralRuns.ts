@@ -17,8 +17,8 @@ and time during a clinic trip (e.g. 9am and 1pm on each clinic day).
   timestamp, so it never shifts between the server's and the clinic's timezones.
 - time: Local departure time of the run (e.g. "09:00:00"). Plain wall-clock
   time for the same reason.
-- isActive: Whether the run can be picked for new referrals. Deactivate past
-  trips' runs instead of deleting them. Defaults to true.
+- isAcceptingNewReferrals: Whether the run can be picked for new referrals.
+  Turn it off for past trips' runs instead of deleting them. Defaults to true.
 - createdAt: Timestamp of when the record was created.
 - updatedAt: Timestamp of when the record was last updated.
 
@@ -30,7 +30,9 @@ export const referralRuns = pgTable(
     id: serial("id").primaryKey(),
     date: date("date", { mode: "string" }).notNull(),
     time: time("time").notNull(),
-    isActive: boolean("is_active").default(true).notNull(),
+    isAcceptingNewReferrals: boolean("is_accepting_new_referrals")
+      .default(true)
+      .notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
