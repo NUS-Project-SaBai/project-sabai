@@ -241,7 +241,7 @@ describe("referralRouter (integration)", () => {
   });
 
   describe("updateState()", () => {
-    it("updates state and outcome", async () => {
+    it("updates the state", async () => {
       const created = await caller.referralRouter.create({
         consultId,
         referredFor: "Neurological Disorders",
@@ -249,11 +249,8 @@ describe("referralRouter (integration)", () => {
       const updated = await caller.referralRouter.updateState({
         id: created.id,
         referralState: "Completed",
-        referralOutcome: "Patient seen and treated",
       });
-      expect(updated).not.toBeNull();
-      expect(updated!.referralState).toBe("Completed");
-      expect(updated!.referralOutcome).toBe("Patient seen and treated");
+      expect(updated.referralState).toBe("Completed");
     });
 
     // Confirm that zod rejects an invalid enum value, rather than passing it to the database.
@@ -309,7 +306,14 @@ describe("referralRouter (integration)", () => {
       await caller.referralRouter.updateState({
         id: created.id,
         referralState: "Seen",
+      });
+      await caller.referralRouter.updateParty({
+        id: created.id,
+        memberOnRunId: null,
+        presentAtReferralParty: false,
         referralOutcome: "Waiting on scan",
+        followUp: false,
+        doctorsUpdated: false,
       });
       // When - the booth section is saved
       const updated = await caller.referralRouter.updateBooth({

@@ -125,13 +125,12 @@ export const referralRouter = router({
       return newReferral;
     }),
 
-  // Update referral state and outcome
+  // Update referral state
   updateState: protectedProcedure
     .input(
       z.object({
         id: z.number().int(),
         referralState: referralStateSchema,
-        referralOutcome: z.string().optional(),
       }),
     )
     .mutation(async ({ input }) => {
