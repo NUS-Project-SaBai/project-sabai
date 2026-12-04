@@ -80,10 +80,10 @@ describe("ReferralPartySection", () => {
     cleanup();
   });
 
-  it("shows the checkboxes unticked and results empty for a new referral", () => {
+  it("shows the checkboxes unticked and the outcome empty for a new referral", () => {
     // Given - a referral with nothing recorded at the party yet
     renderParty(BLANK_PARTY);
-    // Then - every checkbox starts unticked and the results are empty
+    // Then - every checkbox starts unticked and the outcome is empty
     for (const name of CHECKBOXES) {
       expect(screen.getByRole("checkbox", { name })).not.toBeChecked();
     }
@@ -108,7 +108,7 @@ describe("ReferralPartySection", () => {
     );
   });
 
-  it("offers only PN members on run, plus the one already saved", async () => {
+  it("offers only PN members on run, plus the one already saved", () => {
     // Given - a referral saved against someone who has since left PN
     renderParty({
       ...BLANK_PARTY,

@@ -462,7 +462,7 @@ describe("referralRouter (integration)", () => {
       });
     });
 
-    it("clears the member and blank results", async () => {
+    it("clears the member and a blank outcome", async () => {
       // Given - a referral with party details saved
       const created = await caller.referralRouter.create({
         consultId,
@@ -476,7 +476,7 @@ describe("referralRouter (integration)", () => {
         followUp: true,
         doctorsUpdated: true,
       });
-      // When - it is saved again cleared
+      // When - it is saved again with every field cleared
       const updated = await caller.referralRouter.updateParty({
         id: created.id,
         memberOnRunId: null,
@@ -485,7 +485,7 @@ describe("referralRouter (integration)", () => {
         followUp: false,
         doctorsUpdated: false,
       });
-      // Then - the member and results are null and the checkboxes false
+      // Then - the member and outcome are null and the checkboxes false
       expect(updated).toMatchObject({
         memberOnRunId: null,
         presentAtReferralParty: false,
