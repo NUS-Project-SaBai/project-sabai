@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { files, patients } from "@/db/schema";
@@ -109,7 +109,7 @@ export const filesRouter = router({
         throw badRequest(`${input.fileName} - ${error}`);
       }
 
-      const [inserted] = await db
+      const [recorded] = await db
         .insert(files)
         .values({
           patientId: input.patientId,
@@ -119,17 +119,14 @@ export const filesRouter = router({
           fileName: input.fileName,
           description: input.description,
         })
-        // A retried confirm leaves the existing row as it is.
-        .onConflictDoNothing({ target: files.s3Key })
+        // A retried confirm keeps the first attempt's row and returns it: setting the key to
+        // itself changes nothing but, unlike DO NOTHING, makes RETURNING give the existing row.
+        .onConflictDoUpdate({
+          target: files.s3Key,
+          set: { s3Key: sql`excluded.s3_key` },
+        })
         .returning({ id: files.id });
-      if (inserted) return inserted;
-
-      // Retried confirm: return the row the first attempt recorded.
-      const [existing] = await db
-        .select({ id: files.id })
-        .from(files)
-        .where(eq(files.s3Key, input.key));
-      return existing;
+      return recorded;
     }),
 
   // Rename a file or change its description. The S3 object is untouched; view links
