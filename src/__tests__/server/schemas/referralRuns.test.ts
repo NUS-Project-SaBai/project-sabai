@@ -25,8 +25,15 @@ describe("referral run schemas", () => {
     ).toBe("Enter a valid date");
   });
 
-  it("rejects times that are not HH:MM", () => {
-    for (const time of ["9am", "25:00", "09:00:00", ""]) {
+  it("accepts HH:MM:SS, the format the router returns", () => {
+    expect(
+      createReferralRunInput.safeParse({ date: "2026-12-08", time: "09:00:00" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("rejects values that are not a time of day", () => {
+    for (const time of ["9am", "25:00", "09:60", ""]) {
       expect(
         message(createReferralRunInput.safeParse({ date: "2026-12-08", time })),
       ).toBe("Enter a valid time");

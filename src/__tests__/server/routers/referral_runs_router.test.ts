@@ -205,6 +205,23 @@ describe("referralRunsRouter (integration)", () => {
       });
     });
 
+    it("saves a run read from list() back unchanged", async () => {
+      await caller.referralRunsRouter.create({ date: DAY, time: "09:00" });
+      const [run] = await testRuns();
+
+      const updated = await caller.referralRunsRouter.update({
+        id: run.id,
+        date: run.date,
+        time: run.time,
+        isAcceptingNewReferrals: false,
+      });
+
+      expect(updated).toMatchObject({
+        time: "09:00:00",
+        isAcceptingNewReferrals: false,
+      });
+    });
+
     it("rejects moving a run onto a slot that is taken", async () => {
       await caller.referralRunsRouter.createDay({ date: DAY });
       const [morning] = await testRuns();

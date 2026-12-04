@@ -3,8 +3,9 @@ import { z } from "zod";
 // A local yyyy-MM-dd day, as submitted by <input type="date">.
 const runDate = z.iso.date({ error: "Enter a valid date" });
 
-// A local HH:MM time, as submitted by <input type="time">.
-const runTime = z.iso.time({ precision: -1, error: "Enter a valid time" });
+// A local time: HH:MM as submitted by <input type="time">, or HH:MM:SS as the
+// router returns it, so a run read from the API can be saved back unchanged.
+const runTime = z.iso.time({ error: "Enter a valid time" });
 
 // Adds a run at each of the default times on this day.
 export const createReferralRunDayInput = z.object({
