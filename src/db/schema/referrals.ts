@@ -46,7 +46,7 @@ Referral booth section:
 - descriptionOfService: Description of the service the patient is referred for.
 - patientSummaryFromScreening: Summary of the patient carried over from screening.
 - remarksAtBooth: Free-text remarks made at the booth.
-- referralRunId: Foreign key referencing the bus run the patient goes out on. Null until scheduled. Deleting a run that still has referrals is blocked (restrict); deactivate it instead.
+- referralRunId: Foreign key referencing the bus run the patient goes out on. Null until scheduled. Deleting a run that still has referrals is blocked (restrict); turn off its isAcceptingNewReferrals instead.
 
 Referral party section (booleans default to false):
 - memberOnRunId: Foreign key referencing the user (public.users) on the referral run.
