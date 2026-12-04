@@ -72,6 +72,14 @@ function dobYearsAgo(years: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Returns a YYYY-MM-DD string (local calendar day) `days` from today. */
+function dateDaysFromToday(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /** The yes/no radio group with the given label, or null if not rendered. */
 function queryYesNo(label: RegExp) {
   return screen.queryByRole("radiogroup", { name: label });
@@ -417,5 +425,23 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     ]) {
       expect(payload[field]).toBeUndefined();
     }
+  });
+  it("blocks submitting a future date of birth", async () => {
+    // Given: the registration form with tomorrow entered as the DOB
+    const user = userEvent.setup();
+    const { container, findByText } = renderPage();
+    const dobInput = container.querySelector('input[name="dateOfBirth"]')!;
+    await user.type(dobInput, dateDaysFromToday(1));
+
+    // When: the form is submitted
+    await user.click(container.querySelector('button[type="submit"]')!);
+
+    // Then: a validation error is shown and the patient is not created
+    expect(
+      await findByText("Date of Birth cannot be in the future"),
+    ).toBeInTheDocument();
+    expect(
+      mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate,
+    ).not.toHaveBeenCalled();
   });
 });

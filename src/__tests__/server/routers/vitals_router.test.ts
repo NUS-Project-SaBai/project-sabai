@@ -159,6 +159,55 @@ describe("vitalsRouter (integration)", () => {
       ).rejects.toThrow("Body temperature must be in steps of 0.1");
     });
 
+    it("accepts the largest value each numeric column can hold", async () => {
+      await caller.vitalsRouter.create({
+        visitId,
+        weight: "999.99", // numeric(5, 2)
+        temperature: "99.9", // numeric(4, 2)
+      });
+
+      const row = await caller.vitalsRouter.getByVisitId({ visitId });
+      expect(row).toMatchObject({ weight: "999.99", temperature: "99.90" });
+    });
+
+    it.each([
+      ["height", "1700", "Height must be at most 999.99"],
+      ["weight", 1000, "Weight must be at most 999.99"],
+      ["temperature", "100", "Body temperature must be at most 99.99"],
+      ["hba1c", "1000", "HbA1c must be at most 999.99"],
+    ])(
+      "rejects %s values that would overflow the numeric column",
+      async (field, value, message) => {
+        await expect(
+          caller.vitalsRouter.create({ visitId, [field]: value }),
+        ).rejects.toThrow(message);
+      },
+    );
+
+    it("rejects integers that would overflow the int4 column", async () => {
+      await expect(
+        caller.vitalsRouter.create({ visitId, heartRate: "2147483648" }),
+      ).rejects.toThrow("Heart rate must be at most 2147483647");
+    });
+
+    it.each([
+      ["systolic", -1, "Systolic blood pressure cannot be negative"],
+      ["height", "-170", "Height cannot be negative"],
+      ["weight", -0.01, "Weight cannot be negative"],
+    ])("rejects negative %s values", async (field, value, message) => {
+      await expect(
+        caller.vitalsRouter.create({ visitId, [field]: value }),
+      ).rejects.toThrow(message);
+    });
+
+    it("rejects overflowing values on update too", async () => {
+      await caller.vitalsRouter.create({ visitId, height: "170" });
+
+      await expect(
+        caller.vitalsRouter.updateByVisitId({ visitId, height: "1700" }),
+      ).rejects.toThrow("Height must be at most 999.99");
+    });
+
     it("rejects non-integers for integer columns", async () => {
       await expect(
         caller.vitalsRouter.create({

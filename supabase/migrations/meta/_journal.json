@@ -232,6 +232,20 @@
       "when": 1796198181939,
       "tag": "0032_volatile_energizer",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796216265259,
+      "tag": "0033_visits_patient_id_date_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796340447821,
+      "tag": "0034_referral_states_new_seen_completed",
+      "breakpoints": true
     }
   ]
 }
