@@ -1,23 +1,14 @@
 import type { DropdownOption } from "@/components/interactive/RHF/RHFDropdown";
+import type { teams } from "@/lib/constants/users";
 import { trpc } from "@/utils/trpc";
 
-const PN_TEAM = "PN";
+const PN_TEAM: (typeof teams)[number] = "PN";
 
 // Lets a dropdown be cleared back to "nothing chosen" (saved as null).
 export const NOT_SELECTED: DropdownOption = {
   label: "Not selected",
   value: "",
 };
-
-/**
- * Whether a user's team is PN. Team is matched ignoring case and surrounding
- * spaces, since it is free text.
- * @param team - The user's team, if any.
- */
-function isPnTeam(team: string | null | undefined): boolean {
-  if (!team) return false;
-  return team.trim().toUpperCase() === PN_TEAM;
-}
 
 /**
  * Dropdown options for picking a PN member on a referral. Only PN members can
@@ -31,7 +22,7 @@ export function usePnMemberOptions(
   const { data: users = [] } = trpc.usersRouter.list.useQuery();
 
   const pickableUsers = users.filter(
-    (user) => isPnTeam(user.team) || user.id === savedMemberId,
+    (user) => user.team === PN_TEAM || user.id === savedMemberId,
   );
   const memberOptions = pickableUsers.map((user) => ({
     label: user.name,

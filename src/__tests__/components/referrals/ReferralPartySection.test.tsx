@@ -26,7 +26,7 @@ const PL_MEMBER = "55555555-5555-4555-8555-555555555555";
 const FORMER_PN_MEMBER = "66666666-6666-4666-8666-666666666666";
 
 const USERS = [
-  { id: PN_MEMBER, name: "Pat Nguyen", team: " pn " },
+  { id: PN_MEMBER, name: "Pat Nguyen", team: "PN" },
   { id: PL_MEMBER, name: "Lee Park", team: "PL" },
   { id: FORMER_PN_MEMBER, name: "Sam Former", team: null },
 ];
@@ -114,7 +114,7 @@ describe("ReferralPartySection", () => {
       ...BLANK_PARTY,
       memberOnRunId: FORMER_PN_MEMBER,
     });
-    // Then - only PN members (any case or spacing) and the saved member show
+    // Then - only PN members and the saved member show
     expect(dropdownOptionLabels(MEMBER_ON_RUN)).toEqual([
       "Not selected",
       "Pat Nguyen",
