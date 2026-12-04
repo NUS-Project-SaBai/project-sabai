@@ -5,9 +5,65 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { HiOutlineCamera } from "react-icons/hi2";
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { Button } from "@/components/interactive/Button/Button";
-import TakePhotoModal from "@/components/patient-documents/TakePhotoModal";
+import TakePhotoModal, {
+  type UploadedPhoto,
+} from "@/components/patient-documents/TakePhotoModal";
+import type { RouterOutput } from "@/utils/trpc";
 
-type PendingPhoto = { fileId: number; dataUrl: string };
+type SavedPhoto = Pick<
+  NonNullable<RouterOutput["dentalRouter"]["getByVisitId"]>,
+  "imageFileId" | "imageUrl"
+>;
+
+/**
+ * Where to show the form's photo from: the just-taken image until the record is saved with it,
+ * then the saved record's view link (`null` once its file is deleted).
+ */
+function photoSrc(
+  imageFileId: number | null,
+  pending: UploadedPhoto | null,
+  saved: SavedPhoto | null,
+) {
+  if (pending !== null && pending.fileId === imageFileId) {
+    return pending.dataUrl;
+  }
+  if (saved !== null && saved.imageFileId === imageFileId) {
+    return saved.imageUrl;
+  }
+  return null;
+}
+
+/** The photo, or why there isn't one. */
+function PhotoPreview({
+  imageFileId,
+  src,
+}: {
+  imageFileId: number | null;
+  src: string | null;
+}) {
+  if (imageFileId === null) {
+    return <p className="text-sm text-slate-500">No photo taken yet.</p>;
+  }
+  if (src === null) {
+    return (
+      <p className="text-sm text-slate-500">
+        This photo is no longer available. It may have been deleted from the
+        patient&apos;s documents.
+      </p>
+    );
+  }
+  return (
+    <div className="relative aspect-square w-full max-w-xs overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+      <Image
+        src={src}
+        alt="Patient's mouth"
+        fill
+        unoptimized
+        className="object-cover"
+      />
+    </div>
+  );
+}
 
 /**
  * Takes the mouth photo and shows the current one. The photo uploads as a patient document
@@ -21,7 +77,7 @@ export function MouthPhotoSection({
 }: {
   patientId: number;
   /** The saved record's photo, if any. */
-  saved: { imageFileId: number | null; imageUrl: string | null } | null;
+  saved: SavedPhoto | null;
 }) {
   const { control, setValue } = useFormContext<{
     imageFileId: number | null;
@@ -29,13 +85,12 @@ export function MouthPhotoSection({
   const imageFileId = useWatch({ control, name: "imageFileId" });
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   // The just-taken photo, shown from memory until the record is saved.
-  const [pending, setPending] = useState<PendingPhoto | null>(null);
+  const [pending, setPending] = useState<UploadedPhoto | null>(null);
 
-  const isPending = pending !== null && pending.fileId === imageFileId;
-  const isSaved = imageFileId !== null && imageFileId === saved?.imageFileId;
-  const src = isPending ? pending.dataUrl : isSaved ? saved?.imageUrl : null;
+  const isUnsaved =
+    pending?.fileId === imageFileId && imageFileId !== saved?.imageFileId;
 
-  const onUploaded = (photo: PendingPhoto) => {
+  const onUploaded = (photo: UploadedPhoto) => {
     setPending(photo);
     setValue("imageFileId", photo.fileId, { shouldDirty: true });
   };
@@ -46,25 +101,12 @@ export function MouthPhotoSection({
       description="A photo of the patient's mouth. It is also saved to the patient's documents."
     >
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-end">
-        {src ? (
-          <div className="relative aspect-square w-full max-w-xs overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-            <Image
-              src={src}
-              alt="Patient's mouth"
-              fill
-              unoptimized
-              className="object-cover"
-            />
-          </div>
-        ) : (
-          <p className="text-sm text-slate-500">
-            {imageFileId === null
-              ? "No photo taken yet."
-              : "This photo is no longer available. It may have been deleted from the patient's documents."}
-          </p>
-        )}
+        <PhotoPreview
+          imageFileId={imageFileId}
+          src={photoSrc(imageFileId, pending, saved)}
+        />
         <div className="flex flex-col gap-2">
-          {isPending && !isSaved && (
+          {isUnsaved && (
             <p className="text-sm text-amber-700">
               Save the dental consultation to attach this photo.
             </p>
