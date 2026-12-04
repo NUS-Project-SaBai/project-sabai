@@ -143,6 +143,9 @@ describe("ReferralsPage", () => {
     expect(
       first.getByRole("link", { name: "Go to patient's consults" }),
     ).toHaveAttribute("href", "/consults/12");
+    const pdfLink = first.getByRole("link", { name: "Referral PDF" });
+    expect(pdfLink).toHaveAttribute("href", "/api/referrals/11/pdf");
+    expect(pdfLink).toHaveAttribute("target", "_blank");
     expect(
       first.getByRole("combobox", { name: "Referral status" }),
     ).toHaveValue("New");

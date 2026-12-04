@@ -1,7 +1,7 @@
 import { ReactNode } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
-import { HiOutlineEye } from "react-icons/hi2";
+import { HiOutlineDocumentText, HiOutlineEye } from "react-icons/hi2";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PageHeader from "@/components/PageHeader";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -67,7 +67,18 @@ function ReferralDetailsPage() {
         title="Referral Details"
         description={"Viewing Referral Details"}
         actions={
-          <PatientDocuments patientId={referral.patientId} showTakePhoto />
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={paths.referralPdf(referral.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-600 px-3 py-2 text-sm text-indigo-600 transition hover:bg-indigo-50"
+            >
+              <HiOutlineDocumentText className="h-5 w-5" />
+              Referral PDF
+            </a>
+            <PatientDocuments patientId={referral.patientId} showTakePhoto />
+          </div>
         }
       />
 
