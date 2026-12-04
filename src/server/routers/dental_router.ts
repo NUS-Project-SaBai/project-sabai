@@ -52,30 +52,50 @@ const withDiagnoses = async (
   return { ...record, diagnoses };
 };
 
+/** A visit has at most one dental record, enforced by `dental_visit_id_unique`. */
+function handleDuplicateDentalRecordError(error: unknown): never {
+  const dbError = error as {
+    code?: string;
+    cause?: { code?: string };
+  };
+
+  if ((dbError.cause?.code ?? dbError.code) === "23505") {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "A dental record already exists for this visit.",
+    });
+  }
+  throw error;
+}
+
 export const dentalRouter = router({
   /**
    * Creates a dental consultation record for a patient visit, with its
-   * diagnoses, in a single transaction.
+   * diagnoses, in a single transaction. Throws CONFLICT if the visit already
+   * has a dental record.
    */
   create: protectedProcedure
     .input(createDentalInput)
     .mutation(async ({ input }) => {
       const { diagnoses = [], ...dentalData } = input;
 
-      return db.transaction(async (tx) => {
-        const [dentalRecord] = await tx
-          .insert(dental)
-          .values(dentalData)
-          .returning();
-        await insertDiagnoses(tx, dentalRecord.id, diagnoses);
-        return withDiagnoses(tx, dentalRecord);
-      });
+      try {
+        return await db.transaction(async (tx) => {
+          const [dentalRecord] = await tx
+            .insert(dental)
+            .values(dentalData)
+            .returning();
+          await insertDiagnoses(tx, dentalRecord.id, diagnoses);
+          return withDiagnoses(tx, dentalRecord);
+        });
+      } catch (error) {
+        handleDuplicateDentalRecordError(error);
+      }
     }),
 
   /**
    * Retrieves the dental record for a visit with its diagnoses, or `null` if
-   * none exists. `visit_id` is not unique on `dental`, so the newest record
-   * wins if duplicates exist.
+   * none exists.
    */
   getByVisitId: protectedProcedure
     .input(z.object({ visitId: z.number().int().positive() }))
