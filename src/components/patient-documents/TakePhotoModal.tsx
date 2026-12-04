@@ -15,6 +15,9 @@ function photoFileName(date = new Date()) {
   return `photo-${day}-${time}.jpg`;
 }
 
+/** A photo that finished uploading: its new file id and the captured image. */
+export type UploadedPhoto = { fileId: number; dataUrl: string };
+
 /**
  * Takes a photo with the device camera and uploads it as a patient document. `onUploaded`
  * gets the new file's id and the captured image, for callers that link the photo to a record.
@@ -28,7 +31,7 @@ export default function TakePhotoModal({
 }: {
   patientId: number;
   onClose: () => void;
-  onUploaded?: (photo: { fileId: number; dataUrl: string }) => void;
+  onUploaded?: (photo: UploadedPhoto) => void;
   title?: string;
   defaultDescription?: string;
 }) {

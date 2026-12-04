@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/router";
 import { Toaster, toast } from "react-hot-toast";
 import type { Dental } from "@/db/schema/dental";
+import type { UploadedPhoto } from "@/components/patient-documents/TakePhotoModal";
 import PatientDentalPage from "@/pages/dental/[id]";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
@@ -21,7 +22,7 @@ vi.mock("@/components/patient-documents/TakePhotoModal", () => ({
     onUploaded,
     onClose,
   }: {
-    onUploaded: (photo: { fileId: number; dataUrl: string }) => void;
+    onUploaded: (photo: UploadedPhoto) => void;
     onClose: () => void;
   }) => (
     <button
@@ -63,11 +64,11 @@ type DentalRecord = Dental & { imageUrl: string | null };
 const dentalRecord = (fields: Partial<DentalRecord>) => fields as DentalRecord;
 
 // Saved records per visit id; a missing entry means no record yet.
-let savedRecords: Record<number, Dental> = {};
+let savedRecords: Record<number, DentalRecord> = {};
 const createMutate = vi.fn();
 const updateMutate = vi.fn();
 const setData = vi.fn();
-type MutationOptions = { onSuccess: (saved: Dental) => void };
+type MutationOptions = { onSuccess: (saved: DentalRecord) => void };
 let createOptions: MutationOptions;
 
 beforeEach(() => {
