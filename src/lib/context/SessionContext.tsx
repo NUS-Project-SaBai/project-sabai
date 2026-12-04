@@ -53,8 +53,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (loading) return;
     setNewRelicUserId(session?.user.id ?? null);
-  }, [session?.user.id]);
+  }, [loading, session?.user.id]);
 
   return (
     <SessionContext.Provider value={{ session, loading }}>
