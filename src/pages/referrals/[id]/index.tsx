@@ -68,11 +68,9 @@ function ReferralDetailsPage() {
         title="Referral Details"
         description={"Viewing Referral Details"}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <ReferralPdfLink
-              referralId={referral.id}
-              className="px-3 py-2 text-sm"
-            />
+          // One equal-width column, like the PatientDocuments buttons it holds.
+          <div className="flex w-full flex-col gap-2 sm:w-auto">
+            <ReferralPdfLink referralId={referral.id} size="medium" />
             <PatientDocuments patientId={referral.patientId} showTakePhoto />
           </div>
         }
