@@ -149,7 +149,7 @@ export default function SplittingModal({
                     onChange={(e) =>
                       updateSplit(index, { location: e.target.value })
                     }
-                    className="text-right"
+                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-right field-focus"
                   ></input>
                 </td>
                 <td>
@@ -161,6 +161,7 @@ export default function SplittingModal({
                           .value as SplitPayload["stockStatus"],
                       });
                     }}
+                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 field-focus"
                   >
                     {stockPageStatusValues.map((status) => (
                       <option key={status}>{status}</option>
@@ -175,7 +176,7 @@ export default function SplittingModal({
                     onChange={(e) =>
                       updateSplit(index, { quantity: parseInt(e.target.value) })
                     }
-                    className="text-right"
+                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-right field-focus"
                   />
                 </td>
                 <td>
@@ -185,6 +186,7 @@ export default function SplittingModal({
                     onChange={(e) => {
                       updateSplit(index, { remarks: e.target.value });
                     }}
+                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 field-focus"
                   />
                 </td>
                 <td className="pl-2">

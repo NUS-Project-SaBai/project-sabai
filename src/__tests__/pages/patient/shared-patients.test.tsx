@@ -99,7 +99,7 @@ function renderSharedPage(
 }
 
 function searchFor(query: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search patients..."), {
+  fireEvent.change(screen.getByPlaceholderText("Search patients…"), {
     target: { value: query },
   });
 }
