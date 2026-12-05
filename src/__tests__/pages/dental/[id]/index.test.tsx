@@ -7,6 +7,21 @@ import PatientDentalPage from "@/pages/dental/[id]";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 
+// Radix Select observes layout and captures pointers; jsdom lacks the APIs.
+beforeAll(() => {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
+
 vi.mock("next/router", () => ({ useRouter: vi.fn() }));
 vi.mock("@/components/layouts/withDefaultLayout", () => ({
   default: (page: React.ReactNode) => page,
@@ -35,6 +50,16 @@ const createMutation = vi.mocked(trpc.dentalRouter.create.useMutation);
 const updateMutation = vi.mocked(trpc.dentalRouter.update.useMutation);
 const latest = { id: 20, date: new Date("2025-06-15T10:30:00") };
 const older = { id: 10, date: new Date("2024-06-15T10:30:00") };
+
+const visitSelect = () =>
+  screen.getByRole("combobox", { name: /Choose visit/ });
+const chooseVisit = async (
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+) => {
+  await user.click(visitSelect());
+  await user.click(await screen.findByRole("option", { name: label }));
+};
 
 /** A saved dental row; columns the form doesn't read are left out. */
 const dentalRecord = (fields: Partial<DentalWithDiagnoses>) =>
@@ -100,14 +125,9 @@ test("selects the newest visit and preserves a manual choice on refetch, then re
   const { rerender } = render(<PatientDentalPage />);
   const latestDate = formatVisitDate(latest.date);
   const olderDate = formatVisitDate(older.date);
-  await waitFor(() =>
-    expect(
-      screen.getByRole("combobox", { name: /Choose visit/ }),
-    ).toHaveDisplayValue(latestDate),
-  );
-  const visitSelect = screen.getByRole("combobox", { name: /Choose visit/ });
-  await user.selectOptions(visitSelect, olderDate);
-  expect(visitSelect).toHaveDisplayValue(olderDate);
+  await waitFor(() => expect(visitSelect()).toHaveTextContent(latestDate));
+  await chooseVisit(user, olderDate);
+  expect(visitSelect()).toHaveTextContent(olderDate);
 
   visitsQuery.mockReturnValue({
     data: [{ ...latest }, { ...older }],
@@ -115,7 +135,7 @@ test("selects the newest visit and preserves a manual choice on refetch, then re
     isError: false,
   } as unknown as ReturnType<typeof visitsQuery>);
   rerender(<PatientDentalPage />);
-  expect(visitSelect).toHaveDisplayValue(olderDate);
+  expect(visitSelect()).toHaveTextContent(olderDate);
 
   router.mockReturnValue({
     query: { id: "2" },
@@ -127,11 +147,7 @@ test("selects the newest visit and preserves a manual choice on refetch, then re
     isError: false,
   } as unknown as ReturnType<typeof patientQuery>);
   rerender(<PatientDentalPage />);
-  await waitFor(() =>
-    expect(
-      screen.getByRole("combobox", { name: /Choose visit/ }),
-    ).toHaveDisplayValue(latestDate),
-  );
+  await waitFor(() => expect(visitSelect()).toHaveTextContent(latestDate));
   expect(screen.getByRole("heading", { name: /Jane Doe/ })).toBeInTheDocument();
 });
 
@@ -428,11 +444,10 @@ test("loads each visit's saved record when switching visits and discards unsaved
   expect(screen.getByLabelText("SDF tooth no.")).toHaveValue("36, 46");
   await user.click(radio("Bleeding gums", "Yes"));
 
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: /Choose visit/ }),
-    olderDate,
+  await chooseVisit(user, olderDate);
+  await waitFor(() =>
+    expect(dentalQuery).toHaveBeenLastCalledWith({ visitId: older.id }),
   );
-  expect(dentalQuery).toHaveBeenLastCalledWith({ visitId: older.id });
   expect(radio("Toothache", "No")).toBeChecked();
   expect(radio("Brushing frequency", "Twice")).not.toBeChecked();
   expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
@@ -444,11 +459,8 @@ test("loads each visit's saved record when switching visits and discards unsaved
   expect(radio("SDF", "Done")).toHaveAttribute("aria-checked", "false");
   expect(screen.getByLabelText("SDF operator")).toHaveValue("");
 
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: /Choose visit/ }),
-    latestDate,
-  );
-  expect(radio("Toothache", "Yes")).toBeChecked();
+  await chooseVisit(user, latestDate);
+  await waitFor(() => expect(radio("Toothache", "Yes")).toBeChecked());
   expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
 });
 
