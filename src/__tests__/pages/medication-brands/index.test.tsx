@@ -355,7 +355,7 @@ describe("MedicationBrandsBasePage", () => {
     expect(within(dialog).getByText("test")).toBeInTheDocument();
   });
 
-  it("closes the deletion modal using Cancel or Close", async () => {
+  it("closes the deletion modal from the footer Cancel or with Escape", async () => {
     const user = userEvent.setup();
     const mutate = vi.fn();
 
@@ -376,7 +376,7 @@ describe("MedicationBrandsBasePage", () => {
 
     dialog = await screen.findByRole("alertdialog");
 
-    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
   });

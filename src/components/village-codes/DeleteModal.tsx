@@ -34,14 +34,14 @@ export default function DeleteModal({
       <div className="flex gap-2 justify-center">
         <Button
           onClick={onClose}
-          colour="red"
+          colour="white"
           title="Cancel"
           className="w-full"
         />
         <Button
           onClick={() => deleteMutation.mutate({ id: code.id })}
           disabled={deleteMutation.isPending}
-          colour="emerald"
+          colour="red"
           title={deleteMutation.isPending ? "Deleting..." : "Confirm"}
           className="w-full"
         />

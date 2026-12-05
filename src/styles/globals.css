@@ -69,10 +69,12 @@
 }
 
 /*
- * shadcn semantic tokens, mapped onto the Sa'bai palette above. The gold
- * stays the primary action color, navy stays secondary, and dividers soften
- * to neutral-125 so dense tables stay calm. Focus rings match the app's
- * blue-400 field treatment.
+ * shadcn semantic tokens, mapped onto the Sa'bai palette above. Navy owns
+ * actions (`--primary`), so shadcn buttons and controls read as the deep
+ * rail color; gold stays the brand accent through the legacy palette block.
+ * Secondary is the quiet neutral wash used by cancel-style buttons, and
+ * dividers soften to neutral-125 so dense tables stay calm. Focus rings match
+ * the app's blue-400 field treatment.
  */
 :root {
   --radius: 0.5rem;
@@ -86,11 +88,11 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.15 0 263);
 
-  --primary: oklch(0.879 0.169 91.605);
-  --primary-foreground: oklch(0.15 0 85);
+  --primary: oklch(0.4 0.14 263);
+  --primary-foreground: oklch(1 0 0);
 
-  --secondary: oklch(0.4 0.14 263);
-  --secondary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.96 0.005 263);
+  --secondary-foreground: oklch(0.15 0 263);
 
   --muted: oklch(0.96 0.005 263);
   --muted-foreground: oklch(0.4 0.1 263);
@@ -113,7 +115,12 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  /* shadcn utilities resolve through the runtime tokens so `bg-primary`
+   * follows the navy action color. The legacy palette block above keeps the
+   * mission gold verbatim as the brand reference. */
+  --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
@@ -161,18 +168,9 @@
       "Atkinson Hyperlegible Next Fallback: Arial",
       "Atkinson Hyperlegible Next Fallback: Noto Sans",
       "Atkinson Hyperlegible Next Fallback: Liberation Sans",
-      var(--font-khmer, "Noto Sans Khmer"),
-      "Noto Sans Khmer",
-      "Khmer OS Battambang",
-      "Khmer OS Content",
-      "Khmer OS",
-      "Leelawadee UI",
-      "Koh Santepheap",
-      ui-sans-serif,
-      system-ui,
-      "Segoe UI",
-      Roboto,
-      sans-serif;
+      var(--font-khmer, "Noto Sans Khmer"), "Noto Sans Khmer",
+      "Khmer OS Battambang", "Khmer OS Content", "Khmer OS", "Leelawadee UI",
+      "Koh Santepheap", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   }
 
   label {

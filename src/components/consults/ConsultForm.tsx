@@ -342,7 +342,7 @@ export function ConsultForm({
               <Button
                 type="button"
                 title="Cancel"
-                colour="red"
+                colour="white"
                 variant="outline"
                 onClick={handleCancel}
               />
