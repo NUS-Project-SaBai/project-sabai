@@ -32,7 +32,11 @@ vi.mock("@/server/pdf/ReferralPdf", async (importOriginal) => ({
 }));
 
 // Only the fields the route reads itself (for the filename).
-const MOCK_PDF_DATA = { id: 11, villageCode: "PC", patientId: 12 };
+const MOCK_PDF_DATA = {
+  referral: { id: 11 },
+  village: { code: "PC" },
+  patient: { id: 12 },
+};
 const MOCK_PDF_BYTES = Buffer.from("%PDF-1.3 mock");
 
 function createResponse() {

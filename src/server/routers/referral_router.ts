@@ -89,36 +89,42 @@ const enrichedReferralQuery = () =>
 
 /**
  * One referral with what the PDF prints from its consult (and that consult's
- * doctor), patient, village and partner, or undefined if there is no such
- * referral. The partner is a left join: a referral need not be sent anywhere yet.
+ * doctor), patient, village and partner, grouped by table, or undefined if
+ * there is no such referral.
  */
 async function fetchReferralForPdf(id: number) {
-  const [referral] = await db
+  const [row] = await db
     .select({
-      id: referrals.id,
-      referredFor: referrals.referredFor,
-      referralNotes: referrals.referralNotes,
-      createdAt: referrals.createdAt,
-      referredToName: referralPartners.name,
-      guardiansContacted: referrals.guardiansContacted,
-      classOfService: referrals.classOfService,
-      descriptionOfService: referrals.descriptionOfService,
-      patientSummaryFromScreening: referrals.patientSummaryFromScreening,
-      remarksAtBooth: referrals.remarksAtBooth,
-      consultId: consults.id,
-      consultDate: consults.date,
-      pastMedicalHistory: consults.pastMedicalHistory,
-      consultation: consults.consultation,
-      treatmentPlan: consults.treatmentPlan,
-      consultRemarks: consults.remarks,
-      doctorName: users.name,
-      patientId: patients.id,
-      patientName: patients.name,
-      patientGender: patients.gender,
-      patientDateOfBirth: patients.dateOfBirth,
-      patientDrugAllergy: patients.drugAllergy,
-      villageCode: villageCodes.code,
-      villageName: villageCodes.name,
+      referral: {
+        id: referrals.id,
+        referredFor: referrals.referredFor,
+        referralNotes: referrals.referralNotes,
+        createdAt: referrals.createdAt,
+        guardiansContacted: referrals.guardiansContacted,
+        classOfService: referrals.classOfService,
+        descriptionOfService: referrals.descriptionOfService,
+        patientSummaryFromScreening: referrals.patientSummaryFromScreening,
+        remarksAtBooth: referrals.remarksAtBooth,
+      },
+      consult: {
+        id: consults.id,
+        date: consults.date,
+        pastMedicalHistory: consults.pastMedicalHistory,
+        consultation: consults.consultation,
+        treatmentPlan: consults.treatmentPlan,
+        remarks: consults.remarks,
+      },
+      doctor: { name: users.name },
+      patient: {
+        id: patients.id,
+        name: patients.name,
+        gender: patients.gender,
+        dateOfBirth: patients.dateOfBirth,
+        drugAllergy: patients.drugAllergy,
+      },
+      village: { code: villageCodes.code, name: villageCodes.name },
+      // Left join: null when the referral has not been sent anywhere yet.
+      partner: { name: referralPartners.name },
     })
     .from(referrals)
     .innerJoin(consults, eq(referrals.consultId, consults.id))
@@ -130,7 +136,7 @@ async function fetchReferralForPdf(id: number) {
     .where(eq(referrals.id, id))
     .limit(1);
 
-  return referral;
+  return row;
 }
 
 /** The diagnoses recorded on a consult, in the order they were entered. */
@@ -171,16 +177,16 @@ export const referralRouter = router({
   getPdfData: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
-      const referral = await fetchReferralForPdf(input.id);
-      if (!referral) {
+      const row = await fetchReferralForPdf(input.id);
+      if (!row) {
         throw new TRPCError({
           code: "NOT_FOUND",
           message: "Referral not found",
         });
       }
 
-      const diagnoses = await fetchConsultDiagnoses(referral.consultId);
-      return { ...referral, diagnoses };
+      const diagnoses = await fetchConsultDiagnoses(row.consult.id);
+      return { ...row, diagnoses };
     }),
 
   // Get all referrals for a consult

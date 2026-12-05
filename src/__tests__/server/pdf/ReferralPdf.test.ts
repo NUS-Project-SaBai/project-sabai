@@ -10,30 +10,35 @@ import {
 } from "@/server/pdf/ReferralPdf";
 
 const MOCK_REFERRAL_PDF_DATA: ReferralPdfData = {
-  id: 42,
-  referredFor: "Cardiology",
-  referralNotes: "Murmur heard.\nPlease arrange echo.",
-  createdAt: new Date("2026-06-22T03:30:00Z"),
-  referredToName: "Provincial Hospital",
-  guardiansContacted: "Yes",
-  classOfService: "ImagingDiagnostics",
-  descriptionOfService: "Echocardiogram",
-  patientSummaryFromScreening: "អ្នកជំងឺស្រី ឈឺទ្រូង", // Khmer needs the fallback font
-  remarksAtBooth: null,
-  consultId: 7,
-  consultDate: new Date("2026-06-21T23:30:00Z"),
-  pastMedicalHistory: "Hypertension",
-  consultation: "Chest pain on exertion",
-  treatmentPlan: "Refer for echo",
-  consultRemarks: null,
-  doctorName: "Dr Test",
-  patientId: 12,
-  patientName: "សុខ ស្រីមុំ (Sok Sreymom)",
-  patientGender: "female",
-  patientDateOfBirth: new Date("1981-03-15T00:00:00Z"),
-  patientDrugAllergy: "NKDA",
-  villageCode: "PC",
-  villageName: "Prey Chhor",
+  referral: {
+    id: 42,
+    referredFor: "Cardiology",
+    referralNotes: "Murmur heard.\nPlease arrange echo.",
+    createdAt: new Date("2026-06-22T03:30:00Z"),
+    guardiansContacted: "Yes",
+    classOfService: "ImagingDiagnostics",
+    descriptionOfService: "Echocardiogram",
+    patientSummaryFromScreening: "អ្នកជំងឺស្រី ឈឺទ្រូង", // Khmer needs the fallback font
+    remarksAtBooth: null,
+  },
+  consult: {
+    id: 7,
+    date: new Date("2026-06-21T23:30:00Z"),
+    pastMedicalHistory: "Hypertension",
+    consultation: "Chest pain on exertion",
+    treatmentPlan: "Refer for echo",
+    remarks: null,
+  },
+  doctor: { name: "Dr Test" },
+  patient: {
+    id: 12,
+    name: "សុខ ស្រីមុំ (Sok Sreymom)",
+    gender: "female",
+    dateOfBirth: new Date("1981-03-15T00:00:00Z"),
+    drugAllergy: "NKDA",
+  },
+  village: { code: "PC", name: "Prey Chhor" },
+  partner: { name: "Provincial Hospital" },
   diagnoses: [{ category: "Chronic", details: "Hypertension" }],
 };
 
@@ -50,15 +55,21 @@ describe("renderReferralPdf()", () => {
     // Given - a referral with nothing filled in beyond the required columns
     const sparse: ReferralPdfData = {
       ...MOCK_REFERRAL_PDF_DATA,
-      referralNotes: null,
-      referredToName: null,
-      guardiansContacted: null,
-      classOfService: null,
-      descriptionOfService: null,
-      patientSummaryFromScreening: null,
-      pastMedicalHistory: null,
-      consultation: null,
-      treatmentPlan: null,
+      referral: {
+        ...MOCK_REFERRAL_PDF_DATA.referral,
+        referralNotes: null,
+        guardiansContacted: null,
+        classOfService: null,
+        descriptionOfService: null,
+        patientSummaryFromScreening: null,
+      },
+      consult: {
+        ...MOCK_REFERRAL_PDF_DATA.consult,
+        pastMedicalHistory: null,
+        consultation: null,
+        treatmentPlan: null,
+      },
+      partner: null,
       diagnoses: [],
     };
     // When
@@ -77,7 +88,10 @@ describe("referralPdfFilename()", () => {
 
   it("replaces characters that would break the download header", () => {
     expect(
-      referralPdfFilename({ ...MOCK_REFERRAL_PDF_DATA, villageCode: 'P"C ក' }),
+      referralPdfFilename({
+        ...MOCK_REFERRAL_PDF_DATA,
+        village: { ...MOCK_REFERRAL_PDF_DATA.village, code: 'P"C ក' },
+      }),
     ).toBe("referral42_P_C__0012.pdf");
   });
 });

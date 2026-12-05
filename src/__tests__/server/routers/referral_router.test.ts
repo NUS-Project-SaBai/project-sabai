@@ -278,25 +278,28 @@ describe("referralRouter (integration)", () => {
       const data = await caller.referralRouter.getPdfData({ id: created.id });
       // Then
       expect(data).toMatchObject({
-        id: created.id,
-        referredFor: "Cardiology",
-        referralNotes: "Murmur heard",
-        referredToName: "PDF Test Hospital",
-        guardiansContacted: "NotApplicable",
-        classOfService: "ImagingDiagnostics",
-        descriptionOfService: "Echocardiogram",
-        patientSummaryFromScreening: "ស្រី ឈឺទ្រូង",
-        consultId,
-        doctorName,
-        patientId,
-        patientName: SEED_PATIENT.name,
-        patientGender: SEED_PATIENT.gender,
-        patientDrugAllergy: SEED_PATIENT.drugAllergy,
-        villageCode: VILLAGE_CODE.code,
-        villageName: VILLAGE_CODE.name,
+        referral: {
+          id: created.id,
+          referredFor: "Cardiology",
+          referralNotes: "Murmur heard",
+          guardiansContacted: "NotApplicable",
+          classOfService: "ImagingDiagnostics",
+          descriptionOfService: "Echocardiogram",
+          patientSummaryFromScreening: "ស្រី ឈឺទ្រូង",
+        },
+        consult: { id: consultId },
+        doctor: { name: doctorName },
+        patient: {
+          id: patientId,
+          name: SEED_PATIENT.name,
+          gender: SEED_PATIENT.gender,
+          drugAllergy: SEED_PATIENT.drugAllergy,
+        },
+        village: { code: VILLAGE_CODE.code, name: VILLAGE_CODE.name },
+        partner: { name: "PDF Test Hospital" },
         diagnoses: [],
       });
-      expect(data.patientDateOfBirth).toEqual(SEED_PATIENT.dateOfBirth);
+      expect(data.patient.dateOfBirth).toEqual(SEED_PATIENT.dateOfBirth);
     });
 
     it("returns a null partner when the referral has not been sent anywhere", async () => {
@@ -308,8 +311,8 @@ describe("referralRouter (integration)", () => {
       // When
       const data = await caller.referralRouter.getPdfData({ id: created.id });
       // Then - the left join still returns the referral
-      expect(data.id).toBe(created.id);
-      expect(data.referredToName).toBeNull();
+      expect(data.referral.id).toBe(created.id);
+      expect(data.partner).toBeNull();
     });
 
     it("lists the consult's diagnoses in the order they were recorded", async () => {

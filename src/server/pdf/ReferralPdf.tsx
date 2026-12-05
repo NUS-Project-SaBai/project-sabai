@@ -143,16 +143,18 @@ function SectionTitle({ children }: { children: string }) {
 
 // Goes into a Content-Disposition header, so keep it to safe ASCII.
 export function referralPdfFilename(data: ReferralPdfData) {
-  const code = formatPatientCode(data.villageCode, data.patientId).replace(
+  const code = formatPatientCode(data.village.code, data.patient.id).replace(
     /[^A-Za-z0-9_-]/g,
     "_",
   );
-  return `referral${data.id}_${code}.pdf`;
+  return `referral${data.referral.id}_${code}.pdf`;
 }
 
 function ReferralPdf({ data }: { data: ReferralPdfData }) {
-  const patientCode = formatPatientCode(data.villageCode, data.patientId);
-  const ageAtConsult = calculateAge(data.patientDateOfBirth, data.consultDate);
+  const { referral, consult, doctor, patient, village, partner, diagnoses } =
+    data;
+  const patientCode = formatPatientCode(village.code, patient.id);
+  const ageAtConsult = calculateAge(patient.dateOfBirth, consult.date);
   const clinicDate = (value: Date) =>
     formatDate(value, { timeZone: CLINIC_TIME_ZONE });
 
@@ -164,7 +166,7 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
     >
       <Page size="A4" style={styles.page}>
         <View style={styles.pageHeader} fixed>
-          <Text>Project SaBai · Referral #{data.id}</Text>
+          <Text>Project SaBai · Referral #{referral.id}</Text>
           <Text
             render={({ pageNumber, totalPages }) =>
               `${patientCode} · Page ${pageNumber} of ${totalPages}`
@@ -174,69 +176,72 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
 
         <Text style={styles.title}>Referral Report — {patientCode}</Text>
         <Text style={styles.subtitle}>
-          Referred on {clinicDate(data.createdAt)}
+          Referred on {clinicDate(referral.createdAt)}
         </Text>
 
         {/* Labels and section names follow the referral and consult pages. */}
         <SectionTitle>Patient Details</SectionTitle>
-        <Field label="Name" value={data.patientName} />
+        <Field label="Name" value={patient.name} />
         <Field label="Patient ID" value={patientCode} />
-        <Field label="Village" value={data.villageName} />
-        <Field label="Gender" value={capitalise(data.patientGender)} />
+        <Field label="Village" value={village.name} />
+        <Field label="Gender" value={capitalise(patient.gender)} />
         <Field
           label="Date of Birth"
-          value={`${formatDate(data.patientDateOfBirth)} (age ${ageAtConsult} at consult)`}
+          value={`${formatDate(patient.dateOfBirth)} (age ${ageAtConsult} at consult)`}
         />
-        <Field label="Drug Allergy" value={data.patientDrugAllergy} />
+        <Field label="Drug Allergy" value={patient.drugAllergy} />
 
         <SectionTitle>Referral</SectionTitle>
-        <Field label="Referral Type" value={data.referredFor} />
-        <Block label="Referral Notes" value={data.referralNotes} />
+        <Field label="Referral Type" value={referral.referredFor} />
+        <Block label="Referral Notes" value={referral.referralNotes} />
 
         <SectionTitle>Referral Booth</SectionTitle>
-        <Field label="Clinic Referred To" value={data.referredToName} />
+        <Field label="Clinic Referred To" value={partner?.name} />
         <Field
           label="Class of Service"
           value={
-            data.classOfService &&
-            REFERRAL_SERVICE_CLASS_LABELS[data.classOfService]
+            referral.classOfService &&
+            REFERRAL_SERVICE_CLASS_LABELS[referral.classOfService]
           }
         />
         <Field
           label="Guardians Contacted"
           value={
-            data.guardiansContacted &&
-            GUARDIANS_CONTACTED_LABELS[data.guardiansContacted]
+            referral.guardiansContacted &&
+            GUARDIANS_CONTACTED_LABELS[referral.guardiansContacted]
           }
         />
         <Block
           label="Description of Service"
-          value={data.descriptionOfService}
+          value={referral.descriptionOfService}
         />
         <Block
           label="Patient Summary from Screening"
-          value={data.patientSummaryFromScreening}
+          value={referral.patientSummaryFromScreening}
         />
-        <Block label="Remarks" value={data.remarksAtBooth} />
+        <Block label="Remarks" value={referral.remarksAtBooth} />
 
         <SectionTitle>Consultation</SectionTitle>
-        <Field label="Date" value={clinicDate(data.consultDate)} />
-        <Field label="Doctor" value={data.doctorName} />
-        <Block label="Past Medical History" value={data.pastMedicalHistory} />
-        <Block label="Consultation" value={data.consultation} />
+        <Field label="Date" value={clinicDate(consult.date)} />
+        <Field label="Doctor" value={doctor.name} />
+        <Block
+          label="Past Medical History"
+          value={consult.pastMedicalHistory}
+        />
+        <Block label="Consultation" value={consult.consultation} />
         <Block label="Diagnoses">
-          {data.diagnoses.length === 0 ? (
+          {diagnoses.length === 0 ? (
             <Text style={styles.empty}>{NOT_RECORDED}</Text>
           ) : (
-            data.diagnoses.map((d, i) => (
+            diagnoses.map((d, i) => (
               <Text key={i}>
                 • {d.category ?? "-"}: {d.details}
               </Text>
             ))
           )}
         </Block>
-        <Block label="Plan" value={data.treatmentPlan} />
-        <Block label="Remarks" value={data.consultRemarks} />
+        <Block label="Plan" value={consult.treatmentPlan} />
+        <Block label="Remarks" value={consult.remarks} />
       </Page>
     </Document>
   );
