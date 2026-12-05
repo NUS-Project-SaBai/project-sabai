@@ -15,6 +15,7 @@ import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import { Toaster } from "react-hot-toast";
 import { Atkinson_Hyperlegible_Next, Noto_Sans_Khmer } from "next/font/google";
 import { initializeNewRelicBrowser } from "@/lib/newRelicBrowser";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 // Dev-only, and lazily loaded so the devtools code never blocks first paint
 // or ships in the first-load bundle.
@@ -157,22 +158,24 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
 
   return (
     <AppErrorBoundary>
-      {getLayout(
-        <>
-          {/* Set on :root */}
-          <style jsx global>{`
-            :root {
-              --font-khmer: ${notoSansKhmer.style.fontFamily};
-              --font-atkinson: ${atkinsonHyperlegibleNext.style.fontFamily};
-            }
-          `}</style>
-          <Component
-            {...pageProps}
-            key={isPatientRoute ? router.asPath : undefined}
-          />
-          <Toaster />
-        </>,
-      )}
+      <TooltipProvider delayDuration={300}>
+        {getLayout(
+          <>
+            {/* Set on :root */}
+            <style jsx global>{`
+              :root {
+                --font-khmer: ${notoSansKhmer.style.fontFamily};
+                --font-atkinson: ${atkinsonHyperlegibleNext.style.fontFamily};
+              }
+            `}</style>
+            <Component
+              {...pageProps}
+              key={isPatientRoute ? router.asPath : undefined}
+            />
+            <Toaster />
+          </>,
+        )}
+      </TooltipProvider>
       {process.env.NODE_ENV !== "production" && <ReactQueryDevtools />}
     </AppErrorBoundary>
   );
