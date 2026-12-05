@@ -91,7 +91,7 @@ export default function UploadDocumentsModal({
 
         <Button
           colour="emerald"
-          title={isUploading ? "Uploading..." : "Upload"}
+          title={isUploading ? "Uploading…" : "Upload"}
           loading={isUploading}
           disabled={selected.length === 0}
           onClick={handleUpload}

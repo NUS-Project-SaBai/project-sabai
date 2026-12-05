@@ -35,6 +35,7 @@ function withCloudinaryThumbnail(url: string, width: number) {
  */
 export function PatientPhoto({
   pictureUrl,
+  alt = "",
   ...imgProps
 }: { pictureUrl: string | null } & Partial<ImgProps>) {
   const requestedWidth = Number(imgProps.width) || 128;
@@ -47,7 +48,7 @@ export function PatientPhoto({
           : "/default-profile.svg"
       }
       unoptimized={true}
-      alt="Patient Photo"
+      alt={alt}
       height={128}
       width={128}
       className="h-32 w-32 max-w-none shrink-0 rounded-lg border border-slate-200 object-cover"

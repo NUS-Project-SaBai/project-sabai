@@ -23,6 +23,7 @@ export default function PatientTopMenuLayout({
     data: patients,
     isLoading,
     isError,
+    refetch,
   } = trpc.patientsRouter.listWithLatestVisit.useQuery(undefined, {
     // This layout renders on many patient pages purely to power the search
     // box. Loading the entire patient roster (and building the MiniSearch
@@ -59,6 +60,7 @@ export default function PatientTopMenuLayout({
             isError={isError}
             onSelect={() => setSearchText("")}
             getPatientLink={getPatientLink}
+            onRetry={refetch}
           />
         </div>
       </div>

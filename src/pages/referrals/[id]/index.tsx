@@ -4,6 +4,7 @@ import Link from "next/link";
 import { HiOutlineEye } from "react-icons/hi2";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import QueryStateView from "@/components/interactive/QueryStateView";
 import { AccordionSection } from "@/components/interactive/Accordion";
 import { DetailRow } from "@/components/referrals/DetailRow";
@@ -27,6 +28,7 @@ function ReferralDetailsPage() {
     data: referral,
     isLoading,
     isError,
+    refetch,
   } = trpc.referralRouter.getById.useQuery(
     { id: referralId },
     { enabled: router.isReady && Number.isInteger(referralId) },
@@ -42,6 +44,7 @@ function ReferralDetailsPage() {
         isEmpty={!isLoadingReferral && !isError && !referral}
         emptyMessage="Referral not found"
         loadingMessage="Loading referral..."
+        onRetry={refetch}
       >
         {null}
       </QueryStateView>
@@ -55,6 +58,7 @@ function ReferralDetailsPage() {
 
   return (
     <div className="min-h-screen flex-1 p-4 sm:p-6">
+      <PageTitle title="Referral Details" />
       <PageHeader
         breadcrumbs={[
           { label: "Home", href: "/" },

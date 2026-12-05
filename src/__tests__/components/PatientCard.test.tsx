@@ -17,7 +17,7 @@ describe("PatientCard", () => {
     );
     // Then - the card is a list item with the photo, code, name and action
     const card = within(screen.getByRole("listitem"));
-    expect(card.getByAltText("Patient Photo")).toHaveAttribute(
+    expect(screen.getByRole("listitem").querySelector("img")).toHaveAttribute(
       "src",
       "https://img/p/alice",
     );
@@ -36,7 +36,7 @@ describe("PatientCard", () => {
       </PatientCardList>,
     );
     // Then - the default profile image shows
-    expect(screen.getByAltText("Patient Photo")).toHaveAttribute(
+    expect(screen.getByRole("listitem").querySelector("img")).toHaveAttribute(
       "src",
       "/default-profile.svg",
     );
