@@ -152,11 +152,10 @@ function expectStockItem(
   row: ReturnType<typeof within>,
   item: { expiry: string; location: string; quantity: string },
 ) {
-  const stockItem = row.getByText(`Expiry: ${item.expiry}`).closest("li");
-  expect(stockItem).not.toBeNull();
-  const fields = within(stockItem!);
-  expect(fields.getByText(`Location: ${item.location}`)).toBeInTheDocument();
-  expect(fields.getByText(`Quantity: ${item.quantity}`)).toBeInTheDocument();
+  // One line per reserved stock: "4 tablets · Shelf A · exp 31/03/2027"
+  expect(
+    row.getByText(`${item.quantity} · ${item.location} · exp ${item.expiry}`),
+  ).toBeInTheDocument();
 }
 
 beforeEach(() => {
@@ -206,10 +205,8 @@ describe("OrdersPage", () => {
     expect(row.getByText("TT0001")).toBeInTheDocument();
     expect(row.getByText("Alice Tan")).toBeInTheDocument();
 
-    expect(row.getByText("Diagnosis 1")).toBeInTheDocument();
-    expect(row.getByText("Category: Musculoskeletal")).toBeInTheDocument();
+    expect(row.getByText("Musculoskeletal:")).toBeInTheDocument();
     expect(row.getByText("Back pain")).toBeInTheDocument();
-    expect(row.getByText("Diagnosis 2")).toBeInTheDocument();
     expect(row.getByText("Cough")).toBeInTheDocument();
 
     // Brands are deduplicated; each reserved stock lists its expiry, location and qty
@@ -228,7 +225,7 @@ describe("OrdersPage", () => {
 
     // An order with no reserved stock still shows, flagged as such
     expect(row.getByText("Unknown medication")).toBeInTheDocument();
-    expect(row.getByText("No stock reserved - 3")).toBeInTheDocument();
+    expect(row.getByText("No stock reserved · 3")).toBeInTheDocument();
   });
 
   it("approves an order with the tick button", async () => {
@@ -365,9 +362,7 @@ describe("OrdersPage", () => {
       ).not.toBeInTheDocument();
 
       // Second visit: only what was made on 14 October
-      expect(
-        secondVisit.getByText("Category: Respiratory"),
-      ).toBeInTheDocument();
+      expect(secondVisit.getByText("Respiratory:")).toBeInTheDocument();
       expect(secondVisit.getByText("Sore throat")).toBeInTheDocument();
       expect(
         secondVisit.getByText("Amoxicillin 500mg (Amoxil)"),
@@ -390,14 +385,17 @@ describe("OrdersPage", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("numbers diagnoses from 1 within each visit", async () => {
+    it("labels a diagnosis with its category only when it has one", async () => {
       renderOrders();
       await screen.findByRole("table");
-      const secondVisit = within(getBodyRows()[2]);
+      const firstVisit = within(getBodyRows()[0]);
 
-      expect(secondVisit.getByText("Diagnosis 1")).toBeInTheDocument();
-      expect(secondVisit.queryByText("Diagnosis 2")).not.toBeInTheDocument();
-      expect(secondVisit.queryByText("Diagnosis 3")).not.toBeInTheDocument();
+      expect(firstVisit.getByText("Back pain").closest("li")).toHaveTextContent(
+        /^Musculoskeletal: Back pain$/,
+      );
+      expect(firstVisit.getByText("Cough").closest("li")).toHaveTextContent(
+        /^Cough$/,
+      );
     });
 
     it("shows a placeholder for a visit with no diagnoses", async () => {
@@ -405,7 +403,7 @@ describe("OrdersPage", () => {
       await screen.findByRole("table");
       const bobVisit = within(getBodyRows()[1]);
 
-      expect(bobVisit.getByText("No diagnoses recorded")).toBeInTheDocument();
+      expect(bobVisit.getByText("None recorded")).toBeInTheDocument();
       expect(
         bobVisit.getByText("Ibuprofen 200mg (Nurofen)"),
       ).toBeInTheDocument();
