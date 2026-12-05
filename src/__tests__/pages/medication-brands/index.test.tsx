@@ -183,8 +183,9 @@ describe("MedicationBrandsBasePage", () => {
     const user = userEvent.setup();
     const { container } = render(<MedicationBrandsBasePage />);
 
-    expect(screen.getByText("Panadol")).toBeInTheDocument();
-    expect(screen.getByText("Paracetamol")).toBeInTheDocument();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("Panadol")).toBeInTheDocument();
+    expect(table.getByText("Paracetamol")).toBeInTheDocument();
 
     expect(
       container.querySelector('input[name="name"]'),
@@ -206,7 +207,9 @@ describe("MedicationBrandsBasePage", () => {
     );
     expect(screen.getByRole("combobox")).toHaveTextContent("Paracetamol");
 
-    expect(screen.getByText("mg")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("mg"),
+    ).toBeInTheDocument();
     expect(
       container.querySelector('input[name="unitOfMeasurement"]'),
     ).not.toBeInTheDocument();
@@ -235,7 +238,9 @@ describe("MedicationBrandsBasePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.getByText("Panadol")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("Panadol"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Unsaved Brand")).not.toBeInTheDocument();
     expect(
       container.querySelector('input[name="name"]'),

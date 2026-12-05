@@ -311,13 +311,11 @@ test("renders a treatment row with status, operator and tooth number for each tr
     const radios = within(
       screen.getByRole("radiogroup", { name: treatment }),
     ).getAllByRole("radio");
-    expect(radios.map((radio) => radio.textContent)).toEqual([
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual([
       "Done",
       "Not done",
     ]);
-    radios.forEach((radio) =>
-      expect(radio).toHaveAttribute("aria-checked", "false"),
-    );
+    radios.forEach((radio) => expect(radio).not.toBeChecked());
 
     const operator = screen.getByLabelText(`${treatment} operator`);
     expect(operator).toHaveAttribute("type", "text");
@@ -439,7 +437,7 @@ test("loads each visit's saved record when switching visits and discards unsaved
   expect(diagnosisInput(1)).toHaveValue("Caries on 36");
   expect(diagnosisInput(2)).toHaveValue("Gingivitis");
   expect(remarksInput()).toHaveValue("Review in 6 months");
-  expect(radio("SDF", "Done")).toHaveAttribute("aria-checked", "true");
+  expect(radio("SDF", "Done")).toBeChecked();
   expect(screen.getByLabelText("SDF operator")).toHaveValue("Dr Tan");
   expect(screen.getByLabelText("SDF tooth no.")).toHaveValue("36, 46");
   await user.click(radio("Bleeding gums", "Yes"));
@@ -456,7 +454,7 @@ test("loads each visit's saved record when switching visits and discards unsaved
   expect(radio("Calculus", "Present")).not.toBeChecked();
   expect(screen.queryByLabelText("Diagnosis 1")).not.toBeInTheDocument();
   expect(remarksInput()).toHaveValue("");
-  expect(radio("SDF", "Done")).toHaveAttribute("aria-checked", "false");
+  expect(radio("SDF", "Done")).not.toBeChecked();
   expect(screen.getByLabelText("SDF operator")).toHaveValue("");
 
   await chooseVisit(user, latestDate);
@@ -629,7 +627,7 @@ test("Reset Form restores the last saved values", async () => {
   expect(chiefComplaintInput()).toHaveValue("");
   expect(screen.queryByLabelText("Diagnosis 1")).not.toBeInTheDocument();
   expect(remarksInput()).toHaveValue("");
-  expect(radio("Scaling", "Done")).toHaveAttribute("aria-checked", "false");
+  expect(radio("Scaling", "Done")).not.toBeChecked();
   expect(screen.getByLabelText("Scaling operator")).toHaveValue("");
 });
 

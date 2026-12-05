@@ -15,7 +15,7 @@ import {
 } from "@/db/schema";
 import { eq, desc, asc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { PG_INTEGER_MAX } from "@/db/columnLimits";
+import { PG_INTEGER_MAX } from "@/lib/constants/vitals";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
 import { insertReferral } from "@/server/utils/createReferral";
 import { calculateAge } from "@/lib/utils/patient";

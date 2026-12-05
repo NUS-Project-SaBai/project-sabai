@@ -23,7 +23,7 @@ import {
   diagnosis,
   users,
 } from "@/db/schema";
-import { PG_INTEGER_MAX } from "@/db/columnLimits";
+import { PG_INTEGER_MAX } from "@/lib/constants/vitals";
 import { getLinkedTestUser } from "./testUsers";
 
 // Fixture inserted into Postgres for the FK chain (not mocks).
@@ -275,7 +275,7 @@ describe("referralRouter (integration)", () => {
       // Given - a referral with booth details, sent to a partner
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Cardiology",
+        referredFor: "Diagnostic",
         referralNotes: "Murmur heard",
       });
       await caller.referralRouter.updateBooth({
@@ -293,7 +293,7 @@ describe("referralRouter (integration)", () => {
       expect(data).toMatchObject({
         referral: {
           id: created.id,
-          referredFor: "Cardiology",
+          referredFor: "Diagnostic",
           referralNotes: "Murmur heard",
           guardiansContacted: "NotApplicable",
           classOfService: "ImagingDiagnostics",
@@ -319,7 +319,7 @@ describe("referralRouter (integration)", () => {
       // Given - a referral with no partner set
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "ENT",
+        referredFor: "Acute",
       });
       // When
       const data = await caller.referralRouter.getPdfData({ id: created.id });
@@ -336,7 +336,7 @@ describe("referralRouter (integration)", () => {
       ]);
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Neuro",
+        referredFor: "Chronic",
       });
       // When
       const data = await caller.referralRouter.getPdfData({ id: created.id });
