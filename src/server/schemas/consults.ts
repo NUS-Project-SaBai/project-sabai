@@ -6,11 +6,10 @@ import {
   diagnosisDetailsSchema,
 } from "@/lib/validation/consults";
 import { createConsultOrderInput } from "@/server/schemas/orders";
+import { blankToNull } from "@/lib/validation/text";
 
 // Blank text is stored as NULL. Always sending a value means an update can clear it.
-const consultTextInput = consultTextSchema
-  .nullish()
-  .transform((value) => value || null);
+const consultTextInput = consultTextSchema.nullish().transform(blankToNull);
 
 export const diagnosisInput = z.object({
   details: diagnosisDetailsSchema,

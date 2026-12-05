@@ -4,10 +4,7 @@ import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { puberty } from "@/db/schema/vitals";
 import { GENDER_VALUES } from "@/lib/constants/patients";
-import {
-  PUBERTY_AGE_PAIRS,
-  VITAL_PUBERTY_FLAGS_BY_GENDER,
-} from "@/lib/constants/puberty";
+import { refinePubertyAges } from "@/lib/constants/puberty";
 
 /**
  * Common select fields for puberty queries to ensure consistency
@@ -29,11 +26,9 @@ const selectPubertyFields = {
   vitalId: puberty.vitalId,
 };
 
-const pubertyAgePairs = PUBERTY_AGE_PAIRS;
-
 /**
- * Enforces that an age is only set when its milestone is true, and — when the
- * caller supplies the patient's gender — that only milestones belonging to
+ * Enforces that an age is only set when its milestone is not false, and — when
+ * the caller supplies the patient's gender — that only milestones belonging to
  * that gender are written. The router input has no patient link, so gender is
  * optional: without it, scoping is skipped rather than guessed.
  */
@@ -41,28 +36,10 @@ function validatePubertyAges(
   data: Record<string, unknown>,
   ctx: z.RefinementCtx,
 ) {
-  for (const { flag, age } of pubertyAgePairs) {
-    if (data[flag] === false && data[age] !== undefined) {
-      ctx.addIssue({
-        code: "custom",
-        message: `${age} must not be set when ${flag} is false`,
-        path: [age],
-      });
-    }
-  }
-
-  const gender = data.gender;
-  if (gender !== "male" && gender !== "female") return;
-  const allowed: readonly string[] = VITAL_PUBERTY_FLAGS_BY_GENDER[gender];
-  for (const { flag } of pubertyAgePairs) {
-    if (!allowed.includes(flag) && data[flag] !== undefined) {
-      ctx.addIssue({
-        code: "custom",
-        message: `${flag} is not screened for ${gender} patients`,
-        path: [flag],
-      });
-    }
-  }
+  refinePubertyAges(data, ctx, {
+    gender: data.gender,
+    ageRule: "rejectsFalse",
+  });
 }
 
 // Base object used for schema derivation — superRefine is applied per schema below

@@ -4,6 +4,7 @@ import { db } from "@/db/drizzle";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc } from "drizzle-orm";
 import { mapDrizzleError, throwNotFound } from "@/server/utils/dbErrors";
+import { villageCodeFormSchema } from "@/lib/validation/villageCodes";
 
 function handleVillageCodeError(error: unknown): never {
   mapDrizzleError(error, {
@@ -38,12 +39,7 @@ export const villageCodesRouter = router({
   // 3. Create
   create: protectedProcedure
     .input(
-      z.object({
-        code: z.string().min(1),
-        name: z.string().min(1),
-        colorHex: z
-          .string()
-          .regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/, "Invalid Hex"),
+      villageCodeFormSchema.extend({
         isVisible: z.boolean().default(true),
       }),
     )
@@ -63,16 +59,8 @@ export const villageCodesRouter = router({
   // 4. Update
   update: protectedProcedure
     .input(
-      z.object({
+      villageCodeFormSchema.partial().extend({
         id: z.number(),
-        // Partial updates
-        name: z.string().optional(),
-        code: z.string().optional(),
-        colorHex: z
-          .string()
-          .regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/)
-          .optional(),
-        isVisible: z.boolean().optional(),
       }),
     )
     .mutation(async ({ input }) => {

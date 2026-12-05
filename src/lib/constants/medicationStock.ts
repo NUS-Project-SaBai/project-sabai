@@ -27,6 +27,16 @@ export function isStockLocked(status: string): status is LockedStockStatus {
   return (LOCKED_STOCK_STATUSES as readonly string[]).includes(status);
 }
 
-export const stockPageStatusValues = MEDICATION_STATUS_VALUES.filter(
-  (status) => !isStockLocked(status),
-) as unknown as readonly ["active", "discarded", "donated"];
+/** Status is selectable on the stock page, i.e. not one of the locked states. */
+function isStockPageStatus(
+  status: MedicationStatus,
+): status is Exclude<MedicationStatus, LockedStockStatus> {
+  return !isStockLocked(status);
+}
+
+/**
+ * Statuses offered by the stock page: the medication statuses minus the
+ * locked ones. Derived from the same list, so it cannot drift.
+ */
+export const stockPageStatusValues =
+  MEDICATION_STATUS_VALUES.filter(isStockPageStatus);
