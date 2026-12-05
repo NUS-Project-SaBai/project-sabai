@@ -1,6 +1,6 @@
 import Modal from "@/components/interactive/Modal";
 import { Button } from "@/components/interactive/Button/Button";
-import { MedicationActiveIngredient } from "@/db/schema";
+import type { MedicationActiveIngredient } from "@/db/schema";
 
 export default function DeleteConfirmModal({
   ingredient,

@@ -6,9 +6,9 @@ import {
 } from "@/lib/constants/broadcasts";
 import { supabase } from "@/lib/supabaseClient";
 import {
-  broadcastNotificationSchema,
+  parseBroadcastNotification,
   type BroadcastNotification,
-} from "@/lib/validation/broadcasts";
+} from "@/lib/validation/broadcastNotification";
 
 interface UseBroadcastListenerOptions {
   /** Token of the signed-in user. No channel is opened while this is null. */
@@ -27,12 +27,12 @@ export function useBroadcastListener({
 }: UseBroadcastListenerOptions) {
   // Realtime payloads are network input: validate before passing them on.
   const handleBroadcast = useEffectEvent((rawPayload: unknown) => {
-    const parsed = broadcastNotificationSchema.safeParse(rawPayload);
-    if (!parsed.success) {
-      console.error("Ignoring invalid broadcast payload:", parsed.error);
+    const parsed = parseBroadcastNotification(rawPayload);
+    if (!parsed) {
+      console.error("Ignoring invalid broadcast payload:", rawPayload);
       return;
     }
-    onBroadcast(parsed.data);
+    onBroadcast(parsed);
   });
   const getAccessToken = useEffectEvent(() => accessToken);
 

@@ -19,14 +19,12 @@ import { users } from "./users";
 import { consults } from "./consults";
 
 import { ORDER_STATUSES } from "@/lib/constants/order";
+import { MEDICATION_STATUS_VALUES } from "@/lib/constants/medicationStock";
 
-export const medicationStatusEnum = pgEnum("medication_status", [
-  "active",
-  "discarded",
-  "donated",
-  "dispensed",
-  "reserved",
-]);
+export const medicationStatusEnum = pgEnum(
+  "medication_status",
+  MEDICATION_STATUS_VALUES,
+);
 
 export const medicationStatusValues = medicationStatusEnum.enumValues;
 export const orderStatusEnum = pgEnum("order_status", ORDER_STATUSES);

@@ -1,9 +1,12 @@
-import { MedicationStock, medicationStatusValues } from "@/db/schema/pharmacy";
-import { stockPageStatusValues } from "@/lib/constants/medicationStock";
+import type { MedicationStock } from "@/db/schema/pharmacy";
+import {
+  MEDICATION_STATUS_VALUES,
+  stockPageStatusValues,
+} from "@/lib/constants/medicationStock";
 import z from "zod";
 import { zfd } from "zod-form-data";
 
-export type StockStatus = (typeof medicationStatusValues)[number];
+export type StockStatus = (typeof MEDICATION_STATUS_VALUES)[number];
 
 export const stockStatusDropdown = stockPageStatusValues.map((status) => ({
   label: status,
@@ -42,7 +45,7 @@ export type SplitChild = Omit<
 };
 
 export const StockStatusSchema = z
-  .enum(medicationStatusValues)
+  .enum(MEDICATION_STATUS_VALUES)
   .refine((status) => status !== "reserved" && status !== "dispensed", {
     message: "Stock status cannot be reserved or dispensed.",
   });
