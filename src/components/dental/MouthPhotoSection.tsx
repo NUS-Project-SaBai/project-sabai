@@ -101,24 +101,23 @@ export function MouthPhotoSection({
       title="Mouth Photo"
       description="A photo of the patient's mouth. It is also saved to the patient's documents."
     >
-      <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-end">
+      {/* Photo first, then the button below it, like the face scan photo. */}
+      <div className="flex flex-col items-center gap-3">
         <PhotoPreview
           mouthPhotoFileId={mouthPhotoFileId}
           src={photoSrc(mouthPhotoFileId, pending, saved)}
         />
-        <div className="flex flex-col gap-2">
-          {isUnsaved && (
-            <p className="text-sm text-amber-700">
-              Save the dental consultation to attach this photo.
-            </p>
-          )}
-          <Button
-            colour="emerald"
-            title={mouthPhotoFileId === null ? "Take Photo" : "Retake Photo"}
-            icon={<HiOutlineCamera className="h-5 w-5" />}
-            onClick={() => setIsCameraOpen(true)}
-          />
-        </div>
+        {isUnsaved && (
+          <p className="text-sm text-amber-700">
+            Save the dental consultation to attach this photo.
+          </p>
+        )}
+        <Button
+          colour="emerald"
+          title={mouthPhotoFileId === null ? "Take Photo" : "Retake Photo"}
+          icon={<HiOutlineCamera className="h-5 w-5" />}
+          onClick={() => setIsCameraOpen(true)}
+        />
       </div>
 
       {/* Portalled out of the dental <form> so Enter in the description box doesn't submit it. */}
