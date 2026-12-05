@@ -68,6 +68,20 @@ Copy the output values into `.env`:
 
 Add the other envars from our project. Reference the [.env.example](./.env.example) file
 
+### Optional: New Relic observability
+
+Set `NEW_RELIC_LICENSE_KEY` and `NEW_RELIC_APP_NAME` to enable server monitoring
+and distributed tracing. For browser RUM, also set
+`NEXT_PUBLIC_NEW_RELIC_BROWSER_LICENSE_KEY` and
+`NEXT_PUBLIC_NEW_RELIC_APPLICATION_ID`, `NEXT_PUBLIC_NEW_RELIC_ACCOUNT_ID`,
+`NEXT_PUBLIC_NEW_RELIC_AGENT_ID`, and `NEXT_PUBLIC_NEW_RELIC_TRUST_KEY` from
+the Browser app's New Relic install configuration. Optional beacon overrides
+support non-US accounts. Browser settings use `NEXT_PUBLIC_` values, so set
+them in the build environment (including Vercel) before building. Without the
+required browser values, RUM stays disabled. User IDs are sent as opaque
+Supabase auth IDs; SQL text and query parameters, AJAX payloads, user actions,
+and session replay are not collected by this integration.
+
 ### 4. Seed Test Data
 Seed your database and auth users.
 

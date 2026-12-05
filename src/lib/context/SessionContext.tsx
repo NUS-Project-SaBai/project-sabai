@@ -7,6 +7,7 @@ import {
 } from "react";
 import { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
+import { setNewRelicUserId } from "@/lib/newRelicBrowser";
 
 interface SessionContextType {
   session: Session | null;
@@ -50,6 +51,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    setNewRelicUserId(session?.user.id ?? null);
+  }, [loading, session?.user.id]);
 
   return (
     <SessionContext.Provider value={{ session, loading }}>

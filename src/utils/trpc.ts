@@ -4,12 +4,15 @@ import {
   isNonJsonSerializable,
   loggerLink,
   splitLink,
+  type TRPCLink,
 } from "@trpc/client";
+import { observable } from "@trpc/server/observable";
 import { createTRPCNext } from "@trpc/next";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import env from "@/lib/envVariables";
 import { transformer } from "./transformer";
+import { initializeNewRelicBrowser } from "@/lib/newRelicBrowser";
 
 function getBaseUrl() {
   if (typeof window !== "undefined")
@@ -21,6 +24,33 @@ function getBaseUrl() {
   // assume localhost
   return `http://localhost:${env.PORT}`;
 }
+
+const newRelicInitializationLink: TRPCLink<AppRouter> =
+  () =>
+  ({ op, next }) =>
+    observable((observer) => {
+      let subscription: { unsubscribe: () => void } | undefined;
+      let cancelled = false;
+
+      void initializeNewRelicBrowser().then(
+        () => {
+          if (!cancelled) {
+            subscription = next(op).subscribe(observer);
+          }
+        },
+        (error: unknown) => {
+          console.error("New Relic browser agent failed to initialize", error);
+          if (!cancelled) {
+            subscription = next(op).subscribe(observer);
+          }
+        },
+      );
+
+      return () => {
+        cancelled = true;
+        subscription?.unsubscribe();
+      };
+    });
 
 /**
  * A set of strongly-typed React hooks from your `AppRouter` type signature with `createReactQueryHooks`.
@@ -37,6 +67,7 @@ export const trpc = createTRPCNext<AppRouter>({
        * @see https://trpc.io/docs/v11/client/links
        */
       links: [
+        newRelicInitializationLink,
         // adds pretty logs to your console in development and logs errors in production
         loggerLink({
           enabled: (opts) =>

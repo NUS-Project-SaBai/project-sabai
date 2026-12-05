@@ -5,6 +5,7 @@ import {
   serializeCookieHeader,
 } from "@supabase/ssr";
 import env from "@/lib/envVariables";
+import { traceExternalCall } from "@/server/newRelicTracing";
 
 const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -37,7 +38,9 @@ export const createContext = async ({ req, res }: CreateNextContextOptions) => {
   // getUser() reads the session from cookies and validates it with Supabase
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await traceExternalCall("Supabase/Auth/verify", () =>
+    supabase.auth.getUser(),
+  );
 
   return {
     req,
