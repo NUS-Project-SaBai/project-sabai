@@ -1,7 +1,7 @@
 import { trpc } from "@/utils/trpc";
 import toast from "react-hot-toast";
 import Modal from "@/components/interactive/Modal";
-import type { NewVillageCode } from "@/db/schema/villageCodes";
+import type { NewVillageCode, VillageCode } from "@/db/schema/villageCodes";
 import { DEFAULT_FORM, FormFields } from "@/types/village-codes";
 import {
   FormProvider,
@@ -15,13 +15,11 @@ import { useEffect } from "react";
 import { Button } from "@/components/interactive/Button/Button";
 import ModalToast from "@/components/interactive/ModalToast";
 
-export default function ChangeModal({
-  onClose,
-  activeForm,
-}: {
-  onClose: () => void;
-  activeForm: FormFields | null;
-}) {
+type ChangeModalProps =
+  | { onClose: () => void; mode: "new"; code?: never }
+  | { onClose: () => void; mode: "edit"; code: VillageCode };
+
+export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
   const utils = trpc.useUtils();
   const [formData, setFormData, clearFormData] = useSaveOnWrite<NewVillageCode>(
     "village-codes-form",
@@ -29,11 +27,11 @@ export default function ChangeModal({
     [], // No dependencies
   );
 
-  const isEditing = !!(activeForm && activeForm.id);
+  const isEditing = mode === "edit";
 
   // only use the saved data when creating a village code
   const currentValues = isEditing
-    ? activeForm
+    ? code
     : {
         name: formData.name,
         code: formData.code,
@@ -109,27 +107,20 @@ export default function ChangeModal({
   });
 
   const handleSubmit: SubmitHandler<FormFields> = async (data) => {
-    if (activeForm && activeForm.id) {
-      handleEdit(data);
+    if (mode === "edit") {
+      if (isDirty) {
+        updateMutation.mutate({ ...data, id: code.id });
+      } else {
+        toast.error("Fields not changed!", { toasterId: "modal" });
+      }
     } else {
       createMutation.mutate(data);
     }
   };
 
-  const handleEdit = async (data: FormFields) => {
-    if (isDirty) {
-      updateMutation.mutate({
-        ...data,
-        id: activeForm!.id!, // Non-null assertion operator because handleEdit only gets called by handleSubmit which already does the check
-      });
-    } else {
-      toast.error("Fields not changed!", { toasterId: "modal" });
-    }
-  };
-
   return (
     <Modal
-      title={activeForm?.id ? "Edit Village Code" : "New Village Code"}
+      title={mode === "edit" ? "Edit Village Code" : "New Village Code"}
       onClose={onClose}
     >
       <ModalToast />
