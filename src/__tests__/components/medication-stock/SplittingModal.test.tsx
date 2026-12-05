@@ -226,7 +226,7 @@ describe("SplittingModal", () => {
 
     expect(within(dialog).getAllByRole("table")).toHaveLength(1);
     expect(screen.getByText("Add a split to begin.")).toBeInTheDocument();
-    expect(screen.getByRole("counter")).toHaveTextContent("0/10 splits added");
+    expect(screen.getByText(/0\/10 splits added/)).toBeInTheDocument();
     expect(createSplitsMutate).not.toHaveBeenCalled();
   });
 
@@ -243,7 +243,7 @@ describe("SplittingModal", () => {
 
     expect(within(dialog).getAllByRole("table")).toHaveLength(1);
     expect(screen.getByText("Add a split to begin.")).toBeInTheDocument();
-    expect(screen.getByRole("counter")).toHaveTextContent("0/10 splits added");
+    expect(screen.getByText(/0\/10 splits added/)).toBeInTheDocument();
     expect(createSplitsMutate).not.toHaveBeenCalled();
   });
 
