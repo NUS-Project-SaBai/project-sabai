@@ -126,7 +126,7 @@ function VillageCodesPage() {
   const closeModal = () => setModal(null);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-8">
+    <div className="min-h-dvh bg-slate-50 p-4 sm:p-6 lg:p-8">
       <PageTitle title="Village Codes" />
       <div className="max-w-5xl">
         <Breadcrumbs

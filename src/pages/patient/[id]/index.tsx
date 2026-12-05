@@ -48,7 +48,7 @@ export default function PatientPage() {
 
   if (!patient) {
     return (
-      <div className="min-h-screen flex-1 p-8">
+      <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
         <PageTitle title="Patient not found" />
         <div className="w-full mx-auto">
           <Breadcrumbs
@@ -97,7 +97,7 @@ export default function PatientPage() {
   ];
 
   return (
-    <div className="min-h-screen flex-1 p-8">
+    <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
       <PageTitle title={patient.name} />
       <div className="w-full mx-auto">
         <Breadcrumbs
