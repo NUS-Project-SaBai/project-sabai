@@ -245,13 +245,13 @@ describe("ReferralPartnersPage", () => {
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Angkor Hospital")).toBeInTheDocument();
     expect(within(dialog).getByText("Paediatrics only")).toBeInTheDocument();
     expect(within(dialog).getByText("Yes")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("deletes the partner on confirm and shows a success toast", async () => {
@@ -261,7 +261,7 @@ describe("ReferralPartnersPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     await user.click(
       within(dialog).getByRole("button", { name: "Delete Partner" }),
     );
@@ -270,7 +270,7 @@ describe("ReferralPartnersPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Successfully deleted.",
     );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("shows an error toast and closes the modal when deletion fails", async () => {
@@ -280,7 +280,7 @@ describe("ReferralPartnersPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     await user.click(
       within(dialog).getByRole("button", { name: "Delete Partner" }),
     );
@@ -288,7 +288,7 @@ describe("ReferralPartnersPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Unable to delete referral partner.",
     );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("creates a new referral partner from the add modal", async () => {

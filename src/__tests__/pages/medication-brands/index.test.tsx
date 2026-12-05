@@ -344,7 +344,7 @@ describe("MedicationBrandsBasePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
 
     expect(
       within(dialog).getByRole("heading", { name: "Confirm Deletion?" }),
@@ -367,17 +367,17 @@ describe("MedicationBrandsBasePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    let dialog = await screen.findByRole("dialog");
+    let dialog = await screen.findByRole("alertdialog");
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    dialog = await screen.findByRole("dialog");
+    dialog = await screen.findByRole("alertdialog");
 
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
   });
 
@@ -400,7 +400,7 @@ describe("MedicationBrandsBasePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
 
     await user.click(
       within(dialog).getByRole("button", { name: "Delete Brand" }),
@@ -410,7 +410,7 @@ describe("MedicationBrandsBasePage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Error! Check that there are no stock records that depend on this brand.",
     );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(invalidate).not.toHaveBeenCalled();
   });
 
@@ -433,7 +433,7 @@ describe("MedicationBrandsBasePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
 
     await user.click(
       within(dialog).getByRole("button", { name: "Delete Brand" }),
