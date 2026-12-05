@@ -78,8 +78,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", marginBottom: 2 },
   label: { width: 150, fontWeight: "bold" },
   value: { flex: 1 },
-  block: { marginBottom: 6 },
-  blockLabel: { fontWeight: "bold" },
+  stackedField: { marginBottom: 6 },
+  stackedFieldLabel: { fontWeight: "bold" },
   empty: { color: "#94a3b8" },
 });
 
@@ -99,19 +99,20 @@ function Field({ label, value }: { label: string; value?: string | null }) {
 // Room for two body lines (10.5pt × 1.5 line height). A body that splits keeps
 // at least two lines (react-pdf's default orphans), so this keeps the label
 // on the same page as the start of its body.
-const BLOCK_LABEL_PRESENCE = 32;
+const STACKED_FIELD_LABEL_PRESENCE = 32;
 // Room for about two rows under a section title, so a title never ends a page.
 const SECTION_TITLE_PRESENCE = 40;
 
 /**
- * Free text that can run long: label on its own line, body may break across pages.
+ * A Field stacked for free text that can run long: label on its own line,
+ * body below it and free to break across pages.
  * Pass `children` instead of `value` for a body that is not a single string.
  *
  * A fragment, not a View: react-pdf only honours minPresenceAhead on an element
  * with earlier siblings in the same container, so the label must sit in the
  * page's flow rather than first inside its own View.
  */
-function Block({
+function StackedField({
   label,
   value,
   children,
@@ -122,10 +123,13 @@ function Block({
 }) {
   return (
     <>
-      <Text style={styles.blockLabel} minPresenceAhead={BLOCK_LABEL_PRESENCE}>
+      <Text
+        style={styles.stackedFieldLabel}
+        minPresenceAhead={STACKED_FIELD_LABEL_PRESENCE}
+      >
         {label}
       </Text>
-      <View style={styles.block}>
+      <View style={styles.stackedField}>
         {children ?? (
           <Text style={value ? {} : styles.empty}>{value || NOT_RECORDED}</Text>
         )}
@@ -204,31 +208,31 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
 
         <SectionTitle>Referral</SectionTitle>
         <Field label="Referral Type" value={referral.referredFor} />
-        <Block label="Referral Notes" value={referral.referralNotes} />
+        <StackedField label="Referral Notes" value={referral.referralNotes} />
 
         <SectionTitle>Referral Booth</SectionTitle>
         <Field label="Clinic Referred To" value={partner?.name} />
         <Field label="Class of Service" value={classOfService} />
         <Field label="Guardians Contacted" value={guardiansContacted} />
-        <Block
+        <StackedField
           label="Description of Service"
           value={referral.descriptionOfService}
         />
-        <Block
+        <StackedField
           label="Patient Summary from Screening"
           value={referral.patientSummaryFromScreening}
         />
-        <Block label="Remarks" value={referral.remarksAtBooth} />
+        <StackedField label="Remarks" value={referral.remarksAtBooth} />
 
         <SectionTitle>Consultation</SectionTitle>
         <Field label="Date" value={consultDate} />
         <Field label="Doctor" value={doctor.name} />
-        <Block
+        <StackedField
           label="Past Medical History"
           value={consult.pastMedicalHistory}
         />
-        <Block label="Consultation" value={consult.consultation} />
-        <Block label="Diagnoses">
+        <StackedField label="Consultation" value={consult.consultation} />
+        <StackedField label="Diagnoses">
           {diagnoses.length === 0 ? (
             <Text style={styles.empty}>{NOT_RECORDED}</Text>
           ) : (
@@ -238,9 +242,9 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
               </Text>
             ))
           )}
-        </Block>
-        <Block label="Plan" value={consult.treatmentPlan} />
-        <Block label="Remarks" value={consult.remarks} />
+        </StackedField>
+        <StackedField label="Plan" value={consult.treatmentPlan} />
+        <StackedField label="Remarks" value={consult.remarks} />
       </Page>
     </Document>
   );
