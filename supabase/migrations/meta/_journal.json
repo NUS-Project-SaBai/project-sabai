@@ -253,6 +253,20 @@
       "when": 1796382347747,
       "tag": "0035_referral_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796462618415,
+      "tag": "0036_tough_exiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796462625863,
+      "tag": "0037_revoke_definer_function_execute",
+      "breakpoints": true
     }
   ]
 }

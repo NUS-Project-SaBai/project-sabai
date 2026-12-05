@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { ReactNode, useState } from "react";
+import { ReactNode, useContext, useState } from "react";
 import { AiOutlineSetting, AiOutlineUser } from "react-icons/ai";
 import { BsEyeglasses } from "react-icons/bs";
 import { MdMonitorHeart } from "react-icons/md";
 import { FaStethoscope, FaTooth } from "react-icons/fa";
 import { PiSignOutFill } from "react-icons/pi";
+import { QueryClientContext } from "@tanstack/react-query";
 import { IoMdMenu, IoMdNotificationsOutline } from "react-icons/io";
 import { LuScanFace } from "react-icons/lu";
 import { GiMedicines, GiNotebook } from "react-icons/gi";
@@ -73,12 +74,18 @@ interface SidebarNavButtonsProps {
 
 function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
   const router = useRouter();
+  // Same client as useQueryClient(), but optional: avoids throwing when the
+  // layout is rendered in isolation (e.g. component tests) without a provider.
+  const queryClient = useContext(QueryClientContext);
 
   const handleSignOut = async () => {
     // Load the Supabase browser client on demand so it stays out of the
     // initial page bundle; it is already cached after signing in.
     const { supabase } = await import("@/lib/supabaseClient");
     await supabase.auth.signOut();
+    // Shared clinic devices: wipe cached PHI before the next user's session
+    // can be served stale rows from the react-query cache.
+    queryClient?.clear();
     router.push(paths.login());
   };
 
