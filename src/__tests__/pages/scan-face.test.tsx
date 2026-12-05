@@ -70,6 +70,27 @@ vi.mock("@/utils/trpc", () => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
 
+// Radix Select observes layout and captures pointers; jsdom lacks the APIs.
+beforeAll(() => {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
+
+/** Picks the male gender from the registration form's Radix Select. */
+async function selectMaleGender(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("combobox", { name: /Gender/ }));
+  await user.click(await screen.findByRole("option", { name: "Male" }));
+}
+
 // instead of data:image/jpeg;base64,qioweqowiejioqwjeoiqwoeojqwe...
 // this is the imgSrc variable that the codebase uses after webcam capture
 // test libaries can't do this because there's no live video feed, so we
@@ -303,14 +324,13 @@ describe("ScanFacePage", () => {
       'input[name="drugAllergy"]',
     );
     const dobInput = container.querySelector('input[name="dateOfBirth"]');
-    const genderSelect = container.querySelector('select[name="gender"]');
 
     await user.type(nameInput!, "Valid name");
     await user.type(identificationNumberInput!, "Valid id");
     await user.type(contactNoInput!, "1234567");
     await user.type(drugAllergyInput!, "drug allergies");
     await user.type(dobInput!, "2000-10-10");
-    await user.selectOptions(genderSelect!, "male");
+    await selectMaleGender(user);
 
     // When: "Create New Patient" is clicked without a village code selected
     await user.click(
@@ -354,14 +374,13 @@ describe("ScanFacePage", () => {
       'input[name="drugAllergy"]',
     );
     const dobInput = container.querySelector('input[name="dateOfBirth"]');
-    const genderSelect = container.querySelector('select[name="gender"]');
 
     await user.type(nameInput!, "Valid name");
     await user.type(identificationNumberInput!, "Valid id");
     await user.type(contactNoInput!, "1234567");
     await user.type(drugAllergyInput!, "drug allergies");
     await user.type(dobInput!, "2000-10-10");
-    await user.selectOptions(genderSelect!, "male");
+    await selectMaleGender(user);
 
     const createButton = screen.getByRole("button", {
       name: "Create New Patient",
@@ -508,14 +527,13 @@ describe("ScanFacePage", () => {
       'input[name="drugAllergy"]',
     );
     const dobInput = container.querySelector('input[name="dateOfBirth"]');
-    const genderSelect = container.querySelector('select[name="gender"]');
 
     await user.type(nameInput!, "Valid name");
     await user.type(identificationNumberInput!, "Valid id");
     await user.type(contactNoInput!, "1234567");
     await user.type(drugAllergyInput!, "drug allergies");
     await user.type(dobInput!, "2000-10-10");
-    await user.selectOptions(genderSelect!, "male");
+    await selectMaleGender(user);
 
     const createButton = screen.getByRole("button", {
       name: "Create New Patient",
