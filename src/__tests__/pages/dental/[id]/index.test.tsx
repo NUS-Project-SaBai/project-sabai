@@ -564,3 +564,34 @@ test("a taken photo previews straight away and is linked on save", async () => {
     expect.objectContaining({ id: 7, mouthPhotoFileId: 77 }),
   );
 });
+
+test("retaking a saved photo shows the new one and links it on save", async () => {
+  const user = userEvent.setup();
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: 3,
+      mouthPhotoUrl: "https://bucket.s3.example.com/mouth.jpg",
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  await user.click(screen.getByRole("button", { name: "Retake Photo" }));
+  await user.click(screen.getByRole("button", { name: "Fake capture" }));
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    CAPTURED,
+  );
+  expect(
+    screen.getByText("Save the dental consultation to attach this photo."),
+  ).toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(updateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 7, mouthPhotoFileId: 77 }),
+  );
+});
