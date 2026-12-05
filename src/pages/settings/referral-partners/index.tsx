@@ -1,11 +1,34 @@
+import { createColumnHelper } from "@tanstack/react-table";
 import { trpc } from "@/utils/trpc";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import TableHeader from "@/components/TableHeader";
+import DataTable from "@/components/data-table/DataTable";
 import AddPartnerModal from "@/components/referral-partners/AddPartnerModal";
 import PartnerRow from "@/components/referral-partners/PartnerRow";
 import { paths } from "@/utils/paths";
+import type { ReferralPartnersRouterListItem } from "@/utils/trpc-types";
+
+const columnHelper = createColumnHelper<ReferralPartnersRouterListItem>();
+
+const columns = [
+  columnHelper.accessor("name", {
+    header: "Name",
+  }),
+  columnHelper.accessor((partner) => partner.remarks ?? "", {
+    id: "remarks",
+    header: "Remarks",
+    enableSorting: false,
+  }),
+  columnHelper.accessor("isActive", {
+    header: "Active",
+  }),
+  columnHelper.display({
+    id: "actions",
+    header: "Actions",
+    enableSorting: false,
+  }),
+];
 
 function ReferralPartnersPage() {
   const {
@@ -38,14 +61,13 @@ function ReferralPartnersPage() {
 
     return (
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
-          <TableHeader headers={["Name", "Remarks", "Active", "Actions"]} />
-          <tbody className="bg-white divide-y divide-slate-200">
-            {partners.map((partner) => (
-              <PartnerRow key={partner.id} {...partner} />
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          columns={columns}
+          data={partners}
+          getRowId={(partner) => partner.id}
+          emptyMessage="No referral partner found. Add a new record to get started."
+          renderRow={(partner) => <PartnerRow {...partner} />}
+        />
       </div>
     );
   }
