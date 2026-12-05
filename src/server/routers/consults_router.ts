@@ -12,6 +12,7 @@ import {
   createConsultInput,
   updateConsultInput,
 } from "@/server/schemas/consults";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 export const consultsRouter = router({
   /**
@@ -112,10 +113,7 @@ export const consultsRouter = router({
         .where(eq(consults.id, id));
 
       if (!existing) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Consult not found.",
-        });
+        throwNotFound("Consult not found.");
       }
 
       if (existing.doctorId !== ctx.appUser.id) {

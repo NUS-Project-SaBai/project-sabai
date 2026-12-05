@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { TRPCError } from "@trpc/server";
 import { asc, desc, eq, getTableColumns } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { dental, dentalDiagnosis } from "@/db/schema";
 import type { Dental, DentalWithDiagnoses } from "@/db/schema";
 import { dentalSchema } from "@/lib/validation/dental";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 /** Every dental field is optional; `null` explicitly clears it on update. */
 const dentalFields = dentalSchema.partial();
@@ -113,10 +113,7 @@ export const dentalRouter = router({
             : await tx.select().from(dental).where(eq(dental.id, id));
 
         if (!updatedDental) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: `Dental record ${id} not found`,
-          });
+          throwNotFound(`Dental record ${id} not found`);
         }
 
         if (diagnoses) {

@@ -30,15 +30,14 @@ export async function generateFaceprint(str: string) {
 
   const command = new IndexFacesCommand(input);
 
-  try {
-    const results: IndexFacesCommandOutput = await traceExternalCall(
-      "AWS/Rekognition/index-faces",
-      () => client.send(command),
-    );
-    return results.FaceRecords?.[0]?.Face?.FaceId;
-  } catch (err) {
-    console.error(err);
-  }
+  const results: IndexFacesCommandOutput = await traceExternalCall(
+    "AWS/Rekognition/index-faces",
+    () => client.send(command),
+  );
+
+  // Undefined means the command succeeded but found no face in the image;
+  // AWS/SDK failures throw so callers can tell an outage from a bad photo.
+  return results.FaceRecords?.[0]?.Face?.FaceId;
 }
 
 /**
@@ -83,8 +82,10 @@ export async function searchFaceprint(str: string) {
 
     return results.FaceMatches;
   } catch (err) {
-    console.error(err);
-    return [];
+    // Do not turn an AWS outage into "no match found": searching for a
+    // returning patient must fail visibly rather than suggest a duplicate.
+    console.error("AWS/Rekognition/search-faces failed", err);
+    throw err;
   }
 }
 
