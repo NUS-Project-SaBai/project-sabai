@@ -10,6 +10,8 @@
     "lint": "eslint",
     "format": "prettier --write \"src/**/*.{ts,tsx,json}\"",
     "prepare": "husky && skills-npm",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
     "seed:db": "supabase db reset",
     "seed:users": "tsx supabase/scripts/seed-users.ts",
     "seed:all": "pnpm seed:db && pnpm seed:users",
