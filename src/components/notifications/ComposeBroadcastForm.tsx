@@ -1,8 +1,8 @@
 import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import toast from "react-hot-toast";
 import type { z } from "zod";
 import { trpc } from "@/utils/trpc";
+import { useFormMutation } from "@/hooks/useFormMutation";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import {
@@ -44,18 +44,16 @@ export default function ComposeBroadcastForm() {
 
   const utils = trpc.useUtils();
 
-  const sendMutation = trpc.broadcastsRouter.send.useMutation({
-    onSuccess: () => {
-      toast.success("Broadcast sent!");
-      form.reset();
-      utils.broadcastsRouter.list.invalidate();
+  const sendMutation = useFormMutation<SendBroadcastOutput>(
+    trpc.broadcastsRouter.send.useMutation,
+    {
+      successMessage: "Broadcast sent!",
+      errorMessage: "Failed to send broadcast.",
+      invalidate: () => utils.broadcastsRouter.list.invalidate(),
+      // Keep the form values so the sender can retry.
+      onSuccess: () => form.reset(),
     },
-    // Keep the form values so the sender can retry.
-    onError: (err) => {
-      console.error(err);
-      toast.error("Failed to send broadcast.");
-    },
-  });
+  );
 
   const handleSubmit: SubmitHandler<SendBroadcastOutput> = (data) => {
     sendMutation.mutate(data);
