@@ -3,7 +3,7 @@ import { zfd } from "zod-form-data";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { withUserTransaction } from "@/db/withUserTransaction";
-import { eq, desc, ne, gte, and, sum } from "drizzle-orm";
+import { eq, desc, ne, gte, gt, and, sum } from "drizzle-orm";
 import {
   medicationBrands,
   medicationStock,
@@ -11,21 +11,31 @@ import {
 } from "@/db/schema/pharmacy";
 import { TRPCError } from "@trpc/server";
 import { splitSchema, StockStatusSchema } from "@/types/medication-stock";
-import { validateSplits } from "@/lib/utils/medication-stock";
-import { MAX_SPLITS, MIN_SPLITS } from "@/lib/constants/medicationStock";
+import { annotateLowStock, validateSplits } from "@/lib/utils/medication-stock";
+import {
+  isStockLocked,
+  MAX_SPLITS,
+  MIN_SPLITS,
+} from "@/lib/constants/medicationStock";
+
+/**
+ * Common select fields for stock queries to ensure consistency and reduce
+ * code duplication across different procedures.
+ */
+const selectStockFields = {
+  id: medicationStock.id,
+  medicationBrandId: medicationStock.medicationBrandId,
+  quantity: medicationStock.quantity,
+  expiry: medicationStock.expiry,
+  location: medicationStock.location,
+  stockStatus: medicationStock.stockStatus,
+  remarks: medicationStock.remarks,
+};
 
 export const medicationStockRouter = router({
   list: protectedProcedure.query(async () => {
     const result = await db
-      .select({
-        id: medicationStock.id,
-        medicationBrandId: medicationStock.medicationBrandId,
-        quantity: medicationStock.quantity,
-        expiry: medicationStock.expiry,
-        location: medicationStock.location,
-        stockStatus: medicationStock.stockStatus,
-        remarks: medicationStock.remarks,
-      })
+      .select(selectStockFields)
       .from(medicationStock)
       .where(ne(medicationStock.quantity, 0));
     return result;
@@ -34,13 +44,7 @@ export const medicationStockRouter = router({
   listWithBrandAndActiveIngredient: protectedProcedure.query(async () => {
     const result = await db
       .select({
-        id: medicationStock.id,
-        medicationBrandId: medicationStock.medicationBrandId,
-        quantity: medicationStock.quantity,
-        expiry: medicationStock.expiry,
-        location: medicationStock.location,
-        stockStatus: medicationStock.stockStatus,
-        remarks: medicationStock.remarks,
+        ...selectStockFields,
         medicationBrandName: medicationBrands.name,
         medicationActiveIngredientName: medicationActiveIngredients.name,
         medicationActiveIngredientId: medicationActiveIngredients.id,
@@ -58,24 +62,7 @@ export const medicationStockRouter = router({
       .where(ne(medicationStock.quantity, 0))
       .orderBy(desc(medicationStock.id));
 
-    const totals = new Map<number, number>();
-    for (const item of result) {
-      if (item.stockStatus !== "active") {
-        continue;
-      }
-      const currentTotal = totals.get(item.medicationActiveIngredientId) || 0;
-      totals.set(
-        item.medicationActiveIngredientId,
-        currentTotal + item.quantity,
-      );
-    }
-
-    return result.map((item) => ({
-      ...item,
-      isLowStock:
-        item.stockStatus === "active" &&
-        (totals.get(item.medicationActiveIngredientId) ?? 0) <= item.fallBelow,
-    }));
+    return annotateLowStock(result);
   }),
 
   listGroupByActiveIngredient: protectedProcedure.query(async () => {
@@ -98,6 +85,7 @@ export const medicationStockRouter = router({
       .where(
         and(
           eq(medicationStock.stockStatus, "active"),
+          gt(medicationStock.quantity, 0),
           gte(medicationStock.expiry, new Date()),
         ),
       )
@@ -166,10 +154,7 @@ export const medicationStockRouter = router({
           });
         }
 
-        if (
-          prevStock.stockStatus === "reserved" ||
-          prevStock.stockStatus === "dispensed"
-        ) {
+        if (isStockLocked(prevStock.stockStatus)) {
           throw new TRPCError({
             code: "CONFLICT",
             message: "Cannot update a stock with reserved or dispensed status.",
@@ -218,10 +203,7 @@ export const medicationStockRouter = router({
           });
         }
 
-        if (
-          parent.stockStatus === "reserved" ||
-          parent.stockStatus === "dispensed"
-        ) {
+        if (isStockLocked(parent.stockStatus)) {
           throw new TRPCError({
             code: "CONFLICT",
             message: "Cannot split a stock with reserved or dispensed status.",

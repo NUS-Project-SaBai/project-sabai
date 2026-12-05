@@ -1,13 +1,16 @@
 import { trpc } from "@/utils/trpc";
 import toast from "react-hot-toast";
 import { useForm, FormProvider, SubmitHandler } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Modal from "@/components/interactive/Modal";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import {
-  stockStatusDropdown,
+  createStockFormSchema,
+  CreateStockFormInput,
   CreateFormFields,
+  stockStatusDropdown,
 } from "@/types/medication-stock";
 import { Button } from "@/components/interactive/Button/Button";
 import ModalToast from "@/components/interactive/ModalToast";
@@ -19,7 +22,9 @@ export default function CreateModal({
 }) {
   const utils = trpc.useUtils();
 
-  const form = useForm<CreateFormFields>();
+  const form = useForm<CreateStockFormInput, unknown, CreateFormFields>({
+    resolver: zodResolver(createStockFormSchema),
+  });
 
   const {
     data: brandWithActiveIngredientData,

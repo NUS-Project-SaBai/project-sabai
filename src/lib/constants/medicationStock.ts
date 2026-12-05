@@ -15,8 +15,18 @@ export const MEDICATION_STATUS_VALUES = [
 
 export type MedicationStatus = (typeof MEDICATION_STATUS_VALUES)[number];
 
-export const stockPageStatusValues = [
-  "active",
-  "discarded",
-  "donated",
-] as const;
+/**
+ * Stock in these states is committed to an order and can no longer be edited
+ * or split through the stock page.
+ */
+export const LOCKED_STOCK_STATUSES = ["reserved", "dispensed"] as const;
+
+export type LockedStockStatus = (typeof LOCKED_STOCK_STATUSES)[number];
+
+export function isStockLocked(status: string): status is LockedStockStatus {
+  return (LOCKED_STOCK_STATUSES as readonly string[]).includes(status);
+}
+
+export const stockPageStatusValues = MEDICATION_STATUS_VALUES.filter(
+  (status) => !isStockLocked(status),
+) as unknown as readonly ["active", "discarded", "donated"];
