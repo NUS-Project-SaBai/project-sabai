@@ -167,7 +167,7 @@ describe("MedicationStockPage", () => {
         "Panadol",
         "Shelf 1",
         "200",
-        "5/21/2026",
+        "21/05/2026",
         "active",
         "test remark",
         "EditSplit",
@@ -989,7 +989,7 @@ describe("MedicationStockPage", () => {
     await user.click(await screen.findByRole("button", { name: "Split" }));
 
     const dialog = await screen.findByRole("dialog");
-    const counter = within(dialog).getByRole("counter");
+    const counter = within(dialog).getByText(/splits added/);
     const addSplitButton = within(dialog).getByRole("button", {
       name: "Add Split",
     });

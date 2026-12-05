@@ -13,6 +13,7 @@ import {
   stockStatusDropdown,
 } from "@/types/medication-stock";
 import { isStockLocked } from "@/lib/constants/medicationStock";
+import { formatDate } from "@/lib/utils/date";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
 // Only able to edit location, stockStatus and remarks.
@@ -103,7 +104,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
         </TableCell>
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            {item.expiry?.toLocaleDateString()}
+            {formatDate(item.expiry)}
           </span>
         </TableCell>
         <TableCell>
