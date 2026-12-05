@@ -4,6 +4,7 @@ import {
   type AddFormFields,
   type EditFormFields,
 } from "@/lib/validation/medicationBrands";
+import { blankToNull } from "@/lib/validation/text";
 
 /**
  * Request input for `medicationBrandRouter`. The form schema lives in
@@ -15,7 +16,7 @@ export const createBrandInput = brandFormSchema.extend({
   activeIngredientId: z.number().int().positive(),
 
   // Store empty remarks as null.
-  remarks: brandFormSchema.shape.remarks.transform((value) => value || null),
+  remarks: brandFormSchema.shape.remarks.transform(blankToNull),
 });
 
 export const updateBrandInput = createBrandInput.extend({

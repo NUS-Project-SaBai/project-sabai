@@ -1,5 +1,5 @@
 import userEvent from "@testing-library/user-event";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { toast } from "react-hot-toast";
 import ChangeModal from "@/components/village-codes/ChangeModal";
 import { trpc } from "@/utils/trpc";
@@ -21,7 +21,6 @@ const mockTrpc = trpc as any;
 
 describe("ChangeModal", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
     window.localStorage.clear();
 
@@ -29,10 +28,6 @@ describe("ChangeModal", () => {
       mutate: vi.fn(),
       isPending: false,
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("shows the server's conflict message when a village code is already taken", async () => {

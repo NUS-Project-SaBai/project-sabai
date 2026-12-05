@@ -14,6 +14,7 @@ import {
 } from "@/lib/constants/dental";
 import {
   type DentalHistory,
+  DENTAL_TEXT_MAX,
   dentalHistorySchema,
   nullDefaults,
 } from "@/lib/validation/dental";
@@ -95,7 +96,7 @@ export function DentalHistorySection() {
         label="Other dental history (optional)"
         type="text"
         placeholder="e.g. braces, previous filling..."
-        maxLength={255}
+        maxLength={DENTAL_TEXT_MAX}
         registerOptions={nullableTextOptions}
       />
     </FormSection>

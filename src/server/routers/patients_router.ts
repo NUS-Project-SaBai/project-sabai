@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { zfd } from "zod-form-data";
 import {
   uploadToCloudinary,
   deleteFromCloudinary,
@@ -22,11 +21,9 @@ import { dataUrlToFile } from "@/lib/utils/files";
 import { calculateAge } from "@/lib/utils/patient";
 import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import { openVisitForPatient } from "@/server/utils/visits";
-import {
-  ALL_PUBERTY_ITEMS,
-  PUBERTY_FIELDS_BY_GENDER,
-} from "@/lib/constants/puberty";
+import { ALL_PUBERTY_ITEMS, refinePubertyAges } from "@/lib/constants/puberty";
 import { throwNotFound } from "@/server/utils/dbErrors";
+import { blankToOmitted } from "@/lib/validation/text";
 
 // Gender-scoped puberty milestones, derived from the shared table so the
 // registration UI, request validation, and mappers cannot drift apart.
@@ -219,19 +216,20 @@ export const patientsRouter = router({
   // Create new patient
   create: protectedProcedure
     .input(
-      zfd
-        .formData({
-          name: zfd.text(),
-          identificationNumber: zfd.text(),
-          gender: zfd.text(z.enum(genderValues)),
-          dateOfBirth: zfd.text(dateOfBirthInput),
-          drugAllergy: zfd.text(),
+      z
+        .object({
+          name: z.string().min(1),
+          identificationNumber: z.string().min(1),
+          gender: z.enum(genderValues),
+          dateOfBirth: dateOfBirthInput,
+          drugAllergy: z.string().min(1),
           hasPoorCard: z.boolean(),
           hasBS2Card: z.boolean(),
           hasSabaiCard: z.boolean(),
           patientImage: z.string(),
           contactNo: z.string(),
-          villageCodeId: zfd.text(z.coerce.number().int().optional()),
+          // A blank selection coerces to 0, which the mutation rejects below.
+          villageCodeId: z.coerce.number().int().optional(),
           scoliosis: z.enum(["normal", "abnormal"]).optional(),
           pallor: z.boolean().optional(),
           voiceChange: z.boolean().optional(),
@@ -243,29 +241,13 @@ export const patientsRouter = router({
           thelarche: z.boolean().optional(),
           thelarcheAge: z.number().int().positive().optional(),
         })
-        .superRefine((data, ctx) => {
-          const allowed: readonly string[] =
-            PUBERTY_FIELDS_BY_GENDER[data.gender];
-          for (const field of ALL_PUBERTY_FIELDS) {
-            const ageField = `${field}Age` as const;
-            // Each age is only meaningful when its milestone is true
-            if (data[ageField] !== undefined && data[field] !== true) {
-              ctx.addIssue({
-                code: "custom",
-                message: `${ageField} requires ${field} to be true`,
-                path: [ageField],
-              });
-            }
-            // Only the milestones screened for the patient's gender are accepted
-            if (!allowed.includes(field) && data[field] !== undefined) {
-              ctx.addIssue({
-                code: "custom",
-                message: `${field} is not screened for ${data.gender} patients`,
-                path: [field],
-              });
-            }
-          }
-        }),
+        .superRefine((data, ctx) =>
+          refinePubertyAges(data, ctx, {
+            gender: data.gender,
+            ageRule: "requiresTrue",
+            pairs: ALL_PUBERTY_ITEMS,
+          }),
+        ),
     )
     .mutation(async ({ input }) => {
       const {
@@ -391,14 +373,18 @@ export const patientsRouter = router({
   // Update patient
   update: protectedProcedure
     .input(
-      zfd.formData({
-        id: zfd.numeric(z.number().int()), // ID must be included for updates
-        name: zfd.text(z.string().optional()),
-        identificationNumber: zfd.text(z.string().optional()),
-        contactNo: zfd.text(z.string().optional()),
-        gender: zfd.text(z.enum(genderValues).optional()),
-        dateOfBirth: zfd.text(dateOfBirthInput.optional()),
-        drugAllergy: zfd.text(z.string().optional()),
+      z.object({
+        id: z.coerce.number().int(), // ID must be included for updates
+        // A blank field is omitted so a partial update leaves the column alone.
+        name: z.preprocess(blankToOmitted, z.string().optional()),
+        identificationNumber: z.preprocess(
+          blankToOmitted,
+          z.string().optional(),
+        ),
+        contactNo: z.preprocess(blankToOmitted, z.string().optional()),
+        gender: z.preprocess(blankToOmitted, z.enum(genderValues).optional()),
+        dateOfBirth: z.preprocess(blankToOmitted, dateOfBirthInput.optional()),
+        drugAllergy: z.preprocess(blankToOmitted, z.string().optional()),
         hasPoorCard: z.boolean().optional(),
         hasBS2Card: z.boolean().optional(),
         hasSabaiCard: z.boolean().optional(),

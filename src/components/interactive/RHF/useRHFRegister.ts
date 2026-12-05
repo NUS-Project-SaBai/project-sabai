@@ -1,4 +1,5 @@
 import { RegisterOptions, useFormContext } from "react-hook-form";
+import { blankToNull } from "@/lib/validation/text";
 
 /**
  * Register options for a nullable text column: trims the input and stores a
@@ -6,7 +7,7 @@ import { RegisterOptions, useFormContext } from "react-hook-form";
  * any text-based RHF component (`RHFInput`, `RHFTextArea`).
  */
 export const nullableTextOptions: RegisterOptions = {
-  setValueAs: (value: string | null) => value?.trim() || null,
+  setValueAs: (value: string | null) => blankToNull(value),
 };
 
 export function useRHFRegister(

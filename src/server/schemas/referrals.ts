@@ -1,13 +1,10 @@
 import { z } from "zod";
 import { GUARDIANS_CONTACTED } from "@/lib/constants/referralGuardiansContacted";
 import { REFERRAL_SERVICE_CLASSES } from "@/lib/constants/referralServiceClasses";
+import { blankToNull } from "@/lib/validation/text";
 
 // Blank text is stored as NULL. Always sending a value means an update can clear it.
-const optionalText = z
-  .string()
-  .trim()
-  .nullish()
-  .transform((v) => v || null);
+const optionalText = z.string().trim().nullish().transform(blankToNull);
 
 // Fields filled in at the referral booth. Every field is sent on save, and
 // null clears it.
