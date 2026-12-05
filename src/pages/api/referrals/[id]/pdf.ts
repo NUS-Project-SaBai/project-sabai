@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import type { CreateNextContextOptions } from "@trpc/server/adapters/next";
-import { TRPCError } from "@trpc/server";
+import { getTRPCErrorFromUnknown } from "@trpc/server";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { createContext } from "@/server/context";
 import { appRouter } from "@/server/routers/_app";
@@ -40,10 +40,19 @@ export default async function handler(
   try {
     data = await caller.referralRouter.getPdfData({ id });
   } catch (err) {
-    if (!(err instanceof TRPCError)) throw err;
-    return res
-      .status(getHTTPStatusCodeFromError(err))
-      .json({ error: err.message });
+    // The caller hands back every failure as a TRPCError; a database error
+    // arrives as INTERNAL_SERVER_ERROR carrying the database's own message.
+    const error = getTRPCErrorFromUnknown(err);
+    const status = getHTTPStatusCodeFromError(error);
+    if (status >= 500) {
+      // Keep the details in the server log rather than the response.
+      console.error("referral pdf: getPdfData failed", {
+        referralId: id,
+        error,
+      });
+      return res.status(status).json({ error: "Internal server error" });
+    }
+    return res.status(status).json({ error: error.message });
   }
 
   const pdf = await renderReferralPdf(data);

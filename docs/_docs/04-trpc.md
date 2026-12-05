@@ -553,9 +553,16 @@ let data;
 try {
   data = await caller.referralRouter.getPdfData({ id });
 } catch (err) {
-  if (!(err instanceof TRPCError)) throw err;
+  // The caller wraps every failure, database errors included, in a TRPCError.
+  const error = getTRPCErrorFromUnknown(err);
   // UNAUTHORIZED -> 401, FORBIDDEN -> 403, NOT_FOUND -> 404, ...
-  return res.status(getHTTPStatusCodeFromError(err)).json({ error: err.message });
+  const status = getHTTPStatusCodeFromError(error);
+  if (status >= 500) {
+    // Log server errors, and keep their details out of the response.
+    console.error("referral pdf: getPdfData failed", { referralId: id, error });
+    return res.status(status).json({ error: "Internal server error" });
+  }
+  return res.status(status).json({ error: error.message });
 }
 
 res.setHeader("Content-Type", "application/pdf");

@@ -3,7 +3,7 @@
 // The route's own behaviour: method and id checks, mapping tRPC errors to
 // HTTP statuses, and the PDF response headers. The data query and the PDF
 // layout have their own tests (referral_router.test.ts, ReferralPdf.test.ts).
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { TRPCError } from "@trpc/server";
 import handler from "@/pages/api/referrals/[id]/pdf";
@@ -80,6 +80,10 @@ describe("GET /api/referrals/[id]/pdf", () => {
     mocks.renderReferralPdf.mockReset().mockResolvedValue(MOCK_PDF_BYTES);
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("serves the referral's PDF inline, never cached", async () => {
     // When
     const res = await callRoute();
@@ -112,6 +116,7 @@ describe("GET /api/referrals/[id]/pdf", () => {
   });
 
   it.each([
+    { code: "BAD_REQUEST", status: 400 },
     { code: "UNAUTHORIZED", status: 401 },
     { code: "FORBIDDEN", status: 403 },
     { code: "NOT_FOUND", status: 404 },
@@ -131,12 +136,25 @@ describe("GET /api/referrals/[id]/pdf", () => {
     },
   );
 
-  it("lets errors that are not from tRPC propagate", async () => {
-    // Given
-    mocks.getPdfData.mockRejectedValue(new Error("connection lost"));
+  it("logs a server error and answers 500 without its details", async () => {
+    // Given - a database failure, wrapped the way the tRPC caller wraps it
+    const error = new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: 'relation "referrals" does not exist',
+    });
+    mocks.getPdfData.mockRejectedValue(error);
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     // When
-    const call = callRoute();
-    // Then - Next.js turns it into a 500
-    await expect(call).rejects.toThrow("connection lost");
+    const res = await callRoute();
+    // Then - the client gets a generic message; the details go to the log
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toStrictEqual({ error: "Internal server error" });
+    expect(consoleError).toHaveBeenCalledWith(
+      "referral pdf: getPdfData failed",
+      { referralId: 11, error },
+    );
+    expect(mocks.renderReferralPdf).not.toHaveBeenCalled();
   });
 });
