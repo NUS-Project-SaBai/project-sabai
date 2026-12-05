@@ -13,8 +13,10 @@ import {
 import { eq, desc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
+import { insertReferral } from "@/server/utils/createReferral";
 import { calculateAge } from "@/lib/utils/patient";
 import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
+import { REFERRAL_CATEGORIES } from "@/lib/constants/referralCategories";
 import {
   updateReferralBoothInput,
   updateReferralPartyInput,
@@ -139,27 +141,19 @@ export const referralRouter = router({
       return result;
     }),
 
-  // Create a referral — called by the Frontend after POST /consults/
+  // Standalone/internal create path used by tests and tooling. Normal flows
+  // create the referral through the consult-embedded path; this one keeps the
+  // same category validation and initial state.
   create: protectedProcedure
     .input(
       z.object({
         consultId: z.number().int(),
-        referredFor: z.string().min(1),
+        referredFor: z.enum(REFERRAL_CATEGORIES),
         referralNotes: z.string().optional(),
       }),
     )
     .mutation(async ({ input }) => {
-      const [newReferral] = await db
-        .insert(referrals)
-        .values({
-          consultId: input.consultId,
-          referredFor: input.referredFor,
-          referralNotes: input.referralNotes ?? null,
-          referralState: "New",
-        })
-        .returning();
-
-      return newReferral;
+      return insertReferral(db, input);
     }),
 
   // Update referral state

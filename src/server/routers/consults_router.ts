@@ -4,9 +4,9 @@ import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { consults, diagnosis } from "@/db/schema/consults";
-import { referrals } from "@/db/schema/referrals";
 import { withUserTransaction } from "@/db/withUserTransaction";
 import { createOrderInTransaction } from "@/server/utils/createOrder";
+import { insertReferral } from "@/server/utils/createReferral";
 import { isWithinConsultEditWindow } from "@/lib/utils/consult";
 import {
   createConsultInput,
@@ -41,11 +41,10 @@ export const consultsRouter = router({
         }
 
         if (referral) {
-          await tx.insert(referrals).values({
+          await insertReferral(tx, {
             consultId: consult.id,
             referredFor: referral.referredFor,
-            referralNotes: referral.referralNotes ?? null,
-            referralState: "New",
+            referralNotes: referral.referralNotes,
           });
         }
 
