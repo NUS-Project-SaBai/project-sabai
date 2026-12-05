@@ -5,19 +5,38 @@ import { visits, patients } from "@/db/schema/patients";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc, and, gte } from "drizzle-orm";
 
+/**
+ * Common select fields for visits joined to the village code, to ensure
+ * consistency and reduce code duplication across procedures.
+ */
+const selectVisitFields = {
+  id: visits.id,
+  date: visits.date,
+  patientId: visits.patientId,
+  villageCodeId: visits.villageCodeId,
+  villageCodeName: villageCodes.name,
+  villageCodeColor: villageCodes.colorHex,
+};
+
+/**
+ * `list` and `getById` also expose the patient's name; `getByPatientId` omits
+ * it because the caller already knows which patient it asked for.
+ */
+const selectVisitWithPatientNameFields = {
+  id: selectVisitFields.id,
+  date: selectVisitFields.date,
+  patientId: selectVisitFields.patientId,
+  villageCodeId: selectVisitFields.villageCodeId,
+  patientName: patients.name,
+  villageCodeName: selectVisitFields.villageCodeName,
+  villageCodeColor: selectVisitFields.villageCodeColor,
+};
+
 export const visitsRouter = router({
   // List all visits with patient and village code details
   list: protectedProcedure.query(async () => {
     const result = await db
-      .select({
-        id: visits.id,
-        date: visits.date,
-        patientId: visits.patientId,
-        villageCodeId: visits.villageCodeId,
-        patientName: patients.name,
-        villageCodeName: villageCodes.name,
-        villageCodeColor: villageCodes.colorHex,
-      })
+      .select(selectVisitWithPatientNameFields)
       .from(visits)
       .innerJoin(patients, eq(visits.patientId, patients.id))
       .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
@@ -31,15 +50,7 @@ export const visitsRouter = router({
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
       const [result] = await db
-        .select({
-          id: visits.id,
-          date: visits.date,
-          patientId: visits.patientId,
-          villageCodeId: visits.villageCodeId,
-          patientName: patients.name,
-          villageCodeName: villageCodes.name,
-          villageCodeColor: villageCodes.colorHex,
-        })
+        .select(selectVisitWithPatientNameFields)
         .from(visits)
         .innerJoin(patients, eq(visits.patientId, patients.id))
         .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
@@ -54,14 +65,7 @@ export const visitsRouter = router({
     .input(z.object({ patientId: z.number().int() }))
     .query(async ({ input }) => {
       const result = await db
-        .select({
-          id: visits.id,
-          date: visits.date,
-          patientId: visits.patientId,
-          villageCodeId: visits.villageCodeId,
-          villageCodeName: villageCodes.name,
-          villageCodeColor: villageCodes.colorHex,
-        })
+        .select(selectVisitFields)
         .from(visits)
         .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
         .where(eq(visits.patientId, input.patientId))

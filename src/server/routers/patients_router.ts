@@ -17,20 +17,19 @@ import {
   generateFaceprint,
   searchFaceprint,
   deleteFaceprint,
-} from "@/lib/utils/facialRecognition";
+} from "@/server/utils/facialRecognition";
 import { dataUrlToFile } from "@/lib/utils/files";
 import { calculateAge } from "@/lib/utils/patient";
+import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
+import { openVisitForPatient } from "@/server/utils/visits";
+import {
+  ALL_PUBERTY_ITEMS,
+  PUBERTY_FIELDS_BY_GENDER,
+} from "@/lib/constants/puberty";
 
-// Puberty milestones screened at registration, per gender. Each milestone has
-// an optional age that is only meaningful when the milestone is true.
-const PUBERTY_FIELDS_BY_GENDER = {
-  male: ["voiceChange", "pubarche"],
-  female: ["menarche", "thelarche"],
-} as const;
-const ALL_PUBERTY_FIELDS = [
-  ...PUBERTY_FIELDS_BY_GENDER.male,
-  ...PUBERTY_FIELDS_BY_GENDER.female,
-] as const;
+// Gender-scoped puberty milestones, derived from the shared table so the
+// registration UI, request validation, and mappers cannot drift apart.
+const ALL_PUBERTY_FIELDS = ALL_PUBERTY_ITEMS.map(({ flag }) => flag);
 
 type ReplacementImage = {
   imageUpdate: {
@@ -141,6 +140,25 @@ async function deleteReplacedPatientAssets(
   }
 }
 
+/**
+ * Common select fields for patient queries joined to their latest village, to
+ * ensure consistency and reduce code duplication across procedures.
+ */
+const selectPatientFields = {
+  id: patients.id,
+  name: patients.name,
+  identificationNumber: patients.identificationNumber,
+  contactNo: patients.contactNo,
+  gender: patients.gender,
+  dateOfBirth: patients.dateOfBirth,
+  hasPoorCard: patients.hasPoorCard,
+  hasBS2Card: patients.hasBS2Card,
+  drugAllergy: patients.drugAllergy,
+  hasSabaiCard: patients.hasSabaiCard,
+  patientImagePublicId: patients.patientImagePublicId,
+  rekognitionFaceId: patients.rekognitionFaceId,
+};
+
 export const patientsRouter = router({
   // List all patients, along with village info from their most recent visit
   listWithLatestVisit: protectedProcedure.query(async () => {
@@ -157,18 +175,7 @@ export const patientsRouter = router({
 
     const result = await db
       .select({
-        id: patients.id,
-        name: patients.name,
-        identificationNumber: patients.identificationNumber,
-        contactNo: patients.contactNo,
-        gender: patients.gender,
-        dateOfBirth: patients.dateOfBirth,
-        hasPoorCard: patients.hasPoorCard,
-        hasBS2Card: patients.hasBS2Card,
-        drugAllergy: patients.drugAllergy,
-        hasSabaiCard: patients.hasSabaiCard,
-        patientImagePublicId: patients.patientImagePublicId,
-        rekognitionFaceId: patients.rekognitionFaceId,
+        ...selectPatientFields,
         villageCode: villageCodes.code,
         villageColorHex: villageCodes.colorHex,
       })
@@ -187,20 +194,7 @@ export const patientsRouter = router({
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
       const [result] = await db
-        .select({
-          id: patients.id,
-          name: patients.name,
-          identificationNumber: patients.identificationNumber,
-          contactNo: patients.contactNo,
-          gender: patients.gender,
-          dateOfBirth: patients.dateOfBirth,
-          drugAllergy: patients.drugAllergy,
-          hasPoorCard: patients.hasPoorCard,
-          hasBS2Card: patients.hasBS2Card,
-          hasSabaiCard: patients.hasSabaiCard,
-          patientImagePublicId: patients.patientImagePublicId,
-          rekognitionFaceId: patients.rekognitionFaceId,
-        })
+        .select(selectPatientFields)
         .from(patients)
         .where(eq(patients.id, input.id))
         .limit(1);
@@ -310,7 +304,7 @@ export const patientsRouter = router({
       }
 
       // Re-derive pediatric status server-side
-      const isPediatric = calculateAge(dateOfBirth) < 18;
+      const isPediatric = calculateAge(dateOfBirth) < PEDIATRIC_AGE_THRESHOLD;
 
       const patientImage: File = dataUrlToFile(
         input.patientImage,
@@ -335,14 +329,11 @@ export const patientsRouter = router({
         .returning();
 
       // Automatically create the patient's first visit
-      const [newVisit] = await db
-        .insert(visits)
-        .values({
-          patientId: newPatient.id,
-          villageCodeId: villageCodeId,
-          date: new Date(),
-        })
-        .returning();
+      const newVisit = await openVisitForPatient(
+        db,
+        newPatient.id,
+        villageCodeId,
+      );
 
       // Only persist child vitals when the patient is actually pediatric
       // and at least one child field was provided.
@@ -502,14 +493,11 @@ export const patientsRouter = router({
           });
         }
 
-        const [newVisit] = await tx
-          .insert(visits)
-          .values({
-            patientId: input.id,
-            villageCodeId: input.villageCodeId,
-            date: new Date(),
-          })
-          .returning();
+        const newVisit = await openVisitForPatient(
+          tx,
+          input.id,
+          input.villageCodeId,
+        );
 
         return {
           patient: getPatientWithImageUrl(updatedPatient),
@@ -570,20 +558,7 @@ export const patientsRouter = router({
 
       // Step 2: Query the database for patients whose rekognitionFaceId matches any of the FaceIds found
       const matchingPatients = await db
-        .select({
-          id: patients.id,
-          name: patients.name,
-          identificationNumber: patients.identificationNumber,
-          contactNo: patients.contactNo,
-          gender: patients.gender,
-          dateOfBirth: patients.dateOfBirth,
-          hasPoorCard: patients.hasPoorCard,
-          hasBS2Card: patients.hasBS2Card,
-          drugAllergy: patients.drugAllergy,
-          hasSabaiCard: patients.hasSabaiCard,
-          patientImagePublicId: patients.patientImagePublicId,
-          rekognitionFaceId: patients.rekognitionFaceId,
-        })
+        .select(selectPatientFields)
         .from(patients)
         .where(inArray(patients.rekognitionFaceId, faceIds));
 
