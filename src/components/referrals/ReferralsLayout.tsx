@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useMemo } from "react";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
@@ -8,16 +8,22 @@ import { paths } from "@/utils/paths";
  * latest referral, or their patient page if they have never been referred.
  */
 export default function ReferralsLayout({ children }: { children: ReactNode }) {
-  const { data: referrals } = trpc.referralRouter.list.useQuery();
+  const { data: latestReferrals } =
+    trpc.referralRouter.latestByPatient.useQuery();
+
+  const latestReferralByPatient = useMemo(
+    () =>
+      new Map(
+        (latestReferrals ?? []).map((row) => [row.patientId, row.referralId]),
+      ),
+    [latestReferrals],
+  );
 
   const getPatientLink = (patientId: number) => {
-    // The list is ordered newest first, so the first match is the latest referral.
-    const latestReferral = referrals?.find(
-      (referral) => referral.patientId === patientId,
-    );
+    const referralId = latestReferralByPatient.get(patientId);
 
-    return latestReferral
-      ? paths.referralsDetail(latestReferral.id)
+    return referralId
+      ? paths.referralsDetail(referralId)
       : paths.patientDetail(patientId);
   };
 

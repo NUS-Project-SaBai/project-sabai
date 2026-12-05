@@ -10,9 +10,10 @@ import {
   index,
 } from "drizzle-orm/pg-core";
 
+import { GENDER_VALUES } from "@/lib/constants/patients";
 import { villageCodes } from "./villageCodes";
 
-export const genderEnum = pgEnum("gender", ["male", "female"]);
+export const genderEnum = pgEnum("gender", GENDER_VALUES);
 
 // Derive runtime values and the TypeScript type from the database enum so
 // validation and UI consumers cannot drift from the persisted values.

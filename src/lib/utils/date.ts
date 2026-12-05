@@ -6,6 +6,32 @@ function hasInvalidIsoDay(value: Date | string) {
   );
 }
 
+// Intl formatters are expensive to construct and list pages call this once
+// per row, so cache one per explicit time zone. The local-time formatter is
+// deliberately not cached: Intl captures the process time zone when it is
+// constructed, and tests (and long-running processes) can change TZ later.
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getDateFormatter(timeZone: string | undefined) {
+  const options: Intl.DateTimeFormatOptions = {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    ...(timeZone ? { timeZone } : {}),
+  };
+
+  if (!timeZone) {
+    return new Intl.DateTimeFormat("en-GB", options);
+  }
+
+  let formatter = dateFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB", options);
+    dateFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 /** DOB values use their UTC calendar day; pass timeZone: null for runtime local time. */
 export function formatDate(
   value: Date | string | null | undefined,
@@ -16,13 +42,11 @@ export function formatDate(
   if (hasInvalidIsoDay(value)) return "Invalid date";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Invalid date";
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone:
-      options.timeZone === null ? undefined : (options.timeZone ?? "UTC"),
-  })
+  const timeZone =
+    options.timeZone === null
+      ? undefined
+      : (options.timeZone ?? "UTC");
+  return getDateFormatter(timeZone)
     .formatToParts(date)
     .map((part) =>
       part.type === "year" ? part.value.padStart(4, "0") : part.value,
