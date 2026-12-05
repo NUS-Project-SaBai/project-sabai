@@ -1,11 +1,34 @@
-import { ReactNode, useId, useState } from "react";
-import { HiChevronDown } from "react-icons/hi2";
-import { clsx } from "clsx";
+import { ReactNode } from "react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+
+const ITEM_VALUE = "section";
+
+const triggerClassName = [
+  // Base: full-width, comfortable touch row, transparent left accent.
+  "flex w-full items-center justify-between gap-4 rounded-none border-0 border-l-4 border-l-transparent px-5 py-4 text-left text-lg font-semibold transition outline-none",
+  "bg-slate-100 text-slate-900 hover:bg-slate-200 hover:no-underline",
+  "focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400",
+  // Chevron matches the app's icon weight and follows the header colour.
+  "**:data-[slot=accordion-trigger-icon]:size-5 **:data-[slot=accordion-trigger-icon]:text-current",
+  // Open: indigo accent and tint.
+  "data-[state=open]:border-l-indigo-500 data-[state=open]:bg-indigo-50 data-[state=open]:text-indigo-900 data-[state=open]:hover:bg-indigo-100 data-[state=open]:focus-visible:border-l-indigo-500",
+].join(" ");
+
+const contentClassName =
+  "h-auto border-t border-slate-200 bg-white px-6 pb-6 text-base";
 
 /**
  * One collapsible section of an accordion. Sections open and close
  * independently, so several can be open at once. Stack them in a parent with
  * a border/divider to form the accordion.
+ *
+ * Radix owns the open state, keyboard support (Enter/Space/arrow keys) and the
+ * `aria-expanded`/`aria-controls` wiring.
  * @param title - Text shown in the always-visible header button.
  * @param defaultOpen - Whether the section starts expanded. Defaults to false.
  */
@@ -18,46 +41,20 @@ export function AccordionSection({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
-  const id = useId();
-  const buttonId = `${id}-button`;
-  const panelId = `${id}-panel`;
-
   return (
-    <section>
-      <h2>
-        <button
-          type="button"
-          id={buttonId}
-          aria-expanded={isOpen}
-          aria-controls={panelId}
-          onClick={() => setIsOpen((open) => !open)}
-          className={clsx(
-            "flex w-full items-center justify-between gap-4 border-l-4 px-5 py-4 text-left text-lg font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400",
-            isOpen
-              ? "border-indigo-500 bg-indigo-50 text-indigo-900 hover:bg-indigo-100"
-              : "border-transparent bg-slate-100 text-slate-900 hover:bg-slate-200",
-          )}
-        >
+    <Accordion
+      type="single"
+      collapsible
+      defaultValue={defaultOpen ? ITEM_VALUE : undefined}
+    >
+      <AccordionItem value={ITEM_VALUE}>
+        <AccordionTrigger className={triggerClassName}>
           {title}
-          <HiChevronDown
-            aria-hidden="true"
-            className={clsx(
-              "h-5 w-5 shrink-0 transition-transform",
-              isOpen ? "rotate-180 text-indigo-700" : "text-slate-600",
-            )}
-          />
-        </button>
-      </h2>
-      <div
-        id={panelId}
-        role="region"
-        aria-labelledby={buttonId}
-        hidden={!isOpen}
-        className="border-t border-slate-200 bg-white px-6 pb-6"
-      >
-        {children}
-      </div>
-    </section>
+        </AccordionTrigger>
+        <AccordionContent className={contentClassName}>
+          {children}
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }
