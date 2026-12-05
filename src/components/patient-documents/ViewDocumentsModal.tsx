@@ -52,7 +52,7 @@ function DocumentList({ patientId }: { patientId: number }) {
     { refetchOnMount: "always" },
   );
 
-  if (isLoading) return <LoadingSpinner message="Loading documents..." />;
+  if (isLoading) return <LoadingSpinner message="Loading documents…" />;
 
   if (isError) {
     return (

@@ -9,6 +9,7 @@ interface PatientSearchResultsProps {
   isError: boolean;
   onSelect: () => void;
   getPatientLink?: (patientId: number) => string;
+  onRetry?: () => void;
 }
 
 /** Cap the search dropdown render so typing can't block on a huge roster. */
@@ -21,6 +22,7 @@ export default function PatientSearchResults({
   isError,
   onSelect,
   getPatientLink,
+  onRetry,
 }: PatientSearchResultsProps) {
   if (searchText.trim() === "") {
     return null;
@@ -36,7 +38,8 @@ export default function PatientSearchResults({
         isError={isError && filteredPatients.length === 0}
         isEmpty={filteredPatients.length === 0}
         emptyMessage="No matching patients found."
-        loadingMessage="Loading patients..."
+        loadingMessage="Loading patients…"
+        onRetry={onRetry}
       >
         <div className="flex flex-col gap-1 max-h-[77vh] overflow-y-auto">
           {visiblePatients.map((patient) => (

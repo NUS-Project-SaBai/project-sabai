@@ -64,69 +64,19 @@
   --color-navbar: #101727;
 }
 
-.dark {
-  /* Backgrounds — inverted, dark grays with slight blue tint */
-  --color-bg-dark: oklch(0.14 0.01 263);
-  --color-bg: oklch(0.18 0.01 263);
-  --color-bg-light: oklch(0.24 0.01 263);
-
-  /* Text */
-  --color-text: oklch(0.93 0 263);
-  --color-text-muted: oklch(0.65 0.05 263);
-  --color-text-on-primary: oklch(0.15 0 85);
-  --color-text-on-secondary: oklch(1 0 0);
-
-  /* Borders — subtle, not too contrasty */
-  --color-border: oklch(0.32 0.02 263);
-  --color-border-muted: oklch(0.26 0.02 263);
-
-  /* Primary — slightly brighter to pop on dark bg */
-  --color-primary: oklch(0.82 0.169 91.605);
-  --color-primary-hover: oklch(
-    0.88 0.169 91.605
-  ); /* lighter on hover in dark mode */
-  --color-primary-subtle: oklch(0.24 0.06 91.605);
-  --color-primary-disabled: oklch(0.82 0.05 91.605);
-
-  /* Secondary */
-  --color-secondary: oklch(0.6 0.14 263);
-  --color-secondary-hover: oklch(0.67 0.14 263);
-  --color-secondary-subtle: oklch(0.22 0.05 263);
-  --color-secondary-disabled: oklch(0.6 0.04 263);
-
-  /* Semantic */
-  --color-danger: oklch(0.65 0.18 30);
-  --color-danger-hover: oklch(0.71 0.18 30);
-  --color-danger-subtle: oklch(0.22 0.05 30);
-
-  --color-warning: oklch(0.72 0.2 70);
-  --color-warning-subtle: oklch(0.22 0.06 70);
-
-  --color-success: oklch(0.65 0.16 160);
-  --color-success-subtle: oklch(0.22 0.05 160);
-
-  --color-info: oklch(0.65 0.16 260);
-  --color-info-subtle: oklch(0.22 0.05 260);
-
-  --color-highlight: oklch(0.85 0.12 85);
-
-  /* Custom navbar color */
-  --color-navbar: #101727;
+/* Shared focus treatment for text fields, opt in with `field-focus`. */
+@utility field-focus {
+  &:focus {
+    outline-style: solid;
+    outline-width: 2px;
+    outline-color: var(--color-blue-400);
+  }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: #ffffff;
+  color: #0f172a;
   font-family: Arial, Helvetica, var(--font-khmer, sans-serif), sans-serif;
-}
-
-input,
-textarea {
-  @apply block rounded-md p-1.5 w-full sm:text-sm focus:outline-2 outline-blue-400;
-}
-
-input[type="submit"] {
-  @apply border-2;
 }
 
 label {

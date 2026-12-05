@@ -3,6 +3,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { trpc } from "@/utils/trpc";
 import type { VillageCode } from "@/db/schema/villageCodes";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import PageTitle from "@/components/PageTitle";
 import TableHeader from "@/components/TableHeader";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
@@ -103,6 +104,7 @@ function VillageCodesPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">
+      <PageTitle title="Village Codes" />
       <div className="max-w-5xl">
         <Breadcrumbs
           items={[

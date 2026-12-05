@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Gender } from "@/types/patient";
 
 // Lowest values printed on the chart axes; anything below plots off-chart.
@@ -110,6 +110,7 @@ type Props = {
 
 export function HeightWeightChart({ age, height, weight, gender }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [imageError, setImageError] = useState(false);
 
   const hasValues =
     height !== null && weight !== null && !isNaN(height) && !isNaN(weight);
@@ -134,6 +135,7 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
     image.crossOrigin = "anonymous";
     image.src = config.src;
     image.onload = () => {
+      setImageError(false);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, 0, 0);
       drawCross(ctx, xPixel, weightPixel, "red");
@@ -141,9 +143,11 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
       drawCross(ctx, xPixel, heightPixel, "blue");
       drawLabel(ctx, xPixel, heightPixel, `${height} cm`, "blue");
     };
+    image.onerror = () => setImageError(true);
 
     return () => {
       image.onload = null;
+      image.onerror = null;
     };
   }, [age, weight, height, gender, inRange]);
 
@@ -164,10 +168,20 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
     );
   }
 
+  if (imageError) {
+    return (
+      <p className="text-sm text-slate-500">
+        Growth chart could not be loaded.
+      </p>
+    );
+  }
+
   return (
     // Dimensions must match the PNG size so drawImage fills the canvas exactly.
     <canvas
       ref={canvasRef}
+      role="img"
+      aria-label={`Growth chart: ${height} cm and ${weight} kg at age ${age}`}
       width={600}
       height={800}
       className="w-full h-auto"

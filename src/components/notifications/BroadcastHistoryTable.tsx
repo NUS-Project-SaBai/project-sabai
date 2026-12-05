@@ -33,7 +33,7 @@ export default function BroadcastHistoryTable() {
   }
 
   if (isLoading) {
-    return <LoadingSpinner message="Loading broadcasts..." className="p-12" />;
+    return <LoadingSpinner message="Loading broadcasts…" className="p-12" />;
   }
 
   if (!broadcasts || broadcasts.length === 0) {

@@ -126,7 +126,9 @@ export default function PartnerRow(partner: ReferralPartner) {
                   ["Active:", partner.isActive ? "Yes" : "No"],
                 ]}
                 isPending={editor.isDeletePending}
+                confirmTitle="Delete Partner"
                 pendingTitle="Deleting..."
+                confirmColour="red"
                 onCancel={editor.closeDelete}
                 onConfirm={editor.confirmDelete}
               />

@@ -3,6 +3,7 @@ import { formatVisitTime } from "@/lib/utils/visit";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import PatientDetailSkeleton from "@/components/PatientDetailSkeleton";
+import PageTitle from "@/components/PageTitle";
 import { trpc } from "@/utils/trpc";
 import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
@@ -37,12 +38,18 @@ export default function PatientPage() {
     );
 
   if (!router.isReady || !patientId || isLoading) {
-    return <PatientDetailSkeleton />;
+    return (
+      <>
+        <PageTitle title="Patient" />
+        <PatientDetailSkeleton />
+      </>
+    );
   }
 
   if (!patient) {
     return (
       <div className="min-h-screen flex-1 p-8">
+        <PageTitle title="Patient not found" />
         <div className="w-full mx-auto">
           <Breadcrumbs
             items={[
@@ -91,6 +98,7 @@ export default function PatientPage() {
 
   return (
     <div className="min-h-screen flex-1 p-8">
+      <PageTitle title={patient.name} />
       <div className="w-full mx-auto">
         <Breadcrumbs
           items={[

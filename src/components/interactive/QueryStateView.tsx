@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import { Button } from "@/components/interactive/Button/Button";
 
 interface QueryStateViewProps {
   isLoading: boolean;
@@ -8,6 +9,8 @@ interface QueryStateViewProps {
   emptyMessage: string;
   children: ReactNode;
   loadingMessage?: string;
+  /** Optional recovery action shown alongside the error state. */
+  onRetry?: () => void;
 }
 
 /**
@@ -20,10 +23,26 @@ export default function QueryStateView({
   isEmpty,
   emptyMessage,
   children,
-  loadingMessage = "Loading patients...",
+  loadingMessage = "Loading patients…",
+  onRetry,
 }: QueryStateViewProps) {
   if (isError) {
-    return <h1 className="text-red-500">An error has occurred!</h1>;
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p role="alert" className="text-red-500">
+          An error has occurred!
+        </p>
+        {onRetry && (
+          <Button
+            onClick={onRetry}
+            title="Try again"
+            colour="emerald"
+            variant="outline"
+            size="small"
+          />
+        )}
+      </div>
+    );
   }
 
   if (isLoading) {

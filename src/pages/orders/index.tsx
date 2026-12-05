@@ -1,4 +1,5 @@
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { PatientCode } from "@/components/PatientCode";
 import QueryStateView from "@/components/interactive/QueryStateView";
@@ -35,6 +36,7 @@ function OrdersBasePage() {
     data: visits,
     isLoading,
     isError,
+    refetch,
   } = trpc.ordersRouter.listPending.useQuery();
 
   function renderContent() {
@@ -43,8 +45,9 @@ function OrdersBasePage() {
         isLoading={isLoading}
         isError={isError}
         isEmpty={!visits || visits.length === 0}
-        loadingMessage="Loading orders..."
+        loadingMessage="Loading orders…"
         emptyMessage="No pending orders. Orders placed during consults will appear here."
+        onRetry={refetch}
       >
         {visits ? (
           <div className="overflow-x-auto">
@@ -99,6 +102,7 @@ function OrdersBasePage() {
 
   return (
     <div className="min-h-screen flex-1 p-4 sm:p-6">
+      <PageTitle title="Orders" />
       <PageHeader
         breadcrumbs={[{ label: "Home", href: "/" }, { label: "Orders" }]}
         title="Orders"
