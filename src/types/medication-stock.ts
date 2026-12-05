@@ -15,11 +15,7 @@ export const stockStatusDropdown = stockPageStatusValues.map((status) => ({
   value: status,
 }));
 
-/**
- * Values as they arrive from the create-stock form controls: the brand select
- * and date input hand back strings, so the numeric/date fields are coerced
- * before the mutation is called.
- */
+/** Create-stock form values; the brand select and date input yield strings. */
 export const createStockFormSchema = z.object({
   medicationBrandId: z.coerce
     .number()

@@ -38,10 +38,7 @@ export const consults = pgTable(
       .notNull()
       .references(() => visits.id),
   },
-  (table) => [
-    // Consult lookups and diagnostics joins filter by visit.
-    index("consults_visit_id_idx").on(table.visitId),
-  ],
+  (table) => [index("consults_visit_id_idx").on(table.visitId)],
 ).enableRLS();
 
 export type Consult = typeof consults.$inferSelect;
@@ -64,10 +61,7 @@ export const diagnosis = pgTable(
       .notNull()
       .references(() => consults.id),
   },
-  (table) => [
-    // Diagnoses are joined back to their consult.
-    index("diagnosis_consult_id_idx").on(table.consultId),
-  ],
+  (table) => [index("diagnosis_consult_id_idx").on(table.consultId)],
 ).enableRLS();
 
 export type Diagnosis = typeof diagnosis.$inferSelect;

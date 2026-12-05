@@ -4,6 +4,7 @@ import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { dental, dentalDiagnosis } from "@/db/schema";
 import type { Dental, DentalWithDiagnoses } from "@/db/schema";
+import type { Tx } from "@/db/withUserTransaction";
 import { dentalSchema } from "@/lib/validation/dental";
 import { mapDrizzleError, throwNotFound } from "@/server/utils/dbErrors";
 
@@ -26,7 +27,7 @@ const updateDentalInput = dentalFields.extend({
   diagnoses: diagnosesField,
 });
 
-type DbOrTx = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+type DbOrTx = typeof db | Tx;
 
 const insertDiagnoses = async (
   tx: DbOrTx,
@@ -135,6 +136,3 @@ export const dentalRouter = router({
       });
     }),
 });
-
-export type CreateDentalInput = z.infer<typeof createDentalInput>;
-export type UpdateDentalInput = z.infer<typeof updateDentalInput>;
