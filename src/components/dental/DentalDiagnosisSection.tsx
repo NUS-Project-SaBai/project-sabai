@@ -3,7 +3,7 @@ import { HiOutlineTrash } from "react-icons/hi";
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { Button } from "@/components/interactive/Button/Button";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
-import type { DentalDiagnosisFormValues } from "@/lib/utils/dental";
+import type { DentalDiagnosisFormValues } from "@/lib/mappers/dental.mapper";
 
 /**
  * **Important:** Must be rendered inside a `FormProvider` whose values include

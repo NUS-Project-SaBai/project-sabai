@@ -4,7 +4,7 @@ import {
   toDentalConsultationPayload,
   toDentalDiagnosisFormValues,
   toDentalDiagnosisPayload,
-} from "@/lib/utils/dental";
+} from "@/lib/mappers/dental.mapper";
 
 const diagnosisRows = (descriptions: string[]) =>
   descriptions.map((description, index) => ({

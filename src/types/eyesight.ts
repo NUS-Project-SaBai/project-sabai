@@ -9,3 +9,16 @@ export type EyesightFormValues = {
   rightPrescribedGlassesDegree?: string | null;
   comments?: string | null;
 };
+
+/** Blank values for a visit without a saved eyesight record. */
+export const BLANK_EYESIGHT: EyesightFormValues = {
+  leftEyeDegree: "",
+  rightEyeDegree: "",
+  leftEyePinhole: "",
+  rightEyePinhole: "",
+  leftAstigmatism: "",
+  rightAstigmatism: "",
+  leftPrescribedGlassesDegree: "",
+  rightPrescribedGlassesDegree: "",
+  comments: "",
+};

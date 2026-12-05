@@ -119,10 +119,8 @@ export const updateVitalsByVisitIdInput = vitalsFieldsSchema.partial().extend({
   visitId: z.number().int().positive(),
 });
 
-/** Form variant: also carries the page's visit dropdown value. */
-export const vitalsFormSchema = vitalsFieldsSchema.extend({
-  visitSelect: z.string().optional(),
-});
+/** Form variant: the same clinical fields the form edits. */
+export const vitalsFormSchema = vitalsFieldsSchema;
 
 export type VitalsFormInput = z.input<typeof vitalsFormSchema>;
 export type VitalsFormOutput = z.output<typeof vitalsFormSchema>;
