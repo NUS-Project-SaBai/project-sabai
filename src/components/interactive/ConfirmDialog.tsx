@@ -32,8 +32,12 @@ export type ConfirmDialogProps = {
 
 /**
  * Shared confirmation dialog: a titled alert dialog, a label/value summary
- * table and Cancel/Confirm actions. Used for deletes, rejections and other
- * "are you sure" prompts so every confirmation looks and behaves the same.
+ * table and right-aligned Cancel/Confirm actions. Used for deletes, rejections
+ * and other "are you sure" prompts so every confirmation looks and behaves the
+ * same.
+ *
+ * Cancel is always the quiet secondary button. Confirm is the navy primary
+ * action unless `confirmColour="red"`, which marks a destructive action.
  *
  * The action row stays pinned while the summary scrolls on short screens.
  * While `isPending` is true the Confirm button is disabled, which prevents a
@@ -49,6 +53,8 @@ export function ConfirmDialog({
   pendingTitle = confirmTitle,
   confirmColour = "emerald",
 }: ConfirmDialogProps) {
+  const destructive = confirmColour === "red";
+
   return (
     <AlertDialog
       open
@@ -58,49 +64,42 @@ export function ConfirmDialog({
     >
       <AlertDialogContent
         aria-describedby={undefined}
-        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-xl bg-white p-6 text-slate-900 shadow-xl data-[size=default]:max-w-md data-[size=default]:sm:max-w-md"
+        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-xl bg-background p-4 text-foreground shadow-xl sm:p-6 data-[size=default]:max-w-md data-[size=default]:sm:max-w-md"
       >
-        <AlertDialogHeader className="-mx-6 mb-4 flex shrink-0 flex-row items-start justify-between gap-4 border-b border-slate-100 px-6 pb-4 text-left">
-          <AlertDialogTitle className="flex min-h-10 items-center text-2xl font-bold tracking-tight text-slate-900">
+        <AlertDialogHeader className="mb-4 shrink-0 text-left">
+          <AlertDialogTitle className="text-lg font-semibold tracking-tight text-balance sm:text-xl">
             {title}
           </AlertDialogTitle>
-          <div className="flex shrink-0 flex-col items-end">
-            <div className="flex w-28 items-end justify-end">
-              <Button
-                title="Close"
-                aria-label="Close"
-                colour="red"
-                onClick={onCancel}
-              />
-            </div>
-            <span className="mt-1 text-xs text-slate-400">or press Esc</span>
-          </div>
         </AlertDialogHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <table>
-            <tbody>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <table className="w-full text-sm">
+            <tbody className="divide-y divide-border">
               {rows.map(([label, value]) => (
                 <tr key={label}>
-                  <td className="pr-4 align-top">{label}</td>
-                  <td className="whitespace-normal wrap-anywhere">{value}</td>
+                  <td className="py-2 pr-4 align-top text-muted-foreground">
+                    {label}
+                  </td>
+                  <td className="py-2 align-top font-medium whitespace-normal wrap-anywhere">
+                    {value}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <AlertDialogFooter className="-mx-6 -mb-6 mt-4 flex shrink-0 flex-row gap-2 rounded-b-xl border-t border-slate-100 bg-white p-6">
+        <AlertDialogFooter className="-mx-4 -mb-4 mt-4 flex shrink-0 flex-col-reverse gap-2 rounded-b-xl border-t bg-transparent p-4 sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end sm:p-6">
           <Button
             onClick={onCancel}
-            colour="red"
+            colour="white"
             title="Cancel"
-            className="w-full"
+            className="w-full sm:w-auto"
           />
           <Button
             onClick={onConfirm}
-            colour={confirmColour}
+            colour={destructive ? "red" : "emerald"}
             disabled={isPending}
             title={isPending ? pendingTitle : confirmTitle}
-            className="w-full"
+            className="w-full sm:w-auto"
           />
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -136,7 +136,7 @@ export default function CreateModal({
           />
           <Button
             title="Cancel"
-            colour="red"
+            colour="white"
             onClick={() => {
               form.reset();
               setModalIsOpen(false);

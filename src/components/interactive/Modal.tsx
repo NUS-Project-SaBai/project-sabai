@@ -1,9 +1,7 @@
 "use client";
 
-import { FaWindowClose } from "react-icons/fa";
 import { ReactNode } from "react";
 import { cn } from "cn";
-import { Button } from "@/components/interactive/Button/Button";
 import {
   Dialog,
   DialogContent,
@@ -15,8 +13,8 @@ export interface ModalProps {
   children: ReactNode;
   onClose?: () => void;
   /**
-   * Optional header title. When provided, the modal renders a titled header
-   * with a "Close" button (and an "or press Esc" hint) instead of bare corner cross.
+   * Optional header title. When provided, the modal renders a DialogHeader
+   * with the title and shadcn's built-in close button.
    */
   title?: string;
   /**
@@ -27,16 +25,16 @@ export interface ModalProps {
 }
 
 /**
- * A modal dialog that renders a centred modal with a backdrop. When a `title`
- * is given, it shows a titled header with a Close button; otherwise it shows a
- * close cross in the top right corner.
+ * A modal dialog that renders a centred panel with a backdrop. Titled modals
+ * show a DialogHeader and the shadcn close button; untitled modals keep an
+ * sr-only title so the dialog still has an accessible name.
  *
  * Radix owns the dialog behaviour: Tab focus is trapped, Escape and backdrop
  * clicks dismiss the dialog, body scroll is locked and focus returns to the
  * trigger when the dialog closes.
  * @param {ReactNode} children - The contents of the modal
  * @param {() => void} [onClose=()=>{}] - The function that runs when the Modal is closed or cancelled
- * @param {string} [title] - Optional header title; enables the header + Close button layout
+ * @param {string} [title] - Optional header title
  */
 export default function Modal({
   children,
@@ -63,48 +61,26 @@ export default function Modal({
       }}
     >
       <DialogContent
-        showCloseButton={false}
         aria-describedby={undefined}
         className={cn(
           // Viewport-constrained panel: only the body scrolls on small screens.
-          "flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-white p-6 text-slate-900 shadow-xl",
+          "flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-background p-4 text-foreground shadow-xl sm:p-6",
           maxWidthClassName,
           responsiveMaxWidth,
         )}
       >
         {title ? (
-          <DialogHeader className="-mx-6 mb-4 flex shrink-0 flex-row items-start justify-between gap-4 border-b border-slate-100 px-6 pb-4">
-            <DialogTitle className="flex min-h-10 items-center text-2xl font-bold tracking-tight text-slate-900">
+          <DialogHeader className="mb-4 shrink-0 pr-12 text-left">
+            <DialogTitle className="text-lg font-semibold tracking-tight text-balance sm:text-xl">
               {title}
             </DialogTitle>
-            <div className="flex shrink-0 flex-col items-end">
-              <div className="flex w-28 items-end justify-end">
-                <Button
-                  title="Close"
-                  aria-label="Close"
-                  colour="red"
-                  onClick={() => onClose()}
-                />
-              </div>
-              <span className="mt-1 text-xs text-slate-400">or press Esc</span>
-            </div>
           </DialogHeader>
         ) : (
-          <>
-            <DialogTitle className="sr-only">Dialog</DialogTitle>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={() => {
-                onClose();
-              }}
-              className="absolute top-4 right-4"
-            >
-              <FaWindowClose className="text-red-500 text-2xl hover:text-red-700" />
-            </button>
-          </>
+          <DialogTitle className="sr-only">Dialog</DialogTitle>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   );
