@@ -40,6 +40,21 @@ const mockTrpc = trpc as any;
 
 const noop = vi.fn();
 
+// Radix Select observes layout and captures pointers; jsdom lacks the APIs.
+beforeAll(() => {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
+
 const PALLOR = /^Pallor/;
 const VOICE_CHANGE = /^Voice Change/;
 const PUBARCHE = /^Pubarche/;
@@ -79,6 +94,33 @@ function queryYesNo(label: RegExp) {
   return screen.queryByRole("radiogroup", { name: label });
 }
 
+/** The child-vitals Scoliosis dropdown, or null if not rendered. */
+function queryScoliosis() {
+  return screen.queryByRole("combobox", { name: /Scoliosis/ });
+}
+
+/** Picks an option from a Radix Select by its field label. */
+async function selectFromDropdown(
+  user: ReturnType<typeof userEvent.setup>,
+  label: RegExp,
+  optionName: string,
+) {
+  await user.click(screen.getByRole("combobox", { name: label }));
+  await user.click(await screen.findByRole("option", { name: optionName }));
+}
+
+/** Picks a gender from the registration form's Gender dropdown. */
+async function selectGender(
+  user: ReturnType<typeof userEvent.setup>,
+  gender: "male" | "female",
+) {
+  await selectFromDropdown(
+    user,
+    /Gender/,
+    gender === "male" ? "Male" : "Female",
+  );
+}
+
 /** Answers the yes/no radio group with the given label. */
 async function answer(
   user: ReturnType<typeof userEvent.setup>,
@@ -103,14 +145,9 @@ async function setupPediatric(
     container.querySelector('input[name="dateOfBirth"]')!,
     dobYearsAgo(age),
   );
-  await user.selectOptions(
-    container.querySelector('select[name="gender"]')!,
-    gender,
-  );
+  await selectGender(user, gender);
   await waitFor(() => {
-    expect(
-      container.querySelector('select[name="scoliosis"]'),
-    ).toBeInTheDocument();
+    expect(queryScoliosis()).toBeInTheDocument();
   });
 }
 
@@ -131,9 +168,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
 
     // Then: the DOB field is present but child vitals fields are not
     expect(dobInput).toBeInTheDocument();
-    expect(
-      container.querySelector('select[name="scoliosis"]'),
-    ).not.toBeInTheDocument();
+    expect(queryScoliosis()).not.toBeInTheDocument();
     expect(queryYesNo(PALLOR)).not.toBeInTheDocument();
     for (const label of PUBERTY_LABELS) {
       expect(queryYesNo(label)).not.toBeInTheDocument();
@@ -151,9 +186,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
 
     // Then: the child vitals section remains hidden
     await waitFor(() => {
-      expect(
-        container.querySelector('select[name="scoliosis"]'),
-      ).not.toBeInTheDocument();
+      expect(queryScoliosis()).not.toBeInTheDocument();
     });
   });
 
@@ -168,9 +201,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
 
     // Then: Scoliosis and Pallor are visible, with a prompt to select gender
     await waitFor(() => {
-      expect(
-        container.querySelector('select[name="scoliosis"]'),
-      ).toBeInTheDocument();
+      expect(queryScoliosis()).toBeInTheDocument();
     });
     expect(queryYesNo(PALLOR)).toBeInTheDocument();
     expect(
@@ -219,17 +250,11 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     await answer(user, PUBARCHE, "Yes");
 
     // When: gender is switched to female and then back to male
-    await user.selectOptions(
-      container.querySelector('select[name="gender"]')!,
-      "female",
-    );
+    await selectGender(user, "female");
     await waitFor(() => {
       expect(queryYesNo(MENARCHE)).toBeInTheDocument();
     });
-    await user.selectOptions(
-      container.querySelector('select[name="gender"]')!,
-      "male",
-    );
+    await selectGender(user, "male");
 
     // Then: the earlier pubarche answer has been cleared
     await waitFor(() => {
@@ -248,9 +273,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
 
     await user.type(dobInput, dobYearsAgo(10));
     await waitFor(() => {
-      expect(
-        container.querySelector('select[name="scoliosis"]'),
-      ).toBeInTheDocument();
+      expect(queryScoliosis()).toBeInTheDocument();
     });
 
     // When: the DOB is changed to an adult age
@@ -259,9 +282,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
 
     // Then: the child vitals section is hidden
     await waitFor(() => {
-      expect(
-        container.querySelector('select[name="scoliosis"]'),
-      ).not.toBeInTheDocument();
+      expect(queryScoliosis()).not.toBeInTheDocument();
     });
   });
 
