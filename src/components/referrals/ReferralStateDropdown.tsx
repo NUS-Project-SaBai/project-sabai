@@ -1,6 +1,6 @@
-import toast from "react-hot-toast";
 import { HiChevronDown } from "react-icons/hi2";
 import { trpc } from "@/utils/trpc";
+import { useFormMutation } from "@/hooks/useFormMutation";
 import {
   REFERRAL_STATES,
   type ReferralState,
@@ -18,15 +18,19 @@ export function ReferralStateDropdown({
   referralState: ReferralState;
 }) {
   const utils = trpc.useUtils();
-  const updateState = trpc.referralRouter.updateState.useMutation({
-    onSuccess: () => {
-      // Refresh in the background; the select must not stay disabled while a
-      // potentially large referral list refetch runs.
-      toast.success("Referral status updated");
-      void utils.referralRouter.getById.invalidate({ id: referralId });
-      void utils.referralRouter.list.invalidate();
-    },
-    onError: () => toast.error("Failed to update referral status"),
+  const updateState = useFormMutation<{
+    id: number;
+    referralState: ReferralState;
+  }>(trpc.referralRouter.updateState.useMutation, {
+    successMessage: "Referral status updated",
+    errorMessage: "Failed to update referral status",
+    // Refresh in the background; the select must not stay disabled while a
+    // potentially large referral list refetch runs.
+    invalidate: () =>
+      Promise.all([
+        utils.referralRouter.getById.invalidate({ id: referralId }),
+        utils.referralRouter.list.invalidate(),
+      ]),
   });
 
   return (

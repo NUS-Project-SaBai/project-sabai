@@ -181,12 +181,9 @@ describe("shared patient query", () => {
       throw new Error("Test query failed");
     });
     searchFor("PC1");
-    expect(
-      await screen.findByText("An error has occurred!"),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText("Unable to load patients. Please try again."),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByText("An error has occurred!")).toHaveLength(2);
+    });
     expect(
       screen.queryByText("No matching patients found."),
     ).not.toBeInTheDocument();

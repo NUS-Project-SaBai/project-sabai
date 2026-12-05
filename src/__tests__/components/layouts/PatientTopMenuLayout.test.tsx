@@ -192,9 +192,7 @@ describe("PatientTopMenuLayout search", () => {
     mockPatientsResult({ data: undefined, isError: true });
     render(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
     searchFor("PC1");
-    expect(
-      screen.getByText("Unable to load patients. Please try again."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("An error has occurred!")).toBeInTheDocument();
     expect(
       screen.queryByText("No matching patients found."),
     ).not.toBeInTheDocument();

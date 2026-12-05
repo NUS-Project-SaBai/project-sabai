@@ -11,6 +11,7 @@ import {
 } from "react-hook-form";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { useSaveOnWrite } from "@/hooks/useSaveOnWrite";
+import { useFormMutation } from "@/hooks/useFormMutation";
 import { useEffect } from "react";
 import { Button } from "@/components/interactive/Button/Button";
 import ModalToast from "@/components/interactive/ModalToast";
@@ -69,42 +70,34 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
     });
   }, [form, isEditing, setFormData]);
 
-  const createMutation = trpc.villageCodesRouter.create.useMutation({
-    onSuccess: () => {
-      utils.villageCodesRouter.list.invalidate();
-      form.reset();
-      clearFormData();
-      onClose();
-      toast.success("Village code created!");
+  const createMutation = useFormMutation<FormFields>(
+    trpc.villageCodesRouter.create.useMutation,
+    {
+      successMessage: "Village code created!",
+      errorMessage: "Unable to create village code.",
+      errorToast: { toasterId: "modal" },
+      invalidate: () => utils.villageCodesRouter.list.invalidate(),
+      onSuccess: () => {
+        form.reset();
+        clearFormData();
+        onClose();
+      },
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error(
-        err.data?.code === "CONFLICT"
-          ? err.message
-          : "Unable to create village code.",
-        { toasterId: "modal" },
-      );
-    },
-  });
+  );
 
-  const updateMutation = trpc.villageCodesRouter.update.useMutation({
-    onSuccess: () => {
-      utils.villageCodesRouter.list.invalidate();
-      form.reset();
-      onClose();
-      toast.success("Village code updated!");
+  const updateMutation = useFormMutation<FormFields & { id: number }>(
+    trpc.villageCodesRouter.update.useMutation,
+    {
+      successMessage: "Village code updated!",
+      errorMessage: "Unable to update village code.",
+      errorToast: { toasterId: "modal" },
+      invalidate: () => utils.villageCodesRouter.list.invalidate(),
+      onSuccess: () => {
+        form.reset();
+        onClose();
+      },
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error(
-        err.data?.code === "CONFLICT"
-          ? err.message
-          : "Unable to update village code.",
-        { toasterId: "modal" },
-      );
-    },
-  });
+  );
 
   const handleSubmit: SubmitHandler<FormFields> = async (data) => {
     if (mode === "edit") {

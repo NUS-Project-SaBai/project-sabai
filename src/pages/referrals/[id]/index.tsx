@@ -4,7 +4,7 @@ import Link from "next/link";
 import { HiOutlineEye } from "react-icons/hi2";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PageHeader from "@/components/PageHeader";
-import LoadingSpinner from "@/components/LoadingSpinner";
+import QueryStateView from "@/components/interactive/QueryStateView";
 import { AccordionSection } from "@/components/interactive/Accordion";
 import { DetailRow } from "@/components/referrals/DetailRow";
 import { ReferralOverviewSection } from "@/components/referrals/ReferralOverviewSection";
@@ -32,23 +32,19 @@ function ReferralDetailsPage() {
     { enabled: router.isReady && Number.isInteger(referralId) },
   );
 
-  if (!router.isReady || isLoading) {
-    return <LoadingSpinner message="Loading referral..." className="p-12" />;
-  }
+  const isLoadingReferral = !router.isReady || isLoading;
 
-  if (isError) {
+  if (isLoadingReferral || isError || !referral) {
     return (
-      <div className="p-8 text-center font-semibold text-red-500">
-        An error has occurred!
-      </div>
-    );
-  }
-
-  if (!referral) {
-    return (
-      <div className="p-8 text-center font-semibold text-red-500">
-        Referral not found
-      </div>
+      <QueryStateView
+        isLoading={isLoadingReferral}
+        isError={isError}
+        isEmpty={!isLoadingReferral && !isError && !referral}
+        emptyMessage="Referral not found"
+        loadingMessage="Loading referral..."
+      >
+        {null}
+      </QueryStateView>
     );
   }
 

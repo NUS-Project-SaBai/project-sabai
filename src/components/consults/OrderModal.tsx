@@ -1,7 +1,7 @@
 import Modal from "@/components/interactive/Modal";
 import { trpc } from "@/utils/trpc";
 import { SubmitHandler } from "react-hook-form";
-import LoadingSpinner from "@/components/LoadingSpinner";
+import QueryStateView from "@/components/interactive/QueryStateView";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { useForm, FormProvider } from "react-hook-form";
@@ -70,15 +70,13 @@ export default function OrderModal({
         <span className="font-semibold">Drug Allergies:</span>{" "}
         {drugAllergy.trim() || "Not recorded"}
       </div>
-      {isError && (
-        <h1 className="text-red-500">
-          An error has occurred while loading medicine.
-        </h1>
-      )}
-      {isLoading && (
-        <LoadingSpinner message="Loading medicine..." className="p-6" />
-      )}
-      {!isLoading && !isError && (
+      <QueryStateView
+        isLoading={isLoading}
+        isError={isError}
+        isEmpty={false}
+        emptyMessage=""
+        loadingMessage="Loading medicine..."
+      >
         <FormProvider {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)}>
             <RHFDropdown
@@ -120,7 +118,7 @@ export default function OrderModal({
             <Button colour="emerald" title="Save Order" type="submit" />
           </form>
         </FormProvider>
-      )}
+      </QueryStateView>
     </Modal>
   );
 }
