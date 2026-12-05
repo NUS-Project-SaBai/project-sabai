@@ -1,8 +1,12 @@
-import { useId, useState } from "react";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
-import { useClickOutside } from "@/hooks/useClickOutside";
 import { HiChevronDown } from "react-icons/hi2";
 import { clsx } from "clsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function VillageSelector() {
   const {
@@ -11,10 +15,6 @@ export default function VillageSelector() {
     villageCodes,
     isLoading,
   } = useVillageCode();
-
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useClickOutside<HTMLDivElement>(() => setIsOpen(false));
-  const listboxId = useId();
 
   const selectedVillage = villageCodes?.find(
     (v) => v.id === selectedVillageCodeId,
@@ -42,60 +42,45 @@ export default function VillageSelector() {
 
   const handleVillageSelect = (villageId: number) => {
     setSelectedVillageCodeId(villageId);
-    setIsOpen(false);
   };
 
   return (
-    <div className="relative w-full max-w-52" ref={dropdownRef}>
+    <div className="relative w-full max-w-52">
       <div className="text-xs text-slate-500 mb-3 px-1 text-white">
         Village for new patients & visits
       </div>
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        aria-expanded={isOpen}
-        aria-controls={listboxId}
-        aria-haspopup="listbox"
-        className="w-full flex items-center gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200 hover:border-slate-300 transition-colors field-focus"
-      >
-        {selectedVillage ? (
-          <>
-            <div
-              className="w-3 h-3 shrink-0 rounded-full"
-              style={{ backgroundColor: selectedVillage.colorHex }}
-            />
-            <span className="truncate text-sm font-medium text-slate-700">
-              {selectedVillage.name}
-            </span>
-          </>
-        ) : (
-          <span className="truncate text-sm text-slate-500">
-            Select Village
-          </span>
-        )}
-        <HiChevronDown
-          className={clsx(
-            "w-4 h-4 shrink-0 text-slate-500 transition-transform ml-auto",
-            isOpen && "rotate-180",
-          )}
-        />
-      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="group w-full min-h-11 flex items-center gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200 hover:border-slate-300 transition-colors field-focus"
+          >
+            {selectedVillage ? (
+              <>
+                <div
+                  className="w-3 h-3 shrink-0 rounded-full"
+                  style={{ backgroundColor: selectedVillage.colorHex }}
+                />
+                <span className="truncate text-sm font-medium text-slate-700">
+                  {selectedVillage.name}
+                </span>
+              </>
+            ) : (
+              <span className="truncate text-sm text-slate-500">
+                Select Village
+              </span>
+            )}
+            <HiChevronDown className="w-4 h-4 shrink-0 text-slate-500 transition-transform ml-auto group-data-[state=open]:rotate-180" />
+          </button>
+        </DropdownMenuTrigger>
 
-      {isOpen && (
-        <div
-          id={listboxId}
-          role="listbox"
-          className="absolute top-full left-0 w-full bg-white rounded-lg border shadow-lg z-50 p-1"
-        >
+        <DropdownMenuContent align="start" className="p-1">
           {villageCodes.map((village) => (
-            <button
+            <DropdownMenuItem
               key={village.id}
-              type="button"
-              role="option"
-              aria-selected={selectedVillageCodeId === village.id}
-              onClick={() => handleVillageSelect(village.id)}
+              onSelect={() => handleVillageSelect(village.id)}
               className={clsx(
-                "w-full flex items-center gap-2 px-3 py-2 rounded-md hover:bg-slate-50 field-focus",
+                "min-h-11 gap-2 px-3 py-2",
                 selectedVillageCodeId === village.id && "bg-slate-50",
               )}
             >
@@ -107,10 +92,10 @@ export default function VillageSelector() {
               <span className="text-xs text-slate-500 ml-auto">
                 {village.code}
               </span>
-            </button>
+            </DropdownMenuItem>
           ))}
-        </div>
-      )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
