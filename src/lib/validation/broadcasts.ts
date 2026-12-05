@@ -5,14 +5,9 @@ import {
   BROADCAST_TITLE_MAX_LENGTH,
 } from "@/lib/constants/broadcasts";
 
-// Re-exported so existing type-only imports keep working without pulling this
-// Zod-backed module into the app-wide bundle.
 export type { BroadcastNotification } from "./broadcastNotification";
 
-/**
- * Input of `broadcasts.send`. Shared by the router and the compose form on
- * /notifications so both apply the same rules.
- */
+/** Input of `broadcasts.send`; also validates the compose form. */
 export const sendBroadcastSchema = z.object({
   title: z
     .string()

@@ -5,8 +5,8 @@ import { useSelector, type AnyFieldApi } from "@tanstack/react-form";
 import { clsx } from "clsx";
 import { FaCheck } from "react-icons/fa";
 import { IsRequiredStar } from "@/components/IsRequiredStar";
+import { errorMessages } from "./fields";
 
-/** Values a radio option can hold; stored in form state as-is. */
 export type TypedRadioValue = string | number | boolean;
 
 export type TypedRadioOption<T extends TypedRadioValue = TypedRadioValue> = {
@@ -34,22 +34,9 @@ export const absentPresentRadioOptions: TypedRadioOption<boolean>[] = [
   { label: "Present", value: true },
 ];
 
-const errorMessages = (errors: Array<unknown>): string[] =>
-  errors
-    .map((error) =>
-      typeof error === "string"
-        ? error
-        : (error as { message?: string } | undefined)?.message,
-    )
-    .filter(Boolean) as string[];
-
 /**
- * A radio group bound to a TanStack Form field. The shared kit's
- * `RadioGroupField` only stores strings, but several clinical columns are
- * booleans (Yes/No, Absent/Present) that must stay typed in form state, so
- * this field keeps the option's original value. Visual and ARIA behaviour
- * mirror the old `RHFRadio`: a native radio per option inside a labelled
- * `role="radiogroup"`.
+ * A radio group that stores each option's typed value (e.g. booleans), unlike
+ * the string-only `RadioGroupField`.
  */
 export function TypedRadioField<T extends TypedRadioValue>({
   field,
@@ -83,9 +70,10 @@ export function TypedRadioField<T extends TypedRadioValue>({
         aria-describedby={hasError ? errorId : undefined}
         className={clsx([
           "gap-2 p-1",
-          inline ? "flex flex-wrap" : "grid",
-          !inline && "grid-cols-2 md:grid-cols-3 lg:grid-cols-4",
-          hasError ? "rounded border border-red-400" : "",
+          inline
+            ? "flex flex-wrap"
+            : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4",
+          hasError && "rounded border border-red-400",
         ])}
       >
         {options.map((option) => {
@@ -120,7 +108,7 @@ export function TypedRadioField<T extends TypedRadioValue>({
         })}
       </div>
       <p id={errorId} className="min-h-6 text-red-700">
-        {hasError ? messages.join(", ") : ""}
+        {messages.join(", ")}
       </p>
     </div>
   );

@@ -5,22 +5,12 @@ import {
   type VitalsFormOutput,
 } from "@/server/schemas/vitals";
 
-/**
- * Maps between the vitals form and the payload accepted by `vitalsRouter`.
- * Pure shape conversion only: validation and normalisation belong to the server
- * schemas.
- */
-
-/** The router payload fields; callers add `visitId` for create/update. */
+/** The router payload without `visitId`, which callers add. */
 export type VitalsPayload = Omit<UpdateVitalsByVisitIdInput, "visitId">;
 
 /**
- * View model → payload. `?? null` (and `|| null` for the free-text fields) is
- * load-bearing: a blank input must be sent as an explicit `null` so an update
- * clears the column. `undefined` is skipped by Drizzle and would leave the
- * previous value untouched. An explicit numeric `0` stays `0`.
- *
- * The visit id is not part of the form; callers add it to the payload.
+ * Blank fields are sent as `null` so an update clears the column; Drizzle
+ * skips `undefined`, which would keep the old value. A numeric `0` stays `0`.
  */
 export function toVitalsPayload(data: VitalsFormOutput): VitalsPayload {
   return {
@@ -40,11 +30,7 @@ export function toVitalsPayload(data: VitalsFormOutput): VitalsPayload {
   };
 }
 
-/**
- * Blank form values derived from the schema keys, so adding or removing a
- * vitals field does not require updating a second hand-written list. Every
- * field starts unanswered (`null`).
- */
+/** Every vitals field unanswered (`null`), derived from the schema keys. */
 export function blankVitalsFormValues(): VitalsFormInput {
   return Object.fromEntries(
     Object.keys(vitalsFieldsSchema.shape).map((key) => [key, null]),

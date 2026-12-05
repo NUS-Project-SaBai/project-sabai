@@ -2,12 +2,6 @@ import { z } from "zod";
 import { REFERRAL_CATEGORIES } from "@/lib/constants/referralCategories";
 import { positiveQuantity } from "@/lib/validation/orders";
 
-/**
- * Consult form validation, shared by the consultation form and the consult
- * request schemas, safe to import on both server and client. Request-shape
- * schemas (createConsultInput/updateConsultInput) live in the server schemas.
- */
-
 export const consultTextSchema = z.string().trim();
 
 export const diagnosisDetailsSchema = z
@@ -15,8 +9,8 @@ export const diagnosisDetailsSchema = z
   .trim()
   .min(1, "Diagnosis details are required");
 
-// Form variant: category is z.string() so "" is a valid blank default.
-// The server re-validates with z.enum() before any DB write.
+// Category is a plain string so "" can be the blank default; the request
+// schema re-validates it as an enum.
 export const consultFormSchema = z.object({
   pastMedicalHistory: consultTextSchema,
   consultation: consultTextSchema,
@@ -36,7 +30,7 @@ export const consultFormSchema = z.object({
       quantity: positiveQuantity,
       dosageInstructions: z.string(),
       activeIngredientId: z.string(),
-      activeIngredientName: z.string(), // only so that the pending order list has name it
+      activeIngredientName: z.string(), // shown in the pending order list
     }),
   ),
 });

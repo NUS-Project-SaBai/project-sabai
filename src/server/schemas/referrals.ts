@@ -19,12 +19,8 @@ export const updateReferralBoothInput = z.object({
   remarksAtBooth: optionalText,
 });
 
-export type UpdateReferralBoothInput = z.input<typeof updateReferralBoothInput>;
-
-// Form variant: dropdowns start as "" and the guardians control is a boolean
-// checkbox. Parsing turns "" into null; the component maps the checkbox to
-// Yes/No/NotApplicable and the router re-validates the request with
-// updateReferralBoothInput above.
+// Form variant: dropdowns start as "" (parsed to null) and guardiansContacted
+// is a checkbox the component maps to Yes/No/NotApplicable.
 export const boothFormSchema = z.object({
   referredToId: z
     .string()
@@ -45,7 +41,6 @@ export const boothFormSchema = z.object({
 });
 
 export type BoothFormInput = z.input<typeof boothFormSchema>;
-export type BoothFormValues = z.output<typeof boothFormSchema>;
 
 // Fields filled in at the referral party. Every field is sent on save.
 export const updateReferralPartyInput = z.object({
@@ -56,8 +51,6 @@ export const updateReferralPartyInput = z.object({
   followUp: z.boolean(),
   doctorsUpdated: z.boolean(),
 });
-
-export type UpdateReferralPartyInput = z.input<typeof updateReferralPartyInput>;
 
 // numeric(10, 2): up to 8 digits before the point and 2 after.
 export const USD_AMOUNT_PATTERN = /^\d{1,8}(\.\d{1,2})?$/;

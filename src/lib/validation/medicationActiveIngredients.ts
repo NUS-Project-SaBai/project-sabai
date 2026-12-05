@@ -1,14 +1,8 @@
 import { z } from "zod";
 
-/** Shared with the form so the numeric rule and its message stay in one place. */
 export const FALL_BELOW_MESSAGE = "Please input only positive values.";
 
-/**
- * Values of the active-ingredient create/edit form. Shared by the add modal and
- * the inline row so both validate the same fields.
- *
- * `fallBelow` is parsed as a number by the form input (`valueAsNumber`).
- */
+/** Active-ingredient create/edit form, used by the add modal and inline row. */
 export const ingredientFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(255),
   unitOfMeasurement: z
@@ -22,10 +16,7 @@ export const ingredientFormSchema = z.object({
 
 export type IngredientFormValues = z.infer<typeof ingredientFormSchema>;
 
-/**
- * Defaults for a new ingredient. `fallBelow` is intentionally left unset so the
- * field starts empty instead of pretending a threshold was entered.
- */
+/** `fallBelow` starts unset (empty), not at a made-up threshold. */
 export const INGREDIENT_DEFAULT_VALUES: Partial<IngredientFormValues> = {
   name: "",
   unitOfMeasurement: "",
