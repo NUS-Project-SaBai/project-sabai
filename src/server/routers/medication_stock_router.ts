@@ -3,7 +3,7 @@ import { zfd } from "zod-form-data";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { withUserTransaction } from "@/db/withUserTransaction";
-import { eq, desc, ne, gte, and, sum } from "drizzle-orm";
+import { eq, desc, ne, gte, and, sum, sql } from "drizzle-orm";
 import {
   medicationBrands,
   medicationStock,
@@ -12,7 +12,33 @@ import {
 import { TRPCError } from "@trpc/server";
 import { splitSchema, StockStatusSchema } from "@/types/medication-stock";
 import { validateSplits } from "@/lib/utils/medication-stock";
-import { MAX_SPLITS, MIN_SPLITS } from "@/lib/constants/medicationStock";
+import {
+  MAX_SPLITS,
+  MIN_SPLITS,
+  MAX_STOCK_PAGE_SIZE,
+  STOCK_STATUS_DISPLAY_RANK,
+} from "@/lib/constants/medicationStock";
+
+// CASE expression mapping each stock status to its display rank. Statuses and
+// ranks come from a compile-time constant, so inlining them as literals is safe
+// and keeps the ranks numeric (bound parameters would be inferred as text).
+const stockStatusDisplayRank = sql`CASE ${medicationStock.stockStatus} ${sql.join(
+  Object.entries(STOCK_STATUS_DISPLAY_RANK).map(([status, rank]) =>
+    sql.raw(`WHEN '${status}' THEN ${rank}`),
+  ),
+  sql` `,
+)} END`;
+
+// Active stock is listed in the order orders allocate it (soonest expiry, then
+// oldest batch), so the top active row of an ingredient is the next one taken.
+// The CASE leaves other statuses NULL here, so they fall through to newest first.
+const isActiveStock = sql`${medicationStock.stockStatus} = 'active'`;
+const stockListOrder = [
+  stockStatusDisplayRank,
+  sql`CASE WHEN ${isActiveStock} THEN ${medicationStock.expiry} END`,
+  sql`CASE WHEN ${isActiveStock} THEN ${medicationStock.id} END`,
+  desc(medicationStock.id),
+];
 
 export const medicationStockRouter = router({
   list: protectedProcedure.query(async () => {
@@ -31,52 +57,82 @@ export const medicationStockRouter = router({
     return result;
   }),
 
-  listWithBrandAndActiveIngredient: protectedProcedure.query(async () => {
-    const result = await db
-      .select({
-        id: medicationStock.id,
-        medicationBrandId: medicationStock.medicationBrandId,
-        quantity: medicationStock.quantity,
-        expiry: medicationStock.expiry,
-        location: medicationStock.location,
-        stockStatus: medicationStock.stockStatus,
-        remarks: medicationStock.remarks,
-        medicationBrandName: medicationBrands.name,
-        medicationActiveIngredientName: medicationActiveIngredients.name,
-        medicationActiveIngredientId: medicationActiveIngredients.id,
-        fallBelow: medicationActiveIngredients.fallBelow,
-      })
-      .from(medicationStock)
-      .innerJoin(
-        medicationBrands,
-        eq(medicationStock.medicationBrandId, medicationBrands.id),
-      )
-      .innerJoin(
-        medicationActiveIngredients,
-        eq(medicationActiveIngredients.id, medicationBrands.activeIngredientId),
-      )
-      .where(ne(medicationStock.quantity, 0))
-      .orderBy(desc(medicationStock.id));
+  listWithBrandAndActiveIngredient: protectedProcedure
+    .input(
+      z.object({
+        page: z.number().int().min(1),
+        pageSize: z.number().int().min(1).max(MAX_STOCK_PAGE_SIZE),
+      }),
+    )
+    .query(async ({ input }) => {
+      const { page, pageSize } = input;
+      const listedStock = ne(medicationStock.quantity, 0);
 
-    const totals = new Map<number, number>();
-    for (const item of result) {
-      if (item.stockStatus !== "active") {
-        continue;
-      }
-      const currentTotal = totals.get(item.medicationActiveIngredientId) || 0;
-      totals.set(
-        item.medicationActiveIngredientId,
-        currentTotal + item.quantity,
-      );
-    }
+      // Low stock is judged on all active stock of an ingredient, not just the
+      // batches on the requested page.
+      const activeTotals = db
+        .select({
+          activeIngredientId: medicationBrands.activeIngredientId,
+          total: sum(medicationStock.quantity)
+            .mapWith(Number)
+            .as("active_total"),
+        })
+        .from(medicationStock)
+        .innerJoin(
+          medicationBrands,
+          eq(medicationStock.medicationBrandId, medicationBrands.id),
+        )
+        .where(eq(medicationStock.stockStatus, "active"))
+        .groupBy(medicationBrands.activeIngredientId)
+        .as("active_totals");
 
-    return result.map((item) => ({
-      ...item,
-      isLowStock:
-        item.stockStatus === "active" &&
-        (totals.get(item.medicationActiveIngredientId) ?? 0) <= item.fallBelow,
-    }));
-  }),
+      const [rows, total] = await Promise.all([
+        db
+          .select({
+            id: medicationStock.id,
+            medicationBrandId: medicationStock.medicationBrandId,
+            quantity: medicationStock.quantity,
+            expiry: medicationStock.expiry,
+            location: medicationStock.location,
+            stockStatus: medicationStock.stockStatus,
+            remarks: medicationStock.remarks,
+            medicationBrandName: medicationBrands.name,
+            medicationActiveIngredientName: medicationActiveIngredients.name,
+            medicationActiveIngredientId: medicationActiveIngredients.id,
+            fallBelow: medicationActiveIngredients.fallBelow,
+            activeTotal: activeTotals.total,
+          })
+          .from(medicationStock)
+          .innerJoin(
+            medicationBrands,
+            eq(medicationStock.medicationBrandId, medicationBrands.id),
+          )
+          .innerJoin(
+            medicationActiveIngredients,
+            eq(
+              medicationActiveIngredients.id,
+              medicationBrands.activeIngredientId,
+            ),
+          )
+          .leftJoin(
+            activeTotals,
+            eq(activeTotals.activeIngredientId, medicationActiveIngredients.id),
+          )
+          .where(listedStock)
+          .orderBy(...stockListOrder)
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db.$count(medicationStock, listedStock),
+      ]);
+
+      const items = rows.map(({ activeTotal, ...item }) => ({
+        ...item,
+        isLowStock:
+          item.stockStatus === "active" && (activeTotal ?? 0) <= item.fallBelow,
+      }));
+
+      return { items, total };
+    }),
 
   listGroupByActiveIngredient: protectedProcedure.query(async () => {
     const result = await db

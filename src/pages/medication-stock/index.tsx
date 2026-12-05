@@ -6,10 +6,13 @@ import SplittingModal from "@/components/medication-stock/SplittingModal";
 import TableCell from "@/components/TableCell";
 import TableHeader from "@/components/TableHeader";
 import TableRow from "@/components/TableRow";
+import Pagination, { getTotalPages } from "@/components/Pagination";
 import { trpc } from "@/utils/trpc";
 import Link from "next/link";
 import { paths } from "@/utils/paths";
 import { SetStateAction, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
+import { STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
 import {
   MedicationStockWithBrandAndActiveIngredient,
   StockStatus,
@@ -46,11 +49,25 @@ function Header() {
 }
 
 function MedicationStockBasePage() {
+  const [page, setPage] = useState(1);
   const {
     data: stock,
     isLoading,
     isError,
-  } = trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery();
+    isPlaceholderData,
+  } = trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery(
+    { page, pageSize: STOCK_PAGE_SIZE },
+    // Keep showing the current page while the next one loads.
+    { placeholderData: keepPreviousData },
+  );
+
+  const totalPages = getTotalPages(stock?.total ?? 0, STOCK_PAGE_SIZE);
+
+  // If stock is removed while viewing the last page, move back to a page that
+  // exists. Adjusting state during render avoids rendering the empty page first.
+  if (stock && !isPlaceholderData && page > totalPages) {
+    setPage(totalPages);
+  }
 
   const [splittingStock, setSplittingStock] =
     useState<MedicationStockWithBrandAndActiveIngredient | null>(null);
@@ -64,7 +81,7 @@ function MedicationStockBasePage() {
       return <LoadingSpinner message="Loading stock..." className="p-12" />;
     }
 
-    if (!stock || stock.length === 0) {
+    if (!stock || stock.total === 0) {
       return (
         <div className="p-12 text-center text-slate-500">
           No stock found. Seed the database or add a new record.
@@ -80,7 +97,10 @@ function MedicationStockBasePage() {
             stock={splittingStock}
           />
         )}
-        <table className="min-w-full divide-y divide-slate-200">
+        <table
+          className={`min-w-full divide-y divide-slate-200 ${isPlaceholderData ? "opacity-60" : ""}`}
+          aria-busy={isPlaceholderData}
+        >
           <TableHeader
             headers={[
               "Active Ingredient",
@@ -94,7 +114,7 @@ function MedicationStockBasePage() {
             ]}
           />
           <tbody className="bg-white divide-y divide-slate-200">
-            {stock.map((item) => (
+            {stock.items.map((item) => (
               <Row
                 key={item.id}
                 setSplittingStock={setSplittingStock}
@@ -103,6 +123,12 @@ function MedicationStockBasePage() {
             ))}
           </tbody>
         </table>
+        <Pagination
+          page={page}
+          pageSize={STOCK_PAGE_SIZE}
+          total={stock.total}
+          onPageChange={setPage}
+        />
       </div>
     );
   }
