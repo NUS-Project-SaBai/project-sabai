@@ -44,17 +44,16 @@ export function useUploadPatientFiles(patientId: number) {
   };
 
   return async (items: FileToUpload[]) => {
-    const results = await Promise.all(
-      items.map(async (item) => {
-        try {
-          return { ok: true as const, item, fileId: await uploadOne(item) };
-        } catch (error) {
-          console.error(error);
-          const message = failureMessage(item.file, error);
-          return { ok: false as const, item, message };
-        }
-      }),
-    );
+    const settled = await Promise.allSettled(items.map(uploadOne));
+    const results = settled.map((result, i) => {
+      const item = items[i];
+      if (result.status === "rejected") {
+        console.error(result.reason);
+        const message = failureMessage(item.file, result.reason);
+        return { ok: false as const, item, message };
+      }
+      return { ok: true as const, item, fileId: result.value };
+    });
     const uploaded = results.filter((result) => result.ok);
     const failures = results.filter((result) => !result.ok);
 
