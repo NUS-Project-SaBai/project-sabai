@@ -273,10 +273,9 @@ describe("VillageCodesPage", () => {
       ).toBeInTheDocument();
     });
 
-    await user.type(
-      screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE),
-      MOCK_VILLAGE_CODES.SC.code,
-    );
+    const codeInput = screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE);
+    await user.click(codeInput);
+    await user.type(codeInput, MOCK_VILLAGE_CODES.SC.code);
     await user.type(
       screen.getByPlaceholderText(FORM_PLACEHOLDERS.NAME),
       MOCK_VILLAGE_CODES.SC.name,
@@ -326,10 +325,9 @@ describe("VillageCodesPage", () => {
       ).toBeInTheDocument();
     });
 
-    await user.type(
-      screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE),
-      MOCK_VILLAGE_CODES.SC.code,
-    );
+    const codeInput = screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE);
+    await user.click(codeInput);
+    await user.type(codeInput, MOCK_VILLAGE_CODES.SC.code);
     await user.type(
       screen.getByPlaceholderText(FORM_PLACEHOLDERS.NAME),
       MOCK_VILLAGE_CODES.SC.name,

@@ -1,8 +1,8 @@
 import { clsx } from "clsx";
-import { useFormContext } from "react-hook-form";
+import { useFieldContext } from "@/components/form/form-context";
 
 /**
- * **Important:** This component must be used within a `FormProvider` context.
+ * **Important:** This component must be rendered inside a `<form.AppField>`.
  *
  * Checkbox with its label to the right, for the referral details sections.
  * Greyed out when disabled.
@@ -10,17 +10,15 @@ import { useFormContext } from "react-hook-form";
  * tooltip explaining why it is disabled.
  */
 export function FormCheckbox({
-  name,
   label,
   disabled = false,
   describedBy,
 }: {
-  name: string;
   label: string;
   disabled?: boolean;
   describedBy?: string;
 }) {
-  const { register } = useFormContext();
+  const field = useFieldContext<boolean>();
 
   return (
     <label
@@ -34,7 +32,9 @@ export function FormCheckbox({
         disabled={disabled}
         aria-describedby={describedBy}
         className="h-4 w-4 cursor-pointer rounded border-gray-300 accent-blue-500 focus:ring-2 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-50"
-        {...register(name)}
+        checked={field.state.value === true}
+        onChange={(event) => field.handleChange(event.target.checked)}
+        onBlur={field.handleBlur}
       />
       {label}
     </label>

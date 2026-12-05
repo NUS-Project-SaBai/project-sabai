@@ -9,6 +9,12 @@ import {
 } from "@/__tests__/utils/helper-functions";
 import { Toaster, toast } from "react-hot-toast";
 
+beforeAll(() => {
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
+
 const mockActiveIngredients = [
   {
     id: 1,
@@ -186,9 +192,7 @@ describe("MedicationBrandsBasePage", () => {
     expect(
       container.querySelector('textarea[name="remarks"]'),
     ).not.toBeInTheDocument();
-    expect(
-      container.querySelector('select[name="activeIngredientId"]'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
 
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
 
@@ -200,9 +204,7 @@ describe("MedicationBrandsBasePage", () => {
     expect(container.querySelector('textarea[name="remarks"]')).toHaveValue(
       "test",
     );
-    expect(
-      container.querySelector('select[name="activeIngredientId"]'),
-    ).toHaveDisplayValue("Paracetamol");
+    expect(screen.getByRole("combobox")).toHaveTextContent("Paracetamol");
 
     expect(screen.getByText("mg")).toBeInTheDocument();
     expect(
@@ -312,17 +314,16 @@ describe("MedicationBrandsBasePage", () => {
       mutate,
     });
 
-    const { container } = render(<MedicationBrandsBasePage />);
+    render(<MedicationBrandsBasePage />);
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
-    const dropdown = container.querySelector(
-      'select[name="activeIngredientId"]',
-    )!;
+    const dropdown = screen.getByRole("combobox");
 
-    expect(dropdown).toHaveDisplayValue("Paracetamol");
+    expect(dropdown).toHaveTextContent("Paracetamol");
 
-    await user.selectOptions(dropdown, "Ibuprofen");
+    await user.click(dropdown);
+    await user.click(await screen.findByRole("option", { name: "Ibuprofen" }));
 
     expect(screen.getByText("tablets")).toBeInTheDocument();
 
@@ -460,7 +461,7 @@ describe("MedicationBrandsBasePage", () => {
     expect(dialog.querySelector('input[name="name"]')).toBeInTheDocument();
     expect(dialog.querySelector('input[name="remarks"]')).toBeInTheDocument();
     expect(
-      dialog.querySelector('select[name="activeIngredientId"]'),
+      within(dialog).getByRole("combobox", { name: /Active Ingredient/ }),
     ).toBeInTheDocument();
   });
 
@@ -544,9 +545,11 @@ describe("MedicationBrandsBasePage", () => {
     await user.type(nameInput, "New Brand");
     await user.type(remarksInput, "New remarks");
 
-    await user.selectOptions(
-      dialog.querySelector('select[name="activeIngredientId"]')!,
-      "Paracetamol",
+    await user.click(
+      within(dialog).getByRole("combobox", { name: /Active Ingredient/ }),
+    );
+    await user.click(
+      await screen.findByRole("option", { name: "Paracetamol" }),
     );
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 

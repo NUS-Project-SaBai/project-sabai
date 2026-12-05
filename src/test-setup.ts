@@ -55,4 +55,14 @@ beforeAll(() => {
       dispatchEvent: vi.fn(),
     })),
   });
+
+  // Radix UI (dialog/select/popper) observes layout; jsdom lacks the API.
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
 });

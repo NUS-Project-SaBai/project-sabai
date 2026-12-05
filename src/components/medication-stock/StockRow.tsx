@@ -1,17 +1,17 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
-import clsx from "clsx";
-import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
+import { useSelector } from "@tanstack/react-form";
+import { z } from "zod";
 import toast from "react-hot-toast";
+import { useAppForm } from "@/components/form/app-form";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import EditableCell from "@/components/interactive/EditableCell";
-import TruncatedText from "@/components/interactive/TruncatedText";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { Button } from "@/components/interactive/Button/Button";
 import { trpc } from "@/utils/trpc";
 import {
   MedicationStockWithBrandAndActiveIngredient,
   StockStatus,
+  StockStatusSchema,
   stockStatusDropdown,
 } from "@/types/medication-stock";
 import { isStockLocked } from "@/lib/constants/medicationStock";
@@ -28,6 +28,17 @@ type EditFormFields = {
   remarks: string;
 };
 
+/**
+ * The edit form only covers the writable columns. Location is required; the
+ * status stays within a medication status.
+ */
+const stockEditFormSchema = z.object({
+  id: z.number().int(),
+  location: z.string().min(1, "Missing Location!"),
+  stockStatus: StockStatusSchema,
+  remarks: z.string(),
+});
+
 type StockRowProps = {
   item: MedicationStockWithBrandAndActiveIngredient;
   setSplittingStock: Dispatch<
@@ -37,25 +48,20 @@ type StockRowProps = {
 
 export default function StockRow({ item, setSplittingStock }: StockRowProps) {
   const [isEditing, setIsEditing] = useState<boolean>(false);
-  const form = useForm<EditFormFields>({
-    values: {
+  const form = useAppForm({
+    defaultValues: {
       id: item.id,
       location: item.location,
       stockStatus: item.stockStatus,
       remarks: item.remarks ?? "",
     },
+    validators: { onChange: stockEditFormSchema },
+    onSubmit: ({ value }) => {
+      updateMutation.mutate(value);
+    },
   });
 
-  const { isDirty } = form.formState;
-  const display = stockMedicineDisplay(
-    item.medicationActiveIngredientName,
-    item.remarks,
-  );
-
-  // Same rule as stock allocation, which skips stock whose expiry has passed.
-  // The time is read once on mount, as render must not read the clock.
-  const [now] = useState(Date.now);
-  const isExpired = item.expiry.getTime() < now;
+  const isDirty = useSelector(form.store, (state) => state.isDirty);
 
   const utils = trpc.useUtils();
 
@@ -74,142 +80,126 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
     },
   );
 
-  const handleSubmit: SubmitHandler<EditFormFields> = async (data) => {
-    if (isDirty) {
-      updateMutation.mutate(data);
-    } else {
+  const handleSave = () => {
+    if (!isDirty) {
       toast.error("No fields changed!");
+      return;
     }
+
+    void form.handleSubmit();
   };
 
   return (
     <TableRow className={item.isLowStock ? "bg-red-50 hover:!bg-red-100" : ""}>
-      <FormProvider {...form}>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            <TruncatedText text={display.name} />
-          </span>
-        </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            <TruncatedText text={item.medicationBrandName} />
-          </span>
-        </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            <EditableCell
-              isEditing={isEditing}
-              name="location"
-              type="text"
-              value={form.getValues().location}
-              label=""
-              registerOptions={{
-                required: true,
-              }}
-              truncate
-            />
-          </span>
-        </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            <TruncatedText text={String(item.quantity)} />
-          </span>
-        </TableCell>
-        {/* `relative` keeps the absolutely positioned sr-only text inside the
-            cell; otherwise it is placed against the page and makes the
-            document scroll past the bottom. */}
-        <TableCell className="relative">
-          <span
-            className={clsx(
-              "text-sm",
-              isExpired
-                ? "font-bold text-red-700"
-                : "font-medium text-slate-900",
-            )}
-          >
-            <TruncatedText text={formatDate(item.expiry)} />
-            {isExpired && <span className="sr-only"> (expired)</span>}
-          </span>
-        </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            {isEditing ? (
-              <RHFDropdown
-                name="stockStatus"
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          {item.medicationActiveIngredientName}
+        </span>
+      </TableCell>
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          {item.medicationBrandName}
+        </span>
+      </TableCell>
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          <form.AppField name="location">
+            {(field) => (
+              <EditableCell
+                field={field}
+                isEditing={isEditing}
+                type="text"
+                value={item.location}
                 label=""
-                dropdownOptions={stockStatusDropdown}
+              />
+            )}
+          </form.AppField>
+        </span>
+      </TableCell>
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          {item.quantity}
+        </span>
+      </TableCell>
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          {formatDate(item.expiry)}
+        </span>
+      </TableCell>
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          {isEditing ? (
+            <form.AppField name="stockStatus">
+              {(field) => (
+                <field.SelectField
+                  label=""
+                  dropdownOptions={stockStatusDropdown}
+                />
+              )}
+            </form.AppField>
+          ) : (
+            item.stockStatus
+          )}
+        </span>
+      </TableCell>
+      <TableCell className="!whitespace-normal max-w-xs break-words">
+        <span className="text-sm font-medium text-slate-900">
+          <form.AppField name="remarks">
+            {(field) => (
+              <EditableCell
+                field={field}
+                isEditing={isEditing}
+                type="text"
+                value={item.remarks}
+                label=""
+                multiline
+              />
+            )}
+          </form.AppField>
+        </span>
+      </TableCell>
+      <TableCell>
+        {isStockLocked(item.stockStatus) ? (
+          item.stockStatus === "reserved" ? (
+            <span className="text-sm font-medium text-slate-900">
+              Manage in Orders page
+            </span>
+          ) : null
+        ) : (
+          <span className="text-sm font-medium text-slate-900 flex flex-row gap-2">
+            {isEditing ? (
+              <Button
+                onClick={handleSave}
+                colour="emerald"
+                title="Save"
+                loading={updateMutation.isPending}
               />
             ) : (
-              <TruncatedText text={form.getValues().stockStatus} />
+              <Button
+                onClick={() => setIsEditing(true)}
+                colour="emerald"
+                title="Edit"
+              />
+            )}
+            {isEditing ? (
+              <Button
+                onClick={() => {
+                  setIsEditing(false);
+                  form.reset();
+                }}
+                colour="red"
+                title="Cancel"
+              />
+            ) : (
+              <Button
+                onClick={() => setSplittingStock(item)}
+                colour="indigo"
+                title="Split"
+              />
             )}
           </span>
-        </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            <EditableCell
-              isEditing={isEditing}
-              name="remarks"
-              type="text"
-              value={display.remarks}
-              label=""
-              multiline
-              truncate
-            />
-          </span>
-        </TableCell>
-        {/* Small buttons and tight padding keep editable rows as short as
-            the rest. */}
-        <TableCell className="py-2!">
-          {isStockLocked(item.stockStatus) ? (
-            item.stockStatus === "reserved" ? (
-              <span className="text-sm font-medium text-slate-900">
-                <TruncatedText text="Manage in Orders page" />
-              </span>
-            ) : null
-          ) : (
-            <span className="text-sm font-medium text-slate-900 flex flex-row gap-2">
-              {isEditing ? (
-                <Button
-                  onClick={() => {
-                    form.handleSubmit(handleSubmit)();
-                  }}
-                  colour="emerald"
-                  title="Save"
-                  size="small"
-                  // Disabled rather than `loading`: the spinner widens the
-                  // button past the fixed Actions column.
-                  disabled={updateMutation.isPending}
-                />
-              ) : (
-                <Button
-                  onClick={() => setIsEditing(true)}
-                  colour="emerald"
-                  title="Edit"
-                  size="small"
-                />
-              )}
-              {isEditing ? (
-                <Button
-                  onClick={() => {
-                    setIsEditing(false);
-                    form.reset();
-                  }}
-                  colour="red"
-                  title="Cancel"
-                  size="small"
-                />
-              ) : (
-                <Button
-                  onClick={() => setSplittingStock(item)}
-                  colour="indigo"
-                  title="Split"
-                  size="small"
-                />
-              )}
-            </span>
-          )}
-        </TableCell>
-      </FormProvider>
+        )}
+      </TableCell>
     </TableRow>
   );
 }
