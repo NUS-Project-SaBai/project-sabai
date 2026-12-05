@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { RouterOutput } from "@/utils/trpc";
-import { consultFormSchema } from "@/server/schemas/consults";
+import { consultFormSchema } from "@/lib/validation/consults";
 
 export type ConsultFormValues = z.infer<typeof consultFormSchema>;
 
