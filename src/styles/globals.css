@@ -1,11 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/*
- * The app ships a single light theme (clinic devices run light UI). Pin the
- * dark: variant to a class that is never set, so an OS dark mode cannot flip
- * parts of the UI.
- */
+/* Light theme only: tie dark: to a class that is never set, so OS dark mode
+ * cannot flip parts of the UI. */
 @custom-variant dark (&:is(.dark *));
 
 @theme {
@@ -31,22 +28,6 @@
   /* Text */
   --color-text: oklch(0.15 0 263);
   --color-text-muted: oklch(0.4 0.1 263);
-  --color-text-on-primary: oklch(0.15 0 85); /* text rendered ON a primary bg */
-  --color-text-on-secondary: oklch(1 0 0); /* text rendered ON a secondary bg */
-
-  /* Primary — mission gold */
-  --color-primary: oklch(0.879 0.169 91.605);
-  --color-primary-hover: oklch(0.8 0.169 91.605); /* darker for hover */
-  --color-primary-subtle: oklch(
-    0.95 0.05 91.605
-  ); /* light tint for badges, backgrounds */
-  --color-primary-disabled: oklch(0.879 0.05 91.605);
-
-  /* Secondary — deep navy */
-  --color-secondary: oklch(0.4 0.14 263);
-  --color-secondary-hover: oklch(0.33 0.14 263);
-  --color-secondary-subtle: oklch(0.92 0.04 263);
-  --color-secondary-disabled: oklch(0.4 0.04 263);
 
   /* Semantic */
   --color-danger: oklch(0.5 0.14 30);
@@ -64,18 +45,11 @@
 
   --color-highlight: oklch(1 0.1 85);
 
-  /* Custom navbar color */
   --color-navbar: #101727;
 }
 
-/*
- * shadcn semantic tokens, mapped onto the Sa'bai palette above. Navy owns
- * actions (`--primary`), so shadcn buttons and controls read as the deep
- * rail color; gold stays the brand accent through the legacy palette block.
- * Secondary is the quiet neutral wash used by cancel-style buttons, and
- * dividers soften to neutral-125 so dense tables stay calm. Focus rings match
- * the app's blue-400 field treatment.
- */
+/* shadcn tokens: navy primary actions, neutral secondary (cancel) buttons,
+ * neutral-125 dividers and blue-400 focus rings. */
 :root {
   --radius: 0.5rem;
 
@@ -115,9 +89,6 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
-  /* shadcn utilities resolve through the runtime tokens so `bg-primary`
-   * follows the navy action color. The legacy palette block above keeps the
-   * mission gold verbatim as the brand reference. */
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -137,7 +108,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Shared focus treatment for text fields, opt in with `field-focus`. */
+/* Focus outline for text fields. */
 @utility field-focus {
   &:focus {
     outline-style: solid;
@@ -153,12 +124,8 @@
 
   body {
     @apply bg-background text-foreground;
-    /*
-     * Atkinson Hyperlegible Next: letterforms are drawn to stay distinct at
-     * small sizes and glance reads (IDs, dosages). Latin renders in it; Khmer
-     * falls through to Noto Sans Khmer (self-hosted) and the system Khmer
-     * faces. Keep every step of the chain — a missing step means tofu boxes.
-     */
+    /* Atkinson for Latin, then Khmer faces. A missing Khmer step renders
+     * tofu boxes. */
     font-family:
       var(--font-atkinson, "Atkinson Hyperlegible Next"),
       "Atkinson Hyperlegible Next",

@@ -4,11 +4,7 @@ type ErrorPageProps = {
   statusCode?: number;
 };
 
-/**
- * Next.js's fallback page for unmatched routes and server-rendered errors.
- * Styled to match the rest of the app so a 404 or 500 still looks intentional,
- * and always offers the same recovery action: reload the page.
- */
+/** Fallback page for unmatched routes and server-rendered errors. */
 export default function ErrorPage({ statusCode }: ErrorPageProps) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-4">
@@ -36,7 +32,6 @@ export default function ErrorPage({ statusCode }: ErrorPageProps) {
   );
 }
 
-ErrorPage.getInitialProps = ({ res, err }: NextPageContext) => {
-  const statusCode = res?.statusCode ?? err?.statusCode ?? 404;
-  return { statusCode };
-};
+ErrorPage.getInitialProps = ({ res, err }: NextPageContext) => ({
+  statusCode: res?.statusCode ?? err?.statusCode ?? 404,
+});

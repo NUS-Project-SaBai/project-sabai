@@ -1,17 +1,6 @@
 import clsx from "clsx";
 import { Spinner } from "@/components/ui/spinner";
 
-/**
- * A loading spinner component with animated SVG and customizable message.
- *
- * @param {string} message - The text message to display below the spinner
- * @param {string} className - The className of the LoadingSpinner
- *
- * @example
- * ```tsx
- * <LoadingSpinner message="Loading patient data..." className="p-12"/>
- * ```
- */
 export default function LoadingSpinner({
   message,
   className,

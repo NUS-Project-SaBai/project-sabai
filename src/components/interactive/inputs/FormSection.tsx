@@ -1,9 +1,6 @@
 import { ReactNode } from "react";
 
-/**
- * A titled, card-style grouping for a set of related form fields. Gives long
- * forms clear visual sections instead of one long scattered list.
- */
+/** A titled card grouping related form fields. */
 export default function FormSection({
   title,
   description,

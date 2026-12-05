@@ -13,46 +13,28 @@ import { setNewRelicUserId } from "@/lib/newRelicBrowser";
 
 interface SessionContextType {
   session: Session | null;
-  loading: boolean;
 }
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
 
-/**
- * SessionProvider — global auth session provider for the React tree.
- *
- * This component initializes the Supabase session on mount and subscribes to
- * authentication state changes so descendants always receive the latest
- * `session` and `loading` values through {@link useSession}.
- *
- * @remarks
- * - Calls `supabase.auth.getSession()` once to resolve the initial state.
- * - Registers `supabase.auth.onAuthStateChange` and unsubscribes on unmount.
- * - Exposes `{ session, loading }` via React context.
- *
- * @param props.children React subtree that consumes session state.
- * @returns A context provider wrapping the app subtree.
- */
+/** Tracks the Supabase auth session for {@link useSession}. */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  // Same client as useQueryClient(), but optional: avoids throwing when this
-  // provider is rendered in isolation (e.g. component tests) without one.
+  // Unlike useQueryClient(), doesn't throw without a provider (e.g. in tests).
   const queryClient = useContext(QueryClientContext);
 
   useEffect(() => {
-    // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setLoading(false);
     });
 
-    // Listen for changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      // Covers forced/remote sign-outs that never go through the sidebar
-      // button: the next user must not see the previous user's cached PHI.
+      // Clear cached PHI on every sign-out, including forced/remote ones that
+      // bypass the sidebar button.
       if (event === "SIGNED_OUT") {
         queryClient?.clear();
       }
@@ -67,7 +49,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setNewRelicUserId(session?.user.id ?? null);
   }, [loading, session?.user.id]);
 
-  const value = useMemo(() => ({ session, loading }), [session, loading]);
+  const value = useMemo(() => ({ session }), [session]);
 
   return (
     <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
