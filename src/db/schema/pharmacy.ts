@@ -161,7 +161,13 @@ export const orders = pgTable(
     status: orderStatusEnum("status").notNull().default("PENDING"),
     quantity: integer("quantity").notNull(),
   },
-  (table) => [check("quantity_check", sql`${table.quantity} > 0`)],
+  (table) => [
+    check("quantity_check", sql`${table.quantity} > 0`),
+    // The orders page only ever lists pending orders.
+    index("orders_status_pending_idx")
+      .on(table.id)
+      .where(sql`${table.status} = 'PENDING'`),
+  ],
 ).enableRLS();
 
 export type Order = typeof orders.$inferSelect;
