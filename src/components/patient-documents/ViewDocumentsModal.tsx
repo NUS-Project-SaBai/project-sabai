@@ -67,7 +67,7 @@ function DocumentList({ patientId }: { patientId: number }) {
   }
 
   return (
-    <ul className="flex max-h-[60vh] flex-col divide-y divide-slate-100 overflow-y-auto">
+    <ul className="flex flex-col divide-y divide-slate-100">
       {documents.map((doc) => (
         <DocumentRow key={doc.id} doc={doc} />
       ))}

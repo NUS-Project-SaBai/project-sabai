@@ -454,10 +454,13 @@ describe("SplittingModal", () => {
     // When the user clicks Confirm and the mutation succeeds
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
-    // Then a success toast is displayed
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully split!",
-    );
+    // Then a success toast is displayed. While a Radix dialog is open, the
+    // world outside it is aria-hidden, and this test's `onClose` is a mock,
+    // so the dialog never unmounts. In the app it does, which makes the
+    // global toast announceable again.
+    expect(
+      await screen.findByRole("status", { hidden: true }),
+    ).toHaveTextContent("Successfully split!");
   });
 
   it.each([
