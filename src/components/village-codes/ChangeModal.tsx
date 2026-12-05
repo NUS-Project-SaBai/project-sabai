@@ -168,7 +168,7 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
         </form.AppField>
         <div className="flex gap-3 mt-6 justify-center">
           <Button
-            colour="red"
+            colour="white"
             onClick={onClose}
             title="Cancel"
             className="w-full"

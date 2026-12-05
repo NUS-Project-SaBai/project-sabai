@@ -89,7 +89,7 @@ export function WebcamInput({
             />
           ) : (
             <Button
-              colour="red"
+              colour="white"
               title="Retake Photo"
               onClick={() => {
                 toggleCameraOpen();
@@ -100,7 +100,7 @@ export function WebcamInput({
         ) : (
           // don't show cancel button when there is no image captured yet
           imageDetails != null && (
-            <Button colour="red" title="Cancel" onClick={toggleCameraOpen} />
+            <Button colour="white" title="Cancel" onClick={toggleCameraOpen} />
           )
         )}
       </div>
