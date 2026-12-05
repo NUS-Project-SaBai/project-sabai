@@ -23,7 +23,7 @@ function NotificationsPage() {
           >
             New broadcast
           </h2>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow md:p-6">
+          <div className="rounded-lg border bg-card p-4 md:p-6">
             <ComposeBroadcastForm />
           </div>
         </section>
@@ -34,7 +34,7 @@ function NotificationsPage() {
           >
             History
           </h2>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow">
+          <div className="overflow-hidden rounded-lg border bg-card">
             <BroadcastHistoryTable />
           </div>
         </section>

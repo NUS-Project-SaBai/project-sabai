@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import VillageCodesPage from "@/pages/settings/village-codes";
 import { trpc } from "@/utils/trpc";
@@ -132,12 +132,32 @@ describe("VillageCodesPage", () => {
 
     render(<VillageCodesPage />);
 
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.TK.name)).toBeInTheDocument();
+    const table = within(screen.getByRole("table"));
+
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.TK.name)).toBeInTheDocument();
+  });
+
+  it("renders a compact mobile card per village code from the row model", () => {
+    render(<VillageCodesPage />);
+
+    const list = screen.getByRole("list", { name: "Village codes" });
+    const [firstCard] = within(list).getAllByRole("listitem");
+
+    expect(within(firstCard).getByText("PC")).toBeInTheDocument();
+    expect(within(firstCard).getByText("PC Village")).toBeInTheDocument();
+    expect(within(firstCard).getByText("Status")).toBeInTheDocument();
+    expect(within(firstCard).getByText("Active")).toBeInTheDocument();
+    expect(
+      within(firstCard).getByRole("button", { name: "Edit" }),
+    ).toBeInTheDocument();
+    expect(
+      within(firstCard).getByRole("button", { name: "Delete" }),
+    ).toBeInTheDocument();
   });
 
   it("opens new village code form when button is clicked", async () => {
@@ -509,10 +529,11 @@ describe("VillageCodesPage", () => {
     render(<VillageCodesPage />);
 
     // Should show visible village codes (PC and CA)
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
 
     // Should NOT show hidden village code (TK)
     expect(
@@ -534,12 +555,13 @@ describe("VillageCodesPage", () => {
 
     await waitFor(() => {
       // Should show all village codes including hidden ones
-      expect(screen.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.TK.name)).toBeInTheDocument();
+      const table = within(screen.getByRole("table"));
+      expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.TK.name)).toBeInTheDocument();
     });
   });
 
@@ -553,7 +575,9 @@ describe("VillageCodesPage", () => {
 
     await user.click(showHiddenCheckbox);
     await waitFor(() => {
-      expect(screen.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("table")).getByText(MOCK_VILLAGE_CODES.TK.code),
+      ).toBeInTheDocument();
     });
 
     await user.click(showHiddenCheckbox);
@@ -567,7 +591,8 @@ describe("VillageCodesPage", () => {
     });
 
     // Visible ones should still be there
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
   });
 });

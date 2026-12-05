@@ -171,7 +171,7 @@ function ReferralsPage() {
         title="Referrals"
         description="Track patients referred for further care."
       />
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border bg-card">
         {renderContent()}
       </div>
     </div>
