@@ -1,12 +1,10 @@
 import { useState } from "react";
-import { FormProvider, useFieldArray, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useSelector } from "@tanstack/react-form";
 import toast from "react-hot-toast";
 import { HiOutlineTrash } from "react-icons/hi2";
 import { trpc } from "@/utils/trpc";
+import { useAppForm } from "@/components/form/app-form";
 import { consultFormSchema } from "@/lib/validation/consults";
-import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { Button } from "@/components/interactive/Button/Button";
 import { IsRequiredStar } from "@/components/IsRequiredStar";
 import { DIAGNOSIS_CATEGORY_OPTIONS } from "@/lib/constants/consults";
@@ -44,32 +42,20 @@ export function ConsultForm({
 }: ConsultFormProps) {
   const isEditing = !!editingConsult;
 
-  const methods = useForm<ConsultFormValues>({
-    resolver: zodResolver(consultFormSchema),
+  const form = useAppForm({
     defaultValues,
+    validators: { onChange: consultFormSchema },
+    onSubmit: ({ value }) => onSubmit(value),
+    onSubmitInvalid: () =>
+      toast.error("Please fill in all required fields before saving."),
   });
-  const { control, handleSubmit, watch, reset } = methods;
 
-  const referredFor = watch("referredFor");
+  const referredFor = useSelector(
+    form.store,
+    (state) => state.values.referredFor,
+  );
   const showReferralNotes = referredFor !== "Not Referred";
-
-  const {
-    fields: diagnosisFields,
-    append: appendDiagnosis,
-    remove: removeDiagnosis,
-  } = useFieldArray({
-    control,
-    name: "diagnoses",
-  });
-
-  const {
-    fields: orderFields,
-    append: appendOrder,
-    remove: removeOrder,
-  } = useFieldArray({
-    control,
-    name: "orders",
-  });
+  const stagedOrders = useSelector(form.store, (state) => state.values.orders);
 
   const [orderModalIsOpen, setOrderModalIsOpen] = useState<boolean>(false);
 
@@ -77,9 +63,6 @@ export function ConsultForm({
   const createConsult = trpc.consultsRouter.create.useMutation();
   const updateConsult = trpc.consultsRouter.update.useMutation();
   const [isSaving, setIsSaving] = useState<boolean>(false);
-
-  const onInvalid = () =>
-    toast.error("Please fill in all required fields before saving.");
 
   const onSubmit = (data: ConsultFormValues) => {
     // Editing only updates the consult and its diagnoses; orders and referrals
@@ -125,7 +108,7 @@ export function ConsultForm({
           toast.success("Consult has been saved successfully!");
         }
 
-        methods.reset(BLANK_CONSULT);
+        form.reset(BLANK_CONSULT);
         setIsSaving(false);
       },
       onError: () => {
@@ -136,39 +119,51 @@ export function ConsultForm({
   };
 
   const handleCancel = () => {
-    reset(BLANK_CONSULT);
+    form.reset(BLANK_CONSULT);
     onCancelEdit?.();
   };
 
   return (
-    <FormProvider {...methods}>
+    <>
       {orderModalIsOpen && (
         <OrderModal
           setOrderModalIsOpen={setOrderModalIsOpen}
-          onSave={appendOrder}
-          stagedOrders={orderFields}
+          onSave={(order) => form.pushFieldValue("orders", order)}
+          stagedOrders={stagedOrders}
           drugAllergy={drugAllergy}
         />
       )}
-      <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-8">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          form.handleSubmit();
+        }}
+        className="space-y-8"
+      >
         <h2 className="text-lg font-semibold text-slate-900">
           {isEditing ? "Edit Consult" : "Doctor's Consult Form"}
         </h2>
 
         {/* History & Consultation */}
         <section className="space-y-4">
-          <RHFTextArea
-            name="pastMedicalHistory"
-            label="Past Medical History"
-            rows={3}
-            placeholder="Type the patient's past medical history here..."
-          />
-          <RHFTextArea
-            name="consultation"
-            label="Consultation"
-            rows={4}
-            placeholder="Type your consultation here..."
-          />
+          <form.AppField name="pastMedicalHistory">
+            {(field) => (
+              <field.TextareaField
+                label="Past Medical History"
+                rows={3}
+                placeholder="Type the patient's past medical history here..."
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="consultation">
+            {(field) => (
+              <field.TextareaField
+                label="Consultation"
+                rows={4}
+                placeholder="Type your consultation here..."
+              />
+            )}
+          </form.AppField>
         </section>
 
         {/* Diagnoses */}
@@ -178,68 +173,88 @@ export function ConsultForm({
             <IsRequiredStar isRequired />
           </div>
 
-          <Button
-            type="button"
-            title="Add Diagnosis"
-            colour="emerald"
-            variant="filled"
-            onClick={() => appendDiagnosis({ details: "", category: "" })}
-            className="w-full"
-          />
+          <form.Field name="diagnoses" mode="array">
+            {(diagnoses) => (
+              <>
+                <Button
+                  type="button"
+                  title="Add Diagnosis"
+                  colour="emerald"
+                  variant="filled"
+                  onClick={() =>
+                    diagnoses.pushValue({ details: "", category: "" })
+                  }
+                  className="w-full"
+                />
 
-          {diagnosisFields.map((field, index) => (
-            <div
-              key={field.id}
-              className="space-y-4 rounded-lg border border-slate-200 p-4"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-600">
-                  Diagnosis {index + 1}
-                </p>
-                {diagnosisFields.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeDiagnosis(index)}
-                    title="Remove diagnosis"
-                    className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
+                {diagnoses.state.value.map((_, index) => (
+                  <div
+                    key={index}
+                    className="space-y-4 rounded-lg border border-slate-200 p-4"
                   >
-                    <HiOutlineTrash className="h-4 w-4" />
-                    Remove
-                  </button>
-                )}
-              </div>
-              <RHFDropdown
-                name={`diagnoses.${index}.category`}
-                label="Category"
-                dropdownOptions={DIAGNOSIS_CATEGORY_OPTIONS}
-                isRequired
-                placeholder="Choose a category"
-              />
-              <RHFTextArea
-                name={`diagnoses.${index}.details`}
-                label="Details"
-                isRequired
-                rows={2}
-                placeholder="Describe the diagnosis..."
-              />
-            </div>
-          ))}
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold text-slate-600">
+                        Diagnosis {index + 1}
+                      </p>
+                      {diagnoses.state.value.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => diagnoses.removeValue(index)}
+                          title="Remove diagnosis"
+                          className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
+                        >
+                          <HiOutlineTrash className="h-4 w-4" />
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <form.AppField name={`diagnoses[${index}].category`}>
+                      {(field) => (
+                        <field.SelectField
+                          label="Category"
+                          dropdownOptions={DIAGNOSIS_CATEGORY_OPTIONS}
+                          isRequired
+                          placeholder="Choose a category"
+                        />
+                      )}
+                    </form.AppField>
+                    <form.AppField name={`diagnoses[${index}].details`}>
+                      {(field) => (
+                        <field.TextareaField
+                          label="Details"
+                          isRequired
+                          rows={2}
+                          placeholder="Describe the diagnosis..."
+                        />
+                      )}
+                    </form.AppField>
+                  </div>
+                ))}
+              </>
+            )}
+          </form.Field>
         </section>
 
         {/* Plan & Remarks */}
         <section className="space-y-4">
-          <RHFTextArea
-            name="treatmentPlan"
-            label="Plan"
-            rows={3}
-            placeholder="Type your plan here..."
-          />
-          <RHFTextArea
-            name="remarks"
-            label="Remarks"
-            rows={2}
-            placeholder="Type your remarks here..."
-          />
+          <form.AppField name="treatmentPlan">
+            {(field) => (
+              <field.TextareaField
+                label="Plan"
+                rows={3}
+                placeholder="Type your plan here..."
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="remarks">
+            {(field) => (
+              <field.TextareaField
+                label="Remarks"
+                rows={2}
+                placeholder="Type your remarks here..."
+              />
+            )}
+          </form.AppField>
         </section>
 
         {/* Orders */}
@@ -257,33 +272,39 @@ export function ConsultForm({
               className="w-full"
             />
 
-            {orderFields.map((field, index) => (
-              <div
-                key={field.id}
-                className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
-              >
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-slate-700">
-                    {field.activeIngredientName}
-                  </p>
-                  <p className="text-sm text-slate-600">
-                    Quantity: {field.quantity}
-                  </p>
-                  <p className="text-sm text-slate-600">
-                    {field.dosageInstructions}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removeOrder(index)}
-                  title="Remove order"
-                  className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
-                >
-                  <HiOutlineTrash className="h-4 w-4" />
-                  Remove
-                </button>
-              </div>
-            ))}
+            <form.Field name="orders" mode="array">
+              {(orders) => (
+                <>
+                  {orders.state.value.map((order, index) => (
+                    <div
+                      key={index}
+                      className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
+                    >
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-slate-700">
+                          {order.activeIngredientName}
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          Quantity: {order.quantity}
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          {order.dosageInstructions}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => orders.removeValue(index)}
+                        title="Remove order"
+                        className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
+                      >
+                        <HiOutlineTrash className="h-4 w-4" />
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </>
+              )}
+            </form.Field>
           </section>
         )}
 
@@ -291,19 +312,25 @@ export function ConsultForm({
         {!isEditing && (
           <section className="space-y-4">
             <h3 className="text-sm font-semibold text-slate-700">Referral</h3>
-            <RHFDropdown
-              name="referredFor"
-              label="Referred for"
-              dropdownOptions={REFERRAL_CATEGORY_OPTIONS}
-              placeholder="Not Referred"
-            />
+            <form.AppField name="referredFor">
+              {(field) => (
+                <field.SelectField
+                  label="Referred for"
+                  dropdownOptions={REFERRAL_CATEGORY_OPTIONS}
+                  placeholder="Not Referred"
+                />
+              )}
+            </form.AppField>
             {showReferralNotes && (
-              <RHFTextArea
-                name="referralNotes"
-                label="Referral Notes"
-                rows={3}
-                placeholder="Type your referral notes here..."
-              />
+              <form.AppField name="referralNotes">
+                {(field) => (
+                  <field.TextareaField
+                    label="Referral Notes"
+                    rows={3}
+                    placeholder="Type your referral notes here..."
+                  />
+                )}
+              </form.AppField>
             )}
           </section>
         )}
@@ -332,6 +359,6 @@ export function ConsultForm({
           </div>
         </div>
       </form>
-    </FormProvider>
+    </>
   );
 }
