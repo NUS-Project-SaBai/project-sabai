@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FieldValues, UseFormReturn } from "react-hook-form";
+import { useSelector, type AnyFormApi } from "@tanstack/react-form";
 import toast from "react-hot-toast";
 import {
   useFormMutation,
@@ -7,7 +7,7 @@ import {
   type ToastTarget,
 } from "./useFormMutation";
 
-export type InlineMutationConfig<TValues extends FieldValues, TVariables> = {
+export type InlineMutationConfig<TValues, TVariables> = {
   useMutation: FormMutationHook<TVariables>;
   /** Maps the current form values to the mutation's input. */
   toVariables: (values: TValues) => TVariables;
@@ -33,25 +33,25 @@ export type InlineDeleteConfig<TVariables> = {
  * Shared inline-row edit machine: view/edit/delete state, dirty detection,
  * pending gating, cancel-restore, toasts and cache invalidation.
  *
- * Each row supplies its own form (schema + defaults from
+ * Each row supplies its own TanStack Form instance (schema + defaults from
  * `@/lib/validation/*`) and payload mappers, keeping the JSX a thin layout
  * adapter while the behaviour stays identical across entities.
  *
  * Behaviour notes:
- * - Save is gated by the mutation's `isPending`, not `formState.isSubmitting`,
+ * - Save is gated by the mutation's `isPending`, not the form's `isSubmitting`,
  *   so the button stays disabled for the whole network call.
- * - Change detection uses `formState.isDirty`, which compares against the
+ * - Change detection uses the form's `isDirty`, which compares against the
  *   trimmed form defaults (so nullable columns and string/number coercions
  *   cannot produce false "changed" results).
  * - A failed update keeps the row in edit mode and keeps the user's values so
  *   they can retry; only a successful update leaves edit mode.
  */
 export function useInlineEntityForm<
-  TValues extends FieldValues,
+  TValues,
   TUpdateVariables,
   TDeleteVariables,
 >(
-  form: UseFormReturn<TValues>,
+  form: AnyFormApi,
   config: {
     update: InlineMutationConfig<TValues, TUpdateVariables>;
     delete: InlineDeleteConfig<TDeleteVariables>;
@@ -61,9 +61,9 @@ export function useInlineEntityForm<
 ) {
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  // Reading `isDirty` subscribes the row to dirty changes, so the value is
-  // fresh when Save runs (and the button re-renders when it flips).
-  const { isDirty } = form.formState;
+  // Subscribing to `isDirty` keeps the value fresh when Save runs (and
+  // re-renders the button when it flips).
+  const isDirty = useSelector(form.store, (state) => state.isDirty);
 
   const updateMutation = useFormMutation(config.update.useMutation, {
     successMessage: config.update.successMessage,
@@ -71,7 +71,12 @@ export function useInlineEntityForm<
     invalidate: config.update.invalidate,
     successToast: config.update.successToast,
     errorToast: config.update.errorToast,
-    onSuccess: () => setIsEditing(false),
+    onSuccess: () => {
+      // Keep the form in sync with the refetched row once the page re-renders,
+      // matching the old `values`-driven reset.
+      form.reset();
+      setIsEditing(false);
+    },
   });
 
   const deleteMutation = useFormMutation(config.delete.useMutation, {
@@ -86,14 +91,25 @@ export function useInlineEntityForm<
     onSettled: () => setIsDeleting(false),
   });
 
-  const save = form.handleSubmit((values) => {
+  const save = () => {
     if (!isDirty) {
       toast.error(config.noChangesMessage ?? "No form field changed!");
       return;
     }
 
-    updateMutation.mutate(config.update.toVariables(values));
-  });
+    void (async () => {
+      // Run the same validation `handleSubmit` would, without tying the
+      // mutation to a form-level onSubmit: field errors still land under the
+      // right control.
+      await form.validateAllFields("submit");
+      await form.validate("submit");
+      if (!form.state.isFieldsValid || !form.state.isValid) return;
+
+      updateMutation.mutate(
+        config.update.toVariables(form.state.values as TValues),
+      );
+    })();
+  };
 
   return {
     isEditing,

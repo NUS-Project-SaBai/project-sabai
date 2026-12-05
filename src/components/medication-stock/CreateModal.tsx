@@ -1,14 +1,11 @@
 import { trpc } from "@/utils/trpc";
-import { useForm, FormProvider, SubmitHandler } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import QueryStateView from "@/components/interactive/QueryStateView";
 import {
   createStockFormSchema,
-  CreateStockFormInput,
   CreateFormFields,
+  CreateStockFormInput,
   stockStatusDropdown,
 } from "@/types/medication-stock";
 import { Button } from "@/components/interactive/Button/Button";
@@ -22,8 +19,22 @@ export default function CreateModal({
 }) {
   const utils = trpc.useUtils();
 
-  const form = useForm<CreateStockFormInput, unknown, CreateFormFields>({
-    resolver: zodResolver(createStockFormSchema),
+  // The controls start blank; the zod schema coerces and validates them.
+  const defaultValues: CreateStockFormInput = {
+    medicationBrandId: "",
+    quantity: "",
+    expiry: "",
+    location: "",
+    stockStatus: "" as CreateFormFields["stockStatus"],
+    remarks: "",
+  };
+
+  const form = useAppForm({
+    defaultValues,
+    validators: { onChange: createStockFormSchema },
+    onSubmit: ({ value }) => {
+      createMutation.mutate(createStockFormSchema.parse(value));
+    },
   });
 
   const {
@@ -48,95 +59,91 @@ export default function CreateModal({
     },
   );
 
-  const handleSubmit: SubmitHandler<CreateFormFields> = async (data) => {
-    createMutation.mutate(data);
-  };
-
   return (
     <Modal title="Add New Stock" onClose={() => setModalIsOpen(false)}>
       <ModalToast />
-      <FormProvider {...form}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            form.handleSubmit(handleSubmit)(e);
-          }}
-        >
-          <RHFInput
-            name="location"
-            label="Location"
-            type="text"
-            className="mb-4"
-            isRequired
-          />
-          <RHFInput
-            name="quantity"
-            label="Quantity"
-            type="number"
-            className="mb-4"
-            isRequired
-          />
-          <RHFInput
-            name="expiry"
-            label="Expiry Date"
-            type="date"
-            className="mb-4"
-            isRequired
-          />
-
-          <QueryStateView
-            isLoading={brandWithActiveIngredientIsLoading}
-            isError={brandWithActiveIngredientIsError}
-            isEmpty={false}
-            emptyMessage=""
-            loadingMessage="Loading brands with active ingredients..."
-            onRetry={refetchBrandsWithActiveIngredient}
-          >
-            <RHFDropdown
-              name="medicationBrandId"
-              label="Brand + Active Ingredient"
-              dropdownOptions={(brandWithActiveIngredientData ?? []).map(
-                (elem) => ({
-                  value: elem.id.toString(),
-                  label: `${elem.activeIngredientName} (${elem.name})`,
-                }),
-              )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.AppField name="location">
+          {(field) => (
+            <field.TextField label="Location" className="mb-4" isRequired />
+          )}
+        </form.AppField>
+        <form.AppField name="quantity">
+          {(field) => (
+            <field.NumberField label="Quantity" className="mb-4" isRequired />
+          )}
+        </form.AppField>
+        <form.AppField name="expiry">
+          {(field) => (
+            <field.TextField
+              label="Expiry Date"
+              type="date"
               className="mb-4"
               isRequired
             />
-          </QueryStateView>
+          )}
+        </form.AppField>
 
-          <RHFDropdown
-            name="stockStatus"
-            label="Status"
-            dropdownOptions={stockStatusDropdown}
-            className="mb-4"
-            isRequired
-          />
-          <RHFInput
-            name="remarks"
-            label="Remarks"
-            type="text"
-            className="mb-8"
-          />
-          <div className="flex flex-row gap-2">
-            <Button
-              colour="emerald"
-              disabled={createMutation.isPending}
-              type="submit"
-              title={createMutation.isPending ? "Saving..." : "Save"}
+        <QueryStateView
+          isLoading={brandWithActiveIngredientIsLoading}
+          isError={brandWithActiveIngredientIsError}
+          isEmpty={false}
+          emptyMessage=""
+          loadingMessage="Loading brands with active ingredients..."
+          onRetry={refetchBrandsWithActiveIngredient}
+        >
+          <form.AppField name="medicationBrandId">
+            {(field) => (
+              <field.SelectField
+                label="Brand + Active Ingredient"
+                dropdownOptions={(brandWithActiveIngredientData ?? []).map(
+                  (elem) => ({
+                    value: elem.id.toString(),
+                    label: `${elem.activeIngredientName} (${elem.name})`,
+                  }),
+                )}
+                className="mb-4"
+                isRequired
+              />
+            )}
+          </form.AppField>
+        </QueryStateView>
+
+        <form.AppField name="stockStatus">
+          {(field) => (
+            <field.SelectField
+              label="Status"
+              dropdownOptions={stockStatusDropdown}
+              className="mb-4"
+              isRequired
             />
-            <Button
-              title="Cancel"
-              colour="red"
-              onClick={() => {
-                form.reset();
-                setModalIsOpen(false);
-              }}
-            />
-          </div>
-        </form>
-      </FormProvider>
+          )}
+        </form.AppField>
+        <form.AppField name="remarks">
+          {(field) => <field.TextField label="Remarks" className="mb-8" />}
+        </form.AppField>
+        <div className="flex flex-row gap-2">
+          <Button
+            colour="emerald"
+            disabled={createMutation.isPending}
+            type="submit"
+            title={createMutation.isPending ? "Saving..." : "Save"}
+          />
+          <Button
+            title="Cancel"
+            colour="red"
+            onClick={() => {
+              form.reset();
+              setModalIsOpen(false);
+            }}
+          />
+        </div>
+      </form>
     </Modal>
   );
 }
