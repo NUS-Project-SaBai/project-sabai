@@ -12,11 +12,7 @@ export type PendingVisit =
   inferRouterOutputs<AppRouter>["ordersRouter"]["listPending"][number];
 export type PendingOrder = PendingVisit["orders"][number];
 
-/**
- * One pending prescription with buttons to approve (dispense its reserved
- * stock) or cancel it (return its reserved stock to the shelf). Rejecting
- * asks for confirmation first.
- */
+/** Approving dispenses the reserved stock; rejecting returns it to the shelf. */
 export function PendingOrderItem({ order }: { order: PendingOrder }) {
   const [isConfirmingReject, setIsConfirmingReject] = useState(false);
   const utils = trpc.useUtils();

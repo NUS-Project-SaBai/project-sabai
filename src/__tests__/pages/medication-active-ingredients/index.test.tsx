@@ -21,7 +21,6 @@ const MOCK_ACTIVE_INGREDIENTS = {
 
 const mockActiveIngredients = [MOCK_ACTIVE_INGREDIENTS.Paracetamol];
 
-// Mock tRPC
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
@@ -55,7 +54,6 @@ describe("MedicationActiveIngredientsPage", () => {
   beforeEach(() => {
     toast.dismissAll();
 
-    // Mock the mutations with default implementations
     mockTrpc.medicationActiveIngredientsRouter.create.useMutation.mockReturnValue(
       {
         mutate: vi.fn(),
@@ -174,7 +172,6 @@ describe("MedicationActiveIngredientsPage", () => {
 
     await user.click(editButton);
 
-    // todo: our RHF forms aren't accessible directly by react testing library, need use html selectors
     nameInput = container.querySelector('input[name="name"]');
     unitInput = container.querySelector('input[name="unitOfMeasurement"]');
     fallBelowInput = container.querySelector('input[name="fallBelow"]');
@@ -644,12 +641,5 @@ describe("MedicationActiveIngredientsPage", () => {
       "Successfully created!",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-    // This part doesn't work as expected because the mock invalidate function doesn't actually render the new component
-    // The actual app has been verified to work here, but the testing functions require some changes to pass
-    // TODO: Implement helper functions
-    // expect(screen.getByText("valid name")).toBeInTheDocument();
-    // expect(screen.getByText("valid units")).toBeInTheDocument();
-    // expect(screen.getByText("1")).toBeInTheDocument();
   });
 });

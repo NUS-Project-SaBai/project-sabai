@@ -17,23 +17,24 @@ import {
 } from "@/lib/validation/patients";
 import { toPatientCreateInput } from "@/lib/mappers/patient.mapper";
 import { PatientDemographicsFields } from "@/components/patient/PatientDemographicsFields";
+import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import {
-  PEDIATRIC_AGE_THRESHOLD,
-  SCOLIOSIS_OPTIONS,
-  PUBERTY_ITEMS_BY_GENDER,
   ALL_PUBERTY_ITEMS,
-} from "./constants";
+  PUBERTY_ITEMS_BY_GENDER,
+} from "@/lib/constants/puberty";
+import type { DropdownOption } from "@/components/form/app-form";
+
+const SCOLIOSIS_OPTIONS: DropdownOption[] = [
+  { label: "Normal", value: "normal" },
+  { label: "Abnormal", value: "abnormal" },
+];
 
 const YES_NO_OPTIONS = [
   { label: "Yes", value: true },
   { label: "No", value: false },
 ] as const;
 
-/**
- * A yes/no radio group for a boolean form field. The shared `RadioGroupField`
- * only holds strings, but the child-vitals answers are booleans (the mapper and
- * the server both expect `true`/`false`), so this bound field keeps them typed.
- */
+// The shared `RadioGroupField` only holds strings; these answers are booleans.
 function YesNoRadioField({ label }: { label: string }) {
   const field = useFieldContext<boolean | null>();
   const errors = useSelector(field.store, (state) => state.meta.errors);
@@ -92,10 +93,8 @@ export default function RegistrationPage({
   setImgDetails: React.Dispatch<React.SetStateAction<string | null>>;
   setMode: React.Dispatch<React.SetStateAction<Mode>>;
 }) {
-  // react-hook-form accepted partial defaults; TanStack infers the form value
-  // from defaultValues, so the blank demographics start (gender unanswered) is
-  // asserted to the complete registration shape. `gender` stays undefined
-  // until picked and the schema reports "Missing Gender!" on submit.
+  // Gender and the child vitals start unanswered; the schema rejects missing
+  // required answers on submit.
   const defaultValues = {
     ...blankPatientDemographics,
     scoliosis: "",
@@ -132,9 +131,8 @@ export default function RegistrationPage({
   );
   const pubertyKey = pubertyValues.join("|");
 
-  // Puberty items depend on gender, and each age is only valid when its
-  // milestone is true. Clear stale values so they aren't kept in the form
-  // after the gender or the milestone answer changes.
+  // Clear puberty answers that no longer apply after the gender or a milestone
+  // answer changes.
   useEffect(() => {
     const activeItems = genderValue ? PUBERTY_ITEMS_BY_GENDER[genderValue] : [];
     for (const item of ALL_PUBERTY_ITEMS) {
@@ -151,9 +149,8 @@ export default function RegistrationPage({
     }
   }, [genderValue, pubertyKey, form]);
 
-  // Use "T00:00:00" to parse as local time — plain "YYYY-MM-DD" is parsed as
-  // UTC midnight, which produces wrong age near the 18th-birthday boundary for
-  // users west of UTC.
+  // "T00:00:00" parses as local time; a bare "YYYY-MM-DD" is UTC midnight,
+  // which is off by a day west of UTC.
   const patientAge = dobValue
     ? calculateAge(new Date(dobValue + "T00:00:00"))
     : undefined;
@@ -247,7 +244,6 @@ export default function RegistrationPage({
           </div>
         )}
 
-        {/* Submit Button */}
         <div className="flex gap-3 mt-6 justify-center">
           <Button
             type="submit"

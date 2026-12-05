@@ -36,7 +36,6 @@ const MOCK_STOCK = [
   },
 ];
 
-// Mock tRPC
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
@@ -523,7 +522,6 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    // assert toast appears
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Successfully created!",
     );
@@ -532,8 +530,6 @@ describe("MedicationStockPage", () => {
   // Stock editing
 
   it("changes to row editing mode when edit button is clicked", async () => {
-    // only location, state, remarks editable
-    // edit button turns into save button
     const user = userEvent.setup();
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
@@ -828,13 +824,11 @@ describe("MedicationStockPage", () => {
     const halfQty = Math.floor(MOCK_STOCK[0].quantity / 2);
     const remainingQty = MOCK_STOCK[0].quantity - halfQty;
 
-    // split 1 updates
     await user.clear(locationInputs[0]);
     await user.type(locationInputs[0], "Location A");
     await user.clear(quantityInputs[0]);
     await user.type(quantityInputs[0], String(halfQty));
 
-    // split 2 updates
     await user.clear(locationInputs[1]);
     await user.type(locationInputs[1], "Location B");
     await user.clear(quantityInputs[1]);
@@ -862,7 +856,6 @@ describe("MedicationStockPage", () => {
       expect(screen.getByText("Parent stock details")).toBeInTheDocument();
       const parentStockTable = within(dialog).getByRole("table");
 
-      // expect parent stock details to be in table format
       assertTableContents(parentStockTable, [
         ["Location:", MOCK_STOCK[0].location],
         ["Active Ingredient", MOCK_STOCK[0].medicationActiveIngredientName],
@@ -871,7 +864,6 @@ describe("MedicationStockPage", () => {
         ["Status:", MOCK_STOCK[0].stockStatus],
         ["Remarks", MOCK_STOCK[0].remarks],
       ]);
-      // expect buttons to be there
       expect(
         screen.getByRole("button", { name: "Add Split" }),
       ).toBeInTheDocument();
@@ -1073,7 +1065,6 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
-    // caught by validation, mutation not called
     expect(createSplitsMockMutation).not.toHaveBeenCalled();
   });
 

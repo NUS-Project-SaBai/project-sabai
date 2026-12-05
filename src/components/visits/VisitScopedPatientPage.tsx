@@ -15,48 +15,33 @@ export type VisitScopedVisit =
 export interface VisitScopedPatientPageProps {
   patientId: number;
   /**
-   * How the visit dropdown is seeded:
-   * - `"single"` auto-selects only when the patient has exactly one visit.
-   * - `"first"` selects the first (newest) visit whenever none is selected,
-   *   while keeping a manual choice that still exists across refetches.
+   * `"single"` selects the visit only when there is exactly one; `"first"`
+   * selects the newest visit unless a still-existing visit is already chosen.
    */
   autoSelect: "single" | "first";
-  /**
-   * The page body. Receives the loaded patient and the selected visit, or
-   * `null` when the patient has visits but none is selected yet.
-   */
+  /** Receives `null` while no visit is selected. */
   children: (
     patient: VisitScopedPatient,
     selectedVisit: VisitScopedVisit | null,
   ) => ReactNode;
-  /** Amber message shown when the patient has no visits. */
-  emptyVisitsMessage?: string;
-  /** Page breadcrumbs/title, rendered above the visit card. */
-  header?: (patient: VisitScopedPatient) => ReactNode;
-  /** Override the container width (defaults to the chart-aware max width). */
+  emptyVisitsMessage: string;
+  header: (patient: VisitScopedPatient) => ReactNode;
   containerClassName?: string;
 }
 
+const loadingSpinner = (
+  <LoadingSpinner message="Loading patient and visits..." className="p-12" />
+);
+
 /**
- * Shared scaffold for the visit-scoped clinical pages (`consults`, `dental`,
- * `vitals`, `vision`). Owns the patient/visit queries, the visit dropdown and
- * its auto-selection, the loading/not-found/error states and the "no visits"
- * message. Pages supply their breadcrumbs/title via `header` and their form (or
- * a "choose a visit" placeholder) via `children`.
+ * Patient and visit-picker scaffold shared by the consult, dental, vitals and
+ * vision pages.
  */
 export function VisitScopedPatientPage(props: VisitScopedPatientPageProps) {
   const router = useRouter();
 
-  // Wait for the router before mounting the content so the queries are not
-  // called with a placeholder patient id.
-  if (!router.isReady) {
-    return (
-      <LoadingSpinner
-        message="Loading patient and visits..."
-        className="p-12"
-      />
-    );
-  }
+  // Don't query with the placeholder id from before the router is ready.
+  if (!router.isReady) return loadingSpinner;
 
   return <VisitScopedPatientPageContent {...props} />;
 }
@@ -65,11 +50,10 @@ function VisitScopedPatientPageContent({
   patientId,
   autoSelect,
   children,
-  emptyVisitsMessage = "No visits found for this patient. Please create a visit first.",
+  emptyVisitsMessage,
   header,
   containerClassName = "w-full max-w-5xl has-[[data-growth-chart]]:max-w-7xl",
 }: VisitScopedPatientPageProps) {
-  // A small form just for the visit selector so it can use the shared kit.
   const visitForm = useAppForm({ defaultValues: { visitSelect: "" } });
 
   const selectedVisitValue = useSelector(
@@ -98,22 +82,13 @@ function VisitScopedPatientPageContent({
       return;
     }
 
-    // "first": keep a manual choice that is still valid, otherwise pick the
-    // newest visit.
     const current = visitForm.getFieldValue("visitSelect");
     if (!visits.some((visit) => visit.id.toString() === current)) {
       visitForm.setFieldValue("visitSelect", visits[0]?.id.toString() ?? "");
     }
   }, [visits, autoSelect, visitForm]);
 
-  if (patientQuery.isLoading || visitsQuery.isLoading) {
-    return (
-      <LoadingSpinner
-        message="Loading patient and visits..."
-        className="p-12"
-      />
-    );
-  }
+  if (patientQuery.isLoading || visitsQuery.isLoading) return loadingSpinner;
 
   if (patientQuery.isError || visitsQuery.isError) {
     return (
@@ -139,7 +114,7 @@ function VisitScopedPatientPageContent({
   return (
     <div className="min-h-dvh flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className={containerClassName}>
-        {header?.(patient)}
+        {header(patient)}
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 bg-slate-50/50 p-6">
@@ -151,7 +126,7 @@ function VisitScopedPatientPageContent({
                       <field.SelectField
                         label="Choose visit"
                         placeholder="Select a visit"
-                        dropdownOptions={(visits ?? []).map((visit) => ({
+                        dropdownOptions={visits.map((visit) => ({
                           label: formatVisitDate(visit.date),
                           value: visit.id.toString(),
                         }))}
@@ -180,7 +155,6 @@ function VisitScopedPatientPageContent({
   );
 }
 
-/** Dashed placeholder shown when a patient has visits but none is selected. */
 export function VisitPlaceholder({ message }: { message: string }) {
   return (
     <div className="text-center py-12 text-slate-400 font-medium border-2 border-dashed border-slate-200 rounded-xl">

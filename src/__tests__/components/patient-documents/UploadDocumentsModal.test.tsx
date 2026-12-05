@@ -47,8 +47,6 @@ async function renderModal() {
       <Toaster />
     </QueryClientProvider>,
   );
-  // Radix renders the dialog into a portal on document.body, outside the
-  // render container.
   // applyAccept: false so invalid types reach the component's own check.
   const user = userEvent.setup({ applyAccept: false });
   await screen.findByRole("button", { name: "Upload" });

@@ -18,8 +18,7 @@ import {
 } from "@/lib/constants/medicationStock";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
-// A stable key per editable row: the parent stock id is shared by every split,
-// so it cannot identify a row on its own.
+// Every split copies the parent's id, so rows need their own key.
 type SplitRow = SplitChild & { rowKey: number };
 
 export default function SplittingModal({
@@ -33,7 +32,7 @@ export default function SplittingModal({
   const nextRowKey = useRef(0);
 
   function removeSplit(remove: number) {
-    setSplits(splits.filter((item, index) => index !== remove));
+    setSplits(splits.filter((_, index) => index !== remove));
   }
 
   const utils = trpc.useUtils();
@@ -51,16 +50,11 @@ export default function SplittingModal({
   });
 
   function updateSplit(index: number, patch: Partial<SplitChild>) {
-    const newSplits = splits.map((item, itemIndex) =>
-      itemIndex === index
-        ? {
-            ...item,
-            ...patch,
-          }
-        : item,
+    setSplits(
+      splits.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, ...patch } : item,
+      ),
     );
-
-    setSplits(newSplits);
   }
 
   const hasReachedMaxSplits = splits.length >= MAX_SPLITS;
@@ -146,12 +140,12 @@ export default function SplittingModal({
                 <td>
                   <input
                     type="text"
-                    value={split.location ? split.location : ""}
+                    value={split.location || ""}
                     onChange={(e) =>
                       updateSplit(index, { location: e.target.value })
                     }
                     className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-right field-focus"
-                  ></input>
+                  />
                 </td>
                 <td>
                   <select
@@ -176,8 +170,7 @@ export default function SplittingModal({
                     min="1"
                     onChange={(e) => {
                       const quantity = Number.parseInt(e.target.value, 10);
-                      // An empty input parses to NaN; keep the state numeric
-                      // and let validation reject the incomplete row.
+                      // Keep an emptied input numeric; validation rejects 0.
                       updateSplit(index, {
                         quantity: Number.isNaN(quantity) ? 0 : quantity,
                       });
@@ -188,7 +181,7 @@ export default function SplittingModal({
                 <td>
                   <input
                     type="text"
-                    value={split.remarks ? split.remarks : ""}
+                    value={split.remarks || ""}
                     onChange={(e) => {
                       updateSplit(index, { remarks: e.target.value });
                     }}
@@ -212,8 +205,7 @@ export default function SplittingModal({
             if (isStockLocked(status)) {
               return;
             }
-            const rowKey = nextRowKey.current;
-            nextRowKey.current += 1;
+            const rowKey = nextRowKey.current++;
             setSplits((previous) => [
               ...previous,
               { ...stock, stockStatus: status, rowKey },

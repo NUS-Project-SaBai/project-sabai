@@ -20,16 +20,14 @@ export default function OrderModal({
   const { data, isLoading, isError, refetch } =
     trpc.medicationStockRouter.listGroupByActiveIngredient.useQuery();
 
-  // Staged orders are only reserved once the consult is saved, so they are
-  // subtracted here to keep the total ordered within the available stock.
+  // Staged orders aren't reserved until the consult is saved.
   const remainingFor = (ingredient: { id: number; quantity: string | null }) =>
     Number(ingredient.quantity ?? 0) -
     stagedOrders
       .filter((order) => order.activeIngredientId === `${ingredient.id}`)
       .reduce((total, order) => total + order.quantity, 0);
 
-  // The quantity starts empty; the field validator rejects an undefined or
-  // non-positive value, and OrderFormValue is only reached once it passes.
+  // `quantity` starts empty; its validator guarantees a number on submit.
   const defaultValues = {
     activeIngredientId: "",
     quantity: undefined,
@@ -37,13 +35,14 @@ export default function OrderModal({
     activeIngredientName: "",
   } as unknown as OrderFormValue;
 
-  // The soft stock check runs both while editing and on submit, so a value
-  // over the remaining stock blocks the order and the message clears when the
-  // quantity changes.
-  const validateQuantity = (
-    value: number | undefined,
-    activeIngredientId: string,
-  ) => {
+  const requireMedicine = ({ value }: { value: string }) =>
+    value ? undefined : "Missing Medicine!";
+
+  // `isRequired` accepts whitespace, which the server rejects after trimming.
+  const requireDosage = ({ value }: { value: string }) =>
+    value.trim() !== "" ? undefined : "Missing Dosage Instructions!";
+
+  const validateQuantity = ({ value }: { value: number | undefined }) => {
     if (
       value === undefined ||
       Number.isNaN(value) ||
@@ -53,7 +52,8 @@ export default function OrderModal({
       return POSITIVE_QUANTITY_MESSAGE;
     }
     const selected = data?.find(
-      (ingredient) => `${ingredient.id}` === activeIngredientId,
+      (ingredient) =>
+        `${ingredient.id}` === form.state.values.activeIngredientId,
     );
     if (!selected) return undefined;
     const available = remainingFor(selected);
@@ -76,7 +76,7 @@ export default function OrderModal({
     const quantity = values.quantity;
     if (quantity === undefined || Number.isNaN(quantity)) return;
 
-    // A soft check only; the orders router enforces stock on submit
+    // Soft check; the orders router enforces stock.
     if (quantity > remainingFor(selected)) return;
 
     onSave({
@@ -112,10 +112,8 @@ export default function OrderModal({
           <form.AppField
             name="activeIngredientId"
             validators={{
-              onChange: ({ value }) =>
-                value ? undefined : "Missing Medicine!",
-              onSubmit: ({ value }) =>
-                value ? undefined : "Missing Medicine!",
+              onChange: requireMedicine,
+              onSubmit: requireMedicine,
             }}
           >
             {(field) => (
@@ -133,16 +131,8 @@ export default function OrderModal({
           <form.AppField
             name="quantity"
             validators={{
-              onChange: ({ value, fieldApi }) =>
-                validateQuantity(
-                  value,
-                  fieldApi.form.state.values.activeIngredientId,
-                ),
-              onSubmit: ({ value, fieldApi }) =>
-                validateQuantity(
-                  value,
-                  fieldApi.form.state.values.activeIngredientId,
-                ),
+              onChange: validateQuantity,
+              onSubmit: validateQuantity,
             }}
           >
             {(field) => (
@@ -157,15 +147,8 @@ export default function OrderModal({
           <form.AppField
             name="dosageInstructions"
             validators={{
-              // `required` accepts whitespace, which the server rejects after trimming
-              onChange: ({ value }) =>
-                value.trim() !== ""
-                  ? undefined
-                  : "Missing Dosage Instructions!",
-              onSubmit: ({ value }) =>
-                value.trim() !== ""
-                  ? undefined
-                  : "Missing Dosage Instructions!",
+              onChange: requireDosage,
+              onSubmit: requireDosage,
             }}
           >
             {(field) => (

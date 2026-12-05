@@ -35,11 +35,7 @@ const treatments = [
 
 const doneNotDoneOptions = toRadioOptions(doneNotDoneValues);
 
-/**
- * One row per treatment: status pills, then free-text operator and tooth
- * number. The text inputs keep visible labels so a filled-in value still says
- * what it is once its placeholder is gone.
- */
+// Text inputs keep visible labels so a filled value still says what it is.
 export function TreatmentProvidedSection({
   form,
 }: {

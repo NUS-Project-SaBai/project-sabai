@@ -40,7 +40,6 @@ import type {
 import { blankToNull } from "@/lib/validation/text";
 import { trpc } from "@/utils/trpc";
 
-// Extend with each new section's values as the remaining sections are built.
 type DentalColumnValues = DentalHistory &
   ChiefComplaint &
   ClinicalExaminationFormValues &
@@ -63,11 +62,8 @@ const toFormValues = (
 ): DentalConsultationFormValues =>
   toDentalConsultationFormValues(record, columnDefaults);
 
-/**
- * The dental columns are nullable text, and every field is always sent on
- * save: trim, and store a blank value as `null` so clearing an input clears
- * the column (the old RHF form did this through `nullableTextOptions`).
- */
+// Every field is sent on save, so a cleared input must become `null` to clear
+// its column.
 const normalizeTextColumns = (
   values: DentalConsultationFormValues,
 ): DentalConsultationFormValues => ({
@@ -95,16 +91,11 @@ function useDentalConsultationForm(
   });
 }
 
-/** The consultation form API, shared by the section components. */
 export type DentalConsultationFormApi = ReturnType<
   typeof useDentalConsultationForm
 >;
 
-/**
- * Loads and saves the dental consultation for one visit. Render it with
- * `key={visitId}` so switching visits remounts it with that visit's record
- * instead of carrying over the previous visit's form state.
- */
+/** Render with `key={visitId}` so the form resets when the visit changes. */
 export function DentalConsultationForm({ visitId }: { visitId: number }) {
   const dentalQuery = trpc.dentalRouter.getByVisitId.useQuery({ visitId });
 
@@ -141,8 +132,7 @@ function DentalConsultationFormBody({
 
   const mutationOptions = {
     onSuccess: (saved: DentalWithDiagnoses) => {
-      // Write the saved row straight into the cache so a second save updates
-      // this record instead of creating a duplicate while a refetch is pending.
+      // Seed the cache so a second save updates instead of creating a duplicate.
       utils.dentalRouter.getByVisitId.setData({ visitId }, saved);
       form.reset(toFormValues(saved));
       toast.success("Dental consultation saved!");
@@ -194,7 +184,6 @@ function DentalConsultationFormBody({
       <ClinicalExaminationSection form={form} />
       <DentalDiagnosisSection form={form} />
       <TreatmentProvidedSection form={form} />
-      {/* Referral goes here once built. */}
       <RemarksSection form={form} />
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <Button

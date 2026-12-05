@@ -31,7 +31,6 @@ vi.mock("@/lib/context/VillageCodeContext", () => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockUseVillageCode = useVillageCode as any;
 
-// Mock tRPC
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
@@ -85,17 +84,12 @@ beforeAll(() => {
   window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
 
-/** Picks the male gender from the registration form's Radix Select. */
 async function selectMaleGender(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("combobox", { name: /Gender/ }));
   await user.click(await screen.findByRole("option", { name: "Male" }));
 }
 
-// instead of data:image/jpeg;base64,qioweqowiejioqwjeoiqwoeojqwe...
-// this is the imgSrc variable that the codebase uses after webcam capture
-// test libaries can't do this because there's no live video feed, so we
-// overwrite the prototype here so that imgSrc is flipped
-// to an actual string to simulate picture taking
+// jsdom has no live video feed, so stub the captured image.
 Webcam.prototype.getScreenshot = () =>
   "data:image/jpeg;base64,mock-string-data";
 

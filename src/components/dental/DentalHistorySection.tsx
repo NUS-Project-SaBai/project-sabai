@@ -78,7 +78,6 @@ const historyFields: {
   },
 ];
 
-/** Dental history section for the dental consultation. */
 export function DentalHistorySection({
   form,
 }: {

@@ -4,12 +4,7 @@ import type { ButtonSize } from "@/components/interactive/Button/Button";
 import { buttonVariants } from "@/components/ui/button";
 import { paths } from "@/utils/paths";
 
-/**
- * Opens the referral's PDF report in a new tab, styled as an outline button.
- * A plain <a> rather than next/link: the target is an API route, not a page.
- *
- * @param size - A Button size; leave it out to size the link through className instead.
- */
+// A plain <a> rather than next/link: the target is an API route, not a page.
 export function ReferralPdfLink({
   referralId,
   size,
