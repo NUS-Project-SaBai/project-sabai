@@ -11,7 +11,7 @@ type ErrorPageProps = {
  */
 export default function ErrorPage({ statusCode }: ErrorPageProps) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+    <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
         <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
           {statusCode ? `Error ${statusCode}` : "Unexpected error"}

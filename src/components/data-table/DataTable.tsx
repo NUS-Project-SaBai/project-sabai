@@ -12,6 +12,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { cn } from "cn";
 import {
   Table,
   TableBody,
@@ -109,7 +110,7 @@ export default function DataTable<TData extends RowData>({
         </ul>
       ) : null}
 
-      <div className={mobileCard ? "hidden sm:block" : undefined}>
+      <div className={cn("overflow-x-auto", mobileCard && "hidden sm:block")}>
         <Table className="min-w-full divide-y divide-slate-200 tabular-nums">
           <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-slate-50">
             {table.getHeaderGroups().map((headerGroup) => (

@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function PatientDetailSkeleton() {
   return (
-    <div className="min-h-screen flex-1 p-8">
+    <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
       <div className="w-full mx-auto">
         {/* Matches Breadcrumbs height */}
         <Skeleton className="h-5 w-48 mb-6" />

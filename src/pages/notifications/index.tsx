@@ -5,7 +5,7 @@ import ComposeBroadcastForm from "@/components/notifications/ComposeBroadcastFor
 
 function NotificationsPage() {
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+    <div className="min-h-dvh bg-slate-50 p-4 md:p-8">
       <PageTitle title="Notifications" />
       <div className="max-w-5xl">
         <PageHeader
