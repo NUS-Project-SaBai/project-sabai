@@ -26,6 +26,7 @@ import {
   ALL_PUBERTY_ITEMS,
   PUBERTY_FIELDS_BY_GENDER,
 } from "@/lib/constants/puberty";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 // Gender-scoped puberty milestones, derived from the shared table so the
 // registration UI, request validation, and mappers cannot drift apart.
@@ -72,7 +73,15 @@ async function uploadReplacementPatientImage(
 
   const [patientImagePublicId, rekognitionFaceId] = await Promise.all([
     uploadToCloudinary(imageFile),
-    generateFaceprint(patientImage),
+    generateFaceprint(patientImage).catch((error) => {
+      // An AWS outage must not fail the photo update; keep the previous
+      // faceprint so the patient stays searchable by face.
+      console.error(
+        `Faceprint generation failed for patient ${id}; keeping the previous faceprint.`,
+        error,
+      );
+      return undefined;
+    }),
   ]);
 
   // No faceprint means the new photo wasn't indexed; keep the old one so
@@ -313,7 +322,15 @@ export const patientsRouter = router({
 
       const [patientImagePublicId, rekognitionFaceId] = await Promise.all([
         uploadToCloudinary(patientImage),
-        generateFaceprint(input.patientImage),
+        generateFaceprint(input.patientImage).catch((error) => {
+          // Intake must not block on AWS: register the patient without a
+          // faceprint and warn once the row exists.
+          console.error(
+            "Faceprint generation failed during patient registration:",
+            error,
+          );
+          return undefined;
+        }),
       ]);
 
       const newPatientInput = {
@@ -327,6 +344,15 @@ export const patientsRouter = router({
         .insert(patients)
         .values(newPatientInput)
         .returning();
+
+      // Registration must not fail because AWS could not index the photo, but
+      // a patient with no faceprint can never be found by face search. Log it
+      // with the new id so the gap is observable (New Relic carries ctx).
+      if (!rekognitionFaceId) {
+        console.error(
+          `Faceprint not generated for patient ${newPatient.id}; this patient is not searchable by face.`,
+        );
+      }
 
       // Automatically create the patient's first visit
       const newVisit = await openVisitForPatient(
@@ -458,10 +484,7 @@ export const patientsRouter = router({
       );
 
       if (!uploaded) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Patient not found.",
-        });
+        throwNotFound("Patient not found.");
       }
 
       // The point of this flow is to make the patient recognisable next time.
@@ -487,10 +510,7 @@ export const patientsRouter = router({
           .returning();
 
         if (!updatedPatient) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Patient not found.",
-          });
+          throwNotFound("Patient not found.");
         }
 
         const newVisit = await openVisitForPatient(
@@ -533,17 +553,13 @@ export const patientsRouter = router({
   searchPatientsByPicture: protectedProcedure
     .input(z.object({ picture: z.string() }))
     .mutation(async ({ input }) => {
-      // Step 1: Search for faceprint matches using the provided picture
-      let searchFaceprintResults;
-      try {
-        searchFaceprintResults = await searchFaceprint(input.picture);
-        // If there are no matches, return an empty array
-        if (!searchFaceprintResults || searchFaceprintResults.length === 0) {
-          return [];
-        }
-      } catch (err) {
-        // Log the error and return an empty array if the search fails
-        console.error("error searchFaceprint:", err);
+      // Step 1: Search for faceprint matches using the provided picture.
+      // Errors propagate to the client's error UI: an AWS outage must not
+      // look like "no match", which would push staff toward a duplicate.
+      const searchFaceprintResults = await searchFaceprint(input.picture);
+
+      // If there are no matches, return an empty array
+      if (!searchFaceprintResults || searchFaceprintResults.length === 0) {
         return [];
       }
 

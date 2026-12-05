@@ -9,12 +9,22 @@
  */
 
 import { initTRPC, TRPCError } from "@trpc/server";
+import { ZodError } from "zod";
 import { transformer } from "@/utils/transformer";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { users } from "@/db/schema";
 import type { Context } from "./context";
 import newrelic from "newrelic";
+
+/**
+ * The message every unexpected server failure reaches the client with. Raw
+ * Drizzle/Cloudinary/AWS messages can contain SQL, bucket names or account
+ * details, so they are logged server-side only. Authored TRPCError messages
+ * (CONFLICT/NOT_FOUND/BAD_REQUEST/...) are safe and stay visible.
+ */
+const GENERIC_SERVER_ERROR_MESSAGE =
+  "An unexpected error occurred, please try again later.";
 
 const t = initTRPC.context<Context>().create({
   /**
@@ -24,8 +34,17 @@ const t = initTRPC.context<Context>().create({
   /**
    * @see https://trpc.io/docs/v11/error-formatting
    */
-  errorFormatter({ shape }) {
-    return shape;
+  isDev: process.env.NODE_ENV !== "production",
+  errorFormatter({ shape, error }) {
+    return {
+      ...shape,
+      message:
+        error.code === "INTERNAL_SERVER_ERROR"
+          ? GENERIC_SERVER_ERROR_MESSAGE
+          : shape.message,
+      // Structured field errors for form UIs; null for non-validation errors.
+      zodError: error.cause instanceof ZodError ? error.cause.flatten() : null,
+    };
   },
 });
 

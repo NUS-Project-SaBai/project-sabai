@@ -4,6 +4,7 @@ import { db } from "@/db/drizzle";
 import { visits, patients } from "@/db/schema/patients";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc, and, gte } from "drizzle-orm";
+import { mapDrizzleError } from "@/server/utils/dbErrors";
 
 /**
  * Common select fields for visits joined to the village code, to ensure
@@ -109,9 +110,16 @@ export const visitsRouter = router({
       }),
     )
     .mutation(async ({ input }) => {
-      const [newVisit] = await db.insert(visits).values(input).returning();
+      try {
+        const [newVisit] = await db.insert(visits).values(input).returning();
 
-      return newVisit;
+        return newVisit;
+      } catch (error) {
+        mapDrizzleError(error, {
+          fkMessage:
+            "The selected patient or village code no longer exists. It may have been deleted; please refresh and try again.",
+        });
+      }
     }),
 
   // Update visit
