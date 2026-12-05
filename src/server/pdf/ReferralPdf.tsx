@@ -142,7 +142,11 @@ function SectionTitle({ children }: { children: string }) {
   );
 }
 
-// Goes into a Content-Disposition header, so keep it to safe ASCII.
+// Goes into the Content-Disposition header as filename="…", so keep it to
+// letters, digits, _ and -. A " would end the filename early. Node refuses
+// line breaks (which would let the value inject a header of its own) and
+// characters such as Khmer, so those would fail the download with a 500, and
+// browsers decode other non-ASCII characters inconsistently.
 export function referralPdfFilename(data: ReferralPdfData) {
   const code = formatPatientCode(data.village.code, data.patient.id).replace(
     /[^A-Za-z0-9_-]/g,
