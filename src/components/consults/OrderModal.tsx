@@ -20,7 +20,7 @@ export default function OrderModal({
   stagedOrders: OrderFormValue[];
   drugAllergy: string;
 }) {
-  const { data, isLoading, isError } =
+  const { data, isLoading, isError, refetch } =
     trpc.medicationStockRouter.listGroupByActiveIngredient.useQuery();
 
   // Staged orders are only reserved once the consult is saved, so they are
@@ -77,6 +77,7 @@ export default function OrderModal({
         isEmpty={false}
         emptyMessage=""
         loadingMessage="Loading medicine..."
+        onRetry={refetch}
       >
         <FormProvider {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)}>

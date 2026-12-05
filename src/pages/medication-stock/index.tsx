@@ -1,4 +1,5 @@
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import { Button } from "@/components/interactive/Button/Button";
 import QueryStateView from "@/components/interactive/QueryStateView";
 import CreateModal from "@/components/medication-stock/CreateModal";
@@ -41,6 +42,7 @@ function MedicationStockBasePage() {
     data: stock,
     isLoading,
     isError,
+    refetch,
   } = trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery();
 
   const [splittingStock, setSplittingStock] =
@@ -54,6 +56,7 @@ function MedicationStockBasePage() {
         isEmpty={!stock || stock.length === 0}
         loadingMessage="Loading stock..."
         emptyMessage="No stock found. Seed the database or add a new record."
+        onRetry={refetch}
       >
         {stock ? (
           <div className="overflow-x-auto">
@@ -94,6 +97,7 @@ function MedicationStockBasePage() {
 
   return (
     <div className="min-h-screen flex-1 p-8">
+      <PageTitle title="Medication Stock" />
       <Header />
       {renderContent()}
       <div className="mt-8">

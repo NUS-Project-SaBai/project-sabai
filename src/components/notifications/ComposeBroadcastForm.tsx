@@ -92,7 +92,7 @@ export default function ComposeBroadcastForm() {
           colour="emerald"
           type="submit"
           className="self-end"
-          title={sendMutation.isPending ? "Sending..." : "Send broadcast"}
+          title={sendMutation.isPending ? "Sending…" : "Send broadcast"}
           loading={sendMutation.isPending}
         />
       </form>

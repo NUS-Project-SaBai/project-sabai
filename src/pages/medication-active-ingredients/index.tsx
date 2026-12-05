@@ -1,5 +1,6 @@
 import { trpc } from "@/utils/trpc";
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import TableHeader from "@/components/TableHeader";
 import AddIngredientModal from "@/components/medication-active-ingredients/AddIngredientModal";
@@ -59,6 +60,7 @@ function MedicationActiveIngredientsBasePage() {
 
   return (
     <div className="min-h-screen flex-1 p-8">
+      <PageTitle title="Medication Active Ingredient" />
       <PageHeader
         breadcrumbs={[
           { label: "Home", href: "/" },

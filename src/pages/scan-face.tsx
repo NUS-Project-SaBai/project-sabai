@@ -5,9 +5,9 @@ import RegistrationPage from "@/components/scanFace/RegistrationPage";
 import { useState } from "react";
 import { Mode } from "@/types/scan";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import PageTitle from "@/components/PageTitle";
 
 function ScanFacePage() {
-  const [, setCameraIsOpen] = useState(false);
   const [imgDetails, setImgDetails] = useState<string | null>(null);
 
   const [mode, setMode] = useState<Mode>(Mode.MATCHING);
@@ -18,6 +18,7 @@ function ScanFacePage() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">
+      <PageTitle title="Scan Face" />
       <Breadcrumbs
         items={[{ label: "Home", href: "/" }, { label: "Scan Face" }]}
       />
@@ -27,7 +28,6 @@ function ScanFacePage() {
           <WebcamInput
             imageDetails={imgDetails}
             setImageDetails={handlePictureCapture}
-            cameraIsOpenCallback={(isOpen) => setCameraIsOpen(isOpen)}
             size={400}
           />
         </div>

@@ -156,10 +156,10 @@ describe("shared patient query", () => {
       },
     );
     const { requests, queryClient } = renderSharedPage(() => pending);
-    expect(screen.getByText("Loading patients...")).toBeInTheDocument();
+    expect(screen.getByText("Loading patients…")).toBeInTheDocument();
     searchFor("PC1");
     await waitFor(() =>
-      expect(screen.getAllByText("Loading patients...")).toHaveLength(2),
+      expect(screen.getAllByText("Loading patients…")).toHaveLength(2),
     );
     resolvePatients(source);
     await waitFor(() => expect(searchResultIds()[0]).toBe(1));

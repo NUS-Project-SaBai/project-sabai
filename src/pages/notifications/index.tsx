@@ -1,10 +1,12 @@
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import BroadcastHistoryTable from "@/components/notifications/BroadcastHistoryTable";
 import ComposeBroadcastForm from "@/components/notifications/ComposeBroadcastForm";
 
 function NotificationsPage() {
   return (
     <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+      <PageTitle title="Notifications" />
       <div className="max-w-5xl">
         <PageHeader
           breadcrumbs={[

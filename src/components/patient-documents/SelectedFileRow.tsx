@@ -38,7 +38,7 @@ export default function SelectedFileRow({
       <input
         type="text"
         aria-label={`Description for ${file.name}`}
-        placeholder="Add description..."
+        placeholder="Add description…"
         value={description}
         disabled={disabled}
         onChange={(e) => onDescriptionChange(e.target.value)}

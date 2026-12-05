@@ -406,7 +406,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
     const dialog = await screen.findByRole("dialog");
     const confirmButton = within(dialog).getByRole("button", {
-      name: "Confirm",
+      name: "Delete Ingredient",
     });
     await user.click(confirmButton);
 
@@ -447,7 +447,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
     const dialog = await screen.findByRole("dialog");
     const confirmButton = within(dialog).getByRole("button", {
-      name: "Confirm",
+      name: "Delete Ingredient",
     });
     await user.click(confirmButton);
 

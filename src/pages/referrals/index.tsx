@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HiOutlineEye, HiOutlinePencilSquare } from "react-icons/hi2";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { PatientCode } from "@/components/PatientCode";
 import { PatientCard, PatientCardList } from "@/components/PatientCard";
@@ -46,6 +47,7 @@ function ReferralsPage() {
     data: referrals,
     isLoading,
     isError,
+    refetch,
   } = trpc.referralRouter.list.useQuery();
 
   function renderContent() {
@@ -56,6 +58,7 @@ function ReferralsPage() {
         isEmpty={!referrals || referrals.length === 0}
         loadingMessage="Loading referrals..."
         emptyMessage="No referrals yet. Referrals made during consults will appear here."
+        onRetry={refetch}
       >
         {referrals ? (
           <>
@@ -156,6 +159,7 @@ function ReferralsPage() {
 
   return (
     <div className="min-h-screen flex-1 p-4 sm:p-6">
+      <PageTitle title="Referrals" />
       <PageHeader
         breadcrumbs={[{ label: "Home", href: "/" }, { label: "Referrals" }]}
         title="Referrals"

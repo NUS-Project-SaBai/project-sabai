@@ -172,7 +172,7 @@ describe("OrdersPage", () => {
 
   it("shows a loading spinner while orders load", () => {
     renderOrders({ list: () => new Promise(() => {}) });
-    assertLoadingSpinner("Loading orders...");
+    assertLoadingSpinner("Loading orders…");
   });
 
   it("shows an error message when loading fails", async () => {

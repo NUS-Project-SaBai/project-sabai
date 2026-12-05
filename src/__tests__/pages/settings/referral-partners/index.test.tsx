@@ -262,7 +262,9 @@ describe("ReferralPartnersPage", () => {
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Partner" }),
+    );
 
     expect(mutate).toHaveBeenCalledWith({ id: ACTIVE_PARTNER.id });
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -279,7 +281,9 @@ describe("ReferralPartnersPage", () => {
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Partner" }),
+    );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Unable to delete referral partner.",

@@ -1,5 +1,6 @@
 import { trpc } from "@/utils/trpc";
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import TableHeader from "@/components/TableHeader";
 import AddPartnerModal from "@/components/referral-partners/AddPartnerModal";
@@ -51,6 +52,7 @@ function ReferralPartnersPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">
+      <PageTitle title="Referral Partners" />
       <div className="max-w-5xl">
         <PageHeader
           breadcrumbs={[

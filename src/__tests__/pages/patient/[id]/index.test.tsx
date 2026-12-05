@@ -175,7 +175,11 @@ describe("PatientPage", () => {
       expect(
         screen.getByRole("heading", { name: "John Doe" }),
       ).toBeInTheDocument();
-      expect(screen.getByAltText("Patient Photo")).toBeInTheDocument();
+      expect(
+        document.querySelector(
+          'img[src="https://example.com/patient-photo.jpg"]',
+        ),
+      ).toBeInTheDocument();
     });
 
     test("zero-pads the patient ID to 4 digits", () => {

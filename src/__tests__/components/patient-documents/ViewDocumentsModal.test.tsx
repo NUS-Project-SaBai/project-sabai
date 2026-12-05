@@ -38,7 +38,7 @@ describe("ViewDocumentsModal", () => {
     mockQuery({ isLoading: true });
     await renderModal();
 
-    expect(screen.getByText("Loading documents...")).toBeInTheDocument();
+    expect(screen.getByText("Loading documents…")).toBeInTheDocument();
   });
 
   it("shows an error when the list can't load", async () => {

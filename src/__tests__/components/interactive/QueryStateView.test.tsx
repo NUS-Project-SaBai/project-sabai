@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import QueryStateView from "@/components/interactive/QueryStateView";
 
 function renderView(
@@ -21,18 +22,38 @@ describe("QueryStateView", () => {
   it("shows the error state first", () => {
     renderView({ isError: true, isLoading: true, isEmpty: true });
 
-    expect(screen.getByRole("heading")).toHaveTextContent(
+    expect(screen.getByRole("alert")).toHaveTextContent(
       "An error has occurred!",
     );
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     expect(screen.queryByTestId("loading-spinner")).not.toBeInTheDocument();
     expect(screen.queryByText("Nothing here yet")).not.toBeInTheDocument();
+  });
+
+  it("offers a retry action when onRetry is provided", async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+
+    renderView({ isError: true, onRetry });
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("does not render a retry action without onRetry", () => {
+    renderView({ isError: true });
+
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the loading spinner with the default message", () => {
     renderView({ isLoading: true, isEmpty: true });
 
     expect(screen.getByTestId("loading-spinner")).toBeInTheDocument();
-    expect(screen.getByText("Loading patients...")).toBeInTheDocument();
+    expect(screen.getByText("Loading patients…")).toBeInTheDocument();
   });
 
   it("passes a custom loading message through to the spinner", () => {

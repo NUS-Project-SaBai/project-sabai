@@ -1,6 +1,7 @@
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import PatientRosterList from "@/components/patient/PatientRosterList";
 import { Button } from "@/components/interactive/Button/Button";
 import { useRouter } from "next/router";
@@ -12,6 +13,7 @@ export default function VitalsPage() {
 
   return (
     <div className="min-h-screen flex-1 p-8">
+      <PageTitle title="Vitals" />
       <PageHeader
         breadcrumbs={[
           { label: "Home", href: paths.home() },
