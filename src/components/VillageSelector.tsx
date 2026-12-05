@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
 import { useClickOutside } from "@/hooks/useClickOutside";
 import { HiChevronDown } from "react-icons/hi2";
@@ -14,6 +14,7 @@ export default function VillageSelector() {
 
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useClickOutside<HTMLDivElement>(() => setIsOpen(false));
+  const listboxId = useId();
 
   const selectedVillage = villageCodes?.find(
     (v) => v.id === selectedVillageCodeId,
@@ -23,7 +24,7 @@ export default function VillageSelector() {
     return (
       <div className="relative w-full max-w-52">
         <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200">
-          <span className="text-sm text-slate-600">Loading...</span>
+          <span className="text-sm text-slate-600">Loading…</span>
         </div>
       </div>
     );
@@ -50,8 +51,12 @@ export default function VillageSelector() {
         Village for new patients & visits
       </div>
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
+        aria-expanded={isOpen}
+        aria-controls={listboxId}
+        aria-haspopup="listbox"
+        className="w-full flex items-center gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200 hover:border-slate-300 transition-colors field-focus"
       >
         {selectedVillage ? (
           <>
@@ -77,13 +82,20 @@ export default function VillageSelector() {
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 w-full bg-white rounded-lg border shadow-lg z-50 p-1">
+        <div
+          id={listboxId}
+          role="listbox"
+          className="absolute top-full left-0 w-full bg-white rounded-lg border shadow-lg z-50 p-1"
+        >
           {villageCodes.map((village) => (
             <button
               key={village.id}
+              type="button"
+              role="option"
+              aria-selected={selectedVillageCodeId === village.id}
               onClick={() => handleVillageSelect(village.id)}
               className={clsx(
-                "w-full flex items-center gap-2 px-3 py-2 rounded-md hover:bg-slate-50",
+                "w-full flex items-center gap-2 px-3 py-2 rounded-md hover:bg-slate-50 field-focus",
                 selectedVillageCodeId === village.id && "bg-slate-50",
               )}
             >

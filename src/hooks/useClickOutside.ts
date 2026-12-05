@@ -16,9 +16,19 @@ export function useClickOutside<T extends HTMLElement>(handler: () => void) {
       }
     };
 
+    // Escape is the keyboard equivalent of clicking outside: it dismisses the
+    // open dropdown/menu without needing a pointer.
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        savedHandler.current();
+      }
+    };
+
     document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
     };
   }, []);
 

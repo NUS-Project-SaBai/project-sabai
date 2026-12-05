@@ -215,10 +215,10 @@ test("renders every dental history question with its options", () => {
   for (const [question, options] of Object.entries(expected)) {
     const group = screen.getByRole("radiogroup", { name: question });
     const radios = within(group).getAllByRole("radio");
-    expect(radios.map((radio) => radio.textContent)).toEqual(options);
-    radios.forEach((radio) =>
-      expect(radio).toHaveAttribute("aria-checked", "false"),
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual(
+      options,
     );
+    radios.forEach((radio) => expect(radio).not.toBeChecked());
   }
   expect(
     screen.getByLabelText("Other dental history (optional)"),
@@ -255,10 +255,10 @@ test("renders every clinical examination question with its options", () => {
   for (const [question, options] of Object.entries(expected)) {
     const group = screen.getByRole("radiogroup", { name: question });
     const radios = within(group).getAllByRole("radio");
-    expect(radios.map((radio) => radio.textContent)).toEqual(options);
-    radios.forEach((radio) =>
-      expect(radio).toHaveAttribute("aria-checked", "false"),
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual(
+      options,
     );
+    radios.forEach((radio) => expect(radio).not.toBeChecked());
   }
   // The visit picker is the only dropdown; every question above is a radio group.
   expect(screen.getAllByRole("combobox")).toEqual([
@@ -318,23 +318,16 @@ test("selecting a dental history option checks only that option within its quest
   });
 
   await user.click(within(toothache).getByRole("radio", { name: "Yes" }));
-  expect(within(toothache).getByRole("radio", { name: "Yes" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  expect(within(toothache).getByRole("radio", { name: "Yes" })).toBeChecked();
   expect(
     within(currentToothache).getByRole("radio", { name: "Yes" }),
-  ).toHaveAttribute("aria-checked", "false");
+  ).not.toBeChecked();
 
   await user.click(within(toothache).getByRole("radio", { name: "No" }));
-  expect(within(toothache).getByRole("radio", { name: "Yes" })).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
-  expect(within(toothache).getByRole("radio", { name: "No" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  expect(
+    within(toothache).getByRole("radio", { name: "Yes" }),
+  ).not.toBeChecked();
+  expect(within(toothache).getByRole("radio", { name: "No" })).toBeChecked();
 });
 
 test("passes the numeric URL ID to both queries", () => {
@@ -389,17 +382,12 @@ test("loads each visit's saved record when switching visits and discards unsaved
   const latestDate = formatVisitDate(latest.date);
   const olderDate = formatVisitDate(older.date);
 
-  await waitFor(() =>
-    expect(radio("Toothache", "Yes")).toHaveAttribute("aria-checked", "true"),
-  );
-  expect(radio("Brushing frequency", "Twice")).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  await waitFor(() => expect(radio("Toothache", "Yes")).toBeChecked());
+  expect(radio("Brushing frequency", "Twice")).toBeChecked();
   expect(otherHistoryInput()).toHaveValue("Braces");
   expect(chiefComplaintInput()).toHaveValue("Pain in lower left molar");
-  expect(radio("Calculus", "Present")).toHaveAttribute("aria-checked", "true");
-  expect(radio("Plaque", "Heavy")).toHaveAttribute("aria-checked", "true");
+  expect(radio("Calculus", "Present")).toBeChecked();
+  expect(radio("Plaque", "Heavy")).toBeChecked();
   expect(diagnosisInput(1)).toHaveValue("Caries on 36");
   expect(diagnosisInput(2)).toHaveValue("Gingivitis");
   expect(remarksInput()).toHaveValue("Review in 6 months");
@@ -410,18 +398,12 @@ test("loads each visit's saved record when switching visits and discards unsaved
     olderDate,
   );
   expect(dentalQuery).toHaveBeenLastCalledWith({ visitId: older.id });
-  expect(radio("Toothache", "No")).toHaveAttribute("aria-checked", "true");
-  expect(radio("Brushing frequency", "Twice")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
-  expect(radio("Bleeding gums", "Yes")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  expect(radio("Toothache", "No")).toBeChecked();
+  expect(radio("Brushing frequency", "Twice")).not.toBeChecked();
+  expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
   expect(otherHistoryInput()).toHaveValue("");
   expect(chiefComplaintInput()).toHaveValue("");
-  expect(radio("Calculus", "Present")).toHaveAttribute("aria-checked", "false");
+  expect(radio("Calculus", "Present")).not.toBeChecked();
   expect(screen.queryByLabelText("Diagnosis 1")).not.toBeInTheDocument();
   expect(remarksInput()).toHaveValue("");
 
@@ -429,11 +411,8 @@ test("loads each visit's saved record when switching visits and discards unsaved
     screen.getByRole("combobox", { name: /Choose visit/ }),
     latestDate,
   );
-  expect(radio("Toothache", "Yes")).toHaveAttribute("aria-checked", "true");
-  expect(radio("Bleeding gums", "Yes")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  expect(radio("Toothache", "Yes")).toBeChecked();
+  expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
 });
 
 test("creates a record for a visit without one, sending unanswered fields as null", async () => {
@@ -572,7 +551,7 @@ test("Reset Form restores the last saved values", async () => {
   await user.type(remarksInput(), "Follow up");
   await user.click(screen.getByRole("button", { name: "Reset Form" }));
 
-  expect(radio("Toothache", "Yes")).toHaveAttribute("aria-checked", "true");
+  expect(radio("Toothache", "Yes")).toBeChecked();
   expect(otherHistoryInput()).toHaveValue("");
   expect(chiefComplaintInput()).toHaveValue("");
   expect(screen.queryByLabelText("Diagnosis 1")).not.toBeInTheDocument();

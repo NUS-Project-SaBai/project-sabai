@@ -26,7 +26,7 @@ const patient: PatientsRouterListWithLatestVisitItem = {
 };
 
 function searchFor(query: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search patients..."), {
+  fireEvent.change(screen.getByPlaceholderText("Search patients…"), {
     target: { value: query },
   });
   act(() => vi.advanceTimersByTime(300));
@@ -63,7 +63,7 @@ describe("PatientTopMenuLayout search", () => {
       </PatientTopMenuLayout>,
     );
     expect(screen.queryByText(patient.name)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("Search patients..."), {
+    fireEvent.change(screen.getByPlaceholderText("Search patients…"), {
       target: { value: "Somchaj" },
     });
     act(() => vi.advanceTimersByTime(299));
@@ -74,7 +74,7 @@ describe("PatientTopMenuLayout search", () => {
     ).toHaveAttribute("href", "/vitals/1");
     expect(screen.getByText("PC0001")).toBeInTheDocument();
 
-    fireEvent.keyDown(screen.getByPlaceholderText("Search patients..."), {
+    fireEvent.keyDown(screen.getByPlaceholderText("Search patients…"), {
       key: "Escape",
     });
     act(() => vi.advanceTimersByTime(300));

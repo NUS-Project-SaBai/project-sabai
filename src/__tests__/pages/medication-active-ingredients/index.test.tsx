@@ -265,9 +265,11 @@ describe("MedicationActiveIngredientsPage", () => {
     expect(screen.getByRole("spinbutton")).toBeInTheDocument();
 
     const fallBelowInput = screen.getByRole("spinbutton");
-    const nameInput = container.querySelector("#name") as HTMLInputElement;
+    const nameInput = container.querySelector(
+      'input[name="name"]',
+    ) as HTMLInputElement;
     const unitInput = container.querySelector(
-      "#unitOfMeasurement",
+      'input[name="unitOfMeasurement"]',
     ) as HTMLInputElement;
 
     await user.clear(fallBelowInput);
