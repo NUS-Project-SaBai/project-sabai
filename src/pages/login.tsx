@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "next/router";
 import Image from "next/image";
+import Head from "next/head";
 import { paths } from "@/utils/paths";
 
 function useLogin() {
@@ -55,7 +56,10 @@ function useLogin() {
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="rounded-lg bg-red-50 p-3.5 border border-red-100">
+    <div
+      role="alert"
+      className="rounded-lg bg-red-50 p-3.5 border border-red-100"
+    >
       <div className="flex gap-2.5">
         <svg
           className="mt-0.5 h-4 w-4 shrink-0 text-red-400"
@@ -93,6 +97,9 @@ export default function Login() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center">
+      <Head>
+        <title>Login | Sa&apos;Bai Biometrics</title>
+      </Head>
       <Image
         src="/cambodia-image.webp"
         alt="Angkor Wat, Cambodia"
@@ -114,7 +121,7 @@ export default function Login() {
               height={56}
               className="mx-auto mb-4"
             />
-            <h2 className="text-2xl font-bold text-slate-900">Welcome</h2>
+            <h1 className="text-2xl font-bold text-slate-900">Welcome</h1>
             <p className="mt-2 text-sm text-slate-500">Log in to Sabai.</p>
           </div>
 
@@ -165,9 +172,9 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full justify-center rounded-lg bg-violet-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+              className="flex w-full justify-center rounded-lg bg-violet-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
             >
-              {loading ? "Signing in..." : "Continue"}
+              {loading ? "Signing in…" : "Continue"}
             </button>
           </form>
         </div>

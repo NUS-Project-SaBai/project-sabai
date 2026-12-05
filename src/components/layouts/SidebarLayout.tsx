@@ -16,10 +16,45 @@ import { paths } from "@/utils/paths";
 import SabaiLogo from "@/components/SabaiLogo";
 import VillageSelector from "@/components/VillageSelector";
 import { useClickOutside } from "@/hooks/useClickOutside";
+import { clsx } from "clsx";
 
 interface SidebarLayoutProps {
   children: ReactNode;
 }
+
+const navigation = [
+  { name: "Scan Face", href: paths.scanFace(), icon: LuScanFace },
+  { name: "Patient", href: paths.patient(), icon: AiOutlineUser },
+  { name: "Vitals", href: paths.vitals(), icon: MdMonitorHeart },
+  { name: "Vision", href: paths.vision(), icon: BsEyeglasses },
+  { name: "Dental", href: paths.dental(), icon: FaTooth },
+  { name: "Consults", href: paths.consults(), icon: FaStethoscope },
+  {
+    name: "Referrals",
+    href: paths.referrals(),
+    icon: HiOutlineArrowTrendingUp,
+  },
+  {
+    name: "Medication Stock",
+    href: paths.medicationStock(),
+    icon: GiMedicines,
+  },
+  {
+    name: "Orders",
+    href: paths.orders(),
+    icon: GiNotebook,
+  },
+  {
+    name: "Notifications",
+    href: paths.notifications(),
+    icon: IoMdNotificationsOutline,
+  },
+  {
+    name: "Settings",
+    href: paths.settings(),
+    icon: AiOutlineSetting,
+  },
+];
 
 export default function SidebarLayout({ children }: SidebarLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -38,7 +73,10 @@ export default function SidebarLayout({ children }: SidebarLayoutProps) {
           </div>
           <div className="flex justify-end">
             <button
-              className={`group flex items-center gap-2 p-2 pl-4 rounded-md hover:cursor-pointer`}
+              type="button"
+              aria-expanded={mobileSidebarOpen}
+              aria-controls="mobile-sidebar-menu"
+              className="group flex items-center gap-2 p-2 pl-4 rounded-md hover:cursor-pointer"
               onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
             >
               <IoMdMenu className="h-7 w-7 text-white" />
@@ -46,8 +84,12 @@ export default function SidebarLayout({ children }: SidebarLayoutProps) {
           </div>
         </div>
         <div
+          id="mobile-sidebar-menu"
           data-testid="mobile-sidebar-menu"
-          className={`${mobileSidebarOpen ? "flex" : "hidden"} flex-col absolute z-2 w-full p-2 top-full max-h-[70dvh] overflow-y-auto bg-neutral-50 shadow-2xl`}
+          className={clsx(
+            "flex-col absolute z-2 w-full p-2 top-full max-h-[70dvh] overflow-y-auto bg-neutral-50 shadow-2xl",
+            mobileSidebarOpen ? "flex" : "hidden",
+          )}
         >
           {mobileSidebarOpen && (
             <SidebarNavButtons onNavigate={() => setMobileSidebarOpen(false)} />
@@ -89,45 +131,12 @@ function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
     router.push(paths.login());
   };
 
-  const navigation = [
-    { name: "Scan Face", href: paths.scanFace(), icon: LuScanFace },
-    { name: "Patient", href: paths.patient(), icon: AiOutlineUser },
-    { name: "Vitals", href: paths.vitals(), icon: MdMonitorHeart },
-    { name: "Vision", href: paths.vision(), icon: BsEyeglasses },
-    { name: "Dental", href: paths.dental(), icon: FaTooth },
-    { name: "Consults", href: paths.consults(), icon: FaStethoscope },
-    {
-      name: "Referrals",
-      href: paths.referrals(),
-      icon: HiOutlineArrowTrendingUp,
-    },
-    {
-      name: "Medication Stock",
-      href: paths.medicationStock(),
-      icon: GiMedicines,
-    },
-    {
-      name: "Orders",
-      href: paths.orders(),
-      icon: GiNotebook,
-    },
-    {
-      name: "Notifications",
-      href: paths.notifications(),
-      icon: IoMdNotificationsOutline,
-    },
-    {
-      name: "Settings",
-      href: paths.settings(),
-      icon: AiOutlineSetting,
-    },
-  ];
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-1 flex-col gap-2">
         {navigation.map((item) => {
           const selected =
-            router.pathname == item.href ||
+            router.pathname === item.href ||
             router.pathname.startsWith(`${item.href}/`);
           return (
             <Link
@@ -137,7 +146,10 @@ function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
               // Don't prefetch all 11 route bundles on first paint; hover
               // navigation still warms the chunk in the Pages Router.
               prefetch={false}
-              className={`group flex items-center gap-2 p-2 pl-4 rounded-md ${selected ? "bg-secondary-50" : ""} hover:bg-secondary-75 hover:shadow-md`}
+              className={clsx(
+                "group flex items-center gap-2 p-2 pl-4 rounded-md hover:bg-secondary-75 hover:shadow-md",
+                selected && "bg-secondary-50",
+              )}
             >
               <item.icon className="h-5 w-5 text-gray-500 group-hover:text-gray-800" />
               <span className="text-gray-500 group-hover:text-gray-800">
@@ -148,7 +160,8 @@ function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
         })}
       </div>
       <button
-        className={`group flex items-center gap-2 p-4 rounded-md hover:cursor-pointer`}
+        type="button"
+        className="group flex items-center gap-2 p-4 rounded-md hover:cursor-pointer"
         onClick={handleSignOut}
       >
         <PiSignOutFill className="h-5 w-5 text-gray-500 group-hover:text-gray-800" />
