@@ -79,8 +79,10 @@ export function describeBloodPressureThreshold(
 ): string | null {
   if (status === null) return null;
 
-  const { systolic: preSystolic, diastolic: preDiastolic } = BP_THRESHOLDS.preHypertension;
-  const { systolic: htnSystolic, diastolic: htnDiastolic } = BP_THRESHOLDS.hypertension;
+  const { systolic: preSystolic, diastolic: preDiastolic } =
+    BP_THRESHOLDS.preHypertension;
+  const { systolic: htnSystolic, diastolic: htnDiastolic } =
+    BP_THRESHOLDS.hypertension;
 
   if (status === "HTN") {
     return `Flagged when systolic ≥ ${htnSystolic} mmHg or diastolic ≥ ${htnDiastolic} mmHg`;
