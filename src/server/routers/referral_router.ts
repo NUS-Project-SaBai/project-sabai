@@ -13,6 +13,8 @@ import {
 import { eq, desc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
+import { calculateAge } from "@/lib/utils/patient";
+import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import {
   updateReferralBoothInput,
   updateReferralPartyInput,
@@ -121,11 +123,7 @@ export const referralRouter = router({
       .from(referrals)
       .innerJoin(consults, eq(referrals.consultId, consults.id))
       .innerJoin(visits, eq(consults.visitId, visits.id))
-      .orderBy(
-        visits.patientId,
-        desc(referrals.createdAt),
-        desc(referrals.id),
-      );
+      .orderBy(visits.patientId, desc(referrals.createdAt), desc(referrals.id));
   }),
 
   // Get all referrals for a consult
@@ -178,11 +176,43 @@ export const referralRouter = router({
     }),
 
   // Update only the referral booth fields, so saving the booth section can
-  // never overwrite other sections that changed since the caller loaded it
+  // never overwrite other sections that changed since the caller loaded it.
+  // The "Not applicable" guardians rule is re-derived here from the patient's
+  // age on the referral date so the server does not trust the client.
   updateBooth: protectedProcedure
     .input(updateReferralBoothInput)
-    .mutation(({ input }) => {
+    .mutation(async ({ input }) => {
       const { id, ...boothData } = input;
+
+      const [context] = await enrichedReferralQuery()
+        .where(eq(referrals.id, id))
+        .limit(1);
+
+      if (!context) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Referral not found",
+        });
+      }
+
+      const isAdult =
+        calculateAge(context.patientDateOfBirth, context.createdAt) >=
+        PEDIATRIC_AGE_THRESHOLD;
+
+      if (isAdult && boothData.guardiansContacted !== "NotApplicable") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Not applicable as the patient is an adult.",
+        });
+      }
+
+      if (!isAdult && boothData.guardiansContacted === "NotApplicable") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Guardians contacted cannot be Not Applicable for a minor.",
+        });
+      }
+
       return updateReferralFields(id, boothData);
     }),
 
