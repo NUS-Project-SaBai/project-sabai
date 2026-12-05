@@ -24,10 +24,6 @@ import {
 } from "@/components/ui/sheet";
 import { clsx } from "clsx";
 
-interface SidebarLayoutProps {
-  children: ReactNode;
-}
-
 const navigation = [
   { name: "Scan Face", href: paths.scanFace(), icon: LuScanFace },
   { name: "Patient", href: paths.patient(), icon: AiOutlineUser },
@@ -45,24 +41,16 @@ const navigation = [
     href: paths.medicationStock(),
     icon: GiMedicines,
   },
-  {
-    name: "Orders",
-    href: paths.orders(),
-    icon: GiNotebook,
-  },
+  { name: "Orders", href: paths.orders(), icon: GiNotebook },
   {
     name: "Notifications",
     href: paths.notifications(),
     icon: IoMdNotificationsOutline,
   },
-  {
-    name: "Settings",
-    href: paths.settings(),
-    icon: AiOutlineSetting,
-  },
+  { name: "Settings", href: paths.settings(), icon: AiOutlineSetting },
 ];
 
-export default function SidebarLayout({ children }: SidebarLayoutProps) {
+export default function SidebarLayout({ children }: { children: ReactNode }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
@@ -114,7 +102,6 @@ export default function SidebarLayout({ children }: SidebarLayoutProps) {
         </div>
         <SidebarNavButtons />
       </div>
-      {/* Main Content */}
       <main className="w-full lg:overflow-y-auto bg-neutral-75">
         {children}
       </main>
@@ -122,23 +109,16 @@ export default function SidebarLayout({ children }: SidebarLayoutProps) {
   );
 }
 
-interface SidebarNavButtonsProps {
-  onNavigate?: () => void;
-}
-
-function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
+function SidebarNavButtons({ onNavigate }: { onNavigate?: () => void }) {
   const router = useRouter();
-  // Same client as useQueryClient(), but optional: avoids throwing when the
-  // layout is rendered in isolation (e.g. component tests) without a provider.
+  // Unlike useQueryClient(), doesn't throw without a provider (e.g. in tests).
   const queryClient = useContext(QueryClientContext);
 
   const handleSignOut = async () => {
-    // Load the Supabase browser client on demand so it stays out of the
-    // initial page bundle; it is already cached after signing in.
+    // Imported on demand to keep Supabase out of the initial bundle.
     const { supabase } = await import("@/lib/supabaseClient");
     await supabase.auth.signOut();
-    // Shared clinic devices: wipe cached PHI before the next user's session
-    // can be served stale rows from the react-query cache.
+    // Devices are shared: don't leave the previous user's PHI in the cache.
     queryClient?.clear();
     router.push(paths.login());
   };
@@ -155,8 +135,7 @@ function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
               key={item.name}
               href={item.href}
               onClick={onNavigate}
-              // Don't prefetch all 11 route bundles on first paint; hover
-              // navigation still warms the chunk in the Pages Router.
+              // Don't fetch every route bundle on first paint; hover still does.
               prefetch={false}
               className={clsx(
                 "group flex min-h-11 items-center gap-2 rounded-md px-4 py-3 hover:bg-secondary-75 hover:shadow-md",

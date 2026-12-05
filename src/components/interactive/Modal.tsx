@@ -12,41 +12,19 @@ import {
 export interface ModalProps {
   children: ReactNode;
   onClose?: () => void;
-  /**
-   * Optional header title. When provided, the modal renders a DialogHeader
-   * with the title and shadcn's built-in close button.
-   */
+  /** Shows a header with the title and a close button. */
   title?: string;
-  /**
-   * Optional Tailwind max-width class controlling the modal's width.
-   * Defaults to `max-w-md`.
-   */
   maxWidthClassName?: string;
 }
 
-/**
- * A modal dialog that renders a centred panel with a backdrop. Titled modals
- * show a DialogHeader and the shadcn close button; untitled modals keep an
- * sr-only title so the dialog still has an accessible name.
- *
- * Radix owns the dialog behaviour: Tab focus is trapped, Escape and backdrop
- * clicks dismiss the dialog, body scroll is locked and focus returns to the
- * trigger when the dialog closes.
- * @param {ReactNode} children - The contents of the modal
- * @param {() => void} [onClose=()=>{}] - The function that runs when the Modal is closed or cancelled
- * @param {string} [title] - Optional header title
- */
+/** A dialog that is open while mounted; render it conditionally. */
 export default function Modal({
   children,
   onClose = () => {},
   title,
   maxWidthClassName = "max-w-md",
 }: ModalProps) {
-  // Callers conditionally render <Modal>, so it is always mounted open.
-  const open = true;
-
-  // The shadcn content is `sm:max-w-sm`; mirror the chosen max width at `sm`
-  // so a custom `max-w-*` also wins on tablets and desktops.
+  // DialogContent sets `sm:max-w-sm`; repeat the max width at `sm` to win.
   const responsiveMaxWidth = maxWidthClassName
     .split(/\s+/)
     .filter((className) => className.startsWith("max-w-"))
@@ -55,7 +33,7 @@ export default function Modal({
 
   return (
     <Dialog
-      open={open}
+      open
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
@@ -63,7 +41,7 @@ export default function Modal({
       <DialogContent
         aria-describedby={undefined}
         className={cn(
-          // Viewport-constrained panel: only the body scrolls on small screens.
+          // Only the body scrolls when the panel outgrows the viewport.
           "flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-background p-4 text-foreground shadow-xl sm:p-6",
           maxWidthClassName,
           responsiveMaxWidth,

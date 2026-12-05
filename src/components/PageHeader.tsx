@@ -16,8 +16,7 @@ export default function PageHeader({
 }: PageHeaderProps) {
   return (
     <div className="w-full">
-      {/* Compact breadcrumb rail; the shared Breadcrumbs keeps its own
-       * standalone spacing on detail pages. */}
+      {/* Overrides the standalone Breadcrumbs spacing. */}
       <div className="mb-2 [&>nav]:mb-0 [&>nav]:pb-0 [&_[data-slot=breadcrumb-list]]:text-xs">
         <Breadcrumbs items={breadcrumbs} />
       </div>

@@ -40,7 +40,6 @@ function mockPatientsResult(
   vi.mocked(trpc.patientsRouter.listWithLatestVisit.useQuery).mockReturnValue({
     data: [patient],
     isLoading: false,
-    isRefetching: false,
     isError: false,
     ...overrides,
   } as ReturnType<typeof trpc.patientsRouter.listWithLatestVisit.useQuery>);
@@ -83,52 +82,32 @@ describe("PatientTopMenuLayout search", () => {
   });
 
   it("updates results for the current query when patients are loaded, changed or removed", () => {
-    mockPatientsResult({
-      data: undefined,
-      isLoading: true,
-      isRefetching: false,
-    });
+    mockPatientsResult({ data: undefined, isLoading: true });
     const { rerender } = render(
       <PatientTopMenuLayout>Page content</PatientTopMenuLayout>,
     );
     searchFor("Somchaj");
     expect(screen.getByText("Loading patients…")).toBeInTheDocument();
 
-    mockPatientsResult({
-      data: [patient],
-      isLoading: false,
-      isRefetching: false,
-    });
+    mockPatientsResult();
     rerender(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
     expect(screen.getByText(patient.name)).toBeInTheDocument();
 
-    mockPatientsResult({
-      data: [{ ...patient, name: "Nok" }],
-      isLoading: false,
-      isRefetching: false,
-    });
+    mockPatientsResult({ data: [{ ...patient, name: "Nok" }] });
     rerender(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
     expect(screen.queryByText(patient.name)).not.toBeInTheDocument();
     expect(screen.getByText("No matching patients found.")).toBeInTheDocument();
 
     searchFor("PC0002");
     expect(screen.getByText("Nok")).toBeInTheDocument();
-    mockPatientsResult({
-      data: [],
-      isLoading: false,
-      isRefetching: false,
-    });
+    mockPatientsResult({ data: [] });
     rerender(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
     expect(screen.queryByText("Nok")).not.toBeInTheDocument();
     expect(screen.getByText("No matching patients found.")).toBeInTheDocument();
   });
 
   it("shows an exact code before fuzzy alternatives without duplicate rows", () => {
-    mockPatientsResult({
-      data: [patient, { ...patient, id: 2, name: "Nok" }],
-      isLoading: false,
-      isRefetching: false,
-    });
+    mockPatientsResult({ data: [patient, { ...patient, id: 2, name: "Nok" }] });
     render(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
     searchFor("PC0002");
     const links = screen.getAllByRole("link");
@@ -140,8 +119,6 @@ describe("PatientTopMenuLayout search", () => {
   it("finds an unpadded code while displaying the padded code and original link", () => {
     mockPatientsResult({
       data: [patient, { ...patient, id: 12, name: "Nok" }],
-      isLoading: false,
-      isRefetching: false,
     });
     render(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
     searchFor("pc1");
@@ -155,11 +132,7 @@ describe("PatientTopMenuLayout search", () => {
   it("lists an exact village after name matches and refreshes village membership", () => {
     const nameMatch = { ...patient, id: 2, name: "PCA", villageCode: "CA" };
     const unrelated = { ...patient, id: 3, name: "Nok", villageCode: "PCA" };
-    mockPatientsResult({
-      data: [patient, nameMatch, unrelated],
-      isLoading: false,
-      isRefetching: false,
-    });
+    mockPatientsResult({ data: [patient, nameMatch, unrelated] });
     const { rerender } = render(
       <PatientTopMenuLayout>Page content</PatientTopMenuLayout>,
     );
@@ -172,8 +145,6 @@ describe("PatientTopMenuLayout search", () => {
 
     mockPatientsResult({
       data: [{ ...patient, villageCode: "CA" }, nameMatch, unrelated],
-      isLoading: false,
-      isRefetching: false,
     });
     rerender(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
     expect(screen.getAllByRole("link")).toHaveLength(1);

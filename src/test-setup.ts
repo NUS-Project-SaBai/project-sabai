@@ -1,13 +1,9 @@
 import "@testing-library/jest-dom";
-// Load .env into process.env so server/router integration tests (node
-// environment) can read DATABASE_URL and the other server-only vars validated
-// by src/lib/envVariables.ts. Harmless for jsdom component tests.
+// Server/router integration tests read DATABASE_URL etc. from .env.
 import "dotenv/config";
 import { isDatabaseLocal } from "@/lib/environmentUtils";
 
-// Guard: refuse to run node-environment (server/integration) tests against a
-// non-local database. This prevents accidental data loss if someone has
-// dev/production credentials in their .env and runs the test suite.
+// Never run integration tests against a non-local (dev/prod) database.
 if (typeof window === "undefined" && !isDatabaseLocal()) {
   throw new Error(
     `Integration tests refused: DATABASE_URL does not point to localhost.\n` +
@@ -15,26 +11,10 @@ if (typeof window === "undefined" && !isDatabaseLocal()) {
   );
 }
 
-// Workaround for vitest - mock HTMLDialogElement methods
-// https://github.com/jsdom/jsdom/issues/3294
+// Browser APIs jsdom lacks. Skipped in `@vitest-environment node` tests.
 beforeAll(() => {
-  // Server/router integration tests run with `@vitest-environment node`, where window is undefined.
   if (typeof window === "undefined") return;
 
-  HTMLDialogElement.prototype.show = vi.fn(function (this: HTMLDialogElement) {
-    this.setAttribute("open", "");
-  });
-  HTMLDialogElement.prototype.showModal = vi.fn(function (
-    this: HTMLDialogElement,
-  ) {
-    this.setAttribute("open", "");
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.removeAttribute("open");
-  });
-
-  // Jsdom does not implement window.matchMedia by default, see below website for explanation:
-  // https://rebeccamdeprey.com/blog/mock-windowmatchmedia-in-vitest
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: vi.fn().mockImplementation((query) => ({
@@ -48,7 +28,7 @@ beforeAll(() => {
       dispatchEvent: vi.fn(),
     })),
   });
-  // Radix UI (dialog/select/popper) observes layout; jsdom lacks the API.
+  // Radix (dialog/select/popper) observes layout.
   Object.defineProperty(window, "ResizeObserver", {
     writable: true,
     value: class ResizeObserver {
@@ -58,8 +38,7 @@ beforeAll(() => {
     },
   });
 
-  // Radix Select checks pointer capture and scrolls the active option into
-  // view; jsdom implements neither.
+  // Radix Select checks pointer capture and scrolls options into view.
   Object.defineProperty(Element.prototype, "hasPointerCapture", {
     writable: true,
     value: vi.fn(() => false),

@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -6,17 +6,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/interactive/Button/Button";
-
-// The shadcn-button branch moves ButtonColour into Button.tsx. Deriving it from
-// the component keeps this branch compiling both before and after that merge,
-// without importing the soon-to-be-deleted buttonStyles module.
-type ButtonColour = NonNullable<ComponentProps<typeof Button>["colour"]>;
+import {
+  Button,
+  type ButtonColour,
+} from "@/components/interactive/Button/Button";
 
 export type ConfirmDialogRow = [label: string, value: ReactNode];
 
 export type ConfirmDialogProps = {
-  /** Header text, e.g. "Confirm Deletion?" or "Confirm Rejection?". */
   title: string;
   /** Label/value pairs shown in the summary table. */
   rows: ConfirmDialogRow[];
@@ -26,23 +23,11 @@ export type ConfirmDialogProps = {
   isPending?: boolean;
   confirmTitle?: string;
   pendingTitle?: string;
-  /** Colour of the Confirm button; use "red" for destructive actions. */
+  /** Use "red" for destructive actions. */
   confirmColour?: ButtonColour;
 };
 
-/**
- * Shared confirmation dialog: a titled alert dialog, a label/value summary
- * table and right-aligned Cancel/Confirm actions. Used for deletes, rejections
- * and other "are you sure" prompts so every confirmation looks and behaves the
- * same.
- *
- * Cancel is always the quiet secondary button. Confirm is the navy primary
- * action unless `confirmColour="red"`, which marks a destructive action.
- *
- * The action row stays pinned while the summary scrolls on short screens.
- * While `isPending` is true the Confirm button is disabled, which prevents a
- * second submit from being fired before the request settles.
- */
+/** An "are you sure" dialog summarising what is about to change. */
 export function ConfirmDialog({
   title,
   rows,
@@ -106,5 +91,3 @@ export function ConfirmDialog({
     </AlertDialog>
   );
 }
-
-export default ConfirmDialog;
