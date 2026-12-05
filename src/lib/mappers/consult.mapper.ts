@@ -1,5 +1,8 @@
 import type { DiagnosisCategory } from "@/lib/constants/consults";
-import type { CreateConsultInput } from "@/server/schemas/consults";
+import type {
+  CreateConsultInput,
+  UpdateConsultInput,
+} from "@/server/schemas/consults";
 import {
   BLANK_CONSULT,
   ConsultFormValues,
@@ -8,8 +11,9 @@ import {
 
 /**
  * Maps between the consult DTOs returned and accepted by `consultsRouter` and
- * the consult form's view model. Pure shape conversion only: validation and
- * normalisation (trimming, blank text to NULL) belong to the server schemas.
+ * the consult form's view model. Shape conversion only: validation belongs to
+ * the server schemas. Create also converts the form-only order fields (string
+ * ingredient ids, raw text) into the request shape.
  */
 
 /**
@@ -36,14 +40,8 @@ export function toConsultFormValues(
   };
 }
 
-/**
- * View model → DTO. The consult fields of the form, shared by create (add
- * `visitId`) and update (add `id`). Referral and order fields are left out;
- * only create sends them.
- */
-export function toConsultInput(
-  values: ConsultFormValues,
-): Omit<CreateConsultInput, "visitId"> {
+/** Consult fields shared by create and update; referrals and orders are create-only. */
+function toConsultFields(values: ConsultFormValues) {
   return {
     pastMedicalHistory: values.pastMedicalHistory,
     consultation: values.consultation,
@@ -54,5 +52,58 @@ export function toConsultInput(
       details: d.details,
       category: d.category as DiagnosisCategory,
     })),
+  };
+}
+
+/**
+ * View model → DTO. The consult fields of the form, shared by create (add
+ * `visitId`) and update (add `id`). Referral and order fields are left out;
+ * only create sends them.
+ */
+export function toConsultInput(
+  values: ConsultFormValues,
+): Omit<CreateConsultInput, "visitId"> {
+  return toConsultFields(values);
+}
+
+/**
+ * View model → create DTO. Sends everything the form collects: the consult
+ * fields, the visit it belongs to, an optional referral ("Not Referred" means
+ * no referral row) and the pending orders converted to their request shape.
+ */
+export function toCreateConsultInput(
+  values: ConsultFormValues,
+  visitId: number,
+): CreateConsultInput {
+  return {
+    visitId,
+    ...toConsultFields(values),
+    referral:
+      values.referredFor === "Not Referred"
+        ? undefined
+        : {
+            referredFor: values.referredFor,
+            referralNotes: values.referralNotes?.trim() || undefined,
+          },
+    orders: values.orders.map((order) => ({
+      activeIngredientId: Number(order.activeIngredientId),
+      quantity: order.quantity,
+      dosageInstructions: order.dosageInstructions.trim(),
+    })),
+  };
+}
+
+/**
+ * View model → update DTO. Updates are asymmetric with create: editing only
+ * sends the consult and its diagnoses, mirroring `updateConsultInput` (no
+ * referral or orders).
+ */
+export function toUpdateConsultInput(
+  values: ConsultFormValues,
+  id: number,
+): UpdateConsultInput {
+  return {
+    id,
+    ...toConsultFields(values),
   };
 }
