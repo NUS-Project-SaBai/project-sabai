@@ -1,0 +1,1 @@
+ALTER TABLE "dental" ADD CONSTRAINT "dental_visit_id_unique" UNIQUE("visit_id");
