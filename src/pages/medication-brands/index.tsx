@@ -1,10 +1,40 @@
+import { createColumnHelper } from "@tanstack/react-table";
 import { trpc } from "@/utils/trpc";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import TableHeader from "@/components/TableHeader";
+import DataTable from "@/components/data-table/DataTable";
 import BrandRow from "@/components/medication-brands/BrandRow";
 import AddBrandModal from "@/components/medication-brands/AddBrandModal";
+import type { MedicationBrandRouterListWithActiveIngredientNameItem } from "@/utils/trpc-types";
+
+const columnHelper =
+  createColumnHelper<MedicationBrandRouterListWithActiveIngredientNameItem>();
+
+const columns = [
+  columnHelper.accessor("id", {
+    header: "Brand ID",
+  }),
+  columnHelper.accessor("name", {
+    header: "Brand Name",
+  }),
+  columnHelper.accessor("activeIngredientName", {
+    header: "Active Ingredient Name",
+  }),
+  columnHelper.accessor("unitOfMeasurement", {
+    header: "Unit of Measurement",
+  }),
+  columnHelper.accessor((brand) => brand.remarks ?? "", {
+    id: "remarks",
+    header: "Remarks",
+    enableSorting: false,
+  }),
+  columnHelper.display({
+    id: "actions",
+    header: "Actions",
+    enableSorting: false,
+  }),
+];
 
 function Header() {
   return (
@@ -47,23 +77,13 @@ function MedicationBrandsBasePage() {
 
     return (
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
-          <TableHeader
-            headers={[
-              "Brand ID",
-              "Brand Name",
-              "Active Ingredient Name",
-              "Unit of Measurement",
-              "Remarks",
-              "Actions",
-            ]}
-          />
-          <tbody className="bg-white divide-y divide-slate-200">
-            {brands.map((brand) => (
-              <BrandRow key={brand.id} {...brand} />
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          columns={columns}
+          data={brands}
+          getRowId={(brand) => String(brand.id)}
+          emptyMessage="No medication brands found. Seed the database or add a new record."
+          renderRow={(brand) => <BrandRow {...brand} />}
+        />
       </div>
     );
   }

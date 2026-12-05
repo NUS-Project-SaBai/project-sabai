@@ -1,22 +1,22 @@
 import { ReactNode } from "react";
 import Link from "next/link";
+import { createColumnHelper } from "@tanstack/react-table";
 import { HiOutlineEye, HiOutlinePencilSquare } from "react-icons/hi2";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { PatientCode } from "@/components/PatientCode";
-import { PatientCard, PatientCardList } from "@/components/PatientCard";
+import { PatientCard } from "@/components/PatientCard";
+import DataTable from "@/components/data-table/DataTable";
 import QueryStateView from "@/components/interactive/QueryStateView";
-import TableHeader from "@/components/TableHeader";
-import TableRow from "@/components/TableRow";
-import TableCell from "@/components/TableCell";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
 import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
+import type { ReferralRouterListItem } from "@/utils/trpc-types";
 
 function ReferralLinks({
   referral,
@@ -48,6 +48,62 @@ function ReferralLinks({
   );
 }
 
+const columnHelper = createColumnHelper<ReferralRouterListItem>();
+
+const columns = [
+  columnHelper.display({
+    id: "photo",
+    header: "Photo",
+    enableSorting: false,
+    cell: ({ row }) => (
+      <PatientPhoto pictureUrl={row.original.patientImageUrl} />
+    ),
+  }),
+  columnHelper.accessor((referral) => referral.patientName, {
+    id: "summary",
+    header: "Referral Summary",
+    cell: ({ row }) => (
+      <div className="w-28 space-y-1 whitespace-normal text-sm sm:w-auto">
+        <p className="font-medium text-slate-900">
+          <PatientCode
+            villageCode={row.original.villageCode}
+            villageColorHex={row.original.villageColorHex}
+            id={row.original.patientId}
+          />
+        </p>
+        <p className="text-slate-900">{row.original.patientName}</p>
+        <p className="text-slate-600">
+          Referred for: {row.original.referredFor}
+        </p>
+        <p className="text-slate-500">
+          Visited on: {formatVisitDate(row.original.consultDate)}
+        </p>
+      </div>
+    ),
+  }),
+  columnHelper.accessor("referralState", {
+    header: "Referral Status",
+    cell: ({ row }) => (
+      <div className="w-24 sm:w-48">
+        <ReferralStateDropdown
+          referralId={row.original.id}
+          referralState={row.original.referralState}
+        />
+      </div>
+    ),
+  }),
+  columnHelper.display({
+    id: "actions",
+    header: "Actions",
+    enableSorting: false,
+    cell: ({ row }) => (
+      <div className="w-44">
+        <ReferralLinks referral={row.original} />
+      </div>
+    ),
+  }),
+];
+
 function ReferralsPage() {
   const {
     data: referrals,
@@ -67,97 +123,41 @@ function ReferralsPage() {
         onRetry={refetch}
       >
         {referrals ? (
-          <>
-            {/* Mobile screens: stacked cards */}
-            <PatientCardList>
-              {referrals.map((referral) => (
-                <PatientCard
-                  key={referral.id}
-                  pictureUrl={referral.patientImageUrl}
-                  patientCode={
-                    <PatientCode
-                      villageCode={referral.villageCode}
-                      villageColorHex={referral.villageColorHex}
-                      id={referral.patientId}
-                    />
-                  }
-                  name={referral.patientName}
-                >
-                  <div className="space-y-1 text-sm">
-                    <p className="text-slate-600">
-                      Referred for: {referral.referredFor}
-                    </p>
-                    <p className="text-slate-500">
-                      Visited on: {formatVisitDate(referral.consultDate)}
-                    </p>
-                  </div>
-                  <div className="w-full">
-                    <ReferralStateDropdown
-                      referralId={referral.id}
-                      referralState={referral.referralState}
-                    />
-                  </div>
-                  <ReferralLinks referral={referral} />
-                </PatientCard>
-              ))}
-            </PatientCardList>
-
-            {/* Tablet and desktop screens: full table */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-full divide-y divide-slate-200">
-                <TableHeader
-                  headers={[
-                    "Photo",
-                    "Referral Summary",
-                    "Referral Status",
-                    "Actions",
-                  ]}
-                />
-                <tbody className="divide-y divide-slate-200 bg-white">
-                  {referrals.map((referral) => (
-                    <TableRow key={referral.id}>
-                      <TableCell>
-                        <PatientPhoto pictureUrl={referral.patientImageUrl} />
-                      </TableCell>
-                      <TableCell>
-                        <div className="w-28 space-y-1 whitespace-normal text-sm sm:w-auto">
-                          <p className="font-medium text-slate-900">
-                            <PatientCode
-                              villageCode={referral.villageCode}
-                              villageColorHex={referral.villageColorHex}
-                              id={referral.patientId}
-                            />
-                          </p>
-                          <p className="text-slate-900">
-                            {referral.patientName}
-                          </p>
-                          <p className="text-slate-600">
-                            Referred for: {referral.referredFor}
-                          </p>
-                          <p className="text-slate-500">
-                            Visited on: {formatVisitDate(referral.consultDate)}
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="w-24 sm:w-48">
-                          <ReferralStateDropdown
-                            referralId={referral.id}
-                            referralState={referral.referralState}
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="w-44">
-                          <ReferralLinks referral={referral} />
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+          <DataTable
+            columns={columns}
+            data={referrals}
+            getRowId={(referral) => String(referral.id)}
+            emptyMessage="No referrals yet. Referrals made during consults will appear here."
+            mobileCard={(referral) => (
+              <PatientCard
+                pictureUrl={referral.patientImageUrl}
+                patientCode={
+                  <PatientCode
+                    villageCode={referral.villageCode}
+                    villageColorHex={referral.villageColorHex}
+                    id={referral.patientId}
+                  />
+                }
+                name={referral.patientName}
+              >
+                <div className="space-y-1 text-sm">
+                  <p className="text-slate-600">
+                    Referred for: {referral.referredFor}
+                  </p>
+                  <p className="text-slate-500">
+                    Visited on: {formatVisitDate(referral.consultDate)}
+                  </p>
+                </div>
+                <div className="w-full">
+                  <ReferralStateDropdown
+                    referralId={referral.id}
+                    referralState={referral.referralState}
+                  />
+                </div>
+                <ReferralLinks referral={referral} />
+              </PatientCard>
+            )}
+          />
         ) : null}
       </QueryStateView>
     );

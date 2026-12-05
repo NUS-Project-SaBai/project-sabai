@@ -1,10 +1,40 @@
+import { createColumnHelper } from "@tanstack/react-table";
 import { trpc } from "@/utils/trpc";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import TableHeader from "@/components/TableHeader";
+import DataTable from "@/components/data-table/DataTable";
 import AddIngredientModal from "@/components/medication-active-ingredients/AddIngredientModal";
 import IngredientRow from "@/components/medication-active-ingredients/IngredientRow";
+import type { MedicationActiveIngredientsRouterListItem } from "@/utils/trpc-types";
+
+const columnHelper =
+  createColumnHelper<MedicationActiveIngredientsRouterListItem>();
+
+const columns = [
+  columnHelper.accessor("id", {
+    header: "Active Ingredient ID",
+  }),
+  columnHelper.accessor("name", {
+    header: "Active Ingredient Name",
+  }),
+  columnHelper.accessor("unitOfMeasurement", {
+    header: "Unit of Measurement",
+  }),
+  columnHelper.accessor("fallBelow", {
+    header: "Fall Below",
+  }),
+  columnHelper.accessor((ingredient) => ingredient.remarks ?? "", {
+    id: "remarks",
+    header: "Remarks",
+    enableSorting: false,
+  }),
+  columnHelper.display({
+    id: "actions",
+    header: "Actions",
+    enableSorting: false,
+  }),
+];
 
 function MedicationActiveIngredientsBasePage() {
   const {
@@ -37,23 +67,13 @@ function MedicationActiveIngredientsBasePage() {
 
     return (
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
-          <TableHeader
-            headers={[
-              "Active Ingredient ID",
-              "Active Ingredient Name",
-              "Unit of Measurement",
-              "Fall Below",
-              "Remarks",
-              "Actions",
-            ]}
-          />
-          <tbody className="bg-white divide-y divide-slate-200">
-            {ingredients.map((ingredient) => (
-              <IngredientRow key={ingredient.id} {...ingredient} />
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          columns={columns}
+          data={ingredients}
+          getRowId={(ingredient) => String(ingredient.id)}
+          emptyMessage="No active ingredient found. Seed the database or add a new record."
+          renderRow={(ingredient) => <IngredientRow {...ingredient} />}
+        />
       </div>
     );
   }
