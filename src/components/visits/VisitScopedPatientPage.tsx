@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/router";
-import { FormProvider, useForm, useWatch } from "react-hook-form";
+import { useSelector } from "@tanstack/react-form";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
+import { useAppForm } from "@/components/form/app-form";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc, type RouterOutput } from "@/utils/trpc";
 
@@ -69,16 +69,13 @@ function VisitScopedPatientPageContent({
   header,
   containerClassName = "w-full max-w-5xl has-[[data-growth-chart]]:max-w-7xl",
 }: VisitScopedPatientPageProps) {
-  // A small form just for the visit selector so it can use `RHFDropdown`.
-  const visitForm = useForm<{ visitSelect: string }>({
-    defaultValues: { visitSelect: "" },
-  });
-  const { setValue, getValues } = visitForm;
+  // A small form just for the visit selector so it can use the shared kit.
+  const visitForm = useAppForm({ defaultValues: { visitSelect: "" } });
 
-  const selectedVisitValue = useWatch({
-    control: visitForm.control,
-    name: "visitSelect",
-  });
+  const selectedVisitValue = useSelector(
+    visitForm.store,
+    (state) => state.values.visitSelect,
+  );
 
   const patientQuery = trpc.patientsRouter.getById.useQuery(
     { id: patientId },
@@ -96,18 +93,18 @@ function VisitScopedPatientPageContent({
 
     if (autoSelect === "single") {
       if (visits.length === 1) {
-        setValue("visitSelect", visits[0].id.toString());
+        visitForm.setFieldValue("visitSelect", visits[0].id.toString());
       }
       return;
     }
 
     // "first": keep a manual choice that is still valid, otherwise pick the
     // newest visit.
-    const current = getValues("visitSelect");
+    const current = visitForm.getFieldValue("visitSelect");
     if (!visits.some((visit) => visit.id.toString() === current)) {
-      setValue("visitSelect", visits[0]?.id.toString() ?? "");
+      visitForm.setFieldValue("visitSelect", visits[0]?.id.toString() ?? "");
     }
-  }, [visits, autoSelect, getValues, setValue]);
+  }, [visits, autoSelect, visitForm]);
 
   if (patientQuery.isLoading || visitsQuery.isLoading) {
     return (
@@ -147,29 +144,28 @@ function VisitScopedPatientPageContent({
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 bg-slate-50/50 p-6">
             {hasVisits ? (
-              <FormProvider {...visitForm}>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-center">
-                  <div className="w-full max-w-md">
-                    <RHFDropdown
-                      name="visitSelect"
-                      label="Choose visit"
-                      placeholder="Select a visit"
-                      dropdownOptions={(visits ?? []).map((visit) => ({
-                        label: formatVisitDate(visit.date),
-                        value: visit.id.toString(),
-                      }))}
-                    />
-                  </div>
-                  <div className="text-center text-sm text-slate-600">
-                    Filling up record for visit on{" "}
-                    <span className="font-semibold text-slate-900">
-                      {selectedVisit
-                        ? formatVisitDate(selectedVisit.date)
-                        : "-"}
-                    </span>
-                  </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-center">
+                <div className="w-full max-w-md">
+                  <visitForm.AppField name="visitSelect">
+                    {(field) => (
+                      <field.SelectField
+                        label="Choose visit"
+                        placeholder="Select a visit"
+                        dropdownOptions={(visits ?? []).map((visit) => ({
+                          label: formatVisitDate(visit.date),
+                          value: visit.id.toString(),
+                        }))}
+                      />
+                    )}
+                  </visitForm.AppField>
                 </div>
-              </FormProvider>
+                <div className="text-center text-sm text-slate-600">
+                  Filling up record for visit on{" "}
+                  <span className="font-semibold text-slate-900">
+                    {selectedVisit ? formatVisitDate(selectedVisit.date) : "-"}
+                  </span>
+                </div>
+              </div>
             ) : (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-700">
                 {emptyVisitsMessage}

@@ -1,7 +1,7 @@
 import { ConsultForm } from "@/components/consults/ConsultForm";
 import { trpc } from "@/utils/trpc";
 import { Toaster, toast } from "react-hot-toast";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("@/utils/trpc", () => ({
@@ -19,6 +19,31 @@ vi.mock("@/utils/trpc", () => ({
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
+
+// Radix Select observes layout and captures pointers; jsdom lacks the APIs.
+beforeAll(() => {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
+
+/** Picks an option from a Radix Select by its field label. */
+async function selectFromDropdown(
+  user: ReturnType<typeof userEvent.setup>,
+  label: RegExp,
+  optionName: string,
+) {
+  await user.click(screen.getByRole("combobox", { name: label }));
+  await user.click(await screen.findByRole("option", { name: optionName }));
+}
 
 const VISIT_ID = 10;
 const CONSULT_ID = 99;
@@ -49,10 +74,7 @@ function renderForm() {
 async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/Past Medical History/), "No history");
   await user.type(screen.getByLabelText(/Consultation/), "Patient is well");
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: /Category/ }),
-    "Cardiovascular",
-  );
+  await selectFromDropdown(user, /Category/, "Cardiovascular");
   await user.type(screen.getByLabelText(/Details/), "Hypertension");
 }
 
@@ -61,10 +83,7 @@ async function selectReferralCategory(
   user: ReturnType<typeof userEvent.setup>,
   category: string,
 ) {
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: /Referred for/ }),
-    category,
-  );
+  await selectFromDropdown(user, /Referred for/, category);
 }
 
 /** Opens the order modal and saves one order for the seeded ingredient. */
@@ -79,9 +98,9 @@ async function addOrder(
   const medicineSelect = await screen.findByRole("combobox", {
     name: /Medicine/,
   });
-  await user.selectOptions(
-    medicineSelect,
-    within(medicineSelect).getByRole("option", { name: /^Paracetamol,/ }),
+  await user.click(medicineSelect);
+  await user.click(
+    await screen.findByRole("option", { name: /^Paracetamol,/ }),
   );
   await user.type(screen.getByLabelText(/Quantity to Order/), `${quantity}`);
   await user.type(
@@ -342,8 +361,11 @@ describe("ConsultForm", () => {
       ).toBeInTheDocument(),
     );
     // the dropdown shows what is left after the staged order
+    await user.click(screen.getByRole("combobox", { name: /Medicine/ }));
     expect(
-      screen.getByRole("option", { name: "Paracetamol, (tablets) (Qty: 20)" }),
+      await screen.findByRole("option", {
+        name: "Paracetamol, (tablets) (Qty: 20)",
+      }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/^Quantity: /)).toHaveLength(1);
   });
@@ -382,7 +404,7 @@ describe("ConsultForm", () => {
       // Then - dropdown shows "Not Referred" and notes textarea is hidden
       expect(
         screen.getByRole("combobox", { name: /Referred for/ }),
-      ).toHaveDisplayValue("Not Referred");
+      ).toHaveTextContent("Not Referred");
       expect(screen.queryByLabelText(/Referral Notes/)).not.toBeInTheDocument();
     });
 
@@ -403,10 +425,7 @@ describe("ConsultForm", () => {
       await selectReferralCategory(user, "Diagnostic");
       expect(screen.getByLabelText(/Referral Notes/)).toBeInTheDocument();
       // When - user selects "Not Referred" again
-      await user.selectOptions(
-        screen.getByRole("combobox", { name: /Referred for/ }),
-        "Not Referred",
-      );
+      await selectReferralCategory(user, "Not Referred");
       // Then - referral notes field is hidden
       expect(screen.queryByLabelText(/Referral Notes/)).not.toBeInTheDocument();
     });
@@ -535,7 +554,7 @@ describe("ConsultForm", () => {
       );
       expect(
         screen.getByRole("combobox", { name: /Referred for/ }),
-      ).toHaveDisplayValue("Not Referred");
+      ).toHaveTextContent("Not Referred");
     });
   });
 });

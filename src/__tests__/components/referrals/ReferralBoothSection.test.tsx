@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   GUARDIANS_NOT_APPLICABLE_TOOLTIP,
@@ -24,6 +24,12 @@ const mockTrpc = vi.hoisted(() => ({
 }));
 
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
+
+beforeAll(() => {
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
 
 const PARTNER_ACTIVE = "11111111-1111-4111-8111-111111111111";
 const PARTNER_INACTIVE = "22222222-2222-4222-8222-222222222222";
@@ -72,18 +78,31 @@ const CLINIC = "Clinic referred to";
 const SERVICE_CLASS = "Class of service";
 const MEMBER_IN_CHARGE = "PN member in charge";
 
-// RHFDropdown is a native <select> labelled by its label prop.
+// Radix Select is a button trigger with the label as its accessible name.
 function dropdown(label: string) {
   return screen.getByRole("combobox", { name: label });
 }
 
-// The options a user can pick. An empty dropdown also shows a disabled
-// placeholder, which is left out here.
-function dropdownOptionLabels(label: string) {
-  return within(dropdown(label))
-    .getAllByRole<HTMLOptionElement>("option")
-    .filter((option) => !option.disabled)
-    .map((option) => option.textContent);
+async function selectOption(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  option: string,
+) {
+  await user.click(dropdown(label));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+// The options a user can pick, read from the open Radix listbox.
+async function dropdownOptionLabels(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+) {
+  await user.click(dropdown(label));
+  const labels = (await screen.findAllByRole("option")).map(
+    (option) => option.textContent,
+  );
+  await user.keyboard("{Escape}");
+  return labels;
 }
 
 describe("ReferralBoothSection", () => {
@@ -96,6 +115,7 @@ describe("ReferralBoothSection", () => {
       data: PARTNERS,
     });
     mockTrpc.usersRouter.list.useQuery.mockReturnValue({ data: USERS });
+    mockMutate.mockClear();
   });
 
   describe("guardians contacted", () => {
@@ -154,12 +174,13 @@ describe("ReferralBoothSection", () => {
   describe("dropdowns", () => {
     it("offers only active clinics, plus the one already saved", async () => {
       // Given - a referral saved against a clinic that was since deactivated
+      const user = userEvent.setup();
       renderBooth({
         ...MINOR_REFERRAL,
         referredToId: PARTNER_SAVED_INACTIVE,
       });
       // Then - other inactive clinics are left out of the clinic dropdown
-      expect(dropdownOptionLabels(CLINIC)).toEqual([
+      expect(await dropdownOptionLabels(user, CLINIC)).toEqual([
         "Not selected",
         "Angkor Hospital",
         "Old Clinic (inactive)",
@@ -168,9 +189,10 @@ describe("ReferralBoothSection", () => {
 
     it("offers every class of service", async () => {
       // Given - the booth section is open
+      const user = userEvent.setup();
       renderBooth(MINOR_REFERRAL);
       // Then - all four classes are offered, Imaging/Diagnostics as one
-      expect(dropdownOptionLabels(SERVICE_CLASS)).toEqual([
+      expect(await dropdownOptionLabels(user, SERVICE_CLASS)).toEqual([
         "Not selected",
         "Chronic Management",
         "Imaging/Diagnostics",
@@ -181,12 +203,13 @@ describe("ReferralBoothSection", () => {
 
     it("offers only PN members, plus the one already saved", async () => {
       // Given - a referral saved against someone who has since left PN
+      const user = userEvent.setup();
       renderBooth({
         ...MINOR_REFERRAL,
         memberInChargeId: FORMER_PN_MEMBER,
       });
       // Then - only PN members and the saved member are offered
-      expect(dropdownOptionLabels(MEMBER_IN_CHARGE)).toEqual([
+      expect(await dropdownOptionLabels(user, MEMBER_IN_CHARGE)).toEqual([
         "Not selected",
         "Pat Nguyen",
         "Sam Former",
@@ -200,9 +223,9 @@ describe("ReferralBoothSection", () => {
       const user = userEvent.setup();
       renderBooth(MINOR_REFERRAL);
       // When - every field is filled in and saved
-      await user.selectOptions(dropdown(CLINIC), "Angkor Hospital");
-      await user.selectOptions(dropdown(SERVICE_CLASS), "Imaging/Diagnostics");
-      await user.selectOptions(dropdown(MEMBER_IN_CHARGE), "Pat Nguyen");
+      await selectOption(user, CLINIC, "Angkor Hospital");
+      await selectOption(user, SERVICE_CLASS, "Imaging/Diagnostics");
+      await selectOption(user, MEMBER_IN_CHARGE, "Pat Nguyen");
       await user.click(
         screen.getByRole("checkbox", { name: "Guardians contacted" }),
       );
@@ -266,7 +289,7 @@ describe("ReferralBoothSection", () => {
         referredToId: PARTNER_ACTIVE,
       });
       // When - the clinic is set back to Not selected and saved
-      await user.selectOptions(dropdown(CLINIC), "Not selected");
+      await selectOption(user, CLINIC, "Not selected");
       await user.click(screen.getByRole("button", { name: "Save" }));
       // Then - the clinic is cleared
       expect(mockMutate).toHaveBeenCalledWith(

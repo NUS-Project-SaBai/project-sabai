@@ -10,6 +10,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import EditPatientForm from "@/components/patient/EditPatientForm";
 import RegistrationPage from "@/components/scanFace/RegistrationPage";
@@ -27,6 +28,21 @@ vi.mock("@/lib/context/VillageCodeContext", () => ({
 vi.mock("@/components/interactive/inputs/WebcamInput", () => ({
   WebcamInput: () => null,
 }));
+
+// Radix Select observes layout and captures pointers; jsdom lacks the APIs.
+beforeAll(() => {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
 
 const testTrpc = createTRPCReact<AppRouter>();
 const patient: PatientsRouterListWithLatestVisitItem = {
@@ -323,9 +339,9 @@ describe("shared patient query", () => {
         target: { value },
       });
     }
-    fireEvent.change(container.querySelector('select[name="gender"]')!, {
-      target: { value: "male" },
-    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: /Gender/ }));
+    await user.click(await screen.findByRole("option", { name: "Male" }));
     fireEvent.submit(container.querySelector("form")!);
     await waitFor(() =>
       expect(tableNames()).toEqual(["Somchai Phuket", "New Patient"]),
