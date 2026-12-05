@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { cn } from "cn";
 import toast from "react-hot-toast";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { trpc } from "@/utils/trpc";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import {
+  ExpiredBadge,
+  isExpired,
+} from "@/components/medication-stock/ExpiryStatus";
 import { formatDate } from "@/lib/utils/date";
 import RejectConfirmModal from "./RejectConfirmModal";
 
@@ -39,67 +42,51 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
   const unit = order.unitOfMeasurement ? ` ${order.unitOfMeasurement}` : "";
 
   return (
-    <li className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-      <div className="min-w-0 space-y-1 whitespace-normal text-sm text-slate-700">
-        <p className="font-semibold text-slate-900">
+    <li className="flex items-start justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
+      <div className="min-w-0 space-y-0.5 whitespace-normal text-sm text-muted-foreground">
+        <p className="font-medium text-foreground">
           {medication}
           {brands.length > 0 && ` (${brands.join(", ")})`}
         </p>
         {order.items.length > 0 ? (
-          <ul className="space-y-0.5">
+          <ul>
             {order.items.map((item) => (
-              <li key={item.stockId}>
-                <p>Expiry: {formatDate(item.expiry)}</p>
-                <p>Location: {item.location}</p>
-                <p>
-                  Quantity: {item.quantity}
-                  {unit}
-                </p>
+              <li key={item.stockId} className="tabular-nums">
+                {item.quantity}
+                {unit} · {item.location} · exp {formatDate(item.expiry)}
+                {isExpired(item.expiry) && <ExpiredBadge />}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-slate-500">
-            No stock reserved - {order.quantity}
+          <p>
+            No stock reserved · {order.quantity}
             {unit}
           </p>
         )}
-        <p>
-          <span className="font-semibold text-slate-900">
-            Dosage instruction:
-          </span>{" "}
-          {order.dosageInstructions}
-        </p>
+        <p className="text-foreground">{order.dosageInstructions}</p>
       </div>
       <div className="flex shrink-0 gap-2">
-        <button
-          type="button"
+        <Button
+          size="small"
           aria-label={`Approve ${medication}`}
-          title="Approve"
           disabled={resolve.isPending}
           onClick={() =>
             resolve.mutate({ orderId: order.id, status: "APPROVED" })
           }
-          className={cn(
-            buttonVariants({ variant: "emerald", size: "medium" }),
-            "p-3 disabled:cursor-wait",
-          )}
         >
           Approve
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          size="small"
+          variant="outline"
           aria-label={`Reject ${medication}`}
-          title="Reject"
           disabled={resolve.isPending}
           onClick={() => setIsConfirmingReject(true)}
-          className={cn(
-            buttonVariants({ variant: "red", size: "medium" }),
-            "p-3 disabled:cursor-wait",
-          )}
+          className="text-destructive hover:text-destructive"
         >
           Reject
-        </button>
+        </Button>
       </div>
       {isConfirmingReject && (
         <RejectConfirmModal
