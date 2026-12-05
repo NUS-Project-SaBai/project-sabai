@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GENDER_VALUES } from "@/lib/constants/patients";
+import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
 import { ALL_PUBERTY_ITEMS } from "@/lib/constants/puberty";
 import { isFutureDate } from "@/lib/utils/date";
 import { calculateAge } from "@/lib/utils/patient";
@@ -27,9 +28,21 @@ export const dateOfBirthSchema = dateOfBirthDay.refine(
  * use this exact schema, so the create and edit paths cannot drift apart.
  */
 export const patientDemographicsSchema = z.object({
-  name: z.string().min(1, "Missing Name!"),
-  identificationNumber: z.string().min(1, "Missing Identification Number!"),
-  contactNo: z.string().min(1, "Missing Contact Number!"),
+  name: z
+    .string()
+    .min(1, "Missing Name!")
+    .max(TEXT_MAX_LENGTH, "Name must be 255 characters or fewer."),
+  identificationNumber: z
+    .string()
+    .min(1, "Missing Identification Number!")
+    .max(
+      TEXT_MAX_LENGTH,
+      "Identification Number must be 255 characters or fewer.",
+    ),
+  contactNo: z
+    .string()
+    .min(1, "Missing Contact Number!")
+    .max(TEXT_MAX_LENGTH, "Contact Number must be 255 characters or fewer."),
   gender: z.enum(GENDER_VALUES, { error: "Missing Gender!" }),
   drugAllergy: z.string().min(1, "Missing Drug Allergy!"),
   dateOfBirth: dateOfBirthSchema,

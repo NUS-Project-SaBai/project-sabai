@@ -6,6 +6,7 @@ import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { useForm, FormProvider } from "react-hook-form";
 import { OrderFormValue } from "@/types/consults";
+import { POSITIVE_QUANTITY_MESSAGE } from "@/lib/validation/orders";
 import { Button } from "@/components/interactive/Button/Button";
 
 export default function OrderModal({
@@ -96,10 +97,11 @@ export default function OrderModal({
               type="number"
               isRequired
               registerOptions={{
+                // This form has no resolver, so the quantity rule stays here.
                 valueAsNumber: true,
                 min: {
                   value: 1,
-                  message: "Please input only positive values.",
+                  message: POSITIVE_QUANTITY_MESSAGE,
                 },
               }}
             />

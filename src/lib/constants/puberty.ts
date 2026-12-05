@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import type { Gender } from "@/lib/constants/patients";
 
 /**
@@ -100,3 +101,69 @@ export const VITAL_PUBERTY_FLAGS_BY_GENDER: Record<Gender, readonly string[]> =
     ],
     female: [...PUBERTY_FIELDS_BY_GENDER.female],
   };
+
+export type PubertyRefineOptions = {
+  /**
+   * Patient gender, when known. Absent or unknown means no gender scoping.
+   */
+  gender?: unknown;
+  /**
+   * How an age is paired with its milestone flag:
+   * - `requiresTrue` (registration): an age is only valid when its flag is true.
+   * - `rejectsFalse` (partial updates): an age is invalid only when its flag is
+   *   explicitly false; an omitted flag is left to another partial update.
+   */
+  ageRule?: "requiresTrue" | "rejectsFalse";
+  /**
+   * Flag/age pairs to check. Defaults to every milestone, including the
+   * vitals-only ones.
+   */
+  pairs?: readonly { flag: string; age: string }[];
+};
+
+/**
+ * Shared refine for every puberty flag/age rule. Registration and the vitals
+ * router call it with their own scoping options so the rule lives in the same
+ * table as the milestones.
+ */
+export function refinePubertyAges(
+  data: Record<string, unknown>,
+  ctx: z.RefinementCtx,
+  {
+    gender,
+    ageRule = "rejectsFalse",
+    pairs = PUBERTY_AGE_PAIRS,
+  }: PubertyRefineOptions = {},
+) {
+  for (const { flag, age } of pairs) {
+    const ageValue = data[age];
+    if (ageValue === undefined) continue;
+
+    const flagValue = data[flag];
+    if (ageRule === "requiresTrue" && flagValue !== true) {
+      ctx.addIssue({
+        code: "custom",
+        message: `${age} requires ${flag} to be true`,
+        path: [age],
+      });
+    } else if (ageRule === "rejectsFalse" && flagValue === false) {
+      ctx.addIssue({
+        code: "custom",
+        message: `${age} must not be set when ${flag} is false`,
+        path: [age],
+      });
+    }
+  }
+
+  if (gender !== "male" && gender !== "female") return;
+  const allowed = VITAL_PUBERTY_FLAGS_BY_GENDER[gender];
+  for (const { flag } of pairs) {
+    if (!allowed.includes(flag) && data[flag] !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: `${flag} is not screened for ${gender} patients`,
+        path: [flag],
+      });
+    }
+  }
+}

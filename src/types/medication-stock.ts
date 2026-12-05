@@ -4,8 +4,9 @@ import {
   MEDICATION_STATUS_VALUES,
   stockPageStatusValues,
 } from "@/lib/constants/medicationStock";
+import { positiveQuantity } from "@/lib/validation/orders";
+import { blankToOmitted } from "@/lib/validation/text";
 import z from "zod";
-import { zfd } from "zod-form-data";
 
 export type StockStatus = (typeof MEDICATION_STATUS_VALUES)[number];
 
@@ -24,10 +25,7 @@ export const createStockFormSchema = z.object({
     .number()
     .int()
     .positive("Missing Brand + Active Ingredient!"),
-  quantity: z.coerce
-    .number()
-    .int()
-    .min(1, "Please input only positive values."),
+  quantity: z.coerce.number().pipe(positiveQuantity),
   expiry: z.coerce.date(),
   location: z.string().min(1, "Missing Location!"),
   stockStatus: z.enum(stockPageStatusValues),
@@ -44,10 +42,10 @@ export type MedicationStockWithBrandAndActiveIngredient = MedicationStock & {
 };
 
 export const splitSchema = z.object({
-  quantity: zfd.numeric(z.number().int().positive()),
-  location: zfd.text(z.string()),
-  stockStatus: zfd.text(z.enum(stockPageStatusValues)),
-  remarks: zfd.text(z.string().optional()),
+  quantity: z.coerce.number().pipe(positiveQuantity),
+  location: z.string().min(1),
+  stockStatus: z.enum(stockPageStatusValues),
+  remarks: z.preprocess(blankToOmitted, z.string().optional()),
 });
 
 export type SplitPayload = z.infer<typeof splitSchema>;
