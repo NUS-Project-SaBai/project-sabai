@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MedicationActiveIngredientsBasePage from "@/pages/medication-active-ingredients";
 import { trpc } from "@/utils/trpc";
@@ -53,7 +53,6 @@ const mockTrpc = trpc as any;
 
 describe("MedicationActiveIngredientsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.dismissAll();
 
     // Mock the mutations with default implementations
@@ -79,10 +78,6 @@ describe("MedicationActiveIngredientsPage", () => {
         isLoading: false,
       }),
     );
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders page title and breadcrumbs", () => {

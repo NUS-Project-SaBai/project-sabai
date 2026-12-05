@@ -34,7 +34,11 @@ export function ReferralPartySection({
 }: {
   referral: ReferralParty;
 }) {
-  const pnMemberOptions = usePnMemberOptions(referral.memberOnRunId);
+  const {
+    options: pnMemberOptions,
+    isError: isPnMembersError,
+    refetch: refetchPnMembers,
+  } = usePnMemberOptions(referral.memberOnRunId);
 
   const utils = trpc.useUtils();
   const updateParty = useFormMutation<{
@@ -47,8 +51,10 @@ export function ReferralPartySection({
   }>(trpc.referralRouter.updateParty.useMutation, {
     successMessage: "Referral party details saved",
     errorMessage: "Failed to save referral party details",
-    invalidate: () =>
-      utils.referralRouter.getById.invalidate({ id: referral.id }),
+    // Refresh in the background; the toast must not wait for the refetch.
+    invalidate: () => {
+      void utils.referralRouter.getById.invalidate({ id: referral.id });
+    },
   });
 
   const methods = useForm<PartyFormValues>({
@@ -80,12 +86,26 @@ export function ReferralPartySection({
         noValidate
       >
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-          <RHFDropdown
-            name="memberOnRunId"
-            label="PN member on run"
-            dropdownOptions={pnMemberOptions}
-            placeholder="Select a PN member"
-          />
+          <div>
+            <RHFDropdown
+              name="memberOnRunId"
+              label="PN member on run"
+              dropdownOptions={pnMemberOptions}
+              placeholder="Select a PN member"
+            />
+            {isPnMembersError && (
+              <p className="mt-1 text-sm text-red-500">
+                Failed to load PN members.{" "}
+                <button
+                  type="button"
+                  onClick={refetchPnMembers}
+                  className="font-medium underline hover:no-underline"
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+          </div>
           <div className="flex items-end pb-2">
             <FormCheckbox
               name="presentAtReferralParty"

@@ -56,7 +56,6 @@ type MutationOptions = { onSuccess: (saved: DentalWithDiagnoses) => void };
 let createOptions: MutationOptions;
 
 beforeEach(() => {
-  vi.clearAllMocks();
   toast.remove();
   savedRecords = {};
   vi.mocked(trpc.useUtils).mockReturnValue({
