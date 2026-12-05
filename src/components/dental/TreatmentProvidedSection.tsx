@@ -13,14 +13,14 @@ export const treatmentProvidedDefaultValues = nullDefaults(
   dentalTreatmentSchema,
 );
 
-type TreatmentPrefix = "fluoride" | "sealant" | "sdf" | "scaling";
-
-const treatments: { prefix: TreatmentPrefix; label: string }[] = [
+// `as const` keeps each prefix a literal, so the `satisfies` checks below
+// catch a prefix that doesn't match a `DentalTreatment` column.
+const treatments = [
   { prefix: "fluoride", label: "Fluoride" },
   { prefix: "sealant", label: "Sealant" },
   { prefix: "sdf", label: "SDF" },
   { prefix: "scaling", label: "Scaling" },
-];
+] as const;
 
 const doneNotDoneOptions = toOptions(doneNotDoneValues);
 
