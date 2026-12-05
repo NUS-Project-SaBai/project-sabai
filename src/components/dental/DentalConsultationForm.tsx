@@ -74,6 +74,14 @@ const normalizeTextColumns = (
   ...values,
   otherDentalHistory: blankToNull(values.otherDentalHistory),
   chiefComplaint: blankToNull(values.chiefComplaint),
+  fluorideOperator: blankToNull(values.fluorideOperator),
+  fluorideToothNumber: blankToNull(values.fluorideToothNumber),
+  sealantOperator: blankToNull(values.sealantOperator),
+  sealantToothNumber: blankToNull(values.sealantToothNumber),
+  sdfOperator: blankToNull(values.sdfOperator),
+  sdfToothNumber: blankToNull(values.sdfToothNumber),
+  scalingOperator: blankToNull(values.scalingOperator),
+  scalingToothNumber: blankToNull(values.scalingToothNumber),
   remarks: blankToNull(values.remarks),
 });
 

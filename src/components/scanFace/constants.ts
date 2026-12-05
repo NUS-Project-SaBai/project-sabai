@@ -1,4 +1,4 @@
-import type { DropdownOption } from "@/components/interactive/RHF/RHFDropdown";
+import type { DropdownOption } from "@/components/form/app-form";
 
 // Re-exported so existing scan-face importers keep working while the shared
 // definitions live in `@/lib/constants`.
