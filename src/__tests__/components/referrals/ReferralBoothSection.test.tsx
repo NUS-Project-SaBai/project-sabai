@@ -5,6 +5,7 @@ import {
   ReferralBoothSection,
   type ReferralBooth,
 } from "@/components/referrals/ReferralBoothSection";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 const mockMutate = vi.fn();
 
@@ -71,7 +72,11 @@ const ADULT_REFERRAL: ReferralBooth = {
 };
 
 function renderBooth(referral: ReferralBooth) {
-  return render(<ReferralBoothSection referral={referral} />);
+  return render(
+    <TooltipProvider>
+      <ReferralBoothSection referral={referral} />
+    </TooltipProvider>,
+  );
 }
 
 const CLINIC = "Clinic referred to";
