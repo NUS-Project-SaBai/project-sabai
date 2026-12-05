@@ -1,11 +1,11 @@
 import { FormProvider, useForm } from "react-hook-form";
-import toast from "react-hot-toast";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import { Button } from "@/components/interactive/Button/Button";
 import { FormCheckbox } from "@/components/referrals/FormCheckbox";
 import { usePnMemberOptions } from "@/components/referrals/referralFormOptions";
 import { trpc } from "@/utils/trpc";
+import { useFormMutation } from "@/hooks/useFormMutation";
 
 export type ReferralParty = {
   id: number;
@@ -37,12 +37,18 @@ export function ReferralPartySection({
   const pnMemberOptions = usePnMemberOptions(referral.memberOnRunId);
 
   const utils = trpc.useUtils();
-  const updateParty = trpc.referralRouter.updateParty.useMutation({
-    onSuccess: async () => {
-      await utils.referralRouter.getById.invalidate({ id: referral.id });
-      toast.success("Referral party details saved");
-    },
-    onError: () => toast.error("Failed to save referral party details"),
+  const updateParty = useFormMutation<{
+    id: number;
+    memberOnRunId: string | null;
+    presentAtReferralParty: boolean;
+    referralOutcome: string;
+    followUp: boolean;
+    doctorsUpdated: boolean;
+  }>(trpc.referralRouter.updateParty.useMutation, {
+    successMessage: "Referral party details saved",
+    errorMessage: "Failed to save referral party details",
+    invalidate: () =>
+      utils.referralRouter.getById.invalidate({ id: referral.id }),
   });
 
   const methods = useForm<PartyFormValues>({

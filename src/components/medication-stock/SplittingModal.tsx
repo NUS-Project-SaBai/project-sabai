@@ -16,6 +16,7 @@ import {
   MIN_SPLITS,
   stockPageStatusValues,
 } from "@/lib/constants/medicationStock";
+import { useFormMutation } from "@/hooks/useFormMutation";
 
 export default function SplittingModal({
   onClose,
@@ -32,18 +33,16 @@ export default function SplittingModal({
 
   const utils = trpc.useUtils();
 
-  const splitMutation = trpc.medicationStockRouter.createSplits.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully split!");
-      utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate();
-      onClose();
-    },
-    onError: (err) => {
-      console.error(err);
-      toast.error(err.message ?? "An error occurred while splitting stock.", {
-        toasterId: "modal",
-      });
-    },
+  const splitMutation = useFormMutation<{
+    parentId: number;
+    splits: SplitPayload[];
+  }>(trpc.medicationStockRouter.createSplits.useMutation, {
+    successMessage: "Successfully split!",
+    errorMessage: "An error occurred while splitting stock.",
+    errorToast: { toasterId: "modal" },
+    invalidate: () =>
+      utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
+    onSuccess: onClose,
   });
 
   function updateSplit(index: number, patch: Partial<SplitChild>) {
