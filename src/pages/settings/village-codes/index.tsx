@@ -8,7 +8,6 @@ import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import DeleteModal from "@/components/village-codes/DeleteModal";
 import ChangeModal from "@/components/village-codes/ChangeModal";
-import { FormFields } from "@/types/village-codes";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/interactive/Button/Button";
 import { paths } from "@/utils/paths";
@@ -86,25 +85,21 @@ function Content({
   );
 }
 
+type ModalState =
+  | { kind: "new" }
+  | { kind: "edit"; code: VillageCode }
+  | { kind: "delete"; code: VillageCode }
+  | null;
+
 function VillageCodesPage() {
-  const [activeForm, setActiveForm] = useState<FormFields | null>(null);
+  const [modal, setModal] = useState<ModalState>(null);
   const [showHidden, setShowHidden] = useState(false);
-  const [mode, setMode] = useState<"editing" | "deleting" | null>(null);
 
-  const openEdit = (code: VillageCode) => {
-    setMode("editing");
-    setActiveForm(code);
-  };
+  const openEdit = (code: VillageCode) => setModal({ kind: "edit", code });
 
-  const openDelete = (code: VillageCode) => {
-    setMode("deleting");
-    setActiveForm(code);
-  };
+  const openDelete = (code: VillageCode) => setModal({ kind: "delete", code });
 
-  const closeModal = () => {
-    setMode(null);
-    setActiveForm(null);
-  };
+  const closeModal = () => setModal(null);
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">
@@ -129,18 +124,21 @@ function VillageCodesPage() {
               Show Hidden
             </label>
             <Button
-              onClick={() => setMode("editing")}
+              onClick={() => setModal({ kind: "new" })}
               colour="emerald"
               title="New Village Code"
             />
           </div>
         </div>
         <div className="max-w-5xl">
-          {mode === "editing" && (
-            <ChangeModal onClose={closeModal} activeForm={activeForm} />
+          {modal?.kind === "new" && (
+            <ChangeModal onClose={closeModal} mode="new" />
           )}
-          {mode === "deleting" && activeForm && (
-            <DeleteModal onClose={closeModal} activeForm={activeForm} />
+          {modal?.kind === "edit" && (
+            <ChangeModal onClose={closeModal} mode="edit" code={modal.code} />
+          )}
+          {modal?.kind === "delete" && (
+            <DeleteModal onClose={closeModal} code={modal.code} />
           )}
           <div className="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
             <Content

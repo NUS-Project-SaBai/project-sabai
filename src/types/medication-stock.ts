@@ -1,5 +1,6 @@
 import type { MedicationStock } from "@/db/schema/pharmacy";
 import {
+  isStockLocked,
   MEDICATION_STATUS_VALUES,
   stockPageStatusValues,
 } from "@/lib/constants/medicationStock";
@@ -13,14 +14,28 @@ export const stockStatusDropdown = stockPageStatusValues.map((status) => ({
   value: status,
 }));
 
-export type CreateFormFields = {
-  medicationBrandId: number;
-  quantity: number;
-  expiry: Date;
-  location: string;
-  stockStatus: StockStatus;
-  remarks?: string;
-};
+/**
+ * Values as they arrive from the create-stock form controls: the brand select
+ * and date input hand back strings, so the numeric/date fields are coerced
+ * before the mutation is called.
+ */
+export const createStockFormSchema = z.object({
+  medicationBrandId: z.coerce
+    .number()
+    .int()
+    .positive("Missing Brand + Active Ingredient!"),
+  quantity: z.coerce
+    .number()
+    .int()
+    .min(1, "Please input only positive values."),
+  expiry: z.coerce.date(),
+  location: z.string().min(1, "Missing Location!"),
+  stockStatus: z.enum(stockPageStatusValues),
+  remarks: z.string().optional(),
+});
+
+export type CreateStockFormInput = z.input<typeof createStockFormSchema>;
+export type CreateFormFields = z.output<typeof createStockFormSchema>;
 
 export type MedicationStockWithBrandAndActiveIngredient = MedicationStock & {
   medicationBrandName: string;
@@ -46,6 +61,6 @@ export type SplitChild = Omit<
 
 export const StockStatusSchema = z
   .enum(MEDICATION_STATUS_VALUES)
-  .refine((status) => status !== "reserved" && status !== "dispensed", {
+  .refine((status) => !isStockLocked(status), {
     message: "Stock status cannot be reserved or dispensed.",
   });

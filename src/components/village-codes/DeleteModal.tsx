@@ -1,16 +1,16 @@
 import { trpc } from "@/utils/trpc";
 import toast from "react-hot-toast";
 import Modal from "@/components/interactive/Modal";
-import { FormFields } from "@/types/village-codes";
+import type { VillageCode } from "@/db/schema/villageCodes";
 import { Button } from "@/components/interactive/Button/Button";
 import ModalToast from "@/components/interactive/ModalToast";
 
 export default function DeleteModal({
-  activeForm,
+  code,
   onClose,
 }: {
   onClose: () => void;
-  activeForm: FormFields;
+  code: VillageCode;
 }) {
   const utils = trpc.useUtils();
   const deleteMutation = trpc.villageCodesRouter.delete.useMutation({
@@ -31,8 +31,8 @@ export default function DeleteModal({
   return (
     <Modal title="Confirm Deletion" onClose={onClose}>
       <ModalToast />
-      <p>Code: {activeForm?.code}</p>
-      <p>Name: {activeForm?.name}</p>
+      <p>Code: {code.code}</p>
+      <p>Name: {code.name}</p>
 
       <div className="flex gap-2 justify-center">
         <Button
@@ -42,7 +42,7 @@ export default function DeleteModal({
           className="w-full"
         />
         <Button
-          onClick={() => deleteMutation.mutate({ id: activeForm!.id! })}
+          onClick={() => deleteMutation.mutate({ id: code.id })}
           disabled={deleteMutation.isPending}
           colour="emerald"
           title={deleteMutation.isPending ? "Deleting..." : "Confirm"}
