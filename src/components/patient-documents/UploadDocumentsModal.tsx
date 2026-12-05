@@ -76,7 +76,7 @@ export default function UploadDocumentsModal({
       <ModalToast />
       <div className="flex flex-col gap-4">
         {selected.length > 0 && (
-          <ul className="flex max-h-[50vh] flex-col divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+          <ul className="flex flex-col divide-y divide-slate-100 rounded-lg border border-slate-200">
             {selected.map((item, index) => (
               <SelectedFileRow
                 // Unique, since the same file can't be added twice.
