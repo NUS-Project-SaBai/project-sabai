@@ -1,0 +1,208 @@
+{
+  "skills": {
+    "agent-browser": {
+      "commit": "75dc0cc047a46c2885b438db46a81c7160af1e18",
+      "computedHash": "a0dfac7503f69bcf529b2660fc79964064c4f179eb65695904ddc45fc0d99d20",
+      "skillPath": "skills/agent-browser/SKILL.md",
+      "source": "vercel-labs/agent-browser",
+      "sourceType": "github"
+    },
+    "antfu": {
+      "commit": "891e3274dce6202665d6ad8bf5c5e629c102f31f",
+      "computedHash": "f4f1d301472e7623d7eaac7e5a72cbf35c00fd28439675a5ccff202a5dbe1110",
+      "skillPath": "skills/antfu/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "antfu-create-pr": {
+      "commit": "891e3274dce6202665d6ad8bf5c5e629c102f31f",
+      "computedHash": "6e2a554baf6231020bedb6b9641a34ec53c0505a7e132db0fcd9498e095d5f9c",
+      "skillPath": "skills/antfu-create-pr/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "antfu-issue-triage": {
+      "commit": "891e3274dce6202665d6ad8bf5c5e629c102f31f",
+      "computedHash": "35f74e7f8f98682e77d7c307f0f586a06f215cfda81d61b26a4e6acbbfe36e91",
+      "skillPath": "skills/antfu-issue-triage/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "antfu-query": {
+      "commit": "891e3274dce6202665d6ad8bf5c5e629c102f31f",
+      "computedHash": "754eaf1acedebcbc72e126e0db6a0212ed5a4f1ec57c5295e063aeaa39bec5ed",
+      "skillPath": "skills/antfu-query/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "antfu-simplify": {
+      "commit": "891e3274dce6202665d6ad8bf5c5e629c102f31f",
+      "computedHash": "36a684783c6cafa65cd81a35c5c0952d849ba6d69981e01b84c6d2e935638b12",
+      "skillPath": "skills/antfu-simplify/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "code-review": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "0754aabfc90c431bd4c6136283c4f950deaec881673747d2e4ea01c5d6081e39",
+      "skillPath": "skills/engineering/code-review/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "codebase-design": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "create-adaptable-composable": {
+      "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",
+      "computedHash": "7e2a1f90dc400bfee0067e0c9fb74180be650765a93088918456cd9fdedad635",
+      "skillPath": "skills/create-adaptable-composable/SKILL.md",
+      "source": "vuejs-ai/skills",
+      "sourceType": "github"
+    },
+    "dry-refactoring": {
+      "commit": "45390947bd3c77ed2c0a9a5863852197505a6821",
+      "computedHash": "a1271fcaf6f275edf3b71f06371efe0ce346c44d1095114b311d66e6a9ed3d82",
+      "skillPath": "skills/dry-refactoring/SKILL.md",
+      "source": "kucherenko/jscpd",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "grill-me": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "grilling": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "2ec305e94fd9cc7fb73af2d068c70ab9afe7f9a90d5a0dfb982b00a8f8f350a3",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "handoff": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "1b0bcb3a4fc86b2fd3ced50146d519ae7a244097b56c9ae5c806e81654fddafb",
+      "skillPath": "skills/productivity/handoff/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "i-have-adhd": {
+      "commit": "f53642f735fc59f0b869111816cdb9b2ee958820",
+      "computedHash": "894c54f32643b3ff9f626bbb758f12a704c354dbf8ce6b4939f7971a16827ae1",
+      "skillPath": "skills/i-have-adhd/SKILL.md",
+      "source": "ayghri/i-have-adhd",
+      "sourceType": "github"
+    },
+    "improve": {
+      "commit": "cac56e1ebd3c279aa9153616cfeac7b174ab90f9",
+      "computedHash": "9e8fe9ea4f9a0e4155801d1624e38ca23798467bb88b447efaa5120f7b1fe802",
+      "skillPath": "skills/improve/SKILL.md",
+      "source": "shadcn/improve",
+      "sourceType": "github"
+    },
+    "nuxt-modules": {
+      "commit": "c58c556bb708349857459167935fce3d01312056",
+      "computedHash": "3a7875fa212789bbcf8b75a55bb505e37666ba602589d02c21b46c77305c65cf",
+      "skillPath": "skills/nuxt-modules/SKILL.md",
+      "source": "onmax/nuxt-skills",
+      "sourceType": "github"
+    },
+    "research": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "7662666af51f8b1672ed7d88360d4b82656da21bb7b11c49e956eeb3036b85d5",
+      "skillPath": "skills/engineering/research/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "simple-english": {
+      "commit": "300432a9e4c473229a7049ab61b8ca2522d9214c",
+      "computedHash": "6e790385d3462e7d02270ca86db479a22d69f8a87fa16afeb85343ff42ff18af",
+      "skillPath": "skills/simple-english/SKILL.md",
+      "source": "AminBlg/SimpleEnglish",
+      "sourceType": "github"
+    },
+    "tdd": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c",
+      "skillPath": "skills/engineering/tdd/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "teach": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "31bb3eed09dd2787e290e933def99fbf7d65044a29119c224af47c01404ab228",
+      "skillPath": "skills/productivity/teach/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "to-questionnaire": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "0bcb2b31a45a3d176daa07c16d6532ee7819b802de081090c3fa856702767b13",
+      "skillPath": "skills/productivity/to-questionnaire/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "a19705b938adff9da71d626b13e8c7901370f8ef",
+      "computedHash": "4bbcb6719a8f0f6f7fb46752e1c360791d7758a837708e300a06fc7d6907938c",
+      "skillPath": "pstack/skills/unslop/SKILL.md",
+      "source": "cursor/plugins",
+      "sourceType": "github"
+    },
+    "vue-best-practices": {
+      "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",
+      "computedHash": "2b4ee45c8b9d77d99896c510ca1c0ecb56914b7bdda84dcbd872f3941d3b9f54",
+      "skillPath": "skills/vue-best-practices/SKILL.md",
+      "source": "vuejs-ai/skills",
+      "sourceType": "github"
+    },
+    "vue-debug-guides": {
+      "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",
+      "computedHash": "ede183882859cc9abf9425590a8adc66823879dd70484d0ea197cfcf6b3fbba4",
+      "skillPath": "skills/vue-debug-guides/SKILL.md",
+      "source": "vuejs-ai/skills",
+      "sourceType": "github"
+    },
+    "vue-pinia-best-practices": {
+      "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",
+      "computedHash": "3f7ab354e80570361571e9dbb6d90b9495d2d214c15fca788da6b8a181cd1cff",
+      "skillPath": "skills/vue-pinia-best-practices/SKILL.md",
+      "source": "vuejs-ai/skills",
+      "sourceType": "github"
+    },
+    "vue-router-best-practices": {
+      "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",
+      "computedHash": "6618c4b95765c4777de9d1d6500b372836c73ecc5ad0f4134ac65f71fb06513f",
+      "skillPath": "skills/vue-router-best-practices/SKILL.md",
+      "source": "vuejs-ai/skills",
+      "sourceType": "github"
+    },
+    "vue-testing-best-practices": {
+      "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",
+      "computedHash": "f4dc766acbf3883e5840669dbc347d519b084f559db6704ea6257b8e2443cdec",
+      "skillPath": "skills/vue-testing-best-practices/SKILL.md",
+      "source": "vuejs-ai/skills",
+      "sourceType": "github"
+    },
+    "writing-for-agents": {
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
+      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
