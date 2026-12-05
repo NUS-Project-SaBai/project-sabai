@@ -23,6 +23,7 @@ import {
   diagnosis,
   users,
 } from "@/db/schema";
+import { PG_INTEGER_MAX } from "@/db/columnLimits";
 import { getLinkedTestUser } from "./testUsers";
 
 // Fixture inserted into Postgres for the FK chain (not mocks).
@@ -335,11 +336,21 @@ describe("referralRouter (integration)", () => {
     });
 
     it("rejects a referral that does not exist", async () => {
-      // When
-      const query = caller.referralRouter.getPdfData({ id: -1 });
+      // When - the largest valid id, which no test referral reaches
+      const query = caller.referralRouter.getPdfData({ id: PG_INTEGER_MAX });
       // Then
       await expect(query).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
+
+    it.each([0, -1, PG_INTEGER_MAX + 1])(
+      "rejects id %i before querying, as it cannot be a referral id",
+      async (id) => {
+        // When
+        const query = caller.referralRouter.getPdfData({ id });
+        // Then - a bad request, not a Postgres out-of-range error
+        await expect(query).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      },
+    );
   });
 
   describe("getByConsultId()", () => {

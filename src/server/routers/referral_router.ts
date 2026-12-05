@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import { eq, desc, asc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
+import { PG_INTEGER_MAX } from "@/db/columnLimits";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
 import {
   updateReferralBoothInput,
@@ -175,7 +176,9 @@ export const referralRouter = router({
   // from (with doctor and diagnoses), the patient, and the partner it went to.
   // Rendering happens in /api/referrals/[id]/pdf, which calls this.
   getPdfData: protectedProcedure
-    .input(z.object({ id: z.number().int() }))
+    // Bounded to the id column, so an out-of-range id from the PDF URL is a
+    // 400 instead of a Postgres error.
+    .input(z.object({ id: z.number().int().positive().max(PG_INTEGER_MAX) }))
     .query(async ({ input }) => {
       const row = await fetchReferralForPdf(input.id);
       if (!row) {
