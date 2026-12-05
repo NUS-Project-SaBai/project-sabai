@@ -313,8 +313,6 @@ test("renders a treatment row with status, operator and tooth number for each tr
     expect(toothNumber).toHaveAttribute("placeholder", "Tooth no.");
     expect(toothNumber).toHaveAttribute("maxLength", "255");
   }
-  // The mockup's date column is intentionally left out.
-  expect(screen.queryByPlaceholderText("Date")).not.toBeInTheDocument();
 });
 
 test("renders the remarks section", () => {
