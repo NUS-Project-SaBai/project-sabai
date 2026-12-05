@@ -8,13 +8,34 @@ import {
   patients,
   villageCodes,
   referralStateEnum,
+  type NewReferral,
 } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
-import { updateReferralBoothInput } from "@/server/schemas/referrals";
+import {
+  updateReferralBoothInput,
+  updateReferralPartyInput,
+} from "@/server/schemas/referrals";
 
 const referralStateSchema = z.enum(referralStateEnum.enumValues);
+
+// Set the given fields on one referral; throws NOT_FOUND if it does not exist
+async function updateReferralFields(id: number, data: Partial<NewReferral>) {
+  const [result] = await db
+    .update(referrals)
+    .set(data)
+    .where(eq(referrals.id, id))
+    .returning();
+
+  if (!result) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Referral not found",
+    });
+  }
+  return result;
+}
 
 // Referral joined to its consult, visit, patient, and the village code of the
 // visit the referral was made at (not the patient's latest visit).
@@ -25,7 +46,6 @@ const enrichedReferralQuery = () =>
       referredFor: referrals.referredFor,
       referralNotes: referrals.referralNotes,
       referralState: referrals.referralState,
-      referralOutcome: referrals.referralOutcome,
       consultId: referrals.consultId,
       createdAt: referrals.createdAt,
       updatedAt: referrals.updatedAt,
@@ -37,6 +57,12 @@ const enrichedReferralQuery = () =>
       descriptionOfService: referrals.descriptionOfService,
       patientSummaryFromScreening: referrals.patientSummaryFromScreening,
       remarksAtBooth: referrals.remarksAtBooth,
+      // Referral party section
+      memberOnRunId: referrals.memberOnRunId,
+      presentAtReferralParty: referrals.presentAtReferralParty,
+      referralOutcome: referrals.referralOutcome,
+      followUp: referrals.followUp,
+      doctorsUpdated: referrals.doctorsUpdated,
       consultDate: consults.date,
       doctorId: consults.doctorId,
       patientId: patients.id,
@@ -117,75 +143,34 @@ export const referralRouter = router({
       return newReferral;
     }),
 
-  // Update referral state and outcome
+  // Update referral state
   updateState: protectedProcedure
     .input(
       z.object({
         id: z.number().int(),
         referralState: referralStateSchema,
-        referralOutcome: z.string().optional(),
       }),
     )
-    .mutation(async ({ input }) => {
+    .mutation(({ input }) => {
       const { id, ...updateData } = input;
-      const [result] = await db
-        .update(referrals)
-        .set(updateData)
-        .where(eq(referrals.id, id))
-        .returning();
-
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
-      }
-      return result;
-    }),
-
-  // Update only the outcome, so saving it can never overwrite a status that
-  // changed since the caller loaded the referral
-  updateOutcome: protectedProcedure
-    .input(
-      z.object({
-        id: z.number().int(),
-        referralOutcome: z.string(),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      const [result] = await db
-        .update(referrals)
-        .set({ referralOutcome: input.referralOutcome })
-        .where(eq(referrals.id, input.id))
-        .returning();
-
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
-      }
-      return result;
+      return updateReferralFields(id, updateData);
     }),
 
   // Update only the referral booth fields, so saving the booth section can
   // never overwrite other sections that changed since the caller loaded it
   updateBooth: protectedProcedure
     .input(updateReferralBoothInput)
-    .mutation(async ({ input }) => {
+    .mutation(({ input }) => {
       const { id, ...boothData } = input;
-      const [result] = await db
-        .update(referrals)
-        .set(boothData)
-        .where(eq(referrals.id, id))
-        .returning();
+      return updateReferralFields(id, boothData);
+    }),
 
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
-      }
-      return result;
+  // Update only the referral party fields, so saving the party section can
+  // never overwrite other sections that changed since the caller loaded it
+  updateParty: protectedProcedure
+    .input(updateReferralPartyInput)
+    .mutation(({ input }) => {
+      const { id, ...partyData } = input;
+      return updateReferralFields(id, partyData);
     }),
 });
