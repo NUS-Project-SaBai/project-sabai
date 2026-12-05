@@ -13,14 +13,22 @@ export const treatmentProvidedDefaultValues = nullDefaults(
   dentalTreatmentSchema,
 );
 
-// `as const` keeps each prefix a literal, so the `satisfies` checks below
-// catch a prefix that doesn't match a `DentalTreatment` column.
+type PrefixOf<
+  Suffix extends string,
+  Key = keyof DentalTreatment,
+> = Key extends `${infer Prefix}${Suffix}` ? Prefix : never;
+
+/** Prefixes that have a `Status`, `Operator` and `ToothNumber` column. */
+type TreatmentPrefix = PrefixOf<"Status"> &
+  PrefixOf<"Operator"> &
+  PrefixOf<"ToothNumber">;
+
 const treatments = [
   { prefix: "fluoride", label: "Fluoride" },
   { prefix: "sealant", label: "Sealant" },
   { prefix: "sdf", label: "SDF" },
   { prefix: "scaling", label: "Scaling" },
-] as const;
+] satisfies { prefix: TreatmentPrefix; label: string }[];
 
 const doneNotDoneOptions = toOptions(doneNotDoneValues);
 
@@ -42,14 +50,14 @@ export function TreatmentProvidedSection() {
             className="grid grid-cols-1 gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,1.2fr)_1fr_1fr] md:items-end"
           >
             <RHFRadio
-              name={`${prefix}Status` satisfies keyof DentalTreatment}
+              name={`${prefix}Status`}
               label={label}
               radioOptions={doneNotDoneOptions}
               inline
               className="flex flex-wrap items-center gap-x-3 [&>label]:w-20 [&>label]:font-semibold [&>p]:hidden"
             />
             <RHFInput
-              name={`${prefix}Operator` satisfies keyof DentalTreatment}
+              name={`${prefix}Operator`}
               label={`${label} operator`}
               type="text"
               placeholder="e.g. Dr Lim"
@@ -57,7 +65,7 @@ export function TreatmentProvidedSection() {
               registerOptions={nullableTextOptions}
             />
             <RHFInput
-              name={`${prefix}ToothNumber` satisfies keyof DentalTreatment}
+              name={`${prefix}ToothNumber`}
               label={`${label} tooth no.`}
               type="text"
               placeholder="e.g. 36, 46"
