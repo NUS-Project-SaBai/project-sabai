@@ -306,11 +306,11 @@ test("renders a treatment row with status, operator and tooth number for each tr
 
     const operator = screen.getByLabelText(`${treatment} operator`);
     expect(operator).toHaveAttribute("type", "text");
-    expect(operator).toHaveAttribute("placeholder", "Operator");
+    expect(operator).toHaveAttribute("placeholder", "e.g. Dr Lim");
     expect(operator).toHaveAttribute("maxLength", "255");
     const toothNumber = screen.getByLabelText(`${treatment} tooth no.`);
     expect(toothNumber).toHaveAttribute("type", "text");
-    expect(toothNumber).toHaveAttribute("placeholder", "Tooth no.");
+    expect(toothNumber).toHaveAttribute("placeholder", "e.g. 36, 46");
     expect(toothNumber).toHaveAttribute("maxLength", "255");
   }
 });

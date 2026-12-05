@@ -29,8 +29,8 @@ const doneNotDoneOptions = toOptions(doneNotDoneValues);
  * `DentalTreatment`.
  *
  * One row per treatment: status pills, then free-text operator and tooth
- * number. The text inputs keep their labels for screen readers but only show
- * placeholders, as each row already names the treatment.
+ * number. The text inputs keep visible labels so a filled-in value still says
+ * what it is once its placeholder is gone.
  */
 export function TreatmentProvidedSection() {
   return (
@@ -39,7 +39,7 @@ export function TreatmentProvidedSection() {
         {treatments.map(({ prefix, label }) => (
           <div
             key={prefix}
-            className="grid grid-cols-1 gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,1.2fr)_1fr_1fr] md:items-center"
+            className="grid grid-cols-1 gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,1.2fr)_1fr_1fr] md:items-end"
           >
             <RHFRadio
               name={`${prefix}Status` satisfies keyof DentalTreatment}
@@ -52,18 +52,16 @@ export function TreatmentProvidedSection() {
               name={`${prefix}Operator` satisfies keyof DentalTreatment}
               label={`${label} operator`}
               type="text"
-              placeholder="Operator"
+              placeholder="e.g. Dr Lim"
               maxLength={255}
-              className="relative [&>label]:sr-only"
               registerOptions={nullableTextOptions}
             />
             <RHFInput
               name={`${prefix}ToothNumber` satisfies keyof DentalTreatment}
               label={`${label} tooth no.`}
               type="text"
-              placeholder="Tooth no."
+              placeholder="e.g. 36, 46"
               maxLength={255}
-              className="relative [&>label]:sr-only"
               registerOptions={nullableTextOptions}
             />
           </div>
