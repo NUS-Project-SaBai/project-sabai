@@ -36,10 +36,9 @@ describe("PatientCard", () => {
       </PatientCardList>,
     );
     // Then - the default profile image shows
-    expect(screen.getByRole("listitem").querySelector("img")).toHaveAttribute(
-      "src",
-      "/default-profile.svg",
-    );
+    expect(
+      screen.getByRole("listitem").querySelector("img")?.getAttribute("src"),
+    ).toMatch(/\/default-profile\.svg$/);
   });
 
   it("hides the card list from the md breakpoint up", () => {

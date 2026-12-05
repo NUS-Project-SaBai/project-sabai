@@ -5,7 +5,7 @@ import { HiOutlineEye, HiOutlinePencilSquare } from "react-icons/hi2";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
-import { PatientPhoto } from "@/components/PatientPhoto";
+import { PatientIdentity } from "@/components/PatientIdentity";
 import { PatientCode } from "@/components/PatientCode";
 import { PatientCard } from "@/components/PatientCard";
 import DataTable from "@/components/data-table/DataTable";
@@ -51,38 +51,37 @@ function ReferralLinks({
 const columnHelper = createColumnHelper<ReferralRouterListItem>();
 
 const columns = [
-  columnHelper.display({
-    id: "photo",
-    header: "Photo",
-    enableSorting: false,
-    cell: ({ row }) => (
-      <PatientPhoto pictureUrl={row.original.patientImageUrl} />
-    ),
-  }),
   columnHelper.accessor((referral) => referral.patientName, {
-    id: "summary",
-    header: "Referral Summary",
+    id: "patient",
+    header: "Patient",
     cell: ({ row }) => (
-      <div className="w-28 space-y-1 whitespace-normal text-sm sm:w-auto">
-        <p className="font-medium text-slate-900">
-          <PatientCode
-            villageCode={row.original.villageCode}
-            villageColorHex={row.original.villageColorHex}
-            id={row.original.patientId}
-          />
-        </p>
-        <p className="text-slate-900">{row.original.patientName}</p>
-        <p className="text-slate-600">
-          Referred for: {row.original.referredFor}
-        </p>
-        <p className="text-slate-500">
-          Visited on: {formatVisitDate(row.original.consultDate)}
-        </p>
+      <div className="w-48">
+        <PatientIdentity
+          patient={{
+            id: row.original.patientId,
+            name: row.original.patientName,
+            villageCode: row.original.villageCode,
+            villageColorHex: row.original.villageColorHex,
+            patientImageUrl: row.original.patientImageUrl,
+          }}
+        />
       </div>
     ),
   }),
+  columnHelper.accessor("referredFor", {
+    header: "Referred for",
+    cell: ({ getValue }) => <span className="text-sm">{getValue()}</span>,
+  }),
+  columnHelper.accessor("consultDate", {
+    header: "Visited",
+    cell: ({ getValue }) => (
+      <span className="whitespace-nowrap text-sm tabular-nums">
+        {formatVisitDate(getValue())}
+      </span>
+    ),
+  }),
   columnHelper.accessor("referralState", {
-    header: "Referral Status",
+    header: "Status",
     cell: ({ row }) => (
       <div className="w-24 sm:w-48">
         <ReferralStateDropdown

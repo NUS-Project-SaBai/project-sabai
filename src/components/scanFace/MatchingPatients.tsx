@@ -138,7 +138,7 @@ export default function MatchingPatients({
                 </div>
               </TableCell>
               <TableCell>
-                <PatientPhoto pictureUrl={patient.patientImageUrl} />
+                <PatientPhoto pictureUrl={patient.patientImageUrl} size={96} />
               </TableCell>
               <TableCell>
                 <div className="text-sm font-medium text-slate-900">

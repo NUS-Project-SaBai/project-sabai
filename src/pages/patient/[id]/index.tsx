@@ -109,12 +109,7 @@ export default function PatientPage() {
         />
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
           <div className="flex items-center gap-4 mb-6">
-            <PatientPhoto
-              pictureUrl={patient.patientImageUrl}
-              height={64}
-              width={64}
-              className="h-16 w-16 rounded-lg object-cover border border-slate-200"
-            />
+            <PatientPhoto pictureUrl={patient.patientImageUrl} size={64} />
             <div className="flex-1">
               <h1 className="text-2xl font-semibold text-slate-900">
                 {patient.name}

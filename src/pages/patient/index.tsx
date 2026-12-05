@@ -5,11 +5,10 @@ import PageTitle from "@/components/PageTitle";
 import PatientRosterList, {
   type PatientRosterColumn,
 } from "@/components/patient/PatientRosterList";
-import { PatientPhoto } from "@/components/PatientPhoto";
-import { calculateAge, formatPatientId } from "@/lib/utils/patient";
+import { ButtonLink } from "@/components/interactive/Button/ButtonLink";
+import { calculateAge } from "@/lib/utils/patient";
 import { paths } from "@/utils/paths";
 import { IoEyeOutline } from "react-icons/io5";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import type {
   PatientsRouterListWithLatestVisitItem,
@@ -22,13 +21,10 @@ function sortPatientsById(patients: PatientsRouterListWithLatestVisitOutput) {
 
 function ViewPatientLink({ patientId }: { patientId: number }) {
   return (
-    <Link
-      href={paths.patientDetail(patientId)}
-      className="inline-flex items-center justify-center gap-2 whitespace-normal rounded-lg bg-gray-600 px-2 py-2 text-center text-xs text-white transition hover:bg-gray-800 sm:px-3 sm:text-sm"
-    >
-      <IoEyeOutline />
+    <ButtonLink href={paths.patientDetail(patientId)}>
+      <IoEyeOutline aria-hidden />
       View
-    </Link>
+    </ButtonLink>
   );
 }
 
@@ -68,18 +64,6 @@ function PatientBadges({
   );
 }
 
-const identityColumn: PatientRosterColumn = {
-  header: "ID / Photo",
-  renderCell: (patient) => (
-    <div className="flex flex-col items-center gap-2">
-      <span className="text-sm font-medium text-slate-900 tabular-nums">
-        {formatPatientId(patient.id) || "No ID"}
-      </span>
-      <PatientPhoto pictureUrl={patient.patientImageUrl} />
-    </div>
-  ),
-};
-
 function PatientAge({
   patient,
 }: {
@@ -94,7 +78,7 @@ function PatientAge({
 
 const extraColumns: PatientRosterColumn[] = [
   {
-    header: "Basic Info",
+    header: "Details",
     renderCell: (patient) => (
       <div className="flex flex-col gap-1">
         <PatientAge patient={patient} />
@@ -105,7 +89,7 @@ const extraColumns: PatientRosterColumn[] = [
     ),
   },
   {
-    header: "Status Flags",
+    header: "Cards",
     renderCell: (patient) => <PatientBadges patient={patient} />,
   },
   {
@@ -150,7 +134,6 @@ function PatientsBasePage() {
           emptyMessage="No patients found. Seed the database or add a new record."
           transform={sortPatientsById}
           action={(patient) => <ViewPatientLink patientId={patient.id} />}
-          identityColumn={identityColumn}
           extraColumns={extraColumns}
           renderCardExtras={renderCardExtras}
         />

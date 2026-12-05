@@ -1,5 +1,8 @@
-import { ImgProps } from "next/dist/shared/lib/get-img-props";
+import { useState } from "react";
 import Image from "next/image";
+import { cn } from "cn";
+
+const DEFAULT_PHOTO = "/default-profile.svg";
 
 /**
  * Asks Cloudinary for a resized copy instead of the multi-megabyte original.
@@ -10,41 +13,49 @@ function withCloudinaryThumbnail(url: string, width: number) {
   if (!url.includes("res.cloudinary.com") || !url.includes(marker)) {
     return url;
   }
-  // Don't stack transformations if the caller already supplied one.
+  // Don't stack transformations if the URL already has one.
   if (/\/image\/upload\/(?:[^/]*,)?(?:w_|c_)/.test(url)) {
     return url;
   }
-  const roundedWidth = Math.max(1, Math.ceil(width));
   return url.replace(
     marker,
-    `${marker}w_${roundedWidth},c_limit,f_auto,q_auto,dpr_auto/`,
+    `${marker}w_${Math.ceil(width)},c_limit,f_auto,q_auto,dpr_auto/`,
   );
 }
 
 /**
- * A patient's photo (or a default image) as a 128px thumbnail. Passing
- * `className` replaces the default styling.
+ * A square patient photo, `size` pixels wide (40 by default, the list size),
+ * falling back to the default avatar when there is none or it fails to load.
  */
 export function PatientPhoto({
   pictureUrl,
+  size = 40,
   alt = "",
-  ...imgProps
-}: { pictureUrl: string | null } & Partial<ImgProps>) {
-  const requestedWidth = Number(imgProps.width) || 128;
+  className,
+}: {
+  pictureUrl: string | null;
+  size?: number;
+  alt?: string;
+  className?: string;
+}) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showPhoto = pictureUrl !== null && pictureUrl !== failedUrl;
 
   return (
     <Image
       src={
-        pictureUrl
-          ? withCloudinaryThumbnail(pictureUrl, requestedWidth)
-          : "/default-profile.svg"
+        showPhoto ? withCloudinaryThumbnail(pictureUrl, size) : DEFAULT_PHOTO
       }
-      unoptimized={true}
+      unoptimized
       alt={alt}
-      height={128}
-      width={128}
-      className="h-32 w-32 max-w-none shrink-0 rounded-lg border border-slate-200 object-cover"
-      {...imgProps}
+      width={size}
+      height={size}
+      onError={() => setFailedUrl(pictureUrl)}
+      style={{ width: size, height: size }}
+      className={cn(
+        "shrink-0 rounded-md border border-border bg-muted object-cover",
+        className,
+      )}
     />
   );
 }

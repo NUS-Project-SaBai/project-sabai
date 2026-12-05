@@ -22,12 +22,7 @@ export default function PatientSearchResultItem({
       onClick={onSelect}
       className="flex items-center gap-3 text-sm text-neutral-700 px-2 py-2 rounded bg-white border border-neutral-100 hover:bg-neutral-75"
     >
-      <PatientPhoto
-        pictureUrl={patient.patientImageUrl}
-        height={40}
-        width={40}
-        className="rounded-lg border border-slate-200"
-      />
+      <PatientPhoto pictureUrl={patient.patientImageUrl} />
       <div className="flex min-w-0 flex-col">
         <span className="font-medium truncate">{patient.name}</span>
         <span className="flex items-center gap-1 text-xs text-neutral-700">
