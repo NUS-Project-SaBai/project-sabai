@@ -3,13 +3,14 @@ import toast from "react-hot-toast";
 import SearchInput from "@/components/interactive/inputs/SearchInput";
 import { Button } from "@/components/interactive/Button/Button";
 import { PatientPhoto } from "@/components/PatientPhoto";
-import Modal from "@/components/interactive/Modal";
 import { trpc } from "@/utils/trpc";
 import { Mode } from "@/types/scan";
-import { useVillageCode } from "@/lib/context/VillageCodeContext";
 import useDebounce from "@/hooks/useDebounce";
 import { formatPatientId } from "@/lib/utils/patient";
 import { createPatientSearch } from "@/lib/utils/patient-search";
+import { useRecentVisitGuard } from "./useRecentVisitGuard";
+import DuplicateVisitModal from "./DuplicateVisitModal";
+import { useRequiredVillageCode } from "./useRequiredVillageCode";
 
 export default function LinkExistingPatient({
   imgDetails,
@@ -22,13 +23,15 @@ export default function LinkExistingPatient({
 }) {
   const [searchText, setSearchText] = useState("");
   const debouncedSearchText = useDebounce(searchText, 300);
-  const [duplicateVisitConfirmation, setDuplicateVisitConfirmation] = useState<{
-    patientId: number;
-    existingVisitDate: Date | null;
-  } | null>(null);
-  const [isCheckingDuplicate, setIsCheckingDuplicate] = useState(false);
 
-  const { selectedVillageCodeId } = useVillageCode();
+  const { selectedVillageCodeId, ensureVillageCode } = useRequiredVillageCode();
+  const {
+    duplicateVisitConfirmation,
+    isCheckingDuplicate,
+    requestConfirmation,
+    confirm,
+    dismiss,
+  } = useRecentVisitGuard();
   const utils = trpc.useUtils();
   const {
     data: patients,
@@ -48,39 +51,24 @@ export default function LinkExistingPatient({
     [searchPatients, debouncedSearchText],
   );
 
-  async function handleUpdateFace(patientId: number) {
+  function handleUpdateFace(patientId: number) {
     if (isCheckingDuplicate || updateFaceMutation.isPending) {
       return;
     }
 
-    if (!selectedVillageCodeId) {
-      toast.error("Please select a village code before submitting.");
+    if (!ensureVillageCode()) {
       return;
     }
 
-    setIsCheckingDuplicate(true);
-    try {
-      const { hasRecentVisit, existingVisitDate } =
-        await utils.visitsRouter.hasRecentVisit.fetch({ patientId });
-      if (hasRecentVisit) {
-        setDuplicateVisitConfirmation({ patientId, existingVisitDate });
-        return;
-      }
-    } catch {
-      // The duplicate check is a guard, not a gate. Continue when it fails
-      // so a network error does not block registration.
-    } finally {
-      setIsCheckingDuplicate(false);
-    }
-
-    submitUpdateFace(patientId);
+    void requestConfirmation(patientId, () => submitUpdateFace(patientId));
   }
 
   function submitUpdateFace(patientId: number) {
-    if (!selectedVillageCodeId || updateFaceMutation.isPending) {
-      if (!selectedVillageCodeId) {
-        toast.error("Please select a village code before submitting.");
-      }
+    if (updateFaceMutation.isPending) {
+      return;
+    }
+
+    if (!ensureVillageCode() || selectedVillageCodeId === null) {
       return;
     }
 
@@ -95,7 +83,7 @@ export default function LinkExistingPatient({
           toast.success("Face updated and visit created successfully!");
           void utils.patientsRouter.invalidate();
           void utils.visitsRouter.invalidate();
-          setDuplicateVisitConfirmation(null);
+          dismiss();
           setImgDetails(null);
           setMode(Mode.MATCHING);
         },
@@ -206,44 +194,19 @@ export default function LinkExistingPatient({
           onClick={() => setMode(Mode.MATCHING)}
         />
       </div>
-      {duplicateVisitConfirmation !== null && (
-        <Modal
-          title="Duplicate Visit"
-          onClose={() => {
-            if (!updateFaceMutation.isPending) {
-              setDuplicateVisitConfirmation(null);
-            }
-          }}
-        >
-          <p className="mb-6 text-slate-700">
-            A visit already exists for this patient
-            {duplicateVisitConfirmation.existingVisitDate && (
-              <>
-                {" "}
-                at{" "}
-                {duplicateVisitConfirmation.existingVisitDate.toLocaleTimeString()}
-              </>
-            )}
-            . Updating their face will also create another visit. Are you sure?
-          </p>
-          <div className="flex justify-end gap-3">
-            <Button
-              colour="red"
-              title="Cancel"
-              disabled={updateFaceMutation.isPending}
-              onClick={() => setDuplicateVisitConfirmation(null)}
-            />
-            <Button
-              colour="emerald"
-              title={updateFaceMutation.isPending ? "Updating..." : "Confirm"}
-              disabled={updateFaceMutation.isPending}
-              onClick={() =>
-                submitUpdateFace(duplicateVisitConfirmation.patientId)
-              }
-            />
-          </div>
-        </Modal>
-      )}
+      <DuplicateVisitModal
+        confirmation={duplicateVisitConfirmation}
+        prompt="Updating their face will also create another visit. Are you sure?"
+        onCancel={() => {
+          if (!updateFaceMutation.isPending) {
+            dismiss();
+          }
+        }}
+        onConfirm={confirm}
+        confirmLabel={updateFaceMutation.isPending ? "Updating..." : undefined}
+        confirmDisabled={updateFaceMutation.isPending}
+        cancelDisabled={updateFaceMutation.isPending}
+      />
     </div>
   );
 }
