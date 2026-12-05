@@ -3,8 +3,6 @@ import { trpc } from "@/utils/trpc";
 import { Toaster, toast } from "react-hot-toast";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { FormProvider, useForm } from "react-hook-form";
-import { ReactNode } from "react";
 
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -22,17 +20,12 @@ const mockTrpc = trpc as any;
 
 const VISIT_ID = 1;
 
-function Wrapper({ children }: { children: ReactNode }) {
-  const methods = useForm();
-  return <FormProvider {...methods}>{children}</FormProvider>;
-}
-
 function renderForm() {
   return render(
-    <Wrapper>
+    <>
       <Toaster />
       <EyesightForm visitId={VISIT_ID} />
-    </Wrapper>,
+    </>,
   );
 }
 
