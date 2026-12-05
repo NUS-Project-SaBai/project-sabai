@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useRouter } from "next/router";
 import Image from "next/image";
-import { supabase } from "@/lib/supabaseClient";
 import { paths } from "@/utils/paths";
 
 function useLogin() {
@@ -16,6 +15,9 @@ function useLogin() {
     setLoading(true);
     setError(null);
 
+    // Keep the auth SDK out of the login page's first-load bundle; it is only
+    // needed once the user submits.
+    const { supabase } = await import("@/lib/supabaseClient");
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -25,7 +27,7 @@ function useLogin() {
       setError(error.message);
       setLoading(false);
     } else {
-      router.push(paths.home());
+      router.push(paths.patient());
     }
   };
 

@@ -360,11 +360,17 @@ describe("VillageCodesPage", () => {
 
     const showHiddenCheckbox = screen.getByLabelText("Show Hidden");
 
-    expect(mockQuery).toHaveBeenCalledWith({ includeHidden: false });
+    expect(mockQuery).toHaveBeenCalledWith(
+      { includeHidden: false },
+      expect.objectContaining({ placeholderData: expect.any(Function) }),
+    );
 
     await user.click(showHiddenCheckbox);
 
-    expect(mockQuery).toHaveBeenCalledWith({ includeHidden: true });
+    expect(mockQuery).toHaveBeenCalledWith(
+      { includeHidden: true },
+      expect.objectContaining({ placeholderData: expect.any(Function) }),
+    );
   });
 
   it("calls delete mutation when delete button is clicked and confirmed", async () => {

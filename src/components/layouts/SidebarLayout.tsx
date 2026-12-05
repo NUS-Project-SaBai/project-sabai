@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { ReactNode, useState } from "react";
-import { supabase } from "@/lib/supabaseClient";
 import { AiOutlineSetting, AiOutlineUser } from "react-icons/ai";
 import { BsEyeglasses } from "react-icons/bs";
 import { MdMonitorHeart } from "react-icons/md";
@@ -49,7 +48,9 @@ export default function SidebarLayout({ children }: SidebarLayoutProps) {
           data-testid="mobile-sidebar-menu"
           className={`${mobileSidebarOpen ? "flex" : "hidden"} flex-col absolute z-2 w-full p-2 top-full max-h-[70dvh] overflow-y-auto bg-neutral-50 shadow-2xl`}
         >
-          <SidebarNavButtons onNavigate={() => setMobileSidebarOpen(false)} />
+          {mobileSidebarOpen && (
+            <SidebarNavButtons onNavigate={() => setMobileSidebarOpen(false)} />
+          )}
         </div>
       </div>
       {/* desktop sidebar */}
@@ -74,6 +75,9 @@ function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
   const router = useRouter();
 
   const handleSignOut = async () => {
+    // Load the Supabase browser client on demand so it stays out of the
+    // initial page bundle; it is already cached after signing in.
+    const { supabase } = await import("@/lib/supabaseClient");
     await supabase.auth.signOut();
     router.push(paths.login());
   };
@@ -123,6 +127,9 @@ function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
               key={item.name}
               href={item.href}
               onClick={onNavigate}
+              // Don't prefetch all 11 route bundles on first paint; hover
+              // navigation still warms the chunk in the Pages Router.
+              prefetch={false}
               className={`group flex items-center gap-2 p-2 pl-4 rounded-md ${selected ? "bg-secondary-50" : ""} hover:bg-secondary-75 hover:shadow-md`}
             >
               <item.icon className="h-5 w-5 text-gray-500 group-hover:text-gray-800" />

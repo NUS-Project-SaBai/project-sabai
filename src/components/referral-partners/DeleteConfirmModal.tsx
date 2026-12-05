@@ -1,6 +1,6 @@
 import Modal from "@/components/interactive/Modal";
 import { Button } from "@/components/interactive/Button/Button";
-import { ReferralPartner } from "@/db/schema";
+import type { ReferralPartner } from "@/db/schema";
 
 export default function DeleteConfirmModal({
   partner,

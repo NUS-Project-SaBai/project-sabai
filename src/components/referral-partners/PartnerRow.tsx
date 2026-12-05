@@ -5,7 +5,7 @@ import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import EditableCell from "@/components/interactive/EditableCell";
 import { Button } from "@/components/interactive/Button/Button";
-import { ReferralPartner } from "@/db/schema";
+import type { ReferralPartner } from "@/db/schema";
 import { trpc } from "@/utils/trpc";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import { zodResolver } from "@hookform/resolvers/zod";
