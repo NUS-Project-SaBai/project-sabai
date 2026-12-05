@@ -1,5 +1,4 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import type { CreateNextContextOptions } from "@trpc/server/adapters/next";
 import { getTRPCErrorFromUnknown } from "@trpc/server";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { createContext } from "@/server/context";
@@ -32,8 +31,7 @@ export default async function handler(
     return res.status(400).json({ error: "Invalid referral id" });
   }
 
-  // createContext only reads req and res; the tRPC `info` field is unused.
-  const ctx = await createContext({ req, res } as CreateNextContextOptions);
+  const ctx = await createContext({ req, res });
   const caller = appRouter.createCaller(ctx);
 
   let data: ReferralPdfData;

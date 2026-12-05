@@ -546,7 +546,7 @@ account-link checks as every other call:
 
 ```ts
 // src/pages/api/referrals/[id]/pdf.ts (simplified)
-const ctx = await createContext({ req, res } as CreateNextContextOptions);
+const ctx = await createContext({ req, res });
 const caller = appRouter.createCaller(ctx);
 
 let data;

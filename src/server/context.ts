@@ -13,8 +13,14 @@ const supabasePublishableKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 /**
  * Creates the request context for the tRPC server.
  * Uses HttpOnly cookies for authentication (more secure than Bearer tokens).
+ *
+ * Takes only req and res, so plain API routes can build a context too
+ * (see /api/referrals/[id]/pdf).
  */
-export const createContext = async ({ req, res }: CreateNextContextOptions) => {
+export const createContext = async ({
+  req,
+  res,
+}: Pick<CreateNextContextOptions, "req" | "res">) => {
   // Create a Supabase client that reads/writes cookies from the request/response
   const supabase = createServerClient(supabaseUrl, supabasePublishableKey, {
     cookies: {
