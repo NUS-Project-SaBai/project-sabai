@@ -12,6 +12,7 @@ import {
 import type { RouterOutput } from "@/utils/trpc";
 import { calculateAge, formatPatientCode } from "@/lib/utils/patient";
 import { formatDate } from "@/lib/utils/date";
+import { capitalise } from "@/lib/utils/string";
 import { REFERRAL_SERVICE_CLASS_LABELS } from "@/lib/constants/referralServiceClasses";
 import { GUARDIANS_CONTACTED_LABELS } from "@/lib/constants/referralGuardiansContacted";
 
@@ -249,8 +250,4 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
 
 export function renderReferralPdf(data: ReferralPdfData) {
   return renderToBuffer(<ReferralPdf data={data} />);
-}
-
-function capitalise(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }
