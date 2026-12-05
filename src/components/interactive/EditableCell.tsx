@@ -1,14 +1,27 @@
-import { RHFInput } from "./RHF/RHFInput";
-import { RHFTextArea } from "./RHF/RHFTextArea";
-import { RegisterOptions } from "react-hook-form";
+/**
+ * The field components a TanStack Form field exposes through `form.AppField`.
+ * Typed structurally so any row form can hand its bound field to the cell.
+ */
+export type EditableCellField = {
+  TextField: React.ComponentType<{ label?: string; maxLength?: number }>;
+  NumberField: React.ComponentType<{ label?: string; maxLength?: number }>;
+  TextareaField: React.ComponentType<{
+    label?: string;
+    maxLength?: number;
+    rows?: number;
+  }>;
+};
 
 interface EditableCellProps {
-  value: string | number | undefined;
-  name: string;
+  value: string | number | null | undefined;
+  /**
+   * The bound TanStack Form field. Validation lives on the form's zod schema
+   * (`validators.onChange`), so the old `registerOptions` prop is gone.
+   */
+  field: EditableCellField;
   label?: string;
   type: "text" | "number";
   isEditing: boolean;
-  registerOptions?: RegisterOptions;
   /**
    * Edit long free-text fields (such as remarks) in a short, scrollable
    * `<textarea>` instead of a single-line input. When viewing, the value
@@ -18,38 +31,26 @@ interface EditableCellProps {
   maxLength?: number;
 }
 
-// Shared default so the prop reference stays stable across renders.
-const DEFAULT_REGISTER_OPTIONS: RegisterOptions = {};
-
 export default function EditableCell({
   value,
-  name,
+  field,
   label = "",
   type,
   isEditing,
-  registerOptions = DEFAULT_REGISTER_OPTIONS,
   multiline = false,
   maxLength,
 }: EditableCellProps) {
-  if (isEditing) {
-    return multiline ? (
-      <RHFTextArea
-        name={name}
-        label={label}
-        rows={2}
-        registerOptions={registerOptions}
-        maxLength={maxLength}
-      />
-    ) : (
-      <RHFInput
-        type={type}
-        name={name}
-        label={label}
-        registerOptions={registerOptions}
-        maxLength={maxLength}
-      />
-    );
+  if (!isEditing) {
+    return <>{value}</>;
   }
 
-  return <>{value}</>;
+  if (multiline) {
+    return <field.TextareaField label={label} rows={2} maxLength={maxLength} />;
+  }
+
+  if (type === "number") {
+    return <field.NumberField label={label} maxLength={maxLength} />;
+  }
+
+  return <field.TextField label={label} maxLength={maxLength} />;
 }

@@ -1,12 +1,6 @@
 import { useId } from "react";
-import { FormProvider, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
-import {
-  DropdownOption,
-  RHFDropdown,
-} from "@/components/interactive/RHF/RHFDropdown";
-import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
+import { useAppForm, type DropdownOption } from "@/components/form/app-form";
 import { Button } from "@/components/interactive/Button/Button";
 import { Tooltip } from "@/components/interactive/Tooltip";
 import { FormCheckbox } from "@/components/referrals/FormCheckbox";
@@ -27,7 +21,6 @@ import { trpc } from "@/utils/trpc";
 import {
   boothFormSchema,
   type BoothFormInput,
-  type BoothFormValues,
 } from "@/server/schemas/referrals";
 
 export const GUARDIANS_NOT_APPLICABLE_TOOLTIP =
@@ -86,16 +79,32 @@ export function ReferralBoothSection({
     onError: () => toast.error("Failed to save referral booth details"),
   });
 
-  const methods = useForm<BoothFormInput, unknown, BoothFormValues>({
-    resolver: zodResolver(boothFormSchema),
-    defaultValues: {
-      referredToId: referral.referredToId ?? "",
-      classOfService: referral.classOfService ?? "",
-      memberInChargeId: referral.memberInChargeId ?? "",
-      guardiansContacted: referral.guardiansContacted === "Yes",
-      descriptionOfService: referral.descriptionOfService ?? "",
-      patientSummaryFromScreening: referral.patientSummaryFromScreening ?? "",
-      remarksAtBooth: referral.remarksAtBooth ?? "",
+  const defaultValues: BoothFormInput = {
+    referredToId: referral.referredToId ?? "",
+    classOfService: referral.classOfService ?? "",
+    memberInChargeId: referral.memberInChargeId ?? "",
+    guardiansContacted: referral.guardiansContacted === "Yes",
+    descriptionOfService: referral.descriptionOfService ?? "",
+    patientSummaryFromScreening: referral.patientSummaryFromScreening ?? "",
+    remarksAtBooth: referral.remarksAtBooth ?? "",
+  };
+
+  const form = useAppForm({
+    defaultValues,
+    validators: { onChange: boothFormSchema },
+    onSubmit: ({ value }) => {
+      const data = boothFormSchema.parse(value);
+      const guardiansContacted: GuardiansContacted = isAdult
+        ? "NotApplicable"
+        : data.guardiansContacted
+          ? "Yes"
+          : "No";
+
+      updateBooth.mutate({
+        id: referral.id,
+        ...data,
+        guardiansContacted,
+      });
     },
   });
 
@@ -120,23 +129,8 @@ export function ReferralBoothSection({
     })),
   ];
 
-  const onSubmit = (data: BoothFormValues) => {
-    const guardiansContacted: GuardiansContacted = isAdult
-      ? "NotApplicable"
-      : data.guardiansContacted
-        ? "Yes"
-        : "No";
-
-    updateBooth.mutate({
-      id: referral.id,
-      ...data,
-      guardiansContacted,
-    });
-  };
-
   const guardiansCheckbox = (
     <FormCheckbox
-      name="guardiansContacted"
       label="Guardians contacted"
       disabled={isAdult}
       describedBy={isAdult ? guardiansTooltipId : undefined}
@@ -144,106 +138,129 @@ export function ReferralBoothSection({
   );
 
   return (
-    <FormProvider {...methods}>
-      <form
-        onSubmit={methods.handleSubmit(onSubmit)}
-        className="space-y-2 pt-6"
-        noValidate
-      >
-        <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-          <div>
-            <RHFDropdown
-              name="referredToId"
-              label="Clinic referred to"
-              dropdownOptions={partnerOptions}
-              placeholder="Select a clinic"
-            />
-            {isPartnersError && (
-              <p className="mt-1 text-sm text-red-500">
-                Failed to load clinics.{" "}
-                <button
-                  type="button"
-                  onClick={() => refetchPartners()}
-                  className="font-medium underline hover:no-underline"
-                >
-                  Retry
-                </button>
-              </p>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.handleSubmit();
+      }}
+      className="space-y-2 pt-6"
+      noValidate
+    >
+      <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+        <div>
+          <form.AppField name="referredToId">
+            {(field) => (
+              <field.SelectField
+                label="Clinic referred to"
+                dropdownOptions={partnerOptions}
+                placeholder="Select a clinic"
+              />
             )}
-          </div>
-          <RHFDropdown
-            name="classOfService"
-            label="Class of service"
-            dropdownOptions={serviceClassOptions}
-            placeholder="Select a class of service"
-          />
-          <div>
-            <RHFDropdown
-              name="memberInChargeId"
-              label="PN member in charge"
-              dropdownOptions={pnMemberOptions}
-              placeholder="Select a PN member"
-            />
-            {isPnMembersError && (
-              <p className="mt-1 text-sm text-red-500">
-                Failed to load PN members.{" "}
-                <button
-                  type="button"
-                  onClick={refetchPnMembers}
-                  className="font-medium underline hover:no-underline"
-                >
-                  Retry
-                </button>
-              </p>
-            )}
-          </div>
-          <div className="flex items-end pb-2">
-            {isAdult ? (
-              <Tooltip
-                id={guardiansTooltipId}
-                content={GUARDIANS_NOT_APPLICABLE_TOOLTIP}
+          </form.AppField>
+          {isPartnersError && (
+            <p className="mt-1 text-sm text-red-500">
+              Failed to load clinics.{" "}
+              <button
+                type="button"
+                onClick={() => refetchPartners()}
+                className="font-medium underline hover:no-underline"
               >
-                {guardiansCheckbox}
-              </Tooltip>
-            ) : (
-              guardiansCheckbox
-            )}
-          </div>
+                Retry
+              </button>
+            </p>
+          )}
         </div>
-
-        <div className="pt-2">
-          <RHFTextArea
-            name="descriptionOfService"
-            label="Description of service"
-            rows={3}
-            placeholder="Describe the service the patient is referred for..."
-          />
-          <RHFTextArea
-            name="patientSummaryFromScreening"
-            label="Patient summary from screening"
-            rows={3}
-            placeholder="Summarise the patient from screening..."
-          />
-          <RHFTextArea
-            name="remarksAtBooth"
-            label="Remarks"
-            rows={3}
-            placeholder="Type any remarks from the booth..."
-          />
-        </div>
-
-        <div className="flex justify-end">
-          <div className="w-full sm:w-44">
-            <Button
-              type="submit"
-              title="Save"
-              colour="emerald"
-              variant="filled"
-              loading={updateBooth.isPending}
+        <form.AppField name="classOfService">
+          {(field) => (
+            <field.SelectField
+              label="Class of service"
+              dropdownOptions={serviceClassOptions}
+              placeholder="Select a class of service"
             />
-          </div>
+          )}
+        </form.AppField>
+        <div>
+          <form.AppField name="memberInChargeId">
+            {(field) => (
+              <field.SelectField
+                label="PN member in charge"
+                dropdownOptions={pnMemberOptions}
+                placeholder="Select a PN member"
+              />
+            )}
+          </form.AppField>
+          {isPnMembersError && (
+            <p className="mt-1 text-sm text-red-500">
+              Failed to load PN members.{" "}
+              <button
+                type="button"
+                onClick={refetchPnMembers}
+                className="font-medium underline hover:no-underline"
+              >
+                Retry
+              </button>
+            </p>
+          )}
         </div>
-      </form>
-    </FormProvider>
+        <div className="flex items-end pb-2">
+          <form.AppField name="guardiansContacted">
+            {() =>
+              isAdult ? (
+                <Tooltip
+                  id={guardiansTooltipId}
+                  content={GUARDIANS_NOT_APPLICABLE_TOOLTIP}
+                >
+                  {guardiansCheckbox}
+                </Tooltip>
+              ) : (
+                guardiansCheckbox
+              )
+            }
+          </form.AppField>
+        </div>
+      </div>
+
+      <div className="pt-2">
+        <form.AppField name="descriptionOfService">
+          {(field) => (
+            <field.TextareaField
+              label="Description of service"
+              rows={3}
+              placeholder="Describe the service the patient is referred for..."
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="patientSummaryFromScreening">
+          {(field) => (
+            <field.TextareaField
+              label="Patient summary from screening"
+              rows={3}
+              placeholder="Summarise the patient from screening..."
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="remarksAtBooth">
+          {(field) => (
+            <field.TextareaField
+              label="Remarks"
+              rows={3}
+              placeholder="Type any remarks from the booth..."
+            />
+          )}
+        </form.AppField>
+      </div>
+
+      <div className="flex justify-end">
+        <div className="w-full sm:w-44">
+          <Button
+            type="submit"
+            title="Save"
+            colour="emerald"
+            variant="filled"
+            loading={updateBooth.isPending}
+          />
+        </div>
+      </div>
+    </form>
   );
 }
