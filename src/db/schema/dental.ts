@@ -123,7 +123,9 @@ export const dental = pgTable("dental", {
   // Additional fields
   image: text("image"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-  visitId: integer("visit_id").references(() => visits.id),
+  visitId: integer("visit_id")
+    .unique()
+    .references(() => visits.id),
 }).enableRLS();
 
 export type Dental = typeof dental.$inferSelect;

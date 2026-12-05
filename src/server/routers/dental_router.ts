@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { asc, desc, eq, getTableColumns } from "drizzle-orm";
+import { asc, eq, getTableColumns } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { dental, dentalDiagnosis } from "@/db/schema";
 import type { Dental, DentalWithDiagnoses } from "@/db/schema";
 import { dentalSchema } from "@/lib/validation/dental";
+import { isUniqueViolation } from "@/server/utils/dbErrors";
 
 /** Every dental field is optional; `null` explicitly clears it on update. */
 const dentalFields = dentalSchema.partial();
@@ -52,30 +53,45 @@ const withDiagnoses = async (
   return { ...record, diagnoses };
 };
 
+/** A visit has at most one dental record, enforced by `dental_visit_id_unique`. */
+function handleDuplicateDentalRecordError(error: unknown): never {
+  if (isUniqueViolation(error)) {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "A dental record already exists for this visit.",
+    });
+  }
+  throw error;
+}
+
 export const dentalRouter = router({
   /**
    * Creates a dental consultation record for a patient visit, with its
-   * diagnoses, in a single transaction.
+   * diagnoses, in a single transaction. Throws CONFLICT if the visit already
+   * has a dental record.
    */
   create: protectedProcedure
     .input(createDentalInput)
     .mutation(async ({ input }) => {
       const { diagnoses = [], ...dentalData } = input;
 
-      return db.transaction(async (tx) => {
-        const [dentalRecord] = await tx
-          .insert(dental)
-          .values(dentalData)
-          .returning();
-        await insertDiagnoses(tx, dentalRecord.id, diagnoses);
-        return withDiagnoses(tx, dentalRecord);
-      });
+      try {
+        return await db.transaction(async (tx) => {
+          const [dentalRecord] = await tx
+            .insert(dental)
+            .values(dentalData)
+            .returning();
+          await insertDiagnoses(tx, dentalRecord.id, diagnoses);
+          return withDiagnoses(tx, dentalRecord);
+        });
+      } catch (error) {
+        handleDuplicateDentalRecordError(error);
+      }
     }),
 
   /**
    * Retrieves the dental record for a visit with its diagnoses, or `null` if
-   * none exists. `visit_id` is not unique on `dental`, so the newest record
-   * wins if duplicates exist.
+   * none exists.
    */
   getByVisitId: protectedProcedure
     .input(z.object({ visitId: z.number().int().positive() }))
@@ -83,9 +99,7 @@ export const dentalRouter = router({
       const [dentalRecord] = await db
         .select(getTableColumns(dental))
         .from(dental)
-        .where(eq(dental.visitId, input.visitId))
-        .orderBy(desc(dental.id))
-        .limit(1);
+        .where(eq(dental.visitId, input.visitId));
 
       return dentalRecord ? withDiagnoses(db, dentalRecord) : null;
     }),
