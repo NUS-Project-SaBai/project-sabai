@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import { VillageCodeProvider } from "@/lib/context/VillageCodeContext";
@@ -122,15 +116,10 @@ async function setupPediatric(
 
 describe("RegistrationPage — child vitals conditional visibility", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockTrpc.patientsRouter.create.useMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("does not show child vitals section on initial render", () => {

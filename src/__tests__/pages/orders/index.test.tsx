@@ -1,29 +1,10 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import OrdersPage from "@/pages/orders";
 import {
   assertBreadcrumbs,
   assertLoadingSpinner,
 } from "@/__tests__/utils/helper-functions";
-
-// Hoisted so the mock factory and the tests share one typed object.
-const mockTrpc = vi.hoisted(() => ({
-  useUtils: vi.fn(() => ({
-    ordersRouter: { listPending: { invalidate: vi.fn() } },
-    medicationStockRouter: { invalidate: vi.fn() },
-  })),
-  ordersRouter: {
-    listPending: { useQuery: vi.fn() },
-    resolve: { useMutation: vi.fn() },
-  },
-}));
-
-vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
+import { renderWithTrpc } from "@/__tests__/utils/trpc-harness";
 
 const MOCK_VISITS = [
   {
@@ -49,14 +30,14 @@ const MOCK_VISITS = [
           {
             stockId: 101,
             brandName: "Panadol",
-            expiry: new Date("2027-03-31T00:00:00"),
+            expiry: new Date("2027-03-31T00:00:00Z"),
             location: "Shelf A",
             quantity: 4,
           },
           {
             stockId: 102,
             brandName: "Panadol",
-            expiry: new Date("2027-12-31T00:00:00"),
+            expiry: new Date("2027-12-31T00:00:00Z"),
             location: "Shelf B",
             quantity: 6,
           },
@@ -93,7 +74,7 @@ const MOCK_VISITS = [
           {
             stockId: 104,
             brandName: "Nurofen",
-            expiry: new Date("2027-09-30T00:00:00"),
+            expiry: new Date("2027-09-30T00:00:00Z"),
             location: "Shelf D",
             quantity: 5,
           },
@@ -122,7 +103,7 @@ const MOCK_VISITS = [
           {
             stockId: 103,
             brandName: "Amoxil",
-            expiry: new Date("2027-06-30T00:00:00"),
+            expiry: new Date("2027-06-30T00:00:00Z"),
             location: "Shelf C",
             quantity: 21,
           },
@@ -132,14 +113,32 @@ const MOCK_VISITS = [
   },
 ];
 
-const mutate = vi.fn();
+type ResolveInput = { orderId: number; status: "APPROVED" | "CANCELLED" };
+let resolved: ResolveInput[] = [];
 
-function mockList(result: Record<string, unknown>) {
-  mockTrpc.ordersRouter.listPending.useQuery.mockReturnValue({
-    data: undefined,
-    isLoading: false,
-    isError: false,
-    ...result,
+/**
+ * Renders the orders page against a recording tRPC link. `list` may be data,
+ * a function (throw to fail, return a pending promise to stay loading), and
+ * `resolve` answers the resolve mutation.
+ */
+function renderOrders({
+  list = MOCK_VISITS,
+  resolve = () => ({ ok: true }),
+}: {
+  list?: unknown | (() => unknown);
+  resolve?: (input: unknown) => unknown;
+} = {}) {
+  return renderWithTrpc(<OrdersPage />, {
+    handlers: (path, input) => {
+      if (path === "ordersRouter.listPending") {
+        return typeof list === "function" ? list() : list;
+      }
+      if (path === "ordersRouter.resolve") {
+        resolved.push(input as ResolveInput);
+        return resolve(input);
+      }
+      throw new Error(`Unexpected tRPC path: ${path}`);
+    },
   });
 }
 
@@ -160,65 +159,46 @@ function expectStockItem(
   expect(fields.getByText(`Quantity: ${item.quantity}`)).toBeInTheDocument();
 }
 
-// jsdom has no <dialog> implementation, and Modal calls showModal() on mount.
-// The stubs must toggle `open`, or the dialog's contents stay hidden from
-// Testing Library's role queries.
-beforeAll(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn(function (
-    this: HTMLDialogElement,
-  ) {
-    this.open = true;
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.open = false;
-  });
+beforeEach(() => {
+  resolved = [];
 });
 
 describe("OrdersPage", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockTrpc.ordersRouter.resolve.useMutation.mockReturnValue({
-      mutate,
-      isPending: false,
-    });
-    mockList({ data: MOCK_VISITS });
-  });
-
-  afterEach(() => {
-    cleanup();
-  });
-
   it("renders the title and breadcrumbs", () => {
-    render(<OrdersPage />);
+    renderOrders();
     expect(screen.getByRole("heading", { name: "Orders" })).toBeInTheDocument();
     assertBreadcrumbs(["Home", "Orders"]);
   });
 
   it("shows a loading spinner while orders load", () => {
-    mockList({ isLoading: true });
-    render(<OrdersPage />);
+    renderOrders({ list: () => new Promise(() => {}) });
     assertLoadingSpinner("Loading orders...");
   });
 
-  it("shows an error message when loading fails", () => {
-    mockList({ isError: true });
-    render(<OrdersPage />);
-    expect(screen.getByText("An error has occurred!")).toBeInTheDocument();
+  it("shows an error message when loading fails", async () => {
+    renderOrders({
+      list: () => {
+        throw new Error("Test query failed");
+      },
+    });
+    expect(
+      await screen.findByText("An error has occurred!"),
+    ).toBeInTheDocument();
   });
 
-  it("shows an empty state when nothing is pending", () => {
-    mockList({ data: [] });
-    render(<OrdersPage />);
+  it("shows an empty state when nothing is pending", async () => {
+    renderOrders({ list: [] });
     expect(
-      screen.getByText(
+      await screen.findByText(
         "No pending orders. Orders placed during consults will appear here.",
       ),
     ).toBeInTheDocument();
   });
 
-  it("shows a visit's patient, diagnoses and prescriptions in one row", () => {
+  it("shows a visit's patient, diagnoses and prescriptions in one row", async () => {
     // Given - Alice's first visit has two diagnoses and two pending orders
-    render(<OrdersPage />);
+    renderOrders();
+    await screen.findByRole("table");
 
     // Then - its row holds all of it
     const row = within(getBodyRows()[0]);
@@ -251,17 +231,23 @@ describe("OrdersPage", () => {
     expect(row.getByText("No stock reserved - 3")).toBeInTheDocument();
   });
 
-  it("approves an order with the tick button", () => {
-    render(<OrdersPage />);
+  it("approves an order with the tick button", async () => {
+    renderOrders();
+    await screen.findByRole("table");
     fireEvent.click(
       screen.getByRole("button", { name: "Approve Paracetamol 500mg" }),
     );
-    expect(mutate).toHaveBeenCalledWith({ orderId: 31, status: "APPROVED" });
+    await waitFor(() =>
+      expect(resolved).toContainEqual({ orderId: 31, status: "APPROVED" }),
+    );
   });
 
   describe("rejecting an order", () => {
-    async function openRejectModal() {
-      render(<OrdersPage />);
+    async function openRejectModal(
+      options?: Parameters<typeof renderOrders>[0],
+    ) {
+      renderOrders(options);
+      await screen.findByRole("table");
       fireEvent.click(
         screen.getByRole("button", { name: "Reject Paracetamol 500mg" }),
       );
@@ -277,60 +263,57 @@ describe("OrdersPage", () => {
       expect(dialog.getByText("Paracetamol 500mg")).toBeInTheDocument();
       expect(dialog.getByText("10 tablets")).toBeInTheDocument();
       expect(dialog.getByText("1 tab daily")).toBeInTheDocument();
-      expect(mutate).not.toHaveBeenCalled();
+      expect(resolved).toEqual([]);
     });
 
     it("cancels the order once confirmed", async () => {
       const dialog = await openRejectModal();
       fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
-      expect(mutate).toHaveBeenCalledWith({ orderId: 31, status: "CANCELLED" });
+      await waitFor(() =>
+        expect(resolved).toContainEqual({ orderId: 31, status: "CANCELLED" }),
+      );
     });
 
     it("leaves the order alone when the modal is cancelled", async () => {
       const dialog = await openRejectModal();
       fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(mutate).not.toHaveBeenCalled();
+      expect(resolved).toEqual([]);
     });
 
     it("disables the confirm button while the rejection is saving", async () => {
-      // Open the modal while idle (Reject is disabled once pending), then
-      // re-render as if the mutation has started.
-      const { rerender } = render(<OrdersPage />);
-      fireEvent.click(
-        screen.getByRole("button", { name: "Reject Paracetamol 500mg" }),
-      );
-      mockTrpc.ordersRouter.resolve.useMutation.mockReturnValue({
-        mutate,
-        isPending: true,
+      const dialog = await openRejectModal({
+        resolve: () => new Promise(() => {}),
       });
-      rerender(<OrdersPage />);
+      fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
 
       expect(
-        within(await screen.findByRole("dialog")).getByRole("button", {
-          name: "Rejecting...",
-        }),
+        await dialog.findByRole("button", { name: "Rejecting..." }),
       ).toBeDisabled();
     });
   });
 
-  it("disables the buttons while an order is being resolved", () => {
-    mockTrpc.ordersRouter.resolve.useMutation.mockReturnValue({
-      mutate,
-      isPending: true,
-    });
-    render(<OrdersPage />);
-    expect(
+  it("disables the buttons while an order is being resolved", async () => {
+    renderOrders({ resolve: () => new Promise(() => {}) });
+    await screen.findByRole("table");
+    fireEvent.click(
       screen.getByRole("button", { name: "Approve Paracetamol 500mg" }),
-    ).toBeDisabled();
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Approve Paracetamol 500mg" }),
+      ).toBeDisabled(),
+    );
     expect(
       screen.getByRole("button", { name: "Reject Paracetamol 500mg" }),
     ).toBeDisabled();
   });
 
   describe("grouping by patient and visit date", () => {
-    it("shows one row per visit, oldest visit first", () => {
-      render(<OrdersPage />);
+    it("shows one row per visit, oldest visit first", async () => {
+      renderOrders();
+      await screen.findByRole("table");
 
       const rows = getBodyRows();
       expect(rows).toHaveLength(3);
@@ -345,8 +328,9 @@ describe("OrdersPage", () => {
       expect(within(rows[2]).getByText(/14 October 2026/)).toBeInTheDocument();
     });
 
-    it("gives a patient with several visits a separate row for each visit date", () => {
-      render(<OrdersPage />);
+    it("gives a patient with several visits a separate row for each visit date", async () => {
+      renderOrders();
+      await screen.findByRole("table");
 
       const aliceRows = getBodyRows().filter((row) =>
         within(row).queryByText("Alice Tan"),
@@ -363,8 +347,9 @@ describe("OrdersPage", () => {
       ).toBeInTheDocument();
     });
 
-    it("shows only the diagnoses and orders made during that visit", () => {
-      render(<OrdersPage />);
+    it("shows only the diagnoses and orders made during that visit", async () => {
+      renderOrders();
+      await screen.findByRole("table");
       const [firstVisit, , secondVisit] = getBodyRows().map((row) =>
         within(row),
       );
@@ -405,8 +390,9 @@ describe("OrdersPage", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("numbers diagnoses from 1 within each visit", () => {
-      render(<OrdersPage />);
+    it("numbers diagnoses from 1 within each visit", async () => {
+      renderOrders();
+      await screen.findByRole("table");
       const secondVisit = within(getBodyRows()[2]);
 
       expect(secondVisit.getByText("Diagnosis 1")).toBeInTheDocument();
@@ -414,8 +400,9 @@ describe("OrdersPage", () => {
       expect(secondVisit.queryByText("Diagnosis 3")).not.toBeInTheDocument();
     });
 
-    it("shows a placeholder for a visit with no diagnoses", () => {
-      render(<OrdersPage />);
+    it("shows a placeholder for a visit with no diagnoses", async () => {
+      renderOrders();
+      await screen.findByRole("table");
       const bobVisit = within(getBodyRows()[1]);
 
       expect(bobVisit.getByText("No diagnoses recorded")).toBeInTheDocument();
@@ -425,13 +412,16 @@ describe("OrdersPage", () => {
     });
 
     it("resolves the order from the visit whose button was pressed", async () => {
-      render(<OrdersPage />);
+      renderOrders();
+      await screen.findByRole("table");
       const secondVisit = within(getBodyRows()[2]);
 
       fireEvent.click(
         secondVisit.getByRole("button", { name: "Approve Amoxicillin 500mg" }),
       );
-      expect(mutate).toHaveBeenCalledWith({ orderId: 33, status: "APPROVED" });
+      await waitFor(() =>
+        expect(resolved).toContainEqual({ orderId: 33, status: "APPROVED" }),
+      );
 
       fireEvent.click(
         secondVisit.getByRole("button", { name: "Reject Amoxicillin 500mg" }),
@@ -441,7 +431,9 @@ describe("OrdersPage", () => {
           name: "Confirm",
         }),
       );
-      expect(mutate).toHaveBeenCalledWith({ orderId: 33, status: "CANCELLED" });
+      await waitFor(() =>
+        expect(resolved).toContainEqual({ orderId: 33, status: "CANCELLED" }),
+      );
     });
   });
 });

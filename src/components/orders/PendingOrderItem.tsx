@@ -5,6 +5,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { trpc } from "@/utils/trpc";
 import { getButtonTwClassName } from "@/components/interactive/Button/buttonStyles";
+import { formatDate } from "@/lib/utils/date";
 import RejectConfirmModal from "./RejectConfirmModal";
 
 export type PendingVisit =
@@ -13,7 +14,7 @@ export type PendingOrder = PendingVisit["orders"][number];
 
 /** e.g. "31/12/2027". */
 function formatExpiry(expiry: Date) {
-  return new Date(expiry).toLocaleDateString("en-GB");
+  return formatDate(expiry);
 }
 
 /**
@@ -36,7 +37,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
       setIsConfirmingReject(false);
       await Promise.all([
         utils.ordersRouter.listPending.invalidate(),
-        utils.medicationStockRouter.invalidate(),
+        utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
       ]);
     },
   });

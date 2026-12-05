@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import ReferralsPage from "@/pages/referrals";
 import {
   assertBreadcrumbs,
@@ -76,16 +76,11 @@ function getBodyRows() {
 
 describe("ReferralsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockTrpc.referralRouter.updateState.useMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
     });
     mockList({ data: MOCK_REFERRALS });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders the title and breadcrumbs", () => {

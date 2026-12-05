@@ -50,7 +50,12 @@ export default function EditPatientForm({
   const utils = trpc.useUtils();
   const updateMutation = trpc.patientsRouter.update.useMutation({
     onSuccess() {
-      void utils.patientsRouter.invalidate();
+      // The roster and this patient's detail view are the only consumers of an
+      // edit; refetch them instead of every patientsRouter query.
+      void Promise.all([
+        utils.patientsRouter.getById.invalidate({ id: patient.id }),
+        utils.patientsRouter.listWithLatestVisit.invalidate(),
+      ]);
     },
   });
 

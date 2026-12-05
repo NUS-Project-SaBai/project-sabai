@@ -31,6 +31,10 @@ const BROADCAST: BroadcastNotification = {
   title: "Clinic closes early",
   body: "Pack up by 3pm.",
   severity: "warning",
+  createdBy: null,
+  createdAt: new Date("2026-11-20T00:00:00Z"),
+  publishedAt: null,
+  attempts: 0,
   senderName: "Dr Lim",
 };
 
@@ -50,7 +54,6 @@ function renderListener(
 
 describe("useBroadcastListener", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     fakeChannel.broadcastHandler = undefined;
     fakeChannel.statusHandler = undefined;
     mockSupabase.realtime.setAuth.mockResolvedValue(undefined);
@@ -105,15 +108,23 @@ describe("useBroadcastListener", () => {
     expect(onBroadcast).toHaveBeenCalledWith(BROADCAST);
   });
 
-  it("strips fields the client does not use", async () => {
+  it("keeps only the list row fields and parses timestamps", async () => {
     const { onBroadcast } = renderListener();
     await waitFor(() => expect(fakeChannel.broadcastHandler).toBeDefined());
 
     fakeChannel.broadcastHandler!({
-      payload: { ...BROADCAST, createdAt: "2026-11-20T00:00:00Z", attempts: 0 },
+      payload: {
+        ...BROADCAST,
+        createdAt: "2026-11-20T00:00:00Z",
+        publishedAt: "2026-11-20T00:00:05Z",
+        unknownColumn: "ignored",
+      },
     });
 
-    expect(onBroadcast).toHaveBeenCalledWith(BROADCAST);
+    expect(onBroadcast).toHaveBeenCalledWith({
+      ...BROADCAST,
+      publishedAt: new Date("2026-11-20T00:00:05Z"),
+    });
   });
 
   it.each([

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterContext } from "next/dist/shared/lib/router-context.shared-runtime";
 import type { NextRouter } from "next/router";
@@ -77,16 +77,11 @@ function getBodyRows() {
 
 describe("PatientsBasePage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockTrpc.patientsRouter.listWithLatestVisit.useQuery.mockReturnValue({
       data: MOCK_PATIENTS,
       isLoading: false,
       isError: false,
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("gives each patient a View link to their detail page", () => {
