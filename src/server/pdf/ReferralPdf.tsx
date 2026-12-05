@@ -154,10 +154,21 @@ export function referralPdfFilename(data: ReferralPdfData) {
 function ReferralPdf({ data }: { data: ReferralPdfData }) {
   const { referral, consult, doctor, patient, village, partner, diagnoses } =
     data;
-  const patientCode = formatPatientCode(village.code, patient.id);
-  const ageAtConsult = calculateAge(patient.dateOfBirth, consult.date);
   const clinicDate = (value: Date) =>
     formatDate(value, { timeZone: CLINIC_TIME_ZONE });
+
+  const patientCode = formatPatientCode(village.code, patient.id);
+  const ageAtConsult = calculateAge(patient.dateOfBirth, consult.date);
+  const gender = capitalise(patient.gender);
+  const dateOfBirth = `${formatDate(patient.dateOfBirth)} (age ${ageAtConsult} at consult)`;
+  const classOfService =
+    referral.classOfService &&
+    REFERRAL_SERVICE_CLASS_LABELS[referral.classOfService];
+  const guardiansContacted =
+    referral.guardiansContacted &&
+    GUARDIANS_CONTACTED_LABELS[referral.guardiansContacted];
+  const referredOn = clinicDate(referral.createdAt);
+  const consultDate = clinicDate(consult.date);
 
   return (
     <Document
@@ -176,20 +187,15 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
         </View>
 
         <Text style={styles.title}>Referral Report — {patientCode}</Text>
-        <Text style={styles.subtitle}>
-          Referred on {clinicDate(referral.createdAt)}
-        </Text>
+        <Text style={styles.subtitle}>Referred on {referredOn}</Text>
 
         {/* Labels and section names follow the referral and consult pages. */}
         <SectionTitle>Patient Details</SectionTitle>
         <Field label="Name" value={patient.name} />
         <Field label="Patient ID" value={patientCode} />
         <Field label="Village" value={village.name} />
-        <Field label="Gender" value={capitalise(patient.gender)} />
-        <Field
-          label="Date of Birth"
-          value={`${formatDate(patient.dateOfBirth)} (age ${ageAtConsult} at consult)`}
-        />
+        <Field label="Gender" value={gender} />
+        <Field label="Date of Birth" value={dateOfBirth} />
         <Field label="Drug Allergy" value={patient.drugAllergy} />
 
         <SectionTitle>Referral</SectionTitle>
@@ -198,20 +204,8 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
 
         <SectionTitle>Referral Booth</SectionTitle>
         <Field label="Clinic Referred To" value={partner?.name} />
-        <Field
-          label="Class of Service"
-          value={
-            referral.classOfService &&
-            REFERRAL_SERVICE_CLASS_LABELS[referral.classOfService]
-          }
-        />
-        <Field
-          label="Guardians Contacted"
-          value={
-            referral.guardiansContacted &&
-            GUARDIANS_CONTACTED_LABELS[referral.guardiansContacted]
-          }
-        />
+        <Field label="Class of Service" value={classOfService} />
+        <Field label="Guardians Contacted" value={guardiansContacted} />
         <Block
           label="Description of Service"
           value={referral.descriptionOfService}
@@ -223,7 +217,7 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
         <Block label="Remarks" value={referral.remarksAtBooth} />
 
         <SectionTitle>Consultation</SectionTitle>
-        <Field label="Date" value={clinicDate(consult.date)} />
+        <Field label="Date" value={consultDate} />
         <Field label="Doctor" value={doctor.name} />
         <Block
           label="Past Medical History"
