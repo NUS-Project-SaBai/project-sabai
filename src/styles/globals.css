@@ -1,4 +1,12 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * The app ships a single light theme (clinic devices run light UI). Pin the
+ * dark: variant to a class that is never set, so an OS dark mode cannot flip
+ * parts of the UI.
+ */
+@custom-variant dark (&:is(.dark *));
 
 @theme {
   /* Backgrounds */
@@ -26,11 +34,7 @@
   --color-text-on-primary: oklch(0.15 0 85); /* text rendered ON a primary bg */
   --color-text-on-secondary: oklch(1 0 0); /* text rendered ON a secondary bg */
 
-  /* Borders */
-  --color-border: oklch(0.6 0.02 263);
-  --color-border-muted: oklch(0.7 0.02 263);
-
-  /* Primary */
+  /* Primary — mission gold */
   --color-primary: oklch(0.879 0.169 91.605);
   --color-primary-hover: oklch(0.8 0.169 91.605); /* darker for hover */
   --color-primary-subtle: oklch(
@@ -38,7 +42,7 @@
   ); /* light tint for badges, backgrounds */
   --color-primary-disabled: oklch(0.879 0.05 91.605);
 
-  /* Secondary */
+  /* Secondary — deep navy */
   --color-secondary: oklch(0.4 0.14 263);
   --color-secondary-hover: oklch(0.33 0.14 263);
   --color-secondary-subtle: oklch(0.92 0.04 263);
@@ -64,6 +68,68 @@
   --color-navbar: #101727;
 }
 
+/*
+ * shadcn semantic tokens, mapped onto the Sa'bai palette above. The gold
+ * stays the primary action color, navy stays secondary, and dividers soften
+ * to neutral-125 so dense tables stay calm. Focus rings match the app's
+ * blue-400 field treatment.
+ */
+:root {
+  --radius: 0.5rem;
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.15 0 263);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0 263);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0 263);
+
+  --primary: oklch(0.879 0.169 91.605);
+  --primary-foreground: oklch(0.15 0 85);
+
+  --secondary: oklch(0.4 0.14 263);
+  --secondary-foreground: oklch(1 0 0);
+
+  --muted: oklch(0.96 0.005 263);
+  --muted-foreground: oklch(0.4 0.1 263);
+
+  --accent: oklch(0.92 0.005 263);
+  --accent-foreground: oklch(0.15 0 263);
+
+  --destructive: oklch(0.5 0.14 30);
+  --destructive-foreground: oklch(1 0 0);
+
+  --border: oklch(0.86 0.005 263);
+  --input: oklch(0.86 0.005 263);
+  --ring: oklch(0.707 0.165 254.624);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
 /* Shared focus treatment for text fields, opt in with `field-focus`. */
 @utility field-focus {
   &:focus {
@@ -73,12 +139,43 @@
   }
 }
 
-body {
-  background: #ffffff;
-  color: #0f172a;
-  font-family: Arial, Helvetica, var(--font-khmer, sans-serif), sans-serif;
-}
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
 
-label {
-  @apply text-sm font-semibold md:text-base;
+  body {
+    @apply bg-background text-foreground;
+    /*
+     * Atkinson Hyperlegible Next: letterforms are drawn to stay distinct at
+     * small sizes and glance reads (IDs, dosages). Latin renders in it; Khmer
+     * falls through to Noto Sans Khmer (self-hosted) and the system Khmer
+     * faces. Keep every step of the chain — a missing step means tofu boxes.
+     */
+    font-family:
+      var(--font-atkinson, "Atkinson Hyperlegible Next"),
+      "Atkinson Hyperlegible Next",
+      "Atkinson Hyperlegible Next Fallback: Segoe UI",
+      "Atkinson Hyperlegible Next Fallback: Roboto",
+      "Atkinson Hyperlegible Next Fallback: Helvetica Neue",
+      "Atkinson Hyperlegible Next Fallback: Arial",
+      "Atkinson Hyperlegible Next Fallback: Noto Sans",
+      "Atkinson Hyperlegible Next Fallback: Liberation Sans",
+      var(--font-khmer, "Noto Sans Khmer"),
+      "Noto Sans Khmer",
+      "Khmer OS Battambang",
+      "Khmer OS Content",
+      "Khmer OS",
+      "Leelawadee UI",
+      "Koh Santepheap",
+      ui-sans-serif,
+      system-ui,
+      "Segoe UI",
+      Roboto,
+      sans-serif;
+  }
+
+  label {
+    @apply text-sm font-semibold md:text-base;
+  }
 }
