@@ -39,21 +39,20 @@ function pdf(name: string, contents = "%PDF") {
   return new File([contents], name, { type: "application/pdf" });
 }
 
-// Modal opens the <dialog> inside a requestAnimationFrame; until then its contents are hidden
-// from role queries.
 async function renderModal() {
   const onClose = vi.fn();
-  const view = render(
+  render(
     <QueryClientProvider client={new QueryClient()}>
       <UploadDocumentsModal patientId={PATIENT_ID} onClose={onClose} />
       <Toaster />
     </QueryClientProvider>,
   );
-  const input =
-    view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  // Radix renders the dialog into a portal on document.body, outside the
+  // render container.
   // applyAccept: false so invalid types reach the component's own check.
   const user = userEvent.setup({ applyAccept: false });
   await screen.findByRole("button", { name: "Upload" });
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
   return { onClose, input, user };
 }
 

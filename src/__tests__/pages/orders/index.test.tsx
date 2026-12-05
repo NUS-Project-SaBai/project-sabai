@@ -251,7 +251,7 @@ describe("OrdersPage", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Reject Paracetamol 500mg" }),
       );
-      return within(await screen.findByRole("dialog"));
+      return within(await screen.findByRole("alertdialog"));
     }
 
     it("asks for confirmation instead of rejecting straight away", async () => {
@@ -277,7 +277,7 @@ describe("OrdersPage", () => {
     it("leaves the order alone when the modal is cancelled", async () => {
       const dialog = await openRejectModal();
       fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(resolved).toEqual([]);
     });
 
@@ -427,7 +427,7 @@ describe("OrdersPage", () => {
         secondVisit.getByRole("button", { name: "Reject Amoxicillin 500mg" }),
       );
       fireEvent.click(
-        within(await screen.findByRole("dialog")).getByRole("button", {
+        within(await screen.findByRole("alertdialog")).getByRole("button", {
           name: "Confirm",
         }),
       );
