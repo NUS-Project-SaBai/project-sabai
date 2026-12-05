@@ -444,4 +444,26 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
       mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate,
     ).not.toHaveBeenCalled();
   });
+
+  it("blocks submitting without the required demographics fields", async () => {
+    // Given: the registration form is rendered but left blank
+    const user = userEvent.setup();
+    const { container, findByText } = renderPage();
+
+    // When: the form is submitted
+    await user.click(container.querySelector('button[type="submit"]')!);
+
+    // Then: the same validation messages as the edit form are shown
+    expect(await findByText("Missing Name!")).toBeInTheDocument();
+    expect(
+      await findByText("Missing Identification Number!"),
+    ).toBeInTheDocument();
+    expect(await findByText("Missing Contact Number!")).toBeInTheDocument();
+    expect(await findByText("Missing Gender!")).toBeInTheDocument();
+    expect(await findByText("Missing Drug Allergy!")).toBeInTheDocument();
+    expect(await findByText("Missing Date of Birth!")).toBeInTheDocument();
+    expect(
+      mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate,
+    ).not.toHaveBeenCalled();
+  });
 });

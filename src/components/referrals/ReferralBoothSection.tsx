@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { FormProvider, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import {
   DropdownOption,
@@ -19,10 +20,14 @@ import {
   REFERRAL_SERVICE_CLASS_LABELS,
   type ReferralServiceClass,
 } from "@/lib/constants/referralServiceClasses";
+import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import { calculateAge } from "@/lib/utils/patient";
 import { trpc } from "@/utils/trpc";
-
-const ADULT_AGE = 18;
+import {
+  boothFormSchema,
+  type BoothFormInput,
+  type BoothFormValues,
+} from "@/server/schemas/referrals";
 
 export const GUARDIANS_NOT_APPLICABLE_TOOLTIP =
   "Not applicable as the patient is an adult.";
@@ -40,16 +45,6 @@ export type ReferralBooth = {
   remarksAtBooth: string | null;
 };
 
-type BoothFormValues = {
-  referredToId: string;
-  classOfService: string;
-  memberInChargeId: string;
-  guardiansContacted: boolean;
-  descriptionOfService: string;
-  patientSummaryFromScreening: string;
-  remarksAtBooth: string;
-};
-
 /**
  * Referral booth section of the referral details accordion: where the patient
  * is referred to and what for, who at the booth is in charge, and notes taken
@@ -65,7 +60,8 @@ export function ReferralBoothSection({
 }) {
   const guardiansTooltipId = useId();
   const isAdult =
-    calculateAge(referral.patientDateOfBirth, referral.createdAt) >= ADULT_AGE;
+    calculateAge(referral.patientDateOfBirth, referral.createdAt) >=
+    PEDIATRIC_AGE_THRESHOLD;
 
   const { data: partners } = trpc.referralPartnersRouter.list.useQuery();
   const pnMemberOptions = usePnMemberOptions(referral.memberInChargeId);
@@ -79,7 +75,8 @@ export function ReferralBoothSection({
     onError: () => toast.error("Failed to save referral booth details"),
   });
 
-  const methods = useForm<BoothFormValues>({
+  const methods = useForm<BoothFormInput, unknown, BoothFormValues>({
+    resolver: zodResolver(boothFormSchema),
     defaultValues: {
       referredToId: referral.referredToId ?? "",
       classOfService: referral.classOfService ?? "",
@@ -120,13 +117,8 @@ export function ReferralBoothSection({
 
     updateBooth.mutate({
       id: referral.id,
-      referredToId: data.referredToId || null,
-      memberInChargeId: data.memberInChargeId || null,
+      ...data,
       guardiansContacted,
-      classOfService: (data.classOfService as ReferralServiceClass) || null,
-      descriptionOfService: data.descriptionOfService,
-      patientSummaryFromScreening: data.patientSummaryFromScreening,
-      remarksAtBooth: data.remarksAtBooth,
     });
   };
 

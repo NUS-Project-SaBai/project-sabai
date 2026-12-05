@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useForm, FormProvider } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import { trpc } from "@/utils/trpc";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
@@ -9,53 +10,19 @@ import { Mode } from "@/types/scan";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
 import { Button } from "@/components/interactive/Button/Button";
 import { calculateAge } from "@/lib/utils/patient";
-import { isFutureDate } from "@/lib/utils/date";
-import { genderDropdown, type Gender } from "@/types/patient";
+import {
+  patientRegistrationSchema,
+  blankPatientDemographics,
+  type PatientRegistrationValues,
+} from "@/lib/validation/patients";
+import { toPatientCreateInput } from "@/lib/mappers/patient.mapper";
+import { PatientDemographicsFields } from "@/components/patient/PatientDemographicsFields";
 import {
   PEDIATRIC_AGE_THRESHOLD,
   SCOLIOSIS_OPTIONS,
   PUBERTY_ITEMS_BY_GENDER,
   ALL_PUBERTY_ITEMS,
-  type PubertyPayload,
 } from "./constants";
-
-/** Builds the puberty fields to submit, limited to the patient's gender. */
-function toPubertyPayload(data: PatientForm): PubertyPayload {
-  const payload: PubertyPayload = {};
-  for (const { flag, age } of PUBERTY_ITEMS_BY_GENDER[data.gender] ?? []) {
-    payload[flag] = data[flag] ?? undefined;
-    const ageValue = data[age];
-    if (data[flag] === true && ageValue) {
-      payload[age] = parseInt(ageValue, 10);
-    }
-  }
-  return payload;
-}
-
-export type PatientForm = {
-  name: string;
-  identificationNumber: string;
-  contactNo: string;
-  gender: Gender;
-  drugAllergy: string;
-  dateOfBirth: string;
-  hasPoorCard: boolean;
-  hasBS2Card: boolean;
-  hasSabaiCard: boolean;
-  scoliosis?: "normal" | "abnormal" | "";
-  // Yes/no radios hold true / false, or null when unanswered
-  pallor?: boolean | null;
-  // Puberty (male)
-  voiceChange?: boolean | null;
-  voiceChangeAge?: string;
-  pubarche?: boolean | null;
-  pubarcheAge?: string;
-  // Puberty (female)
-  menarche?: boolean | null;
-  menarcheAge?: string;
-  thelarche?: boolean | null;
-  thelarcheAge?: string;
-};
 
 export default function RegistrationPage({
   imgDetails,
@@ -66,7 +33,10 @@ export default function RegistrationPage({
   setImgDetails: React.Dispatch<React.SetStateAction<string | null>>;
   setMode: React.Dispatch<React.SetStateAction<Mode>>;
 }) {
-  const form = useForm<PatientForm>();
+  const form = useForm<PatientRegistrationValues>({
+    resolver: zodResolver(patientRegistrationSchema),
+    defaultValues: blankPatientDemographics,
+  });
 
   const utils = trpc.useUtils();
   const createMutation = trpc.patientsRouter.create.useMutation({
@@ -113,7 +83,7 @@ export default function RegistrationPage({
 
   const pubertyItems = genderValue ? PUBERTY_ITEMS_BY_GENDER[genderValue] : [];
 
-  const handleSubmit = async (data: PatientForm) => {
+  const handleSubmit = (data: PatientRegistrationValues) => {
     if (!imgDetails) {
       toast.error("Please capture a face image before submitting.");
       return;
@@ -125,24 +95,11 @@ export default function RegistrationPage({
     }
 
     createMutation.mutate(
-      {
-        name: data.name,
-        identificationNumber: data.identificationNumber,
-        contactNo: data.contactNo,
-        gender: data.gender,
-        drugAllergy: data.drugAllergy,
-        dateOfBirth: data.dateOfBirth,
-        hasPoorCard: data.hasPoorCard,
-        hasBS2Card: data.hasBS2Card,
-        hasSabaiCard: data.hasSabaiCard,
+      toPatientCreateInput(data, {
         patientImage: imgDetails,
         villageCodeId: selectedVillageCodeId,
-        ...(isPediatric && {
-          scoliosis: data.scoliosis || undefined,
-          pallor: data.pallor ?? undefined,
-          ...toPubertyPayload(data),
-        }),
-      },
+        pediatric: isPediatric,
+      }),
       {
         onSuccess() {
           toast.success("Patient created successfully!");
@@ -167,41 +124,7 @@ export default function RegistrationPage({
           }}
           className="space-y-4"
         >
-          <RHFInput name="name" label="Name" type="text" isRequired />
-          <RHFInput
-            name="identificationNumber"
-            label="Identification Number"
-            type="text"
-            isRequired
-          />
-          <RHFInput
-            name="contactNo"
-            label="Contact Number"
-            type="text"
-            isRequired
-          />
-          <RHFDropdown
-            name="gender"
-            label="Gender"
-            dropdownOptions={genderDropdown}
-            isRequired
-          />
-          <RHFInput
-            name="drugAllergy"
-            label="Drug Allergy"
-            type="text"
-            isRequired
-          />
-          <RHFInput
-            name="dateOfBirth"
-            label="Date of Birth"
-            type="date"
-            isRequired
-            registerOptions={{
-              validate: (value: string) =>
-                !isFutureDate(value) || "Date of Birth cannot be in the future",
-            }}
-          />
+          <PatientDemographicsFields />
           {isPediatric && (
             <div className="rounded-lg border border-gray-500 p-4 space-y-4">
               <p className="text-sm font-semibold">Child Vitals</p>
@@ -237,12 +160,6 @@ export default function RegistrationPage({
                         label={ageLabel}
                         type="number"
                         min={1}
-                        registerOptions={{
-                          max: {
-                            value: patientAge,
-                            message: `${ageLabel} cannot exceed patient's age (${patientAge})`,
-                          },
-                        }}
                       />
                     )}
                   </div>
@@ -250,19 +167,6 @@ export default function RegistrationPage({
               </div>
             </div>
           )}
-          <div className="rounded-lg border border-gray-200 bg-gray-50 divide-y divide-gray-200">
-            <RHFInput
-              name="hasPoorCard"
-              label="Has POOR Card?"
-              type="checkbox"
-            />
-            <RHFInput name="hasBS2Card" label="Has BS2 Card?" type="checkbox" />
-            <RHFInput
-              name="hasSabaiCard"
-              label="Has Sabai Card?"
-              type="checkbox"
-            />
-          </div>
 
           {/* Submit Button */}
           <div className="flex gap-3 mt-6 justify-center">

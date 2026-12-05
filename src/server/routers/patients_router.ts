@@ -17,20 +17,18 @@ import {
   generateFaceprint,
   searchFaceprint,
   deleteFaceprint,
-} from "@/lib/utils/facialRecognition";
+} from "@/server/utils/facialRecognition";
 import { dataUrlToFile } from "@/lib/utils/files";
 import { calculateAge } from "@/lib/utils/patient";
+import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
+import {
+  ALL_PUBERTY_ITEMS,
+  PUBERTY_FIELDS_BY_GENDER,
+} from "@/lib/constants/puberty";
 
-// Puberty milestones screened at registration, per gender. Each milestone has
-// an optional age that is only meaningful when the milestone is true.
-const PUBERTY_FIELDS_BY_GENDER = {
-  male: ["voiceChange", "pubarche"],
-  female: ["menarche", "thelarche"],
-} as const;
-const ALL_PUBERTY_FIELDS = [
-  ...PUBERTY_FIELDS_BY_GENDER.male,
-  ...PUBERTY_FIELDS_BY_GENDER.female,
-] as const;
+// Gender-scoped puberty milestones, derived from the shared table so the
+// registration UI, request validation, and mappers cannot drift apart.
+const ALL_PUBERTY_FIELDS = ALL_PUBERTY_ITEMS.map(({ flag }) => flag);
 
 type ReplacementImage = {
   imageUpdate: {
@@ -310,7 +308,7 @@ export const patientsRouter = router({
       }
 
       // Re-derive pediatric status server-side
-      const isPediatric = calculateAge(dateOfBirth) < 18;
+      const isPediatric = calculateAge(dateOfBirth) < PEDIATRIC_AGE_THRESHOLD;
 
       const patientImage: File = dataUrlToFile(
         input.patientImage,
