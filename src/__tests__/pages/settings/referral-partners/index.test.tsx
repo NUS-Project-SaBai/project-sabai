@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ReferralPartnersPage from "@/pages/settings/referral-partners";
 import { trpc } from "@/utils/trpc";
@@ -80,7 +80,6 @@ function renderPage() {
 
 describe("ReferralPartnersPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.dismissAll();
 
     for (const hook of ["create", "update", "delete"] as const) {
@@ -94,10 +93,6 @@ describe("ReferralPartnersPage", () => {
       data: mockPartners,
       isLoading: false,
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders page title and breadcrumbs", () => {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
@@ -46,12 +46,7 @@ function mockPatient(result: Record<string, unknown>) {
 
 describe("EditPatientDetailsButton", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockPatient({ data: PATIENT });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("only fetches the patient once the modal is opened", async () => {

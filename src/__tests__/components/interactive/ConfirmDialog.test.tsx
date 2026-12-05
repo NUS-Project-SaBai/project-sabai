@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmDialog } from "@/components/interactive/ConfirmDialog";
 
@@ -31,10 +31,6 @@ function renderDialog({
 }
 
 describe("ConfirmDialog", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
   it("renders the title and every label/value row", () => {
     renderDialog({
       rows: [

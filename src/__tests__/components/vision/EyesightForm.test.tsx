@@ -42,7 +42,6 @@ let invalidate: ReturnType<typeof vi.fn>;
 
 describe("EyesightForm", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
 
     invalidate = vi.fn();

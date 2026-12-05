@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
 
 const mockTrpc = vi.hoisted(() => ({
@@ -30,7 +30,6 @@ vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
 
 describe("ReferralsLayout", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     captured.getPatientLink = undefined;
     mockTrpc.referralRouter.latestByPatient.useQuery.mockReturnValue({
       data: [
@@ -38,10 +37,6 @@ describe("ReferralsLayout", () => {
         { referralId: 20, patientId: 34 },
       ],
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders the page inside the search bar layout", () => {
