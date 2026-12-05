@@ -37,13 +37,14 @@ function ReferralDetailsPage() {
   const [outcomeDraft, setOutcomeDraft] = useState("");
 
   const saveOutcome = trpc.referralRouter.updateOutcome.useMutation({
-    onSuccess: async () => {
-      await Promise.all([
-        utils.referralRouter.getById.invalidate({ id: referralId }),
-        utils.referralRouter.list.invalidate(),
-      ]);
+    onSuccess: () => {
+      // The server already saved it: close the editor immediately and refresh
+      // in the background. Awaiting the invalidations (especially the full
+      // referral list) made Save look hung.
       setIsEditing(false);
       toast.success("Referral outcome saved");
+      void utils.referralRouter.getById.invalidate({ id: referralId });
+      void utils.referralRouter.list.invalidate();
     },
     onError: () => toast.error("Failed to save referral outcome"),
   });

@@ -7,12 +7,14 @@ export default function SearchInput({
   placeholder = "Search patients...",
   className,
   inputClassName,
+  onFocus,
 }: {
   searchText: string;
   setSearchText: (text: string) => void;
   placeholder?: string;
   className?: string;
   inputClassName?: string;
+  onFocus?: () => void;
 }) {
   return (
     <div
@@ -24,6 +26,7 @@ export default function SearchInput({
       <input
         className={clsx("bg-neutral-50 focus:outline-none", inputClassName)}
         onChange={(e) => setSearchText(e.target.value)}
+        onFocus={onFocus}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             setSearchText("");

@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { trpc } from "@/utils/trpc";
-import { VillageCode } from "@/db/schema/villageCodes";
+import type { VillageCode } from "@/db/schema/villageCodes";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import TableHeader from "@/components/TableHeader";
 import TableRow from "@/components/TableRow";
@@ -21,9 +22,14 @@ function Content({
   openEdit: (code: VillageCode) => void;
   openDelete: (code: VillageCode) => void;
 }) {
-  const { data: codes, isLoading } = trpc.villageCodesRouter.list.useQuery({
-    includeHidden: showHidden,
-  });
+  const { data: codes, isLoading } = trpc.villageCodesRouter.list.useQuery(
+    {
+      includeHidden: showHidden,
+    },
+    // Keep the current table visible while the "Show hidden" variant loads
+    // instead of blanking the whole page.
+    { placeholderData: keepPreviousData },
+  );
 
   if (isLoading) {
     return (
