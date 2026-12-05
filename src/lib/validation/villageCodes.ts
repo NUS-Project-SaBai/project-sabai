@@ -1,16 +1,10 @@
 import { z } from "zod";
 import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
 
-/**
- * Hex colour accepted by `villageCodes.colorHex` (a `varchar(7)` column).
- * Exported so the router and the form use the same pattern.
- */
+/** Hex colour stored in `villageCodes.colorHex` (a `varchar(7)` column). */
 export const COLOR_HEX_REGEX = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
 
-/**
- * Values of the village-code create/edit form. Shared by the modal and the
- * router so code, name and colour are validated the same way on both sides.
- */
+/** Village-code create/edit form, also used by the router. */
 export const villageCodeFormSchema = z.object({
   code: z
     .string()
@@ -25,6 +19,3 @@ export const villageCodeFormSchema = z.object({
   colorHex: z.string().regex(COLOR_HEX_REGEX, "Invalid Hex"),
   isVisible: z.boolean(),
 });
-
-export type VillageCodeFormInput = z.input<typeof villageCodeFormSchema>;
-export type VillageCodeFormValues = z.output<typeof villageCodeFormSchema>;

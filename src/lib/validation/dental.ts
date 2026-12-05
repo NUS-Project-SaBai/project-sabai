@@ -18,12 +18,9 @@ import {
 } from "@/lib/constants/dental";
 
 /**
- * Dental consultation fields, one schema per form section. Shared by the
- * dental router and the consultation form so both use the same field list.
- *
- * Every field is nullable (`null` = unanswered) and mirrors its `dental`
- * column, so a section's inferred type is exactly its form values. The router
- * makes them optional for partial updates.
+ * Dental consultation fields, one schema per form section, shared by the
+ * router and the form. Each field mirrors its `dental` column and is nullable
+ * (`null` = unanswered).
  */
 const enumField = <T extends readonly [string, ...string[]]>(values: T) =>
   z.enum(values).nullable();

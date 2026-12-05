@@ -6,27 +6,14 @@ const visitDateFormatter = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-/**
- * Formats a visit date into a readable string in GB locale,
- * e.g. "22 June 2026, 14:30".
- *
- * @param {Date} date - The date to format.
- * @returns {string} Formatted date string in GB locale.
- */
+/** Formats a visit date, e.g. "22 June 2026, 14:30". */
 export function formatVisitDate(date: Date): string {
   const value = new Date(date);
   if (Number.isNaN(value.getTime())) return "Invalid Date";
   return visitDateFormatter.format(value);
 }
 
-/**
- * Formats just the time of a visit in the runtime's local time zone, e.g.
- * "02:30:00 pm". Kept separate from {@link formatVisitDate} for the compact
- * visit-history rows.
- *
- * @param {Date} date - The date whose local time should be shown.
- * @returns {string} Formatted local time string.
- */
+/** Formats a visit's local time, e.g. "02:30:00 pm". */
 export function formatVisitTime(date: Date): string {
   const value = new Date(date);
   if (Number.isNaN(value.getTime())) return "Invalid Date";
