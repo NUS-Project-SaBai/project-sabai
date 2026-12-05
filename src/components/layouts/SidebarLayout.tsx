@@ -15,7 +15,13 @@ import LogoTitle from "@/components/LogoTitle";
 import { paths } from "@/utils/paths";
 import SabaiLogo from "@/components/SabaiLogo";
 import VillageSelector from "@/components/VillageSelector";
-import { useClickOutside } from "@/hooks/useClickOutside";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { clsx } from "clsx";
 
 interface SidebarLayoutProps {
@@ -58,42 +64,46 @@ const navigation = [
 
 export default function SidebarLayout({ children }: SidebarLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const dropdownRef = useClickOutside<HTMLDivElement>(() =>
-    setMobileSidebarOpen(false),
-  );
 
   return (
     <div className="flex h-screen flex-col lg:flex-row">
       {/* mobile sidebar */}
-      <div className="lg:hidden relative" ref={dropdownRef}>
+      <div className="lg:hidden relative">
         <div className="grid grid-cols-[auto_1fr_auto] w-full items-center gap-2 p-2 bg-[var(--color-navbar)]">
           <SabaiLogo />
           <div className="flex min-w-0 justify-center">
             <VillageSelector />
           </div>
           <div className="flex justify-end">
-            <button
-              type="button"
-              aria-expanded={mobileSidebarOpen}
-              aria-controls="mobile-sidebar-menu"
-              className="group flex items-center gap-2 p-2 pl-4 rounded-md hover:cursor-pointer"
-              onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-            >
-              <IoMdMenu className="h-7 w-7 text-white" />
-            </button>
+            <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+              <SheetTrigger asChild>
+                <button
+                  type="button"
+                  aria-expanded={mobileSidebarOpen}
+                  aria-controls="mobile-sidebar-menu"
+                  className="group flex items-center gap-2 p-2 pl-4 rounded-md hover:cursor-pointer"
+                >
+                  <IoMdMenu className="h-7 w-7 text-white" />
+                  <span className="sr-only">Open navigation menu</span>
+                </button>
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                id="mobile-sidebar-menu"
+                data-testid="mobile-sidebar-menu"
+                className="gap-2 overflow-y-auto bg-[var(--color-navbar)] p-2 text-neutral-100"
+              >
+                <SheetTitle className="sr-only">Navigation</SheetTitle>
+                <SheetDescription className="sr-only">
+                  Main navigation
+                </SheetDescription>
+                <LogoTitle className="m-2" />
+                <SidebarNavButtons
+                  onNavigate={() => setMobileSidebarOpen(false)}
+                />
+              </SheetContent>
+            </Sheet>
           </div>
-        </div>
-        <div
-          id="mobile-sidebar-menu"
-          data-testid="mobile-sidebar-menu"
-          className={clsx(
-            "flex-col absolute z-2 w-full p-2 top-full max-h-[70dvh] overflow-y-auto bg-neutral-50 shadow-2xl",
-            mobileSidebarOpen ? "flex" : "hidden",
-          )}
-        >
-          {mobileSidebarOpen && (
-            <SidebarNavButtons onNavigate={() => setMobileSidebarOpen(false)} />
-          )}
         </div>
       </div>
       {/* desktop sidebar */}
@@ -147,7 +157,7 @@ function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
               // navigation still warms the chunk in the Pages Router.
               prefetch={false}
               className={clsx(
-                "group flex items-center gap-2 p-2 pl-4 rounded-md hover:bg-secondary-75 hover:shadow-md",
+                "group flex min-h-11 items-center gap-2 rounded-md px-4 py-3 hover:bg-secondary-75 hover:shadow-md",
                 selected && "bg-secondary-50",
               )}
             >
@@ -161,7 +171,7 @@ function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
       </div>
       <button
         type="button"
-        className="group flex items-center gap-2 p-4 rounded-md hover:cursor-pointer"
+        className="group flex min-h-11 items-center gap-2 rounded-md px-4 py-3 hover:cursor-pointer"
         onClick={handleSignOut}
       >
         <PiSignOutFill className="h-5 w-5 text-gray-500 group-hover:text-gray-800" />
