@@ -32,10 +32,12 @@ jobs:
         run: pnpm exec tsc --noEmit
 
       #  CI boots the full local Supabase stack instead of mocking the database.
+      # Must match the CLI generation the config.toml targets: config uses the
+      # [local_smtp] block, which CLI 2.x rejects. Verified locally with 3.5.0.
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: 2.72.7
+          version: 3.5.0
 
       # Only start services the tests need. Skips studio, imgproxy, edge-runtime,
       # logflare, vector, realtime, storage-api, supavisor, and mailpit
