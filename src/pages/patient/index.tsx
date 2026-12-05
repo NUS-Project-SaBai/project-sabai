@@ -145,7 +145,7 @@ function PatientsBasePage() {
         title="Patients"
         description="Manage patient records and medical information."
       />
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border bg-card">
         <PatientRosterList
           emptyMessage="No patients found. Seed the database or add a new record."
           transform={sortPatientsById}

@@ -128,7 +128,7 @@ function OrdersBasePage() {
         title="Orders"
         description="Approve or cancel pending prescriptions."
       />
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border bg-card">
         {renderContent()}
       </div>
     </div>
