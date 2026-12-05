@@ -20,6 +20,10 @@ function broadcast(
     title: "Clinic closes early",
     body: "Pack up by 3pm.",
     severity,
+    createdBy: null,
+    createdAt: new Date("2026-11-20T00:00:00Z"),
+    publishedAt: null,
+    attempts: 0,
     senderName: "Dr Lim",
     ...overrides,
   };
@@ -34,8 +38,6 @@ function show(payload: BroadcastNotification) {
 }
 
 describe("showBroadcastToast", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it.each([
     ["info", "border-2 border-info", undefined],
     ["warning", "border-2 border-warning", 8000],

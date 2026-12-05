@@ -88,6 +88,17 @@ src/
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
+### SSR Decision
+
+`src/utils/trpc.ts` sets `ssr: false`, so every query fetches from the client
+after hydration. This is a deliberate tradeoff: Supabase uses HttpOnly cookies,
+so the server already has the session and could prefetch data in `getServerSideProps`
+or `_app`. Client-only fetching keeps the setup incremental: pages stay simple,
+there is one request path (the browser's tRPC link), and cache invalidation is
+handled in one place. A page whose first-load spinner becomes a measured problem
+can adopt server prefetching individually later; nothing in the router or the
+cookie-based auth blocks that.
+
 ---
 
 ## 2. Context Flow (Authentication)

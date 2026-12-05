@@ -2,7 +2,6 @@ import { Toaster, toast } from "react-hot-toast";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import {
-  cleanup,
   render,
   screen,
   within,
@@ -80,7 +79,6 @@ function renderPage() {
 
 describe("MedicationStockPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.removeAll();
 
     updateMockMutation = vi.fn();
@@ -102,10 +100,6 @@ describe("MedicationStockPage", () => {
       mutate: updateMockMutation,
       isLoading: false,
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders page title and breadcrumbs", () => {

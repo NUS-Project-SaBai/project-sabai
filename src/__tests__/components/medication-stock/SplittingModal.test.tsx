@@ -57,7 +57,6 @@ function renderModal(
 
 describe("SplittingModal", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
 
     onClose = vi.fn();

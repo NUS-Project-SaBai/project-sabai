@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MedicationBrandsBasePage from "@/pages/medication-brands";
 import { trpc } from "@/utils/trpc";
@@ -76,7 +76,6 @@ describe("MedicationBrandsBasePage", () => {
   const invalidate = vi.fn();
 
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.dismissAll();
 
     mockTrpc.useUtils.mockReturnValue({
@@ -113,7 +112,6 @@ describe("MedicationBrandsBasePage", () => {
   });
 
   afterEach(() => {
-    cleanup();
     toast.dismissAll();
   });
 

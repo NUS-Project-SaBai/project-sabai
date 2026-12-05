@@ -4,7 +4,6 @@ import { createTRPCReact, getQueryKey } from "@trpc/react-query";
 import { observable } from "@trpc/server/observable";
 import { useState } from "react";
 import {
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -138,7 +137,6 @@ function DismissibleEditForm() {
 }
 
 afterEach(() => {
-  cleanup();
   clients.splice(0).forEach((client) => client.clear());
 });
 

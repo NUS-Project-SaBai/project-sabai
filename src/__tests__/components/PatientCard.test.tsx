@@ -1,11 +1,7 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { PatientCard, PatientCardList } from "@/components/PatientCard";
 
 describe("PatientCard", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
   it("shows the patient's photo, code, name and actions in a list item", () => {
     // Given - a patient card with an action inside a card list
     render(

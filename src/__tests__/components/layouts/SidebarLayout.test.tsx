@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SidebarLayout from "@/components/layouts/SidebarLayout";
 
@@ -15,10 +15,6 @@ vi.mock("@/components/VillageSelector", () => ({
 }));
 
 describe("SidebarLayout mobile menu", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
   const getMobileMenu = () => screen.getByTestId("mobile-sidebar-menu");
 
   it("starts collapsed", () => {
