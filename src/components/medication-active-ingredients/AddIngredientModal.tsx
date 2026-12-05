@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { Button } from "@/components/interactive/Button/Button";
 import { trpc } from "@/utils/trpc";
 import ModalToast from "@/components/interactive/ModalToast";
@@ -17,9 +15,18 @@ import {
 export default function AddIngredientModal() {
   const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
 
-  const form = useForm<IngredientFormValues>({
-    resolver: zodResolver(ingredientFormSchema),
-    defaultValues: INGREDIENT_DEFAULT_VALUES,
+  const form = useAppForm({
+    defaultValues: {
+      ...INGREDIENT_DEFAULT_VALUES,
+      // The threshold starts empty on purpose; typing a value stores a number.
+      fallBelow: undefined as unknown as number,
+    },
+    validators: { onChange: ingredientFormSchema },
+    onSubmit: ({ value }) => {
+      createMutation.mutate(
+        toIngredientPayload(ingredientFormSchema.parse(value)),
+      );
+    },
   });
 
   const utils = trpc.useUtils();
@@ -39,10 +46,6 @@ export default function AddIngredientModal() {
     },
   );
 
-  const handleSubmit: SubmitHandler<IngredientFormValues> = (data) => {
-    createMutation.mutate(toIngredientPayload(data));
-  };
-
   return (
     <>
       {modalIsOpen && (
@@ -51,46 +54,43 @@ export default function AddIngredientModal() {
           onClose={() => setModalIsOpen(false)}
         >
           <ModalToast />
-          <FormProvider {...form}>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                form.handleSubmit(handleSubmit)(e);
-              }}
-            >
-              <RHFInput name="name" label="Name" type="text" />
-              <RHFInput
-                name="unitOfMeasurement"
-                label="Unit of Measurement"
-                type="text"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void form.handleSubmit();
+            }}
+          >
+            <form.AppField name="name">
+              {(field) => <field.TextField label="Name" />}
+            </form.AppField>
+            <form.AppField name="unitOfMeasurement">
+              {(field) => <field.TextField label="Unit of Measurement" />}
+            </form.AppField>
+            <form.AppField name="fallBelow">
+              {(field) => <field.NumberField label="Fall below" />}
+            </form.AppField>
+            <form.AppField name="remarks">
+              {(field) => <field.TextField label="Remarks" />}
+            </form.AppField>
+            <div className="flex flex-row gap-2">
+              <Button
+                colour="emerald"
+                type="submit"
+                className="w-full"
+                title={createMutation.isPending ? "Saving..." : "Save"}
+                disabled={createMutation.isPending}
               />
-              <RHFInput
-                name="fallBelow"
-                label="Fall below"
-                type="number"
-                registerOptions={{ valueAsNumber: true }}
+              <Button
+                colour="red"
+                title="Cancel"
+                className="w-full"
+                onClick={() => {
+                  form.reset();
+                  setModalIsOpen(false);
+                }}
               />
-              <RHFInput name="remarks" label="Remarks" type="text" />
-              <div className="flex flex-row gap-2">
-                <Button
-                  colour="emerald"
-                  type="submit"
-                  className="w-full"
-                  title={createMutation.isPending ? "Saving..." : "Save"}
-                  disabled={createMutation.isPending}
-                />
-                <Button
-                  colour="red"
-                  title="Cancel"
-                  className="w-full"
-                  onClick={() => {
-                    form.reset();
-                    setModalIsOpen(false);
-                  }}
-                />
-              </div>
-            </form>
-          </FormProvider>
+            </div>
+          </form>
         </Modal>
       )}
 

@@ -16,6 +16,12 @@ import {
 } from "@/__tests__/utils/helper-functions";
 import { MAX_SPLITS, MIN_SPLITS } from "@/lib/constants/medicationStock";
 
+beforeAll(() => {
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
+
 const MOCK_STOCK = [
   {
     id: 1,
@@ -353,11 +359,9 @@ describe("MedicationStockPage", () => {
 
     const options = statusSelect!.querySelectorAll("option:not([disabled])");
 
-    expect(Array.from(options, (option) => option.textContent)).toEqual([
-      "active",
-      "discarded",
-      "donated",
-    ]);
+    expect(
+      Array.from(options, (option) => option.textContent).filter(Boolean),
+    ).toEqual(["active", "discarded", "donated"]);
   });
 
   it("closes the add new stock modal when the cross button or the cancel button is clicked", async () => {
@@ -549,10 +553,8 @@ describe("MedicationStockPage", () => {
       1,
     );
 
-    // Dropdown field
-    expect(
-      document.querySelector('select[name="stockStatus"]'),
-    ).toBeInTheDocument();
+    // Dropdown field (Radix select trigger)
+    expect(screen.getByRole("combobox")).toBeInTheDocument();
 
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
   });
@@ -564,17 +566,17 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
-    const statusSelect = document.querySelector('select[name="stockStatus"]');
+    const statusSelect = screen.getByRole("combobox");
 
-    expect(statusSelect).toBeInTheDocument();
+    await user.click(statusSelect);
 
-    const options = statusSelect!.querySelectorAll("option:not([disabled])");
+    expect(
+      (await screen.findAllByRole("option")).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(["active", "discarded", "donated"]);
 
-    expect(Array.from(options, (option) => option.textContent)).toEqual([
-      "active",
-      "discarded",
-      "donated",
-    ]);
+    await user.keyboard("{Escape}");
   });
 
   it("disallows saves if the Save button is clicked when no fields are dirty", async () => {
@@ -690,9 +692,10 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
-    const statusSelect = document.querySelector('select[name="stockStatus"]');
+    const statusSelect = screen.getByRole("combobox");
 
-    await user.selectOptions(statusSelect!, "donated");
+    await user.click(statusSelect);
+    await user.click(await screen.findByRole("option", { name: "donated" }));
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 

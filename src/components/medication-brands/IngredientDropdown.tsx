@@ -1,4 +1,4 @@
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
+import { SelectField } from "@/components/form/fields";
 
 type IngredientDropdownProps = {
   ingredients?: { id: number; name: string }[];
@@ -32,8 +32,7 @@ export default function IngredientDropdown({
   }
 
   return (
-    <RHFDropdown<number>
-      name="activeIngredientId"
+    <SelectField<number>
       label={label}
       isRequired={isRequired}
       dropdownOptions={ingredients.map((ingredient) => ({

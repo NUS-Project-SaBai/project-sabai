@@ -1,58 +1,16 @@
 import { useState } from "react";
+import { useSelector } from "@tanstack/react-form";
 import { useRouter } from "next/router";
 import Image from "next/image";
 import Head from "next/head";
+import { z } from "zod";
+import { useAppForm } from "@/components/form/app-form";
 import { paths } from "@/utils/paths";
 
-function useLogin() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-
-    try {
-      // Keep the auth SDK out of the login page's first-load bundle; it is only
-      // needed once the user submits.
-      const { supabase } = await import("@/lib/supabaseClient");
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (error) {
-        setError(error.message);
-        return;
-      }
-
-      await router.push(paths.patient());
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to sign in. Please try again.",
-      );
-    } finally {
-      // The button must never stay in its busy state, even if sign-in throws.
-      setLoading(false);
-    }
-  };
-
-  return {
-    email,
-    setEmail,
-    password,
-    setPassword,
-    loading,
-    error,
-    handleSubmit,
-  };
-}
+const loginSchema = z.object({
+  email: z.string().min(1, "Email is required."),
+  password: z.string().min(1, "Password is required."),
+});
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -81,19 +39,41 @@ function ErrorBanner({ message }: { message: string }) {
   );
 }
 
-const inputClass =
-  "block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm";
-
 export default function Login() {
-  const {
-    email,
-    setEmail,
-    password,
-    setPassword,
-    loading,
-    error,
-    handleSubmit,
-  } = useLogin();
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+
+  const form = useAppForm({
+    defaultValues: { email: "", password: "" },
+    validators: { onChange: loginSchema },
+    onSubmit: async ({ value }) => {
+      setError(null);
+
+      try {
+        // Keep the auth SDK out of the login page's first-load bundle; it is
+        // only needed once the user submits.
+        const { supabase } = await import("@/lib/supabaseClient");
+        const { error } = await supabase.auth.signInWithPassword(value);
+
+        if (error) {
+          setError(error.message);
+          return;
+        }
+
+        await router.push(paths.patient());
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to sign in. Please try again.",
+        );
+      }
+    },
+  });
+
+  // The button must never stay in its busy state, even if sign-in throws.
+  // TanStack Form clears `isSubmitting` when the submit promise settles.
+  const loading = useSelector(form.store, (state) => state.isSubmitting);
 
   return (
     <div className="relative flex min-h-screen items-center justify-center">
@@ -126,46 +106,36 @@ export default function Login() {
           </div>
 
           {/* Form */}
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-slate-700 mb-1"
-              >
-                Email address
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClass}
-                placeholder="you@example.com"
-              />
-            </div>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void form.handleSubmit();
+            }}
+          >
+            <form.AppField name="email">
+              {(field) => (
+                <field.TextField
+                  label="Email address"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  placeholder="you@example.com"
+                />
+              )}
+            </form.AppField>
 
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-slate-700 mb-1"
-              >
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
-                placeholder="••••••••"
-              />
-            </div>
+            <form.AppField name="password">
+              {(field) => (
+                <field.TextField
+                  label="Password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  placeholder="••••••••"
+                />
+              )}
+            </form.AppField>
 
             {error && <ErrorBanner message={error} />}
 

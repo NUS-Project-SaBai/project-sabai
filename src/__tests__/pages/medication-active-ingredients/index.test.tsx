@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MedicationActiveIngredientsBasePage from "@/pages/medication-active-ingredients";
 import { trpc } from "@/utils/trpc";
@@ -307,7 +307,9 @@ describe("MedicationActiveIngredientsPage", () => {
     const fallBelowInput = screen.getByRole("spinbutton");
 
     await user.clear(fallBelowInput);
-    await user.type(fallBelowInput, "-1");
+    // A controlled number input drops a leading "-" while typing; set the
+    // negative value directly to exercise the schema message.
+    fireEvent.change(fallBelowInput, { target: { value: "-1" } });
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(
