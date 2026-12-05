@@ -1,10 +1,10 @@
 import { useState } from "react";
-import clsx from "clsx";
+import { cn } from "cn";
 import toast from "react-hot-toast";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { trpc } from "@/utils/trpc";
-import { getButtonTwClassName } from "@/components/interactive/Button/buttonStyles";
+import { buttonVariants } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils/date";
 import RejectConfirmModal from "./RejectConfirmModal";
 
@@ -84,8 +84,8 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           onClick={() =>
             resolve.mutate({ orderId: order.id, status: "APPROVED" })
           }
-          className={clsx(
-            getButtonTwClassName("emerald", "filled"),
+          className={cn(
+            buttonVariants({ variant: "emerald", size: "medium" }),
             "p-3 disabled:cursor-wait",
           )}
         >
@@ -97,8 +97,8 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           title="Reject"
           disabled={resolve.isPending}
           onClick={() => setIsConfirmingReject(true)}
-          className={clsx(
-            getButtonTwClassName("red", "filled"),
+          className={cn(
+            buttonVariants({ variant: "red", size: "medium" }),
             "p-3 disabled:cursor-wait",
           )}
         >

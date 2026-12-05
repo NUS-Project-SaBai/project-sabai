@@ -1,9 +1,7 @@
-import clsx from "clsx";
+import { cn } from "cn";
 import { HiOutlineDocumentText } from "react-icons/hi2";
-import {
-  ButtonSize,
-  getButtonTwClassName,
-} from "@/components/interactive/Button/buttonStyles";
+import type { ButtonSize } from "@/components/interactive/Button/Button";
+import { buttonVariants } from "@/components/ui/button";
 import { paths } from "@/utils/paths";
 
 /**
@@ -26,8 +24,9 @@ export function ReferralPdfLink({
       href={paths.referralPdf(referralId)}
       target="_blank"
       rel="noopener noreferrer"
-      className={clsx(
-        getButtonTwClassName("indigo", "outline", size),
+      className={cn(
+        buttonVariants({ variant: "indigo-outline", size }),
+        "gap-2",
         className,
       )}
     >

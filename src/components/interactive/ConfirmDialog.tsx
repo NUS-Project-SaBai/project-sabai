@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Modal from "@/components/interactive/Modal";
 import { Button } from "@/components/interactive/Button/Button";
-import type { ButtonColour } from "@/components/interactive/Button/buttonStyles";
+import type { ButtonColour } from "@/components/interactive/Button/Button";
 
 export type ConfirmDialogRow = [label: string, value: ReactNode];
 
