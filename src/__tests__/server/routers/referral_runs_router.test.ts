@@ -9,6 +9,7 @@
 // Runs in the node environment (not jsdom) because src/lib/envVariables.ts
 // switches on `typeof window` and only exposes DATABASE_URL server-side.
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { randomUUID } from "node:crypto";
 import { eq, gte } from "drizzle-orm";
 import { appRouter } from "@/server/routers/_app";
 import { db } from "@/db/drizzle";
@@ -54,6 +55,10 @@ function callerFor(authUserId: string) {
     user: { id: authUserId },
   } as unknown as Context);
 }
+
+const unauthenticatedCaller = appRouter.createCaller({
+  user: null,
+} as unknown as Context);
 
 describe("referralRunsRouter (integration)", () => {
   let userId: string;
@@ -180,6 +185,18 @@ describe("referralRunsRouter (integration)", () => {
         `${OTHER_DAY} 09:00:00`,
       ]);
       expect(runs[1].isAcceptingNewReferrals).toBe(false);
+    });
+
+    it("rejects unauthenticated callers", async () => {
+      await expect(
+        unauthenticatedCaller.referralRunsRouter.list(),
+      ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    });
+
+    it("rejects logins that are not linked to a user", async () => {
+      await expect(
+        callerFor(randomUUID()).referralRunsRouter.list(),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
   });
 
