@@ -6,6 +6,7 @@ import { db } from "@/db/drizzle";
 import { files, patients } from "@/db/schema";
 import { fileStorage, patientKeyPrefix } from "@/server/utils/s3";
 import { getFileError } from "@/lib/utils/files";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 function badRequest(message: string) {
   return new TRPCError({ code: "BAD_REQUEST", message });
@@ -13,7 +14,7 @@ function badRequest(message: string) {
 
 function throwIfMissing(row: unknown, id: number) {
   if (!row) {
-    throw new TRPCError({ code: "NOT_FOUND", message: `File ${id} not found` });
+    throwNotFound(`File ${id} not found`);
   }
 }
 
@@ -109,18 +110,37 @@ export const filesRouter = router({
         throw badRequest(`${input.fileName} - ${error}`);
       }
 
-      await db
-        .insert(files)
-        .values({
-          patientId: input.patientId,
-          s3Key: input.key,
-          // Checked by getFileError above.
-          contentType: uploaded.contentType!,
-          fileName: input.fileName,
-          description: input.description,
-        })
-        // A retried confirm leaves the existing row as it is.
-        .onConflictDoNothing({ target: files.s3Key });
+      try {
+        await db
+          .insert(files)
+          .values({
+            patientId: input.patientId,
+            s3Key: input.key,
+            // Checked by getFileError above.
+            contentType: uploaded.contentType!,
+            fileName: input.fileName,
+            description: input.description,
+          })
+          // A retried confirm leaves the existing row as it is.
+          .onConflictDoNothing({ target: files.s3Key });
+      } catch (error) {
+        // The object is already in S3 but nothing points at it, so remove it
+        // instead of leaving an orphan. Deleting is best-effort: the insert
+        // error must still reach the caller.
+        console.error(
+          `Failed to record uploaded file ${input.key}; deleting the orphaned object.`,
+          error,
+        );
+        await fileStorage
+          .delete(input.key)
+          .catch((deleteError) =>
+            console.error(
+              `Failed to delete orphaned upload ${input.key}:`,
+              deleteError,
+            ),
+          );
+        throw error;
+      }
     }),
 
   // Rename a file or change its description. The S3 object is untouched; view links

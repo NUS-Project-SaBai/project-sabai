@@ -26,6 +26,7 @@ import {
   updateReferralPartyInput,
   updateReferralMoneyInput,
 } from "@/server/schemas/referrals";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 const referralStateSchema = z.enum(referralStateEnum.enumValues);
 
@@ -38,10 +39,7 @@ async function updateReferralFields(id: number, data: Partial<NewReferral>) {
     .returning();
 
   if (!result) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: "Referral not found",
-    });
+    throwNotFound("Referral not found");
   }
   return result;
 }

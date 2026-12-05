@@ -11,6 +11,7 @@ import {
 } from "@/db/schema/pharmacy";
 import { TRPCError } from "@trpc/server";
 import { splitSchema, StockStatusSchema } from "@/types/medication-stock";
+import { throwNotFound } from "@/server/utils/dbErrors";
 import { annotateLowStock, validateSplits } from "@/lib/utils/medication-stock";
 import {
   isStockLocked,
@@ -148,10 +149,7 @@ export const medicationStockRouter = router({
           .limit(1);
 
         if (!prevStock) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Stock item not found.",
-          });
+          throwNotFound("Stock item not found.");
         }
 
         if (isStockLocked(prevStock.stockStatus)) {

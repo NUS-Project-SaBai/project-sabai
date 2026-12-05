@@ -21,6 +21,7 @@ import {
   RESOLVED_ORDER_STATUSES,
   RESOLVED_STOCK_STATUS,
 } from "@/lib/constants/order";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 /**
  * Input for resolving a pending order from the orders page.
@@ -234,10 +235,7 @@ export const ordersRouter = router({
           .for("update"); // lock so two pharmacists can't resolve it twice
 
         if (!order) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Order not found",
-          });
+          throwNotFound("Order not found");
         }
 
         if (order.status !== "PENDING") {
