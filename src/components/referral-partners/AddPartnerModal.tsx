@@ -1,29 +1,26 @@
 import { useState } from "react";
 import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import toast from "react-hot-toast";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Modal from "@/components/interactive/Modal";
+import ModalToast from "@/components/interactive/ModalToast";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { Button } from "@/components/interactive/Button/Button";
 import { trpc } from "@/utils/trpc";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useFormMutation } from "@/hooks/useFormMutation";
 import {
-  partnerFormSchema,
+  PARTNER_DEFAULT_VALUES,
   REMARKS_MAX_LENGTH,
-} from "@/server/schemas/referralPartners";
-import type { AddFormFields } from "./types";
-
-const DEFAULT_VALUES: AddFormFields = {
-  name: "",
-  remarks: "",
-  isActive: true,
-};
+  partnerFormSchema,
+  toPartnerPayload,
+  type AddFormFields,
+} from "@/lib/validation/referralPartners";
 
 export default function AddPartnerModal() {
   const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
 
   const form = useForm<AddFormFields>({
     resolver: zodResolver(partnerFormSchema),
-    defaultValues: DEFAULT_VALUES,
+    defaultValues: PARTNER_DEFAULT_VALUES,
   });
 
   const utils = trpc.useUtils();
@@ -33,26 +30,26 @@ export default function AddPartnerModal() {
     setModalIsOpen(false);
   };
 
-  const createMutation = trpc.referralPartnersRouter.create.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully created!");
-      utils.referralPartnersRouter.list.invalidate();
-      closeModal();
+  const createMutation = useFormMutation<AddFormFields>(
+    trpc.referralPartnersRouter.create.useMutation,
+    {
+      successMessage: "Successfully created!",
+      errorMessage: "An error has occurred.",
+      errorToast: { toasterId: "modal" },
+      invalidate: () => utils.referralPartnersRouter.list.invalidate(),
+      onSuccess: closeModal,
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error("An error has occurred.");
-    },
-  });
+  );
 
-  const handleSubmit: SubmitHandler<AddFormFields> = async (data) => {
-    createMutation.mutate(data);
+  const handleSubmit: SubmitHandler<AddFormFields> = (data) => {
+    createMutation.mutate(toPartnerPayload(data));
   };
 
   return (
     <>
       {modalIsOpen && (
         <Modal title="Add New Referral Partner" onClose={closeModal}>
+          <ModalToast />
           <FormProvider {...form}>
             <form
               onSubmit={(e) => {

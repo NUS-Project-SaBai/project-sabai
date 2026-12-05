@@ -1,13 +1,18 @@
 import { useState } from "react";
 import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import toast from "react-hot-toast";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Modal from "@/components/interactive/Modal";
+import ModalToast from "@/components/interactive/ModalToast";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { Button } from "@/components/interactive/Button/Button";
 import { trpc } from "@/utils/trpc";
-import type { AddFormFields } from "./types";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { brandFormSchema } from "@/server/schemas/medicationBrands";
+import { useFormMutation } from "@/hooks/useFormMutation";
+import {
+  BRAND_DEFAULT_VALUES,
+  brandFormSchema,
+  toBrandPayload,
+  type AddFormFields,
+} from "@/lib/validation/medicationBrands";
 import IngredientDropdown from "./IngredientDropdown";
 
 export default function AddBrandModal() {
@@ -15,6 +20,7 @@ export default function AddBrandModal() {
 
   const form = useForm<AddFormFields>({
     resolver: zodResolver(brandFormSchema),
+    defaultValues: BRAND_DEFAULT_VALUES,
   });
 
   const utils = trpc.useUtils();
@@ -27,33 +33,34 @@ export default function AddBrandModal() {
     enabled: modalIsOpen,
   });
 
-  const createMutation = trpc.medicationBrandRouter.create.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully created!");
-      utils.medicationBrandRouter.listWithActiveIngredientName.invalidate();
-      form.reset();
-      setModalIsOpen(false);
+  const createMutation = useFormMutation<AddFormFields>(
+    trpc.medicationBrandRouter.create.useMutation,
+    {
+      successMessage: "Successfully created!",
+      errorMessage: "An error has occurred.",
+      errorToast: { toasterId: "modal" },
+      invalidate: () =>
+        utils.medicationBrandRouter.listWithActiveIngredientName.invalidate(),
+      onSuccess: () => {
+        form.reset();
+        setModalIsOpen(false);
+      },
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error("An error has occurred.");
-    },
-  });
+  );
 
-  const handleSubmit: SubmitHandler<AddFormFields> = async (data) => {
-    createMutation.mutate({
-      ...data,
-      activeIngredientId: Number(data.activeIngredientId),
-    });
+  const handleSubmit: SubmitHandler<AddFormFields> = (data) => {
+    createMutation.mutate(toBrandPayload(data));
   };
 
   return (
     <>
       {modalIsOpen && (
         <Modal title="Add New Brand" onClose={() => setModalIsOpen(false)}>
+          <ModalToast />
           <FormProvider {...form}>
             <form
               onSubmit={(e) => {
+                e.preventDefault();
                 form.handleSubmit(handleSubmit)(e);
               }}
             >
@@ -74,9 +81,9 @@ export default function AddBrandModal() {
                   colour="emerald"
                   type="submit"
                   className="w-full"
-                  title={form.formState.isSubmitting ? "Saving..." : "Save"}
+                  title={createMutation.isPending ? "Saving..." : "Save"}
                   disabled={
-                    form.formState.isSubmitting ||
+                    createMutation.isPending ||
                     isLoading ||
                     isError ||
                     !ingredients?.length
