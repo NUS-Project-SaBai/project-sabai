@@ -16,9 +16,8 @@
 // existing consults / stock_changes references stay valid).
 
 import "dotenv/config";
-import { createReadStream, existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { pipeline } from "node:stream/promises";
 import postgres from "postgres";
 import { z } from "zod";
 
@@ -52,6 +51,85 @@ if (!existsSync(csvPath)) {
   process.exit(1);
 }
 
+const IMPORT_COLUMNS = [
+  "name",
+  "email",
+  "year",
+  "team",
+  "role",
+  "remarks",
+] as const;
+type ImportRow = Record<(typeof IMPORT_COLUMNS)[number], string | null>;
+
+// Minimal RFC 4180 parser: quoted fields, "" escapes, commas/newlines in quotes.
+function parseCsv(text: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      record.push(field);
+      field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      record.push(field);
+      records.push(record);
+      record = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== "" || record.length > 0) {
+    record.push(field);
+    records.push(record);
+  }
+  return records.filter((r) => r.some((value) => value.trim() !== ""));
+}
+
+function readRows(path: string): ImportRow[] {
+  const [header, ...records] = parseCsv(
+    readFileSync(path, "utf8").replace(/^﻿/, ""),
+  );
+  if (!header) return [];
+
+  const index = header.map((h) => h.trim().toLowerCase());
+  if (!index.includes("name")) {
+    console.error(
+      `CSV header must include a "name" column. Got: ${header.join(",")}`,
+    );
+    process.exit(1);
+  }
+
+  return records.map((record) => {
+    const row = {} as ImportRow;
+    for (const column of IMPORT_COLUMNS) {
+      const position = index.indexOf(column);
+      const value = position === -1 ? "" : (record[position] ?? "").trim();
+      row[column] = value === "" ? null : value;
+    }
+    return row;
+  });
+}
+
+const rows = readRows(csvPath);
+
 const sql = postgres(parsedEnv.data.DATABASE_URL, {
   onnotice: () => {},
 });
@@ -63,11 +141,11 @@ async function main() {
     `;
     await tx`ALTER TABLE users_import ADD COLUMN email text`;
 
-    const copyStream = await tx`
-      COPY users_import (name, email, year, team, role, remarks)
-      FROM STDIN WITH (FORMAT csv, HEADER true)
-    `.writable();
-    await pipeline(createReadStream(csvPath), copyStream);
+    // Plain INSERT rather than COPY FROM STDIN: COPY hangs through Supabase's
+    // transaction pooler (port 6543).
+    if (rows.length > 0) {
+      await tx`INSERT INTO users_import ${tx(rows, ...IMPORT_COLUMNS)}`;
+    }
 
     // Members without a login have nothing to conflict on, so re-running the
     // import would insert them again. Skip any whose name (ignoring case and
