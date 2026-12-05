@@ -18,6 +18,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { TRPCError } from "@trpc/server";
 import env from "@/lib/envVariables";
 import { MAX_FILE_SIZE_BYTES } from "@/lib/constants/files";
+import { traceExternalCall } from "@/server/newRelicTracing";
 
 /** Where patient files are stored. Every method throws a TRPCError if storage fails. */
 export interface FileStorage {
@@ -79,7 +80,7 @@ function getBucket() {
 async function callS3<T>(action: string, run: (bucket: string) => Promise<T>) {
   const bucket = getBucket();
   try {
-    return await run(bucket);
+    return await traceExternalCall(`AWS/S3/${action}`, () => run(bucket));
   } catch (error) {
     console.error(`S3 ${action} failed`, error);
     throw new TRPCError({

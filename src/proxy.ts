@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import env from "./lib/envVariables";
+import { traceExternalCall } from "./server/newRelicTracing";
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -41,7 +42,9 @@ export async function proxy(request: NextRequest) {
   // supabase.auth.getUser(). A simple mistake could make the app insecure.
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await traceExternalCall("Supabase/Auth/refresh", () =>
+    supabase.auth.getUser(),
+  );
 
   // Use request.nextUrl (NextURL object) throughout — never request.url (plain string)
   const { pathname } = request.nextUrl;
