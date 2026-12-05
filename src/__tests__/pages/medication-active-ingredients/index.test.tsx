@@ -345,7 +345,7 @@ describe("MedicationActiveIngredientsPage", () => {
     expect(unitText).toBeInTheDocument();
   });
 
-  it("closes the deletion confirmation modal when the cross button or the cancel button is clicked", async () => {
+  it("closes the deletion confirmation modal from the footer Cancel or with Escape", async () => {
     const user = userEvent.setup();
 
     mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
@@ -365,14 +365,11 @@ describe("MedicationActiveIngredientsPage", () => {
     await user.click(cancelButton!);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
-    // test cross button
+    // test Escape key
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialogSecond = await screen.findByRole("alertdialog");
+    await screen.findByRole("alertdialog");
 
-    const closeButton = within(dialogSecond).getByRole("button", {
-      name: "Close",
-    });
-    await user.click(closeButton);
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
