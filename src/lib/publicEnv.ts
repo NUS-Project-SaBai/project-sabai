@@ -1,11 +1,7 @@
 /**
- * Client-safe environment variables.
- *
- * This module intentionally avoids importing Zod (or anything else heavy):
- * it is part of the app-wide bundle, and pulling a validation library in just
- * to check two strings made every page load ~30 KB (gzip) larger. The full
- * server schema still lives in `envVariables.ts`, which is only imported by
- * server code.
+ * Client-safe environment variables. Deliberately Zod-free: this module is in
+ * the app-wide bundle, where Zod would add ~30 KB (gzip) to check two strings.
+ * The server-only schema lives in `envVariables.ts`.
  */
 
 function required(name: string, value: string | undefined): string {

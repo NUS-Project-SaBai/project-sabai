@@ -195,9 +195,8 @@ export const filesRouter = router({
           return recorded;
         });
       } catch (error) {
-        // The object is already in S3 but nothing points at it, so remove it
-        // instead of leaving an orphan. Deleting is best-effort: the insert
-        // error must still reach the caller.
+        // Best-effort removal of the now-orphaned S3 object; the insert error
+        // still reaches the caller.
         console.error(
           `Failed to record uploaded file ${input.key}; deleting the orphaned object.`,
           error,

@@ -11,17 +11,14 @@ const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 /**
- * Creates the request context for the tRPC server.
- * Uses HttpOnly cookies for authentication (more secure than Bearer tokens).
- *
- * Takes only req and res, so plain API routes can build a context too
- * (see /api/referrals/[id]/pdf).
+ * tRPC request context, authenticated from the Supabase session cookies.
+ * Takes only req and res so plain API routes (e.g. /api/referrals/[id]/pdf)
+ * can build one too.
  */
 export const createContext = async ({
   req,
   res,
 }: Pick<CreateNextContextOptions, "req" | "res">) => {
-  // Create a Supabase client that reads/writes cookies from the request/response
   const supabase = createServerClient(supabaseUrl, supabasePublishableKey, {
     cookies: {
       getAll() {
@@ -41,10 +38,8 @@ export const createContext = async ({
     },
   });
 
-  // getClaims() verifies the JWT locally when the project uses asymmetric
-  // signing keys (no Auth round-trip) and refreshes an expiring session first.
-  // It falls back to the same server validation as getUser() for legacy
-  // symmetric keys, so this is safe for both configurations.
+  // getClaims() verifies the JWT locally for asymmetric signing keys and falls
+  // back to the Auth server for legacy symmetric keys.
   const { data: claimsData } = await traceExternalCall(
     "Supabase/Auth/verify",
     () => supabase.auth.getClaims(),
@@ -54,8 +49,7 @@ export const createContext = async ({
   return {
     req,
     res,
-    // Only the auth user id is needed downstream; the public.users row is
-    // resolved by the isAuthed middleware.
+    // isAuthed resolves the matching public.users row.
     user: userId ? { id: userId } : null,
   };
 };

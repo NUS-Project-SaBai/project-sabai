@@ -135,8 +135,6 @@ describe("referralRouter (integration)", () => {
       expect(created.consultId).toBe(consultId);
     });
 
-    // The standalone path must validate against the same category SSOT as the
-    // consult-embedded path, not accept any non-empty string.
     it("rejects a referredFor outside the category enum", async () => {
       await expect(
         caller.referralRouter.create({

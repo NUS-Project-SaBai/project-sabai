@@ -35,10 +35,6 @@ import {
 import { positiveQuantity } from "@/lib/validation/orders";
 import { blankToNull, blankToOmitted } from "@/lib/validation/text";
 
-/**
- * Common select fields for stock queries to ensure consistency and reduce
- * code duplication across different procedures.
- */
 const selectStockFields = {
   id: medicationStock.id,
   medicationBrandId: medicationStock.medicationBrandId,
@@ -277,11 +273,11 @@ export const medicationStockRouter = router({
 
         const [result] = await tx
           .update(medicationStock)
-          .set({ ...updateData })
+          .set(updateData)
           .where(eq(medicationStock.id, id))
           .returning();
 
-        return result ? result : null;
+        return result ?? null;
       });
     }),
 
@@ -304,10 +300,7 @@ export const medicationStockRouter = router({
           .limit(1);
 
         if (!parent) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Parent stock item not found.",
-          });
+          throwNotFound("Parent stock item not found.");
         }
 
         if (parent.quantity === 0) {
@@ -327,10 +320,7 @@ export const medicationStockRouter = router({
         const { success, message } = validateSplits(splits, parent.quantity);
 
         if (!success) {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: message,
-          });
+          throw new TRPCError({ code: "CONFLICT", message });
         }
 
         await tx.insert(medicationStock).values(
@@ -344,7 +334,6 @@ export const medicationStockRouter = router({
           })),
         );
 
-        // parent stock quantity reduces to 0
         await tx
           .update(medicationStock)
           .set({ quantity: 0 })
