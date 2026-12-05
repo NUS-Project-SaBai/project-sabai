@@ -18,6 +18,20 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        // Sa'bai palette — filled. These sit alongside shadcn's own variants.
+        white: "bg-white text-gray-800 hover:bg-gray-200",
+        emerald: "bg-emerald-600 text-white hover:bg-emerald-700",
+        red: "bg-red-700 text-white hover:bg-red-800",
+        indigo: "bg-indigo-600 text-white hover:bg-indigo-700",
+        // Sa'bai palette — outline. `white-outline` keeps currentColor (gray-800)
+        // because shadcn's base sets border-transparent.
+        "white-outline":
+          "border border-gray-800 text-gray-800 hover:text-gray-500 hover:shadow-lg",
+        "emerald-outline":
+          "border border-emerald-600 text-emerald-600 hover:bg-emerald-50",
+        "red-outline": "border border-red-700 text-red-700 hover:bg-red-800",
+        "indigo-outline":
+          "border border-indigo-600 text-indigo-600 hover:bg-indigo-700",
       },
       size: {
         default:
@@ -31,8 +45,29 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
+        // Sa'bai app sizes. Medium/large clear the 44px touch floor for clinic
+        // phones and tablets; small stays compact for dense table rows.
+        small: "h-9 px-3 py-1 text-sm",
+        medium: "min-h-11 px-4 py-2 text-base",
+        large: "min-h-12 px-5 py-3 text-lg",
       },
     },
+    compoundVariants: [
+      {
+        variant: [
+          "white",
+          "emerald",
+          "red",
+          "indigo",
+          "white-outline",
+          "emerald-outline",
+          "red-outline",
+          "indigo-outline",
+        ],
+        class:
+          "flex items-center gap-2 justify-center hover:cursor-pointer rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
