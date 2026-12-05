@@ -19,12 +19,12 @@ export function ReferralStateDropdown({
 }) {
   const utils = trpc.useUtils();
   const updateState = trpc.referralRouter.updateState.useMutation({
-    onSuccess: async () => {
-      await Promise.all([
-        utils.referralRouter.list.invalidate(),
-        utils.referralRouter.getById.invalidate({ id: referralId }),
-      ]);
+    onSuccess: () => {
+      // Refresh in the background; the select must not stay disabled while a
+      // potentially large referral list refetch runs.
       toast.success("Referral status updated");
+      void utils.referralRouter.getById.invalidate({ id: referralId });
+      void utils.referralRouter.list.invalidate();
     },
     onError: () => toast.error("Failed to update referral status"),
   });

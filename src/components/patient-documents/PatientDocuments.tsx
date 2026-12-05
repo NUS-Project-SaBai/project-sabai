@@ -1,13 +1,23 @@
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import {
   HiOutlineArrowUpTray,
   HiOutlineCamera,
   HiOutlineEye,
 } from "react-icons/hi2";
 import { Button } from "@/components/interactive/Button/Button";
-import UploadDocumentsModal from "./UploadDocumentsModal";
-import ViewDocumentsModal from "./ViewDocumentsModal";
-import TakePhotoModal from "./TakePhotoModal";
+
+// Each modal is only mounted after its button is pressed. Code-splitting them
+// keeps upload/camera/file-viewing code out of the pages that render this bar.
+const UploadDocumentsModal = dynamic(() => import("./UploadDocumentsModal"), {
+  ssr: false,
+});
+const ViewDocumentsModal = dynamic(() => import("./ViewDocumentsModal"), {
+  ssr: false,
+});
+const TakePhotoModal = dynamic(() => import("./TakePhotoModal"), {
+  ssr: false,
+});
 
 /**
  * Upload Document and View Documents buttons for a patient. Self-contained so it can sit on

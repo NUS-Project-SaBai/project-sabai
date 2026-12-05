@@ -19,9 +19,23 @@ import { Html, Head, Main, NextScript } from "next/document";
  * @see {@link https://nextjs.org/docs/advanced-features/custom-document} Next.js Custom Document documentation
  */
 export default function Document() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
   return (
     <Html lang="en">
-      <Head title="Sa'Bai Biometrics" />
+      <Head>
+        <title>Sa&apos;Bai Biometrics</title>
+        {/* Patient photos come from Cloudinary; opening the connection early
+            saves a DNS/TLS round-trip on list pages. */}
+        <link rel="dns-prefetch" href="https://res.cloudinary.com" />
+        <link
+          rel="preconnect"
+          href="https://res.cloudinary.com"
+          crossOrigin="anonymous"
+        />
+        {/* Used by Supabase auth refresh and the Realtime websocket. */}
+        {supabaseUrl && <link rel="preconnect" href={supabaseUrl} />}
+      </Head>
       <body className="antialiased">
         <Main />
         <NextScript />

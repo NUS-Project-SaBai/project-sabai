@@ -197,6 +197,26 @@ export const referralRouter = router({
       return { ...row, diagnoses };
     }),
 
+  /**
+   * Compact patientId -> newest referral id map, used by the referral search
+   * layout. The full `list` query includes long text fields and every joined
+   * patient/village column, which is far too much to load just to build links.
+   */
+  latestByPatient: protectedProcedure.query(async () => {
+    return db
+      .selectDistinctOn([visits.patientId], {
+        patientId: visits.patientId,
+        referralId: referrals.id,
+      })
+      .from(referrals)
+      .innerJoin(consults, eq(referrals.consultId, consults.id))
+      .innerJoin(visits, eq(consults.visitId, visits.id))
+      .orderBy(
+        visits.patientId,
+        desc(referrals.createdAt),
+        desc(referrals.id),
+      );
+  }),
   // Get all referrals for a consult
   getByConsultId: protectedProcedure
     .input(z.object({ consultId: z.number().int() }))
