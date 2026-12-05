@@ -1,17 +1,19 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
+import { createColumnHelper } from "@tanstack/react-table";
 import { trpc } from "@/utils/trpc";
 import type { VillageCode } from "@/db/schema/villageCodes";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageTitle from "@/components/PageTitle";
-import TableHeader from "@/components/TableHeader";
-import TableRow from "@/components/TableRow";
-import TableCell from "@/components/TableCell";
+import DataTable from "@/components/data-table/DataTable";
 import DeleteModal from "@/components/village-codes/DeleteModal";
 import ChangeModal from "@/components/village-codes/ChangeModal";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/interactive/Button/Button";
 import { paths } from "@/utils/paths";
+import type { VillageCodesRouterListItem } from "@/utils/trpc-types";
+
+const columnHelper = createColumnHelper<VillageCodesRouterListItem>();
 
 function Content({
   showHidden,
@@ -31,6 +33,66 @@ function Content({
     { placeholderData: keepPreviousData },
   );
 
+  const columns = useMemo(
+    () => [
+      columnHelper.accessor("code", {
+        header: "Code",
+      }),
+      columnHelper.accessor("name", {
+        header: "Name",
+      }),
+      columnHelper.accessor("colorHex", {
+        header: "Color",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <span
+              className="h-4 w-4 rounded-full border border-slate-200 shadow-sm"
+              style={{ backgroundColor: row.original.colorHex }}
+            />
+            <span className="text-slate-500 font-mono text-xs">
+              {row.original.colorHex}
+            </span>
+          </div>
+        ),
+      }),
+      columnHelper.accessor((code) => (code.isVisible ? 1 : 0), {
+        id: "status",
+        header: "Status",
+        cell: ({ row }) =>
+          row.original.isVisible ? (
+            <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
+              Active
+            </span>
+          ) : (
+            <span className="inline-flex items-center rounded-full bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10">
+              Hidden
+            </span>
+          ),
+      }),
+      columnHelper.display({
+        id: "actions",
+        header: "Actions",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="flex gap-2">
+            <Button
+              onClick={() => openEdit(row.original)}
+              colour="indigo"
+              title="Edit"
+            />
+            <Button
+              onClick={() => openDelete(row.original)}
+              colour="red"
+              title="Delete"
+            />
+          </div>
+        ),
+      }),
+    ],
+    [openEdit, openDelete],
+  );
+
   if (isLoading) {
     return (
       <LoadingSpinner message="Loading Village Codes..." className="p-12" />
@@ -38,51 +100,12 @@ function Content({
   }
 
   return (
-    <table className="min-w-full divide-y divide-slate-200">
-      <TableHeader headers={["Code", "Name", "Color", "Status", "actions"]} />
-      <tbody className="divide-y divide-slate-200 bg-white">
-        {codes?.map((code: VillageCode) => (
-          <TableRow key={code.id}>
-            <TableCell>{code.code}</TableCell>
-            <TableCell>{code.name}</TableCell>
-            <TableCell>
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-4 w-4 rounded-full border border-slate-200 shadow-sm"
-                  style={{ backgroundColor: code.colorHex }}
-                />
-                <span className="text-slate-500 font-mono text-xs">
-                  {code.colorHex}
-                </span>
-              </div>
-            </TableCell>
-            <TableCell>
-              {code.isVisible ? (
-                <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
-                  Active
-                </span>
-              ) : (
-                <span className="inline-flex items-center rounded-full bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10">
-                  Hidden
-                </span>
-              )}
-            </TableCell>
-            <TableCell className="flex gap-2">
-              <Button
-                onClick={() => openEdit(code)}
-                colour="indigo"
-                title="Edit"
-              />
-              <Button
-                onClick={() => openDelete(code)}
-                colour="red"
-                title="Delete"
-              />
-            </TableCell>
-          </TableRow>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      columns={columns}
+      data={codes ?? []}
+      getRowId={(code) => (code.id != null ? String(code.id) : code.code)}
+      emptyMessage="No village codes found."
+    />
   );
 }
 
