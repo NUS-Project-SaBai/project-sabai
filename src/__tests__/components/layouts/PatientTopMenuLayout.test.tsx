@@ -1,10 +1,4 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import { trpc } from "@/utils/trpc";
 import type { PatientsRouterListWithLatestVisitItem } from "@/utils/trpc-types";
@@ -59,9 +53,7 @@ describe("PatientTopMenuLayout search", () => {
   });
 
   afterEach(() => {
-    cleanup();
     vi.useRealTimers();
-    vi.clearAllMocks();
   });
 
   it("shows fuzzy results after debouncing and preserves custom result links", () => {

@@ -94,8 +94,6 @@ function mockVisitsQuery(result: object) {
 
 describe("PatientPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-
     mockUseRouter.mockReturnValue({ query: { id: "1" }, isReady: true });
     mockPatientQuery({
       data: MOCK_PATIENT,

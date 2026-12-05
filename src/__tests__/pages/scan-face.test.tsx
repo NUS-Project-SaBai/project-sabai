@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import {
@@ -80,7 +80,6 @@ Webcam.prototype.getScreenshot = () =>
 
 describe("ScanFacePage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.dismissAll();
 
     mockTrpc.useUtils.mockImplementation(() => ({
@@ -132,10 +131,6 @@ describe("ScanFacePage", () => {
         data: [],
       },
     );
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders page title", () => {

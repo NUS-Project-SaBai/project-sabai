@@ -45,7 +45,6 @@ function triggerError(error: unknown) {
 
 describe("useFormMutation", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
   });
 

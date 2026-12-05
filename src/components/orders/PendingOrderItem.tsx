@@ -36,7 +36,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
       setIsConfirmingReject(false);
       await Promise.all([
         utils.ordersRouter.listPending.invalidate(),
-        utils.medicationStockRouter.invalidate(),
+        utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
       ]);
     },
   });

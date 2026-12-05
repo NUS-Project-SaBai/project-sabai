@@ -10,6 +10,20 @@ export const NOT_SELECTED: DropdownOption = {
   value: "",
 };
 
+// Disabled, so an unanswered dropdown cannot be submitted with this value
+// while the real options are still loading.
+export const LOADING_OPTIONS: DropdownOption = {
+  label: "Loading options…",
+  value: "__loading__",
+  disabled: true,
+};
+
+export type PnMemberOptions = {
+  options: DropdownOption[];
+  isError: boolean;
+  refetch: () => void;
+};
+
 /**
  * Dropdown options for picking a PN member on a referral. Only PN members can
  * be picked, but the member already saved is kept so they still show if they
@@ -18,8 +32,13 @@ export const NOT_SELECTED: DropdownOption = {
  */
 export function usePnMemberOptions(
   savedMemberId: string | null,
-): DropdownOption[] {
-  const { data: users = [] } = trpc.usersRouter.list.useQuery();
+): PnMemberOptions {
+  const {
+    data: users = [],
+    isLoading,
+    isError,
+    refetch,
+  } = trpc.usersRouter.list.useQuery();
 
   const pickableUsers = users.filter(
     (user) => user.team === PN_TEAM || user.id === savedMemberId,
@@ -29,5 +48,15 @@ export function usePnMemberOptions(
     value: user.id,
   }));
 
-  return [NOT_SELECTED, ...memberOptions];
+  return {
+    options: [
+      NOT_SELECTED,
+      ...(isLoading ? [LOADING_OPTIONS] : []),
+      ...memberOptions,
+    ],
+    isError,
+    refetch: () => {
+      void refetch();
+    },
+  };
 }

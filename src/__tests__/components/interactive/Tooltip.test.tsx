@@ -1,16 +1,9 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tooltip, TOUCH_DISPLAY_MS } from "@/components/interactive/Tooltip";
 
 describe("Tooltip", () => {
   afterEach(() => {
-    cleanup();
     vi.useRealTimers();
   });
 
