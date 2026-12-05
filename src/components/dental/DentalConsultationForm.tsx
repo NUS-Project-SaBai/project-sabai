@@ -23,12 +23,12 @@ type DentalRecord = NonNullable<RouterOutput["dentalRouter"]["getByVisitId"]>;
 // Extend with each new section's values as the remaining sections are built.
 type DentalConsultationFormValues = DentalHistory &
   ChiefComplaint &
-  Pick<DentalFields, "imageFileId">;
+  Pick<DentalFields, "mouthPhotoFileId">;
 
 const defaultValues: DentalConsultationFormValues = {
   ...dentalHistoryDefaultValues,
   ...chiefComplaintDefaultValues,
-  imageFileId: null,
+  mouthPhotoFileId: null,
 };
 
 /**

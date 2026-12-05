@@ -58,7 +58,7 @@ const updateMutation = vi.mocked(trpc.dentalRouter.update.useMutation);
 const latest = { id: 20, date: new Date("2025-06-15T10:30:00") };
 const older = { id: 10, date: new Date("2024-06-15T10:30:00") };
 
-type DentalRecord = Dental & { imageUrl: string | null };
+type DentalRecord = Dental & { mouthPhotoUrl: string | null };
 
 /** A saved dental row; columns the form doesn't read are left out. */
 const dentalRecord = (fields: Partial<DentalRecord>) => fields as DentalRecord;
@@ -399,7 +399,7 @@ test("creates a record for a visit without one, sending unanswered fields as nul
     sugarConsumption: null,
     otherDentalHistory: "Braces",
     chiefComplaint: "Bleeding when brushing",
-    imageFileId: null,
+    mouthPhotoFileId: null,
   });
   expect(updateMutate).not.toHaveBeenCalled();
 
@@ -503,8 +503,8 @@ test("shows the saved mouth photo", () => {
     [latest.id]: dentalRecord({
       id: 7,
       visitId: latest.id,
-      imageFileId: 3,
-      imageUrl: "https://bucket.s3.example.com/mouth.jpg",
+      mouthPhotoFileId: 3,
+      mouthPhotoUrl: "https://bucket.s3.example.com/mouth.jpg",
     }),
   };
   render(<PatientDentalPage />);
@@ -523,8 +523,8 @@ test("says so when the saved photo's file was deleted", () => {
     [latest.id]: dentalRecord({
       id: 7,
       visitId: latest.id,
-      imageFileId: 3,
-      imageUrl: null,
+      mouthPhotoFileId: 3,
+      mouthPhotoUrl: null,
     }),
   };
   render(<PatientDentalPage />);
@@ -537,7 +537,11 @@ test("says so when the saved photo's file was deleted", () => {
 test("a taken photo previews straight away and is linked on save", async () => {
   const user = userEvent.setup();
   savedRecords = {
-    [latest.id]: dentalRecord({ id: 7, visitId: latest.id, imageFileId: null }),
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: null,
+    }),
   };
   render(<PatientDentalPage />);
 
@@ -557,6 +561,6 @@ test("a taken photo previews straight away and is linked on save", async () => {
     screen.getByRole("button", { name: "Save Dental Consultation" }),
   );
   expect(updateMutate).toHaveBeenCalledWith(
-    expect.objectContaining({ id: 7, imageFileId: 77 }),
+    expect.objectContaining({ id: 7, mouthPhotoFileId: 77 }),
   );
 });

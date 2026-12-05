@@ -41,7 +41,7 @@ async function fetchDentalVisitId(id: number) {
  */
 async function assertPhotoBelongsToVisit(
   visitId: number | null,
-  imageFileId: number,
+  mouthPhotoFileId: number,
 ) {
   if (visitId === null) {
     throw new TRPCError({
@@ -55,7 +55,7 @@ async function assertPhotoBelongsToVisit(
     .innerJoin(visits, eq(visits.patientId, files.patientId))
     .where(
       and(
-        eq(files.id, imageFileId),
+        eq(files.id, mouthPhotoFileId),
         eq(files.isDeleted, false),
         eq(visits.id, visitId),
       ),
@@ -73,8 +73,8 @@ async function assertPhotoBelongsToVisit(
  * A view link for a mouth photo, or `null` if there is no photo or its file was deleted.
  * Links expire after an hour, so refetch rather than storing them.
  */
-async function getImageUrl(imageFileId: number | null) {
-  if (imageFileId === null) return null;
+async function getMouthPhotoUrl(mouthPhotoFileId: number | null) {
+  if (mouthPhotoFileId === null) return null;
   const [file] = await db
     .select({
       s3Key: files.s3Key,
@@ -82,15 +82,18 @@ async function getImageUrl(imageFileId: number | null) {
       contentType: files.contentType,
     })
     .from(files)
-    .where(and(eq(files.id, imageFileId), eq(files.isDeleted, false)))
+    .where(and(eq(files.id, mouthPhotoFileId), eq(files.isDeleted, false)))
     .limit(1);
   if (!file) return null;
   return fileStorage.getViewUrl(file.s3Key, file.fileName, file.contentType);
 }
 
-/** Adds the view link for the record's mouth photo (see `getImageUrl`). */
-async function withImageUrl(record: Dental) {
-  return { ...record, imageUrl: await getImageUrl(record.imageFileId) };
+/** Adds the view link for the record's mouth photo (see `getMouthPhotoUrl`). */
+async function withMouthPhotoUrl(record: Dental) {
+  return {
+    ...record,
+    mouthPhotoUrl: await getMouthPhotoUrl(record.mouthPhotoFileId),
+  };
 }
 
 export const dentalRouter = router({
@@ -100,11 +103,11 @@ export const dentalRouter = router({
   create: protectedProcedure
     .input(createDentalInput)
     .mutation(async ({ input }) => {
-      if (input.imageFileId != null) {
-        await assertPhotoBelongsToVisit(input.visitId, input.imageFileId);
+      if (input.mouthPhotoFileId != null) {
+        await assertPhotoBelongsToVisit(input.visitId, input.mouthPhotoFileId);
       }
       const [dentalRecord] = await db.insert(dental).values(input).returning();
-      return withImageUrl(dentalRecord);
+      return withMouthPhotoUrl(dentalRecord);
     }),
 
   /**
@@ -122,7 +125,7 @@ export const dentalRouter = router({
         .orderBy(desc(dental.id))
         .limit(1);
 
-      return dentalRecord ? withImageUrl(dentalRecord) : null;
+      return dentalRecord ? withMouthPhotoUrl(dentalRecord) : null;
     }),
 
   /**
@@ -134,9 +137,9 @@ export const dentalRouter = router({
     .mutation(async ({ input }) => {
       const { id, ...updateData } = input;
 
-      if (updateData.imageFileId != null) {
+      if (updateData.mouthPhotoFileId != null) {
         const visitId = await fetchDentalVisitId(id);
-        await assertPhotoBelongsToVisit(visitId, updateData.imageFileId);
+        await assertPhotoBelongsToVisit(visitId, updateData.mouthPhotoFileId);
       }
 
       const [updatedDental] = await db
@@ -146,7 +149,7 @@ export const dentalRouter = router({
         .returning();
 
       if (!updatedDental) throw dentalNotFound(id);
-      return withImageUrl(updatedDental);
+      return withMouthPhotoUrl(updatedDental);
     }),
 });
 

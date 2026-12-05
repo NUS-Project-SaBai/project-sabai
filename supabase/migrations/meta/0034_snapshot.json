@@ -493,8 +493,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "image_file_id": {
-          "name": "image_file_id",
+        "mouth_photo_file_id": {
+          "name": "mouth_photo_file_id",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -515,11 +515,11 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "dental_image_file_id_files_id_fk": {
-          "name": "dental_image_file_id_files_id_fk",
+        "dental_mouth_photo_file_id_files_id_fk": {
+          "name": "dental_mouth_photo_file_id_files_id_fk",
           "tableFrom": "dental",
           "tableTo": "files",
-          "columnsFrom": ["image_file_id"],
+          "columnsFrom": ["mouth_photo_file_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"

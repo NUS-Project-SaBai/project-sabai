@@ -228,27 +228,30 @@ describe("dentalRouter (integration)", () => {
     it("links the patient's photo and returns a view link for it", async () => {
       const created = await caller.dentalRouter.create({
         visitId,
-        imageFileId: photoId,
+        mouthPhotoFileId: photoId,
       });
       expect(created).toMatchObject({
-        imageFileId: photoId,
-        imageUrl: "https://view.example/dental-test/mouth",
+        mouthPhotoFileId: photoId,
+        mouthPhotoUrl: "https://view.example/dental-test/mouth",
       });
 
       const row = await caller.dentalRouter.getByVisitId({ visitId });
-      expect(row?.imageUrl).toBe("https://view.example/dental-test/mouth");
+      expect(row?.mouthPhotoUrl).toBe("https://view.example/dental-test/mouth");
     });
 
     it("returns a null view link when there is no photo", async () => {
       const created = await caller.dentalRouter.create({ visitId });
-      expect(created).toMatchObject({ imageFileId: null, imageUrl: null });
+      expect(created).toMatchObject({
+        mouthPhotoFileId: null,
+        mouthPhotoUrl: null,
+      });
     });
 
     it("rejects another patient's file on create and update", async () => {
       await expect(
         caller.dentalRouter.create({
           visitId,
-          imageFileId: otherPatientsPhotoId,
+          mouthPhotoFileId: otherPatientsPhotoId,
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
@@ -256,19 +259,22 @@ describe("dentalRouter (integration)", () => {
       await expect(
         caller.dentalRouter.update({
           id: created.id,
-          imageFileId: otherPatientsPhotoId,
+          mouthPhotoFileId: otherPatientsPhotoId,
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
 
     it("rejects a deleted file", async () => {
       await expect(
-        caller.dentalRouter.create({ visitId, imageFileId: deletedPhotoId }),
+        caller.dentalRouter.create({
+          visitId,
+          mouthPhotoFileId: deletedPhotoId,
+        }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
 
     it("returns a null view link once the linked file is deleted", async () => {
-      await caller.dentalRouter.create({ visitId, imageFileId: photoId });
+      await caller.dentalRouter.create({ visitId, mouthPhotoFileId: photoId });
       await db
         .update(files)
         .set({ isDeleted: true })
@@ -276,7 +282,10 @@ describe("dentalRouter (integration)", () => {
 
       try {
         const row = await caller.dentalRouter.getByVisitId({ visitId });
-        expect(row).toMatchObject({ imageFileId: photoId, imageUrl: null });
+        expect(row).toMatchObject({
+          mouthPhotoFileId: photoId,
+          mouthPhotoUrl: null,
+        });
       } finally {
         await db
           .update(files)
@@ -288,13 +297,16 @@ describe("dentalRouter (integration)", () => {
     it("can clear the photo on update", async () => {
       const created = await caller.dentalRouter.create({
         visitId,
-        imageFileId: photoId,
+        mouthPhotoFileId: photoId,
       });
       const updated = await caller.dentalRouter.update({
         id: created.id,
-        imageFileId: null,
+        mouthPhotoFileId: null,
       });
-      expect(updated).toMatchObject({ imageFileId: null, imageUrl: null });
+      expect(updated).toMatchObject({
+        mouthPhotoFileId: null,
+        mouthPhotoUrl: null,
+      });
     });
   });
 });

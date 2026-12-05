@@ -124,7 +124,7 @@ export const dental = pgTable("dental", {
   // Additional fields
   image: text("image"),
   // Photo of the patient's mouth, uploaded as a patient document.
-  imageFileId: integer("image_file_id").references(() => files.id, {
+  mouthPhotoFileId: integer("mouth_photo_file_id").references(() => files.id, {
     onDelete: "set null",
   }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),

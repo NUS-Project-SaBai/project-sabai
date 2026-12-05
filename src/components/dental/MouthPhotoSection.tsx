@@ -12,7 +12,7 @@ import type { RouterOutput } from "@/utils/trpc";
 
 type SavedPhoto = Pick<
   NonNullable<RouterOutput["dentalRouter"]["getByVisitId"]>,
-  "imageFileId" | "imageUrl"
+  "mouthPhotoFileId" | "mouthPhotoUrl"
 >;
 
 /**
@@ -20,28 +20,28 @@ type SavedPhoto = Pick<
  * then the saved record's view link (`null` once its file is deleted).
  */
 function photoSrc(
-  imageFileId: number | null,
+  mouthPhotoFileId: number | null,
   pending: UploadedPhoto | null,
   saved: SavedPhoto | null,
 ) {
-  if (pending !== null && pending.fileId === imageFileId) {
+  if (pending !== null && pending.fileId === mouthPhotoFileId) {
     return pending.dataUrl;
   }
-  if (saved !== null && saved.imageFileId === imageFileId) {
-    return saved.imageUrl;
+  if (saved !== null && saved.mouthPhotoFileId === mouthPhotoFileId) {
+    return saved.mouthPhotoUrl;
   }
   return null;
 }
 
 /** The photo, or why there isn't one. */
 function PhotoPreview({
-  imageFileId,
+  mouthPhotoFileId,
   src,
 }: {
-  imageFileId: number | null;
+  mouthPhotoFileId: number | null;
   src: string | null;
 }) {
-  if (imageFileId === null) {
+  if (mouthPhotoFileId === null) {
     return <p className="text-sm text-slate-500">No photo taken yet.</p>;
   }
   if (src === null) {
@@ -67,9 +67,9 @@ function PhotoPreview({
 
 /**
  * Takes the mouth photo and shows the current one. The photo uploads as a patient document
- * straight away; its id goes into the form's `imageFileId`, which links it on save.
+ * straight away; its id goes into the form's `mouthPhotoFileId`, which links it on save.
  *
- * **Important:** Must be rendered inside a `FormProvider` whose values include `imageFileId`.
+ * **Important:** Must be rendered inside a `FormProvider` whose values include `mouthPhotoFileId`.
  */
 export function MouthPhotoSection({
   patientId,
@@ -80,19 +80,20 @@ export function MouthPhotoSection({
   saved: SavedPhoto | null;
 }) {
   const { control, setValue } = useFormContext<{
-    imageFileId: number | null;
+    mouthPhotoFileId: number | null;
   }>();
-  const imageFileId = useWatch({ control, name: "imageFileId" });
+  const mouthPhotoFileId = useWatch({ control, name: "mouthPhotoFileId" });
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   // The just-taken photo, shown from memory until the record is saved.
   const [pending, setPending] = useState<UploadedPhoto | null>(null);
 
   const isUnsaved =
-    pending?.fileId === imageFileId && imageFileId !== saved?.imageFileId;
+    pending?.fileId === mouthPhotoFileId &&
+    mouthPhotoFileId !== saved?.mouthPhotoFileId;
 
   const onUploaded = (photo: UploadedPhoto) => {
     setPending(photo);
-    setValue("imageFileId", photo.fileId, { shouldDirty: true });
+    setValue("mouthPhotoFileId", photo.fileId, { shouldDirty: true });
   };
 
   return (
@@ -102,8 +103,8 @@ export function MouthPhotoSection({
     >
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-end">
         <PhotoPreview
-          imageFileId={imageFileId}
-          src={photoSrc(imageFileId, pending, saved)}
+          mouthPhotoFileId={mouthPhotoFileId}
+          src={photoSrc(mouthPhotoFileId, pending, saved)}
         />
         <div className="flex flex-col gap-2">
           {isUnsaved && (
@@ -113,7 +114,7 @@ export function MouthPhotoSection({
           )}
           <Button
             colour="emerald"
-            title={imageFileId === null ? "Take Photo" : "Retake Photo"}
+            title={mouthPhotoFileId === null ? "Take Photo" : "Retake Photo"}
             icon={<HiOutlineCamera className="h-5 w-5" />}
             onClick={() => setIsCameraOpen(true)}
           />
