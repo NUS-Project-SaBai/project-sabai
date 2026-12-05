@@ -196,7 +196,9 @@ describe("NotificationsPage", () => {
 
       expect(await screen.findByText("No broadcasts yet")).toBeInTheDocument();
       expect(screen.queryByRole("table")).not.toBeInTheDocument();
-      expect(screen.queryByRole("list")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("list", { name: "Broadcast history" }),
+      ).not.toBeInTheDocument();
     });
 
     it("shows an error state", async () => {

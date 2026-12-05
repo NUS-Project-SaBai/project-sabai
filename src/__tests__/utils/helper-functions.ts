@@ -17,16 +17,22 @@ export function assertBreadcrumbs(crumbs: string[]) {
   const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
   expect(nav).toBeInTheDocument();
 
-  const links = within(nav).getAllByRole("link");
+  // shadcn breadcrumbs render as an ordered list; separators are presentation
+  // only, so the list items map one-to-one to the supplied crumbs.
+  const items = within(nav).getAllByRole("listitem");
+  expect(items).toHaveLength(crumbs.length);
+  crumbs.forEach((crumb, index) => {
+    expect(items[index]).toHaveTextContent(crumb);
+  });
 
+  const links = within(nav)
+    .getAllByRole("link")
+    .filter((link) => link.getAttribute("aria-disabled") !== "true");
   expect(links).toHaveLength(crumbs.length - 1);
 
   for (let i = 0; i < crumbs.length - 1; i++) {
     expect(links[i]).toHaveTextContent(crumbs[i]);
   }
-
-  const lastChild = nav.lastChild;
-  expect(lastChild?.textContent).toEqual(crumbs[crumbs.length - 1]);
 }
 
 /**
