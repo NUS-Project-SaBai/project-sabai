@@ -1,65 +1,71 @@
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
+import { withForm } from "@/components/form/app-form";
+import type { PatientDemographicsValues } from "@/lib/validation/patients";
 import { genderDropdown } from "@/types/patient";
 
 /**
  * The nine patient demographics fields, shared by registration and editing.
- * Must be rendered inside a `FormProvider`: both forms use
- * `patientDemographicsSchema` (see `@/lib/validation/patients`), so this JSX is
- * the only place the field names and labels are declared.
+ * Both forms use `patientDemographicsSchema` (see `@/lib/validation/patients`)
+ * and pass their form in, so this JSX is the only place the field names and
+ * labels are declared.
+ *
+ * `defaultValues` only drives the child form's type-checking; the parent form
+ * owns the actual state.
  */
-export function PatientDemographicsFields() {
-  return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-6">
-      <RHFInput name="name" label="Name" type="text" isRequired />
-      <RHFInput
-        name="identificationNumber"
-        label="Identification Number"
-        type="text"
-        isRequired
-      />
-      <RHFInput
-        name="contactNo"
-        label="Contact Number"
-        type="text"
-        isRequired
-      />
-      <RHFDropdown
-        name="gender"
-        label="Gender"
-        dropdownOptions={genderDropdown}
-        isRequired
-      />
-      <RHFInput
-        name="drugAllergy"
-        label="Drug Allergy"
-        type="text"
-        isRequired
-      />
-      <RHFInput
-        name="dateOfBirth"
-        label="Date of Birth"
-        type="date"
-        isRequired
-      />
-      <RHFInput
-        name="hasPoorCard"
-        label="Has POOR Card?"
-        type="checkbox"
-        className="flex flex-row-reverse"
-      />
-      <RHFInput
-        name="hasBS2Card"
-        label="Has BS2 Card?"
-        type="checkbox"
-        className="flex flex-row-reverse"
-      />
-      <RHFInput
-        name="hasSabaiCard"
-        label="Has Sabai Card?"
-        type="checkbox"
-        className="flex flex-row-reverse"
-      />
-    </div>
-  );
-}
+const demographicsDefaults: PatientDemographicsValues = {
+  name: "",
+  identificationNumber: "",
+  contactNo: "",
+  gender: "male",
+  drugAllergy: "",
+  dateOfBirth: "",
+  hasPoorCard: false,
+  hasBS2Card: false,
+  hasSabaiCard: false,
+};
+
+export const PatientDemographicsFields = withForm({
+  defaultValues: demographicsDefaults,
+  render: function Render({ form }) {
+    return (
+      <div className="grid grid-cols-2 gap-x-6 gap-y-6">
+        <form.AppField name="name">
+          {(field) => <field.TextField label="Name" isRequired />}
+        </form.AppField>
+        <form.AppField name="identificationNumber">
+          {(field) => (
+            <field.TextField label="Identification Number" isRequired />
+          )}
+        </form.AppField>
+        <form.AppField name="contactNo">
+          {(field) => <field.TextField label="Contact Number" isRequired />}
+        </form.AppField>
+        <form.AppField name="gender">
+          {(field) => (
+            <field.SelectField
+              label="Gender"
+              dropdownOptions={genderDropdown}
+              isRequired
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="drugAllergy">
+          {(field) => <field.TextField label="Drug Allergy" isRequired />}
+        </form.AppField>
+        <form.AppField name="dateOfBirth">
+          {(field) => (
+            <field.TextField label="Date of Birth" type="date" isRequired />
+          )}
+        </form.AppField>
+        <form.AppField name="hasPoorCard">
+          {(field) => <field.CheckboxField label="Has POOR Card?" />}
+        </form.AppField>
+        <form.AppField name="hasBS2Card">
+          {(field) => <field.CheckboxField label="Has BS2 Card?" />}
+        </form.AppField>
+        <form.AppField name="hasSabaiCard">
+          {(field) => <field.CheckboxField label="Has Sabai Card?" />}
+        </form.AppField>
+      </div>
+    );
+  },
+});
