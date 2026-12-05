@@ -52,7 +52,7 @@ export default function LinkExistingPatient({
   );
 
   function handleUpdateFace(patientId: number) {
-    if (isCheckingDuplicate || updateFaceMutation.isPending) {
+    if (isBusy) {
       return;
     }
 

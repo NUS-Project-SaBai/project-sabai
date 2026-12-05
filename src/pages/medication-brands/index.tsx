@@ -36,21 +36,6 @@ const columns = [
   }),
 ];
 
-function Header() {
-  return (
-    <PageHeader
-      breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Medication Stock", href: "/medication-stock" },
-        { label: "Medication Brands" },
-      ]}
-      title="Medication Brands"
-      description="Manage medication brands."
-      actions={<AddBrandModal />}
-    />
-  );
-}
-
 function MedicationBrandsBasePage() {
   const {
     data: brands,
@@ -100,7 +85,16 @@ function MedicationBrandsBasePage() {
   return (
     <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
       <PageTitle title="Medication Brands" />
-      <Header />
+      <PageHeader
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "Medication Stock", href: "/medication-stock" },
+          { label: "Medication Brands" },
+        ]}
+        title="Medication Brands"
+        description="Manage medication brands."
+        actions={<AddBrandModal />}
+      />
       {renderContent()}
     </div>
   );

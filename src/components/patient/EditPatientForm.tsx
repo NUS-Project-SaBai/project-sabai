@@ -14,12 +14,6 @@ import { PatientDemographicsFields } from "@/components/patient/PatientDemograph
 
 type Patient = NonNullable<RouterOutput["patientsRouter"]["getById"]>;
 
-/**
- * Reusable form for editing an existing patient's  details. Prefills
- * from the given patient and persists via `patientsRouter.update`. Supports
- * re-capturing the patient's photo; the new image is only sent when the user
- * actually retakes it, otherwise the existing photo is left untouched.
- */
 export default function EditPatientForm({
   patient,
   onSuccess,
@@ -50,8 +44,7 @@ export default function EditPatientForm({
   const utils = trpc.useUtils();
   const updateMutation = trpc.patientsRouter.update.useMutation({
     onSuccess() {
-      // The roster and this patient's detail view are the only consumers of an
-      // edit; refetch them instead of every patientsRouter query.
+      // Only the roster and this patient's page show edited details.
       void Promise.all([
         utils.patientsRouter.getById.invalidate({ id: patient.id }),
         utils.patientsRouter.listWithLatestVisit.invalidate(),
@@ -60,8 +53,7 @@ export default function EditPatientForm({
   });
 
   const handleSubmit = (data: PatientDemographicsValues) => {
-    // A freshly captured photo is a base64 data URL; the prefilled value is a
-    // remote Cloudinary URL. Only send patientImage when it's a new capture.
+    // A new capture is a data URL; the prefilled photo is a remote URL.
     const isNewPhoto = imageDetails?.startsWith("data:") ?? false;
 
     updateMutation.mutate(
@@ -76,8 +68,7 @@ export default function EditPatientForm({
         },
         onError(error) {
           console.error("Error updating patient:", error);
-          // Surface a known conflict (duplicate ID) directly; fall back to a
-          // generic message otherwise.
+          // A CONFLICT (duplicate ID) message is safe to show.
           toast.error(
             error.data?.code === "CONFLICT"
               ? error.message

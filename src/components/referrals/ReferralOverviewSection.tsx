@@ -6,7 +6,6 @@ import type { RouterOutput } from "@/utils/trpc";
 
 type Referral = NonNullable<RouterOutput["referralRouter"]["getById"]>;
 
-/** The fields of a fetched referral this section shows. */
 export type ReferralOverview = Pick<
   Referral,
   | "patientId"
@@ -21,15 +20,8 @@ export type ReferralOverview = Pick<
   | "villageColorHex"
   | "referredFor"
   | "referralNotes"
-> & {
-  /**
-   * Legacy preformatted code. Retained so existing callers can keep passing it;
-   * the section renders PatientCode from `patientId` and the village fields.
-   */
-  patientCode?: string;
-};
+>;
 
-/** Cards a patient can hold, in display order. */
 const CARDS = [
   { label: "POOR", field: "patientHasPoorCard" },
   { label: "BS2", field: "patientHasBS2Card" },
@@ -43,10 +35,6 @@ const Placeholder = ({ text }: { text: string }) => (
   <span className="text-slate-500">{text}</span>
 );
 
-/**
- * Read-only summary of the patient and why they were referred. First section
- * of the referral details accordion.
- */
 export function ReferralOverviewSection({
   referral,
 }: {

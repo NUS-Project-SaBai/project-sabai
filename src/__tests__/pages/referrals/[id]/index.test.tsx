@@ -10,7 +10,6 @@ vi.mock("@/components/layouts/withDefaultLayout", () => ({
   default: (page: React.ReactNode) => page,
 }));
 
-// Hoisted so the mock factory and the tests share one typed object.
 const mockTrpc = vi.hoisted(() => ({
   useUtils: vi.fn(() => ({
     referralRouter: {

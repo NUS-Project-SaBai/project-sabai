@@ -22,18 +22,12 @@ type ConsultFormProps = {
   visitId: number;
   drugAllergy: string;
   defaultValues?: ConsultFormValues;
+  /** When set, the form updates this consult instead of creating one. */
   editingConsult?: ConsultWithDiagnoses | null;
+  /** Called when editing is cancelled or the update succeeds. */
   onCancelEdit?: () => void;
 };
 
-/**
- * The consultation form for a single visit.
- *
- * @param visitId - The visit this consult belongs to.
- * @param drugAllergy - The patient's drug allergies, shown when ordering medication.
- * @param editingConsult - When set, the form edits this consult instead of creating one.
- * @param onCancelEdit - Called when editing is cancelled or the update succeeds.
- */
 export function ConsultForm({
   visitId,
   drugAllergy,
@@ -58,17 +52,16 @@ export function ConsultForm({
   const showReferralNotes = referredFor !== "Not Referred";
   const stagedOrders = useSelector(form.store, (state) => state.values.orders);
 
-  const [orderModalIsOpen, setOrderModalIsOpen] = useState<boolean>(false);
+  const [orderModalIsOpen, setOrderModalIsOpen] = useState(false);
 
   const utils = trpc.useUtils();
   const createConsult = trpc.consultsRouter.create.useMutation();
   const updateConsult = trpc.consultsRouter.update.useMutation();
-  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const onSubmit = (data: ConsultFormValues) => {
-    // Editing only updates the consult and its diagnoses; orders and referrals
-    // are not editable here.
-    if (isEditing && editingConsult) {
+    // Orders and referrals are not editable.
+    if (editingConsult) {
       updateConsult.mutate(toUpdateConsultInput(data, editingConsult.id), {
         onSuccess: () => {
           utils.consultsRouter.getByVisitId.invalidate({ visitId });
@@ -96,7 +89,7 @@ export function ConsultForm({
         );
 
         utils.consultsRouter.getByVisitId.invalidate({ visitId });
-        // Placing an order reserves and splits medication_stock rows, so invalidate the stock page
+        // Placing an order reserves and splits medication_stock rows.
         if (data.orders.length > 0) {
           utils.medicationStockRouter.invalidate();
         }
@@ -146,7 +139,6 @@ export function ConsultForm({
           {isEditing ? "Edit Consult" : "Doctor's Consult Form"}
         </h2>
 
-        {/* History & Consultation */}
         <section className="space-y-4">
           <form.AppField name="pastMedicalHistory">
             {(field) => (
@@ -168,7 +160,6 @@ export function ConsultForm({
           </form.AppField>
         </section>
 
-        {/* Diagnoses */}
         <section className="space-y-4">
           <div className="flex items-center gap-1">
             <h3 className="text-sm font-semibold text-slate-700">Diagnoses</h3>
@@ -199,15 +190,10 @@ export function ConsultForm({
                         Diagnosis {index + 1}
                       </p>
                       {diagnoses.state.value.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => diagnoses.removeValue(index)}
+                        <RemoveButton
                           title="Remove diagnosis"
-                          className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
-                        >
-                          <HiOutlineTrash className="h-4 w-4" />
-                          Remove
-                        </button>
+                          onClick={() => diagnoses.removeValue(index)}
+                        />
                       )}
                     </div>
                     <form.AppField name={`diagnoses[${index}].category`}>
@@ -237,7 +223,6 @@ export function ConsultForm({
           </form.Field>
         </section>
 
-        {/* Plan & Remarks */}
         <section className="space-y-4">
           <form.AppField name="treatmentPlan">
             {(field) => (
@@ -259,7 +244,6 @@ export function ConsultForm({
           </form.AppField>
         </section>
 
-        {/* Orders */}
         {!isEditing && (
           <section className="space-y-4">
             <div className="flex items-center gap-1">
@@ -302,15 +286,10 @@ export function ConsultForm({
                           {order.dosageInstructions}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => orders.removeValue(index)}
+                      <RemoveButton
                         title="Remove order"
-                        className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
-                      >
-                        <HiOutlineTrash className="h-4 w-4" />
-                        Remove
-                      </button>
+                        onClick={() => orders.removeValue(index)}
+                      />
                     </div>
                   ))}
                 </>
@@ -319,7 +298,6 @@ export function ConsultForm({
           </section>
         )}
 
-        {/* Referral */}
         {!isEditing && (
           <section className="space-y-4">
             <h3 className="text-sm font-semibold text-slate-700">Referral</h3>
@@ -358,7 +336,6 @@ export function ConsultForm({
           </section>
         )}
 
-        {/* Actions */}
         <div className="flex flex-col gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
           {isEditing && (
             <div className="w-full sm:w-44">
@@ -383,5 +360,25 @@ export function ConsultForm({
         </div>
       </form>
     </>
+  );
+}
+
+function RemoveButton({
+  title,
+  onClick,
+}: {
+  title: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
+    >
+      <HiOutlineTrash className="h-4 w-4" />
+      Remove
+    </button>
   );
 }

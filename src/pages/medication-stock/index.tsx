@@ -18,7 +18,7 @@ import { STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
 import { MedicationStockWithBrandAndActiveIngredient } from "@/types/medication-stock";
 
 function Header() {
-  const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
+  const [modalIsOpen, setModalIsOpen] = useState(false);
 
   return (
     <>
@@ -69,8 +69,10 @@ function MedicationStockBasePage() {
   const [splittingStock, setSplittingStock] =
     useState<MedicationStockWithBrandAndActiveIngredient | null>(null);
 
-  function renderContent() {
-    return (
+  return (
+    <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
+      <PageTitle title="Medication Stock" />
+      <Header />
       <QueryStateView
         isLoading={isLoading}
         isError={isError}

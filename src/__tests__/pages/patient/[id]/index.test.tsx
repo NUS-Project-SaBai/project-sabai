@@ -4,9 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/router";
 
-// Mock data
 vi.mock("next/router", () => ({
-  // returns id
   useRouter: vi.fn(),
 }));
 
@@ -29,8 +27,7 @@ vi.mock("@/components/PatientDetailSkeleton", () => ({
   default: () => <div data-testid="patient-detail-skeleton" />,
 }));
 
-// The form is rendered by EditPatientDetailsButton; these tests only cover opening
-// and closing it from this page, not the form's own logic (see EditPatientForm.test.tsx).
+// EditPatientForm has its own tests; these only cover opening and closing it.
 vi.mock("@/components/patient/EditPatientForm", () => ({
   default: ({ onSuccess }: { onSuccess: () => void }) => (
     <div data-testid="edit-patient-form">

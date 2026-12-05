@@ -13,7 +13,7 @@ import {
 } from "@/lib/validation/medicationActiveIngredients";
 
 export default function AddIngredientModal() {
-  const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
+  const [modalIsOpen, setModalIsOpen] = useState(false);
 
   const form = useAppForm({
     defaultValues: {

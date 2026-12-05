@@ -33,10 +33,8 @@ type VitalsFormProps = {
   patient: { dateOfBirth: Date; gender: Gender };
 };
 
-// Vitals columns are nullable, so a cleared number input must become an empty
-// string (the schema turns that into `null`) rather than the `NaN` a number
-// input's `valueAsNumber` reports. Keep the old RHF string semantics and its
-// exponent guard.
+// Number inputs bound as strings so a cleared field stays "" (the schema maps it
+// to `null`) instead of `NaN`; exponent notation is rejected.
 const numericInputProps = {
   type: "number",
   onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -48,12 +46,10 @@ const numericInputProps = {
   },
 } satisfies React.ComponentProps<"input">;
 
-/**
- * The vitals form for a single visit. Loads the visit's saved record, resets to
- * a blank form when there is none, and saves via create or update-by-visit.
- * Render it with `key={visitId}` (or let the enclosing page do so) when the
- * visit can change.
- */
+const toNumberOrNull = (value: string | number | null | undefined) =>
+  value === "" || value == null ? null : Number(value);
+
+/** Render with `key={visitId}` so the form resets when the visit changes. */
 export function VitalsForm(props: VitalsFormProps) {
   const { data: vitalData, isLoading } =
     trpc.vitalsRouter.getByVisitId.useQuery(
@@ -83,8 +79,8 @@ function VitalsFormBody({
 
   const mutationOptions = {
     onSuccess: (saved: Vital) => {
-      // Write the saved row straight into the cache so a second save updates
-      // this record instead of creating a duplicate while a refetch is pending.
+      // Seed the cache so a second save updates instead of creating a duplicate
+      // while the refetch is pending.
       utils.vitalsRouter.getByVisitId.setData({ visitId }, saved);
       utils.vitalsRouter.getByVisitId.invalidate({ visitId });
       toast.success("Vitals saved successfully!");
@@ -108,8 +104,7 @@ function VitalsFormBody({
         return;
       }
 
-      // The schema owns the numeric/string conversion; validators only report
-      // issues, so parse once more to hand the mapper its output type.
+      // Validators don't transform values; parse to get the schema output.
       const data = vitalsFormSchema.parse(value);
       const payload = { visitId, ...toVitalsPayload(data) };
 
@@ -130,24 +125,12 @@ function VitalsFormBody({
   const chartWeight = weightValue ? parseFloat(String(weightValue)) : null;
   const showChart = patientAge >= 2 && patientAge <= 18;
 
-  // Track input values typed by user
-  const watchedSystolic = useSelector(
-    form.store,
-    (state) => state.values.systolic,
+  const systolicValue = toNumberOrNull(
+    useSelector(form.store, (state) => state.values.systolic),
   );
-  const watchedDiastolic = useSelector(
-    form.store,
-    (state) => state.values.diastolic,
+  const diastolicValue = toNumberOrNull(
+    useSelector(form.store, (state) => state.values.diastolic),
   );
-
-  const systolicValue =
-    watchedSystolic === "" || watchedSystolic == null
-      ? null
-      : Number(watchedSystolic);
-  const diastolicValue =
-    watchedDiastolic === "" || watchedDiastolic == null
-      ? null
-      : Number(watchedDiastolic);
 
   const bloodPressureStatus =
     systolicValue !== null && diastolicValue !== null
@@ -165,7 +148,6 @@ function VitalsFormBody({
         showChart && "min-[1128px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]",
       )}
     >
-      {/* Body measurements */}
       <FormSection
         title="Body Measurements"
         description="General physical measurements."
@@ -201,9 +183,7 @@ function VitalsFormBody({
         </div>
       </FormSection>
 
-      {/* Growth chart: below Body Measurements on narrow screens, pinned in a
-          side column spanning every form row on wide screens, offset below the
-          sticky patient search bar. */}
+      {/* Wide screens: sticky side column spanning every form row. */}
       {showChart && (
         <div
           className="min-[1128px]:col-start-2 min-[1128px]:row-start-1 min-[1128px]:row-span-6 self-start min-[1128px]:sticky min-[1128px]:top-20"
@@ -233,7 +213,6 @@ function VitalsFormBody({
         </div>
       )}
 
-      {/* Cardiovascular */}
       <FormSection
         title="Cardiovascular"
         description="Blood pressure and heart rate readings."
@@ -289,7 +268,6 @@ function VitalsFormBody({
         )}
       </FormSection>
 
-      {/* Blood & metabolic */}
       <FormSection
         title="Blood & Metabolic"
         description="Blood glucose, haemoglobin and diabetes status."
@@ -348,7 +326,6 @@ function VitalsFormBody({
         </div>
       </FormSection>
 
-      {/* Urinalysis */}
       <FormSection title="Urinalysis" description="Urine test findings.">
         <form.AppField name="urineTest">
           {(field) => (
@@ -360,7 +337,6 @@ function VitalsFormBody({
         </form.AppField>
       </FormSection>
 
-      {/* Additional remarks */}
       <FormSection
         title="Additional Remarks"
         description="Any additional clinical notes."

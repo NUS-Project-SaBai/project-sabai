@@ -23,7 +23,6 @@ const columns = [
   columnHelper.accessor("title", {
     header: "Title",
     cell: ({ row }) => (
-      // Titles can be up to 255 chars; wrap them like bodies.
       <p className="max-w-xs whitespace-normal break-words font-medium">
         {row.original.title}
       </p>
@@ -32,7 +31,6 @@ const columns = [
   columnHelper.accessor("body", {
     header: "Body",
     enableSorting: false,
-    // Bodies can be long; let them wrap instead of widening the table.
     cell: ({ row }) => (
       <ExpandableText text={row.original.body} className="min-w-64 max-w-md" />
     ),

@@ -75,7 +75,6 @@ function DocumentList({ patientId }: { patientId: number }) {
   );
 }
 
-/** Lists a patient's documents, each linking to the file in a new tab. */
 export default function ViewDocumentsModal({
   patientId,
   onClose,

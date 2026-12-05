@@ -9,12 +9,7 @@ import PageTitle from "@/components/PageTitle";
 
 function ScanFacePage() {
   const [imgDetails, setImgDetails] = useState<string | null>(null);
-
   const [mode, setMode] = useState<Mode>(Mode.MATCHING);
-
-  function handlePictureCapture(picture: string | null) {
-    setImgDetails(picture);
-  }
 
   return (
     <div className="min-h-dvh bg-slate-50 p-4 sm:p-6 lg:p-8">
@@ -27,7 +22,7 @@ function ScanFacePage() {
         <div className="flex flex-col space-y-2">
           <WebcamInput
             imageDetails={imgDetails}
-            setImageDetails={handlePictureCapture}
+            setImageDetails={setImgDetails}
             size={400}
           />
         </div>

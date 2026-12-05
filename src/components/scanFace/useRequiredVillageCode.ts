@@ -1,10 +1,6 @@
 import toast from "react-hot-toast";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
 
-/**
- * Exposes the selected village code and a guard that toasts when it is
- * missing. Call `ensureVillageCode()` before any submission that needs it.
- */
 export function useRequiredVillageCode() {
   const { selectedVillageCodeId } = useVillageCode();
 

@@ -95,31 +95,6 @@ function OrdersBasePage() {
     refetch,
   } = trpc.ordersRouter.listPending.useQuery();
 
-  function renderContent() {
-    return (
-      <QueryStateView
-        isLoading={isLoading}
-        isError={isError}
-        isEmpty={!visits || visits.length === 0}
-        loadingMessage="Loading orders…"
-        emptyMessage="No pending orders. Orders placed during consults will appear here."
-        onRetry={refetch}
-      >
-        {visits ? (
-          <div className="overflow-x-auto">
-            <DataTable
-              columns={columns}
-              data={visits}
-              getRowId={(visit) => String(visit.visitId)}
-              emptyMessage="No pending orders. Orders placed during consults will appear here."
-              rowClassName={() => "align-top"}
-            />
-          </div>
-        ) : null}
-      </QueryStateView>
-    );
-  }
-
   return (
     <div className="min-h-dvh flex-1 p-4 sm:p-6">
       <PageTitle title="Orders" />
@@ -129,7 +104,26 @@ function OrdersBasePage() {
         description="Approve or cancel pending prescriptions."
       />
       <div className="overflow-hidden rounded-lg border bg-card">
-        {renderContent()}
+        <QueryStateView
+          isLoading={isLoading}
+          isError={isError}
+          isEmpty={!visits || visits.length === 0}
+          loadingMessage="Loading orders…"
+          emptyMessage="No pending orders. Orders placed during consults will appear here."
+          onRetry={refetch}
+        >
+          {visits ? (
+            <div className="overflow-x-auto">
+              <DataTable
+                columns={columns}
+                data={visits}
+                getRowId={(visit) => String(visit.visitId)}
+                emptyMessage="No pending orders. Orders placed during consults will appear here."
+                rowClassName={() => "align-top"}
+              />
+            </div>
+          ) : null}
+        </QueryStateView>
       </div>
     </div>
   );

@@ -142,7 +142,6 @@ function ExaminationGroup({
   );
 }
 
-/** Clinical examination section for the dental consultation. */
 export function ClinicalExaminationSection({
   form,
 }: {

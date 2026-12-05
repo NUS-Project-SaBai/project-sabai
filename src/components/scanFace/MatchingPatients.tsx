@@ -30,14 +30,15 @@ export default function MatchingPatients({
     dismiss,
   } = useRecentVisitGuard();
   const utils = trpc.useUtils();
-  const searchPatientsByPictureQuery =
-    trpc.patientsRouter.searchPatientsByPicture.useMutation();
+  const faceSearch = trpc.patientsRouter.searchPatientsByPicture.useMutation();
   const createVisitMutation = trpc.visitsRouter.create.useMutation({
     onSuccess() {
       void utils.patientsRouter.invalidate();
       void utils.visitsRouter.invalidate();
     },
   });
+
+  const isBusy = isCheckingDuplicate || createVisitMutation.isPending;
 
   function handleCreateVisit(patientId: number) {
     if (!ensureVillageCode()) {
@@ -67,12 +68,13 @@ export default function MatchingPatients({
     );
   }
 
+  // Search only when the image changes.
   useEffect(() => {
-    searchPatientsByPictureQuery.mutate({ picture: imgDetails });
+    faceSearch.mutate({ picture: imgDetails });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imgDetails]); // suppress warning about missing dependencies because we only want to run this effect when imgDetails changes
+  }, [imgDetails]);
 
-  if (searchPatientsByPictureQuery.isError) {
+  if (faceSearch.isError) {
     return (
       <div className="flex flex-col items-center gap-4">
         <h2 className="text-xl font-bold mb-4 text-center py-10">
@@ -84,7 +86,7 @@ export default function MatchingPatients({
     );
   }
 
-  if (searchPatientsByPictureQuery.isIdle) {
+  if (faceSearch.isIdle) {
     return (
       <div className="flex-col">
         <h2 className="text-xl font-bold mb-4 text-center py-10">
@@ -94,13 +96,13 @@ export default function MatchingPatients({
     );
   }
 
-  if (searchPatientsByPictureQuery.isPending) {
+  if (faceSearch.isPending) {
     return (
       <LoadingSpinner message="Finding face matches..." className="p-12" />
     );
   }
 
-  if (searchPatientsByPictureQuery.data.length === 0) {
+  if (faceSearch.data.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
         <MdPersonSearch className="text-gray-300" size={64} />
@@ -128,7 +130,7 @@ export default function MatchingPatients({
       <table className="min-w-full divide-y divide-slate-200">
         <TableHeader headers={["ID", "Photo", "Full Name", "Actions"]} />
         <tbody className="bg-white divide-y divide-slate-200">
-          {searchPatientsByPictureQuery.data.map((patient) => (
+          {faceSearch.data.map((patient) => (
             <TableRow key={patient.id}>
               <TableCell>
                 <div className="text-sm font-medium text-slate-900">
@@ -146,14 +148,8 @@ export default function MatchingPatients({
               <TableCell>
                 <Button
                   colour="emerald"
-                  title={
-                    isCheckingDuplicate || createVisitMutation.isPending
-                      ? "Creating..."
-                      : "Create Visit"
-                  }
-                  disabled={
-                    isCheckingDuplicate || createVisitMutation.isPending
-                  }
+                  title={isBusy ? "Creating..." : "Create Visit"}
+                  disabled={isBusy}
                   onClick={() => handleCreateVisit(patient.id)}
                 />
               </TableCell>

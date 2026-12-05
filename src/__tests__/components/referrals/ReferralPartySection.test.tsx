@@ -52,7 +52,6 @@ function renderParty(referral: ReferralParty) {
 
 const MEMBER_ON_RUN = "PN member on run";
 
-// Radix Select is a button trigger with the label as its accessible name.
 function dropdown(label: string) {
   return screen.getByRole("combobox", { name: label });
 }

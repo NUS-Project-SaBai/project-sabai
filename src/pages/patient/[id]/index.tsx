@@ -141,7 +141,6 @@ export default function PatientPage() {
           </div>
         </div>
 
-        {/* Visits Section */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mt-2">
           <h2 className="text-xl font-semibold text-slate-900 mb-2">
             Visit History

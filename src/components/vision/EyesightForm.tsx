@@ -13,9 +13,7 @@ import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
 import { SnellenGuide } from "@/components/vision/SnellenGuide";
 import type { GuideResults } from "@/lib/utils/snellenGuide";
 
-// The form-level schema must describe every key of the form value. The shared
-// acuity/pinhole primitives already accept "" (unanswered); add `null` because
-// a saved record can hydrate a cleared field as null.
+// A saved record can hydrate a cleared field as `null`.
 const eyesightFormSchema = z.object({
   leftEyeDegree: visualAcuitySchema.or(z.null()),
   rightEyeDegree: visualAcuitySchema.or(z.null()),
@@ -105,8 +103,8 @@ function EyesightFormBody({
 
   const mutationOptions = {
     onSuccess: (saved: Eyesight) => {
-      // Write the saved row straight into the cache so a second save updates
-      // this record instead of creating a duplicate while a refetch is pending.
+      // Seed the cache so a second save updates instead of creating a duplicate
+      // while the refetch is pending.
       utils.eyesightRouter.getByVisitId.setData({ visitId }, saved);
       utils.eyesightRouter.getByVisitId.invalidate({ visitId });
       toast.success("Vision record saved successfully!");

@@ -43,7 +43,6 @@ const mockBrands = [
   },
 ];
 
-// Mock tRPC
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
