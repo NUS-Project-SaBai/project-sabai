@@ -41,12 +41,12 @@ export function useBroadcastListener({
   // Keyed on `enabled` only, so a refreshed token or new callback doesn't
   // remove and re-add the channel.
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
 
     let cancelled = false;
     let channel: RealtimeChannel | null = null;
 
-    (async () => {
+    async function join() {
       try {
         // supabase-js calls realtime.setAuth itself on TOKEN_REFRESHED, so the
         // token only needs setting once here.
@@ -80,11 +80,16 @@ export function useBroadcastListener({
             console.error(`Notifications channel ${status}:`, error);
           }
         });
-    })();
+    }
+
+    void join();
 
     return () => {
       cancelled = true;
-      if (channel) supabase.removeChannel(channel);
+      if (channel) {
+        void supabase.removeChannel(channel);
+        channel = null;
+      }
     };
   }, [enabled]);
 }

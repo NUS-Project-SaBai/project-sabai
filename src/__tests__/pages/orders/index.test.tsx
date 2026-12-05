@@ -30,14 +30,14 @@ const MOCK_VISITS = [
           {
             stockId: 101,
             brandName: "Panadol",
-            expiry: new Date("2027-03-31T00:00:00"),
+            expiry: new Date("2027-03-31T00:00:00Z"),
             location: "Shelf A",
             quantity: 4,
           },
           {
             stockId: 102,
             brandName: "Panadol",
-            expiry: new Date("2027-12-31T00:00:00"),
+            expiry: new Date("2027-12-31T00:00:00Z"),
             location: "Shelf B",
             quantity: 6,
           },
@@ -74,7 +74,7 @@ const MOCK_VISITS = [
           {
             stockId: 104,
             brandName: "Nurofen",
-            expiry: new Date("2027-09-30T00:00:00"),
+            expiry: new Date("2027-09-30T00:00:00Z"),
             location: "Shelf D",
             quantity: 5,
           },
@@ -103,7 +103,7 @@ const MOCK_VISITS = [
           {
             stockId: 103,
             brandName: "Amoxil",
-            expiry: new Date("2027-06-30T00:00:00"),
+            expiry: new Date("2027-06-30T00:00:00Z"),
             location: "Shelf C",
             quantity: 21,
           },
