@@ -14,6 +14,7 @@ import { pubertyRouter } from "./puberty_router";
 import { consultsRouter } from "./consults_router";
 import { referralRouter } from "./referral_router";
 import { referralPartnersRouter } from "./referral_partners_router";
+import { referralRunsRouter } from "./referral_runs_router";
 import { ordersRouter } from "./orders_router";
 import { filesRouter } from "./files_router";
 import { broadcastsRouter } from "./broadcasts_router";
@@ -35,6 +36,7 @@ export const appRouter = router({
   consultsRouter: consultsRouter,
   referralRouter: referralRouter,
   referralPartnersRouter: referralPartnersRouter,
+  referralRunsRouter: referralRunsRouter,
   ordersRouter: ordersRouter,
   filesRouter: filesRouter,
   broadcastsRouter: broadcastsRouter,
