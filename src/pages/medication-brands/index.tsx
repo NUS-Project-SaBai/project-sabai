@@ -1,5 +1,6 @@
 import { trpc } from "@/utils/trpc";
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import TableHeader from "@/components/TableHeader";
 import BrandRow from "@/components/medication-brands/BrandRow";
@@ -69,6 +70,7 @@ function MedicationBrandsBasePage() {
 
   return (
     <div className="min-h-screen flex-1 p-8">
+      <PageTitle title="Medication Brands" />
       <Header />
       {renderContent()}
     </div>

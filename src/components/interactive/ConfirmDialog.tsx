@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Modal from "@/components/interactive/Modal";
 import { Button } from "@/components/interactive/Button/Button";
+import type { ButtonColour } from "@/components/interactive/Button/buttonStyles";
 
 export type ConfirmDialogRow = [label: string, value: ReactNode];
 
@@ -15,6 +16,8 @@ export type ConfirmDialogProps = {
   isPending?: boolean;
   confirmTitle?: string;
   pendingTitle?: string;
+  /** Colour of the Confirm button; use "red" for destructive actions. */
+  confirmColour?: ButtonColour;
 };
 
 /**
@@ -33,6 +36,7 @@ export function ConfirmDialog({
   isPending = false,
   confirmTitle = "Confirm",
   pendingTitle = confirmTitle,
+  confirmColour = "emerald",
 }: ConfirmDialogProps) {
   return (
     <Modal title={title} onClose={onCancel}>
@@ -55,7 +59,7 @@ export function ConfirmDialog({
         />
         <Button
           onClick={onConfirm}
-          colour="emerald"
+          colour={confirmColour}
           disabled={isPending}
           title={isPending ? pendingTitle : confirmTitle}
           className="w-full"

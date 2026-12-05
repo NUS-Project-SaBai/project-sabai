@@ -100,6 +100,30 @@ describe("ConfirmDialog", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
+  it("uses a specific confirmTitle for the action button", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+
+    render(
+      <ConfirmDialog
+        title="Confirm Deletion?"
+        rows={[["Name:", "Panadol"]]}
+        onConfirm={onConfirm}
+        onCancel={vi.fn()}
+        confirmTitle="Delete Ingredient"
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Delete Ingredient",
+        hidden: true,
+      }),
+    );
+
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
   it("disables Confirm and swaps its label while pending", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();

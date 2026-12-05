@@ -50,7 +50,7 @@ export default function PatientRosterList({
   extraColumns = [],
   identityColumn,
 }: PatientRosterListProps) {
-  const { data, isLoading, isError } =
+  const { data, isLoading, isError, refetch } =
     trpc.patientsRouter.listWithLatestVisit.useQuery();
 
   const patients = data && transform ? transform(data) : data;
@@ -67,6 +67,7 @@ export default function PatientRosterList({
       isError={isError}
       isEmpty={!patients || patients.length === 0}
       emptyMessage={emptyMessage}
+      onRetry={refetch}
     >
       {/* Mobile screens: stacked cards */}
       <PatientCardList>

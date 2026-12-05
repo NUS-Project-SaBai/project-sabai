@@ -30,6 +30,7 @@ export default function RejectConfirmModal({
       ]}
       isPending={isRejecting}
       pendingTitle="Rejecting..."
+      confirmColour="red"
       onConfirm={onConfirm}
       onCancel={onCancel}
     />

@@ -92,7 +92,7 @@ describe("PatientTopMenuLayout search", () => {
       <PatientTopMenuLayout>Page content</PatientTopMenuLayout>,
     );
     searchFor("Somchaj");
-    expect(screen.getByText("Loading patients...")).toBeInTheDocument();
+    expect(screen.getByText("Loading patients…")).toBeInTheDocument();
 
     mockPatientsResult({
       data: [patient],

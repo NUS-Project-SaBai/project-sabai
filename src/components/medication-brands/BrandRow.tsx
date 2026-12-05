@@ -156,7 +156,9 @@ export default function BrandRow(brand: BrandRowProps) {
                   ["Remarks:", brand.remarks],
                 ]}
                 isPending={editor.isDeletePending}
+                confirmTitle="Delete Brand"
                 pendingTitle="Deleting..."
+                confirmColour="red"
                 onCancel={editor.closeDelete}
                 onConfirm={editor.confirmDelete}
               />

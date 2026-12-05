@@ -1,6 +1,7 @@
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import PatientRosterList, {
   type PatientRosterColumn,
 } from "@/components/patient/PatientRosterList";
@@ -135,6 +136,7 @@ function renderCardExtras(patient: PatientsRouterListWithLatestVisitItem) {
 function PatientsBasePage() {
   return (
     <div className="min-h-screen flex-1 p-8">
+      <PageTitle title="Patients" />
       <PageHeader
         breadcrumbs={[
           { label: "Home", href: paths.home() },

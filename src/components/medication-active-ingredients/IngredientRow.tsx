@@ -135,7 +135,9 @@ export default function IngredientRow(ingredient: MedicationActiveIngredient) {
                   ["Remarks:", ingredient.remarks],
                 ]}
                 isPending={editor.isDeletePending}
+                confirmTitle="Delete Ingredient"
                 pendingTitle="Deleting..."
+                confirmColour="red"
                 onCancel={editor.closeDelete}
                 onConfirm={editor.confirmDelete}
               />

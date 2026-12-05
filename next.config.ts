@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/referrals/[id]/pdf": ["./src/server/pdf/fonts/*.ttf"],
   },
+  experimental: {
+    optimizePackageImports: ["react-icons"],
+  },
   async redirects() {
     // "/" used to render the whole shell and then redirect from an effect,
     // costing a hydration + extra client navigation before any page data.
