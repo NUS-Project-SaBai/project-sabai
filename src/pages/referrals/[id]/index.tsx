@@ -59,7 +59,7 @@ function ReferralDetailsPage() {
   );
 
   return (
-    <div className="min-h-screen flex-1 p-4 sm:p-6">
+    <div className="min-h-dvh flex-1 p-4 sm:p-6">
       <PageTitle title="Referral Details" />
       <PageHeader
         breadcrumbs={[

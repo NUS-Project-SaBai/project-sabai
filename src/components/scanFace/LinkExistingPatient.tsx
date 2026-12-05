@@ -127,7 +127,7 @@ export default function LinkExistingPatient({
     }
 
     return (
-      <ul className="mt-4 flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
+      <ul className="mt-4 flex flex-col gap-2">
         {filteredPatients.map((patient) => (
           <li
             key={patient.id}

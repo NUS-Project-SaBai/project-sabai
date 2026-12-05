@@ -76,7 +76,7 @@ export default function Login() {
   const loading = useSelector(form.store, (state) => state.isSubmitting);
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center">
+    <div className="relative flex min-h-dvh items-center justify-center">
       <Head>
         <title>Login | Sa&apos;Bai Biometrics</title>
       </Head>
