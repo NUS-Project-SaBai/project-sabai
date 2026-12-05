@@ -1,23 +1,14 @@
 import { z } from "zod";
-import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc } from "drizzle-orm";
+import { mapDrizzleError, throwNotFound } from "@/server/utils/dbErrors";
 
 function handleVillageCodeError(error: unknown): never {
-  const dbError = error as {
-    code?: string;
-    cause?: { code?: string };
-  };
-
-  if ((dbError.cause?.code ?? dbError.code) === "23505") {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "Another village already has this code.",
-    });
-  }
-  throw error;
+  mapDrizzleError(error, {
+    uniqueMessage: "Another village already has this code.",
+  });
 }
 
 export const villageCodesRouter = router({
@@ -99,10 +90,7 @@ export const villageCodesRouter = router({
       }
 
       if (!updated) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Village code not found",
-        });
+        throwNotFound("Village code not found");
       }
 
       return updated;
@@ -112,16 +100,21 @@ export const villageCodesRouter = router({
   delete: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
-      const [deleted] = await db
-        .delete(villageCodes)
-        .where(eq(villageCodes.id, input.id))
-        .returning();
+      let deleted;
+      try {
+        [deleted] = await db
+          .delete(villageCodes)
+          .where(eq(villageCodes.id, input.id))
+          .returning();
+      } catch (error) {
+        mapDrizzleError(error, {
+          fkMessage:
+            "This village code is still referenced by visits and cannot be deleted.",
+        });
+      }
 
       if (!deleted) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Village code not found",
-        });
+        throwNotFound("Village code not found");
       }
 
       return deleted;
