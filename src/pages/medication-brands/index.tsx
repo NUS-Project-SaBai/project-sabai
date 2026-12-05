@@ -82,6 +82,15 @@ function MedicationBrandsBasePage() {
           data={brands}
           getRowId={(brand) => String(brand.id)}
           emptyMessage="No medication brands found. Seed the database or add a new record."
+          mobileListLabel="Medication brands"
+          mobileTitle={(brand) => brand.name}
+          mobileFields={(brand) => [
+            { label: "Ingredient", value: brand.activeIngredientName },
+            { label: "Unit", value: brand.unitOfMeasurement },
+            ...(brand.remarks
+              ? [{ label: "Remarks", value: brand.remarks }]
+              : []),
+          ]}
           renderRow={(brand) => <BrandRow {...brand} />}
         />
       </div>
