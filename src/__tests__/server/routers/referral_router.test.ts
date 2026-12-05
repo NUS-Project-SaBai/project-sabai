@@ -421,8 +421,39 @@ describe("referralRouter (integration)", () => {
         .where(eq(referralPartners.id, partnerId));
     });
 
+    // A referral for a patient of the given age, plus a cleanup that removes
+    // the whole patient/visit/consult chain it created.
+    async function createReferralForDob(dateOfBirth: Date, name: string) {
+      const [{ id: patientId }] = await db
+        .insert(patients)
+        .values({ ...SEED_PATIENT, name, dateOfBirth })
+        .returning({ id: patients.id });
+      const [{ id: visitId }] = await db
+        .insert(visits)
+        .values({ patientId, villageCodeId })
+        .returning({ id: visits.id });
+      const [{ id: consultId }] = await db
+        .insert(consults)
+        .values({ doctorId: userId, visitId })
+        .returning({ id: consults.id });
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Ortho",
+      });
+
+      return {
+        id: created.id,
+        async cleanup() {
+          await db.delete(referrals).where(eq(referrals.id, created.id));
+          await db.delete(consults).where(eq(consults.id, consultId));
+          await db.delete(visits).where(eq(visits.id, visitId));
+          await db.delete(patients).where(eq(patients.id, patientId));
+        },
+      };
+    }
+
     it("saves the booth fields without touching other sections", async () => {
-      // Given - a referral with a status and outcome already set
+      // Given - an adult referral with a status and outcome already set
       const created = await caller.referralRouter.create({
         consultId,
         referredFor: "Ortho",
@@ -444,7 +475,7 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         referredToId: partnerId,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "ImagingDiagnostics",
         descriptionOfService: "  X-ray of left arm  ",
         patientSummaryFromScreening: "Fell from a tree",
@@ -454,7 +485,7 @@ describe("referralRouter (integration)", () => {
       expect(updated).toMatchObject({
         referredToId: partnerId,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "ImagingDiagnostics",
         descriptionOfService: "X-ray of left arm",
         patientSummaryFromScreening: "Fell from a tree",
@@ -467,13 +498,13 @@ describe("referralRouter (integration)", () => {
       expect(found).toMatchObject({
         referredToId: partnerId,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "ImagingDiagnostics",
       });
     });
 
     it("clears fields sent as null or blank text", async () => {
-      // Given - a referral with booth details saved
+      // Given - an adult referral with booth details saved
       const created = await caller.referralRouter.create({
         consultId,
         referredFor: "Ortho",
@@ -482,7 +513,7 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         referredToId: partnerId,
         memberInChargeId: userId,
-        guardiansContacted: "No",
+        guardiansContacted: "NotApplicable",
         classOfService: "ChronicManagement",
         descriptionOfService: "Diabetes follow-up",
         patientSummaryFromScreening: "High glucose",
@@ -493,22 +524,82 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         referredToId: null,
         memberInChargeId: null,
-        guardiansContacted: null,
+        guardiansContacted: "NotApplicable",
         classOfService: null,
         descriptionOfService: "",
         patientSummaryFromScreening: "   ",
         remarksAtBooth: null,
       });
-      // Then - every booth field is null
+      // Then - every booth field is null (guardians stays NotApplicable for an adult)
       expect(updated).toMatchObject({
         referredToId: null,
         memberInChargeId: null,
-        guardiansContacted: null,
+        guardiansContacted: "NotApplicable",
         classOfService: null,
         descriptionOfService: null,
         patientSummaryFromScreening: null,
         remarksAtBooth: null,
       });
+    });
+
+    it.each(["Yes", "No", null] as const)(
+      "rejects guardians contacted %j for an adult",
+      async (guardiansContacted) => {
+        // Given - an adult referral
+        const created = await caller.referralRouter.create({
+          consultId,
+          referredFor: "Ortho",
+        });
+
+        // When - guardians are recorded even though the patient is an adult
+        const update = caller.referralRouter.updateBooth({
+          id: created.id,
+          referredToId: null,
+          memberInChargeId: null,
+          guardiansContacted,
+          classOfService: null,
+        });
+
+        // Then - the save is rejected instead of storing a contradictory value
+        await expect(update).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: "Not applicable as the patient is an adult.",
+        });
+      },
+    );
+
+    it("accepts Yes/No and rejects NotApplicable for a minor", async () => {
+      // Given - a referral for a patient who was 10 on the referral date
+      const minor = await createReferralForDob(
+        new Date("2015-01-01"),
+        "Booth Minor",
+      );
+
+      try {
+        // When - guardians are marked NotApplicable for the minor
+        const invalid = caller.referralRouter.updateBooth({
+          id: minor.id,
+          referredToId: null,
+          memberInChargeId: null,
+          guardiansContacted: "NotApplicable",
+          classOfService: null,
+        });
+
+        // Then - it is rejected
+        await expect(invalid).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+        // And - a real Yes/No answer is accepted
+        const updated = await caller.referralRouter.updateBooth({
+          id: minor.id,
+          referredToId: null,
+          memberInChargeId: null,
+          guardiansContacted: "Yes",
+          classOfService: null,
+        });
+        expect(updated.guardiansContacted).toBe("Yes");
+      } finally {
+        await minor.cleanup();
+      }
     });
 
     it("rejects a referral that does not exist", async () => {
@@ -550,7 +641,7 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         referredToId: null,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "DefinitiveTreatment",
         remarksAtBooth: "Booth remark",
       });
@@ -571,7 +662,7 @@ describe("referralRouter (integration)", () => {
         followUp: true,
         doctorsUpdated: true,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "DefinitiveTreatment",
         remarksAtBooth: "Booth remark",
       });

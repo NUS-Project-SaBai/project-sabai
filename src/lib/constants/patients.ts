@@ -8,3 +8,10 @@
  */
 export const GENDER_VALUES = ["male", "female"] as const;
 export type Gender = (typeof GENDER_VALUES)[number];
+
+/**
+ * Patients younger than this are screened for child vitals (and must not be
+ * marked "Not applicable" for guardians). Used by the registration form, the
+ * patient router, and the referral booth so the age cut-off cannot drift.
+ */
+export const PEDIATRIC_AGE_THRESHOLD = 18;
