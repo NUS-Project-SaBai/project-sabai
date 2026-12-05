@@ -45,7 +45,7 @@ export default function PatientTopMenuLayout({
   );
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col">
       <div className="sticky top-0 z-1">
         <div className="relative flex flex-row p-2 bg-neutral-75 shadow-lg">
           <SearchInput

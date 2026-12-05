@@ -119,7 +119,7 @@ function MedicationStockBasePage() {
   }
 
   return (
-    <div className="min-h-screen flex-1 p-8">
+    <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
       <PageTitle title="Medication Stock" />
       <Header />
       {renderContent()}
