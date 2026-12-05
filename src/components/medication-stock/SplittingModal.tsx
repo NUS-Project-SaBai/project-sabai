@@ -11,6 +11,7 @@ import toast from "react-hot-toast";
 import { validateSplits } from "@/lib/utils/medication-stock";
 import ModalToast from "@/components/interactive/ModalToast";
 import {
+  isStockLocked,
   MAX_SPLITS,
   MIN_SPLITS,
   stockPageStatusValues,
@@ -201,7 +202,7 @@ export default function SplittingModal({
           colour="indigo"
           onClick={() => {
             const status = stock.stockStatus;
-            if (status === "reserved" || status === "dispensed") {
+            if (isStockLocked(status)) {
               return;
             }
             setSplits((previous) => [
