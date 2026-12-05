@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { zfd } from "zod-form-data";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { withUserTransaction } from "@/db/withUserTransaction";
@@ -18,6 +17,8 @@ import {
   MAX_SPLITS,
   MIN_SPLITS,
 } from "@/lib/constants/medicationStock";
+import { positiveQuantity } from "@/lib/validation/orders";
+import { blankToNull, blankToOmitted } from "@/lib/validation/text";
 
 /**
  * Common select fields for stock queries to ensure consistency and reduce
@@ -101,13 +102,13 @@ export const medicationStockRouter = router({
 
   create: protectedProcedure
     .input(
-      zfd.formData({
-        medicationBrandId: zfd.numeric(z.number().int()),
-        quantity: zfd.numeric(z.number().int()),
-        expiry: zfd.text(z.coerce.date()),
-        location: zfd.text(),
-        stockStatus: zfd.text(StockStatusSchema),
-        remarks: zfd.text(z.string().optional()),
+      z.object({
+        medicationBrandId: z.coerce.number().int(),
+        quantity: z.coerce.number().pipe(positiveQuantity),
+        expiry: z.coerce.date(),
+        location: z.string().min(1),
+        stockStatus: StockStatusSchema,
+        remarks: z.string().optional().transform(blankToNull),
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -123,18 +124,13 @@ export const medicationStockRouter = router({
 
   update: protectedProcedure
     .input(
-      zfd.formData({
-        id: zfd.numeric(z.number().int()),
-        location: zfd.text(z.string().optional()),
-        stockStatus: zfd.text(StockStatusSchema.optional()),
-        remarks: z.preprocess(
-          // To insert null instead of empty string into the db
-          (val: string | undefined) =>
-            val === undefined || val === null || val.trim() === ""
-              ? null
-              : val.trim(),
-          z.string().nullable(),
-        ),
+      z.object({
+        id: z.coerce.number().int(),
+        // Blank fields are omitted so a partial update leaves them untouched.
+        location: z.preprocess(blankToOmitted, z.string().optional()),
+        stockStatus: StockStatusSchema.optional(),
+        // Remarks are always sent; a blank one clears the column.
+        remarks: z.string().nullish().transform(blankToNull),
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -172,7 +168,7 @@ export const medicationStockRouter = router({
   createSplits: protectedProcedure
     .input(
       z.object({
-        parentId: zfd.numeric(z.number().int()),
+        parentId: z.coerce.number().int(),
         splits: z.array(splitSchema).min(MIN_SPLITS).max(MAX_SPLITS),
       }),
     )
