@@ -1,16 +1,19 @@
-import { useState } from "react";
-import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import toast from "react-hot-toast";
+import { FormProvider, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import EditableCell from "@/components/interactive/EditableCell";
-import DeleteConfirmModal from "@/components/medication-brands/DeleteConfirmModal";
 import { Button } from "@/components/interactive/Button/Button";
+import { ConfirmDialog } from "@/components/interactive/ConfirmDialog";
 import type { MedicationBrand } from "@/db/schema";
 import { trpc } from "@/utils/trpc";
-import type { EditFormFields } from "./types";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { editBrandFormSchema } from "@/server/schemas/medicationBrands";
+import { useInlineEntityForm } from "@/hooks/useInlineEntityForm";
+import {
+  editBrandFormSchema,
+  toBrandFormValues,
+  toBrandUpdatePayload,
+  type EditFormFields,
+} from "@/lib/validation/medicationBrands";
 import IngredientDropdown from "./IngredientDropdown";
 
 type BrandRowProps = MedicationBrand & {
@@ -19,16 +22,30 @@ type BrandRowProps = MedicationBrand & {
 };
 
 export default function BrandRow(brand: BrandRowProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [isDeleting, setIsDeleting] = useState<boolean>(false);
-
   const form = useForm<EditFormFields>({
     resolver: zodResolver(editBrandFormSchema),
-    values: {
-      id: brand.id,
-      name: brand.name,
-      activeIngredientId: String(brand.activeIngredientId),
-      remarks: brand.remarks ?? "",
+    values: toBrandFormValues(brand),
+  });
+
+  const utils = trpc.useUtils();
+
+  const editor = useInlineEntityForm(form, {
+    update: {
+      useMutation: trpc.medicationBrandRouter.update.useMutation,
+      toVariables: (values: EditFormFields) => toBrandUpdatePayload(values),
+      successMessage: "Successfully updated!",
+      errorMessage: "An error has occurred.",
+      invalidate: () =>
+        utils.medicationBrandRouter.listWithActiveIngredientName.invalidate(),
+    },
+    delete: {
+      useMutation: trpc.medicationBrandRouter.delete.useMutation,
+      toVariables: () => ({ id: brand.id }),
+      successMessage: "Successfully deleted.",
+      errorMessage:
+        "Error! Check that there are no stock records that depend on this brand.",
+      invalidate: () =>
+        utils.medicationBrandRouter.listWithActiveIngredientName.invalidate(),
     },
   });
 
@@ -37,62 +54,13 @@ export default function BrandRow(brand: BrandRowProps) {
     isLoading,
     isError,
   } = trpc.medicationActiveIngredientsRouter.list.useQuery(undefined, {
-    enabled: isEditing,
+    enabled: editor.isEditing,
   });
 
   const selectedIngredientId = form.watch("activeIngredientId");
   const selectedIngredient = ingredients?.find(
-    (ingredient) => String(ingredient.id) === selectedIngredientId,
+    (ingredient) => ingredient.id === selectedIngredientId,
   );
-
-  const utils = trpc.useUtils();
-
-  const updateMutation = trpc.medicationBrandRouter.update.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully updated!");
-      utils.medicationBrandRouter.listWithActiveIngredientName.invalidate();
-    },
-    onError: (err) => {
-      toast.error("An error has occurred.");
-      console.error(err);
-      form.reset();
-    },
-  });
-
-  const deleteMutation = trpc.medicationBrandRouter.delete.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully deleted.");
-      utils.medicationBrandRouter.listWithActiveIngredientName.invalidate();
-    },
-    onError: () => {
-      toast.error(
-        "Error! Check that there are no stock records that depend on this brand.",
-      );
-      setIsDeleting(false);
-    },
-  });
-
-  const isSubmitting = form.formState.isSubmitting;
-
-  const handleSubmit: SubmitHandler<EditFormFields> = async (data) => {
-    const hasChanged =
-      data.name !== brand.name ||
-      Number(data.activeIngredientId) !== brand.activeIngredientId ||
-      (data.remarks ?? "") !== (brand.remarks ?? "");
-
-    if (!hasChanged) {
-      toast.error("No form field changed!");
-      return;
-    }
-
-    updateMutation.mutate({
-      ...data,
-      id: brand.id,
-      activeIngredientId: Number(data.activeIngredientId),
-    });
-
-    setIsEditing(!isEditing);
-  };
 
   return (
     <TableRow>
@@ -104,7 +72,7 @@ export default function BrandRow(brand: BrandRowProps) {
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
-              isEditing={isEditing}
+              isEditing={editor.isEditing}
               name="name"
               type="text"
               value={form.getValues().name}
@@ -114,7 +82,7 @@ export default function BrandRow(brand: BrandRowProps) {
         </TableCell>
 
         <TableCell>
-          {isEditing ? (
+          {editor.isEditing ? (
             <div className="text-sm font-medium text-slate-900">
               <IngredientDropdown
                 ingredients={ingredients}
@@ -131,7 +99,7 @@ export default function BrandRow(brand: BrandRowProps) {
 
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            {isEditing
+            {editor.isEditing
               ? (selectedIngredient?.unitOfMeasurement ??
                 brand.unitOfMeasurement)
               : brand.unitOfMeasurement}
@@ -141,7 +109,7 @@ export default function BrandRow(brand: BrandRowProps) {
         <TableCell className="!whitespace-normal max-w-xs break-words">
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
-              isEditing={isEditing}
+              isEditing={editor.isEditing}
               name="remarks"
               type="text"
               value={form.getValues().remarks}
@@ -153,45 +121,44 @@ export default function BrandRow(brand: BrandRowProps) {
 
         <TableCell>
           <div className="flex items-left gap-2">
-            {isEditing ? (
+            {editor.isEditing ? (
               <Button
                 colour="emerald"
-                disabled={isSubmitting}
-                onClick={() => form.handleSubmit(handleSubmit)()}
-                title={isSubmitting ? "Saving..." : "Save"}
+                disabled={editor.isUpdatePending}
+                onClick={editor.save}
+                title={editor.isUpdatePending ? "Saving..." : "Save"}
               />
             ) : (
               <Button
                 colour="emerald"
-                onClick={() => setIsEditing(!isEditing)}
+                onClick={editor.startEdit}
                 title="Edit"
               />
             )}
 
-            {isEditing ? (
-              <Button
-                onClick={() => {
-                  form.reset();
-                  setIsEditing(false);
-                }}
-                colour="red"
-                title="Cancel"
-              />
+            {editor.isEditing ? (
+              <Button onClick={editor.cancelEdit} colour="red" title="Cancel" />
             ) : (
               <Button
-                onClick={() => {
-                  setIsDeleting(true);
-                }}
+                onClick={editor.requestDelete}
                 colour="red"
                 title="Delete"
               />
             )}
 
-            {isDeleting && (
-              <DeleteConfirmModal
-                onCancel={() => setIsDeleting(false)}
-                onConfirm={() => deleteMutation.mutate({ id: brand.id })}
-                brand={brand}
+            {editor.isDeleting && (
+              <ConfirmDialog
+                title="Confirm Deletion?"
+                rows={[
+                  ["Brand:", brand.name],
+                  ["Active Ingredient:", brand.activeIngredientName],
+                  ["Unit:", brand.unitOfMeasurement],
+                  ["Remarks:", brand.remarks],
+                ]}
+                isPending={editor.isDeletePending}
+                pendingTitle="Deleting..."
+                onCancel={editor.closeDelete}
+                onConfirm={editor.confirmDelete}
               />
             )}
           </div>

@@ -1,25 +1,15 @@
 import { RegisterOptions, useFormContext } from "react-hook-form";
 import { useEffect } from "react";
+import type { Eyesight } from "@/db/schema/vitals";
 import { visualAcuitySchema, pinholeSchema } from "@/lib/validation/eyesight";
+import { toEyesightPayload } from "@/lib/mappers/eyesight.mapper";
 import { trpc } from "@/utils/trpc";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import { Button } from "@/components/interactive/Button/Button";
 import toast from "react-hot-toast";
-import { EyesightFormValues } from "@/types/eyesight";
-
-const BLANK_EYESIGHT: EyesightFormValues = {
-  leftEyeDegree: "",
-  rightEyeDegree: "",
-  leftEyePinhole: "",
-  rightEyePinhole: "",
-  leftAstigmatism: "",
-  rightAstigmatism: "",
-  leftPrescribedGlassesDegree: "",
-  rightPrescribedGlassesDegree: "",
-  comments: "",
-};
+import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
 
 // Validate a Visual Acuity field against the shared Zod schema so the client
 // and server enforce the exact same rule. Returns true when valid, or the
@@ -94,22 +84,12 @@ const EYE_SECTIONS: {
   },
 ];
 
-export function EyesightForm({
-  visitId,
-  visitSelect,
-}: {
-  visitId: number;
-  visitSelect: string;
-}) {
+export function EyesightForm({ visitId }: { visitId: number }) {
   const {
     handleSubmit,
     formState: { isDirty },
-    reset: resetCtx,
+    reset,
   } = useFormContext<EyesightFormValues>();
-
-  const reset = resetCtx as (
-    values: EyesightFormValues & { visitSelect: string },
-  ) => void;
 
   const { data: eyesightData, isLoading: eyesightLoading } =
     trpc.eyesightRouter.getByVisitId.useQuery(
@@ -119,14 +99,27 @@ export function EyesightForm({
 
   const utils = trpc.useUtils();
 
-  const createEyesightMutation = trpc.eyesightRouter.create.useMutation();
+  const mutationOptions = {
+    onSuccess: (saved: Eyesight) => {
+      // Write the saved row straight into the cache so a second save updates
+      // this record instead of creating a duplicate while a refetch is pending.
+      utils.eyesightRouter.getByVisitId.setData({ visitId }, saved);
+      utils.eyesightRouter.getByVisitId.invalidate({ visitId });
+      toast.success("Vision record saved successfully!");
+      reset({ ...BLANK_EYESIGHT, ...saved });
+    },
+    onError: () => toast.error("Failed to save vision record."),
+  };
+
+  const createEyesightMutation =
+    trpc.eyesightRouter.create.useMutation(mutationOptions);
   const updateEyesightMutation =
-    trpc.eyesightRouter.updateByVisitId.useMutation();
+    trpc.eyesightRouter.updateByVisitId.useMutation(mutationOptions);
 
   useEffect(() => {
     if (eyesightLoading) return;
-    reset({ ...BLANK_EYESIGHT, ...eyesightData, visitSelect });
-  }, [eyesightData, eyesightLoading, reset, visitId, visitSelect]); // eyesightData and visitSelect are redundant alongside visitId (both change when visitId changes), but included to satisfy the linter
+    reset({ ...BLANK_EYESIGHT, ...eyesightData });
+  }, [eyesightData, eyesightLoading, reset]);
 
   if (eyesightLoading) return <LoadingSpinner message="Loading vision data" />;
 
@@ -136,33 +129,12 @@ export function EyesightForm({
       return;
     }
 
-    const payload = {
-      visitId,
-      leftEyeDegree: data.leftEyeDegree || undefined,
-      rightEyeDegree: data.rightEyeDegree || undefined,
-      leftEyePinhole: data.leftEyePinhole || undefined,
-      rightEyePinhole: data.rightEyePinhole || undefined,
-      leftAstigmatism: data.leftAstigmatism || undefined,
-      rightAstigmatism: data.rightAstigmatism || undefined,
-      leftPrescribedGlassesDegree:
-        data.leftPrescribedGlassesDegree || undefined,
-      rightPrescribedGlassesDegree:
-        data.rightPrescribedGlassesDegree || undefined,
-      comments: data.comments || undefined,
-    };
-
-    const onSuccess = () => {
-      utils.eyesightRouter.getByVisitId.invalidate({ visitId });
-      toast.success("Vision record saved successfully!");
-
-      reset({ ...data, visitSelect });
-    };
-    const onError = () => toast.error("Failed to save vision record.");
+    const payload = { visitId, ...toEyesightPayload(data) };
 
     if (!eyesightData) {
-      createEyesightMutation.mutate(payload, { onSuccess, onError });
+      createEyesightMutation.mutate(payload);
     } else {
-      updateEyesightMutation.mutate(payload, { onSuccess, onError });
+      updateEyesightMutation.mutate(payload);
     }
   };
 
