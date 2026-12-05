@@ -21,7 +21,7 @@ import {
   type DentalDiagnosisFormValues,
   toDentalConsultationFormValues,
   toDentalConsultationPayload,
-} from "@/lib/utils/dental";
+} from "@/lib/mappers/dental.mapper";
 import {
   RemarksSection,
   remarksDefaultValues,
