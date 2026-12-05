@@ -12,6 +12,7 @@ import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
+import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
@@ -37,6 +38,11 @@ function ReferralLinks({
         <HiOutlineEye className="h-5 w-5 shrink-0" />
         Go to patient&apos;s consults
       </Link>
+      {/* Sized like the links above rather than a Button size */}
+      <ReferralPdfLink
+        referralId={referral.id}
+        className="whitespace-normal px-3 py-2 text-center text-sm"
+      />
     </div>
   );
 }

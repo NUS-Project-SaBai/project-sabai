@@ -20,7 +20,10 @@ import {
   patients,
   villageCodes,
   referralPartners,
+  diagnosis,
+  users,
 } from "@/db/schema";
+import { PG_INTEGER_MAX } from "@/db/columnLimits";
 import { getLinkedTestUser } from "./testUsers";
 
 // Fixture inserted into Postgres for the FK chain (not mocks).
@@ -227,6 +230,127 @@ describe("referralRouter (integration)", () => {
 
       expect(await caller.referralRouter.getById({ id: -1 })).toBeNull();
     });
+  });
+
+  describe("getPdfData()", () => {
+    let partnerId: string;
+    let doctorName: string;
+
+    beforeAll(async () => {
+      [{ id: partnerId }] = await db
+        .insert(referralPartners)
+        .values({ name: "PDF Test Hospital" })
+        .returning({ id: referralPartners.id });
+      [{ name: doctorName }] = await db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, userId));
+    });
+
+    // Referrals are wiped by the outer afterEach first, so the partner is free.
+    afterAll(async () => {
+      await db.delete(diagnosis).where(eq(diagnosis.consultId, consultId));
+      await db
+        .delete(referralPartners)
+        .where(eq(referralPartners.id, partnerId));
+    });
+
+    afterEach(async () => {
+      await db.delete(diagnosis).where(eq(diagnosis.consultId, consultId));
+    });
+
+    it("returns the referral with its patient, consult, doctor, partner and village", async () => {
+      // Given - a referral with booth details, sent to a partner
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Cardiology",
+        referralNotes: "Murmur heard",
+      });
+      await caller.referralRouter.updateBooth({
+        id: created.id,
+        referredToId: partnerId,
+        memberInChargeId: null,
+        guardiansContacted: "NotApplicable",
+        classOfService: "ImagingDiagnostics",
+        descriptionOfService: "Echocardiogram",
+        patientSummaryFromScreening: "ស្រី ឈឺទ្រូង", // Khmer survives the round trip
+      });
+      // When
+      const data = await caller.referralRouter.getPdfData({ id: created.id });
+      // Then
+      expect(data).toMatchObject({
+        referral: {
+          id: created.id,
+          referredFor: "Cardiology",
+          referralNotes: "Murmur heard",
+          guardiansContacted: "NotApplicable",
+          classOfService: "ImagingDiagnostics",
+          descriptionOfService: "Echocardiogram",
+          patientSummaryFromScreening: "ស្រី ឈឺទ្រូង",
+        },
+        consult: { id: consultId },
+        doctor: { name: doctorName },
+        patient: {
+          id: patientId,
+          name: SEED_PATIENT.name,
+          gender: SEED_PATIENT.gender,
+          drugAllergy: SEED_PATIENT.drugAllergy,
+        },
+        village: { code: VILLAGE_CODE.code, name: VILLAGE_CODE.name },
+        partner: { name: "PDF Test Hospital" },
+        diagnoses: [],
+      });
+      expect(data.patient.dateOfBirth).toEqual(SEED_PATIENT.dateOfBirth);
+    });
+
+    it("returns a null partner when the referral has not been sent anywhere", async () => {
+      // Given - a referral with no partner set
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "ENT",
+      });
+      // When
+      const data = await caller.referralRouter.getPdfData({ id: created.id });
+      // Then - the left join still returns the referral
+      expect(data.referral.id).toBe(created.id);
+      expect(data.partner).toBeNull();
+    });
+
+    it("lists the consult's diagnoses in the order they were recorded", async () => {
+      // Given - two diagnoses on the consult, one without a category
+      await db.insert(diagnosis).values([
+        { consultId, category: "Chronic", details: "Hypertension" },
+        { consultId, category: null, details: "Headache" },
+      ]);
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Neuro",
+      });
+      // When
+      const data = await caller.referralRouter.getPdfData({ id: created.id });
+      // Then
+      expect(data.diagnoses).toEqual([
+        { category: "Chronic", details: "Hypertension" },
+        { category: null, details: "Headache" },
+      ]);
+    });
+
+    it("rejects a referral that does not exist", async () => {
+      // When - the largest valid id, which no test referral reaches
+      const query = caller.referralRouter.getPdfData({ id: PG_INTEGER_MAX });
+      // Then
+      await expect(query).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it.each([0, -1, PG_INTEGER_MAX + 1])(
+      "rejects id %i before querying, as it cannot be a referral id",
+      async (id) => {
+        // When
+        const query = caller.referralRouter.getPdfData({ id });
+        // Then - a bad request, not a Postgres out-of-range error
+        await expect(query).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      },
+    );
   });
 
   describe("getByConsultId()", () => {

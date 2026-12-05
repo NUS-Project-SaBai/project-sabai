@@ -15,6 +15,7 @@ export const paths = {
   consultsDetail: (patientId: number) => `/consults/${patientId}`,
   referrals: () => "/referrals",
   referralsDetail: (referralId: number) => `/referrals/${referralId}`,
+  referralPdf: (referralId: number) => `/api/referrals/${referralId}/pdf`,
   medicationStock: () => "/medication-stock",
   medicationBrands: () => "/medication-brands",
   medicationActiveIngredients: () => "/medication-active-ingredients",

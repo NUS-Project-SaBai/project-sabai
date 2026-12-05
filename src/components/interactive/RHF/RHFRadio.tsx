@@ -1,4 +1,5 @@
 import { IsRequiredStar } from "@/components/IsRequiredStar";
+import { capitalise } from "@/lib/utils/string";
 import { clsx } from "clsx";
 import { DetailedHTMLProps, HTMLAttributes, useId } from "react";
 import { Controller, useFormContext } from "react-hook-form";
@@ -11,9 +12,6 @@ export type RadioOption<T extends RadioValue = RadioValue> = {
   label: string;
   value: T;
 };
-
-const capitalise = (value: string) =>
-  value.charAt(0).toUpperCase() + value.slice(1);
 
 /** Turns enum values into radio options labelled in sentence case. */
 export const toOptions = <T extends string>(

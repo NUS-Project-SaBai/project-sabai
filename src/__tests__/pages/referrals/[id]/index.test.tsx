@@ -126,6 +126,17 @@ describe("ReferralDetailsPage", () => {
     ).toBeVisible();
   });
 
+  it("links to the referral PDF in a new tab", () => {
+    // Given - a referral is opened
+    render(<ReferralDetailsPage />);
+    // Then - the header links to this referral's PDF
+    const pdfLink = screen.getByRole("link", {
+      name: "View Referral PDF",
+    });
+    expect(pdfLink).toHaveAttribute("href", "/api/referrals/11/pdf");
+    expect(pdfLink).toHaveAttribute("target", "_blank");
+  });
+
   it("shows the patient's photo, name and code", () => {
     // Given - a referral is opened
     render(<ReferralDetailsPage />);

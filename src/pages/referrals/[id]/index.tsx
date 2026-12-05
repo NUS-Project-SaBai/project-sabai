@@ -11,6 +11,7 @@ import { ReferralOverviewSection } from "@/components/referrals/ReferralOverview
 import { ReferralBoothSection } from "@/components/referrals/ReferralBoothSection";
 import { ReferralPartySection } from "@/components/referrals/ReferralPartySection";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
+import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
 import { formatPatientCode } from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
@@ -67,7 +68,11 @@ function ReferralDetailsPage() {
         title="Referral Details"
         description={"Viewing Referral Details"}
         actions={
-          <PatientDocuments patientId={referral.patientId} showTakePhoto />
+          // One equal-width column, like the PatientDocuments buttons it holds.
+          <div className="flex w-full flex-col gap-2 sm:w-auto">
+            <ReferralPdfLink referralId={referral.id} size="medium" />
+            <PatientDocuments patientId={referral.patientId} showTakePhoto />
+          </div>
         }
       />
 

@@ -9,9 +9,13 @@ import {
   villageCodes,
   referralStateEnum,
   type NewReferral,
+  referralPartners,
+  users,
+  diagnosis,
 } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, asc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
+import { PG_INTEGER_MAX } from "@/db/columnLimits";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
 import {
   updateReferralBoothInput,
@@ -84,6 +88,67 @@ const enrichedReferralQuery = () =>
     .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
     .$dynamic();
 
+/**
+ * One referral with what the PDF prints from its consult (and that consult's
+ * doctor), patient, village and partner, grouped by table, or undefined if
+ * there is no such referral.
+ */
+async function fetchReferralForPdf(id: number) {
+  const [row] = await db
+    .select({
+      referral: {
+        id: referrals.id,
+        referredFor: referrals.referredFor,
+        referralNotes: referrals.referralNotes,
+        createdAt: referrals.createdAt,
+        guardiansContacted: referrals.guardiansContacted,
+        classOfService: referrals.classOfService,
+        descriptionOfService: referrals.descriptionOfService,
+        patientSummaryFromScreening: referrals.patientSummaryFromScreening,
+        remarksAtBooth: referrals.remarksAtBooth,
+      },
+      consult: {
+        id: consults.id,
+        date: consults.date,
+        pastMedicalHistory: consults.pastMedicalHistory,
+        consultation: consults.consultation,
+        treatmentPlan: consults.treatmentPlan,
+        remarks: consults.remarks,
+      },
+      doctor: { name: users.name },
+      patient: {
+        id: patients.id,
+        name: patients.name,
+        gender: patients.gender,
+        dateOfBirth: patients.dateOfBirth,
+        drugAllergy: patients.drugAllergy,
+      },
+      village: { code: villageCodes.code, name: villageCodes.name },
+      // Left join: null when the referral has not been sent anywhere yet.
+      partner: { name: referralPartners.name },
+    })
+    .from(referrals)
+    .innerJoin(consults, eq(referrals.consultId, consults.id))
+    .innerJoin(users, eq(consults.doctorId, users.id))
+    .innerJoin(visits, eq(consults.visitId, visits.id))
+    .innerJoin(patients, eq(visits.patientId, patients.id))
+    .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
+    .leftJoin(referralPartners, eq(referrals.referredToId, referralPartners.id))
+    .where(eq(referrals.id, id))
+    .limit(1);
+
+  return row;
+}
+
+/** The diagnoses recorded on a consult, in the order they were entered. */
+function fetchConsultDiagnoses(consultId: number) {
+  return db
+    .select({ category: diagnosis.category, details: diagnosis.details })
+    .from(diagnosis)
+    .where(eq(diagnosis.consultId, consultId))
+    .orderBy(asc(diagnosis.id));
+}
+
 export const referralRouter = router({
   // List all referrals enriched with patient, village, and consult details, newest first
   list: protectedProcedure.query(async () => {
@@ -105,6 +170,26 @@ export const referralRouter = router({
         .limit(1);
 
       return result ? getPatientWithImageUrl(result) : null;
+    }),
+
+  // Everything the referral PDF prints: the referral, the consult it came
+  // from (with doctor and diagnoses), the patient, and the partner it went to.
+  // Rendering happens in /api/referrals/[id]/pdf, which calls this.
+  getPdfData: protectedProcedure
+    // Bounded to the id column, so an out-of-range id from the PDF URL is a
+    // 400 instead of a Postgres error.
+    .input(z.object({ id: z.number().int().positive().max(PG_INTEGER_MAX) }))
+    .query(async ({ input }) => {
+      const row = await fetchReferralForPdf(input.id);
+      if (!row) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Referral not found",
+        });
+      }
+
+      const diagnoses = await fetchConsultDiagnoses(row.consult.id);
+      return { ...row, diagnoses };
     }),
 
   // Get all referrals for a consult
