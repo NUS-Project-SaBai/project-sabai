@@ -1,8 +1,10 @@
 import { useState } from "react";
+import clsx from "clsx";
 import toast from "react-hot-toast";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { trpc } from "@/utils/trpc";
+import { getButtonTwClassName } from "@/components/interactive/Button/buttonStyles";
 import RejectConfirmModal from "./RejectConfirmModal";
 
 export type PendingVisit =
@@ -86,7 +88,10 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           onClick={() =>
             resolve.mutate({ orderId: order.id, status: "APPROVED" })
           }
-          className="rounded-lg bg-emerald-600 p-3 text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-50"
+          className={clsx(
+            getButtonTwClassName("emerald", "filled"),
+            "p-3 disabled:cursor-wait",
+          )}
         >
           Approve
         </button>
@@ -96,7 +101,10 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           title="Reject"
           disabled={resolve.isPending}
           onClick={() => setIsConfirmingReject(true)}
-          className="rounded-lg bg-red-600 p-3 text-white transition hover:bg-red-700 disabled:cursor-wait disabled:opacity-50"
+          className={clsx(
+            getButtonTwClassName("red", "filled"),
+            "p-3 disabled:cursor-wait",
+          )}
         >
           Reject
         </button>
