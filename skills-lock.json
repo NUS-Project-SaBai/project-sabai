@@ -63,6 +63,13 @@
       "source": "vuejs-ai/skills",
       "sourceType": "github"
     },
+    "deslop": {
+      "commit": "a19705b938adff9da71d626b13e8c7901370f8ef",
+      "computedHash": "104e1041830c5ad58da3805289a77dbba4eee7dd96d4547b3eaeecbd761618d8",
+      "skillPath": "cursor-team-kit/skills/deslop/SKILL.md",
+      "source": "cursor/plugins",
+      "sourceType": "github"
+    },
     "dry-refactoring": {
       "commit": "45390947bd3c77ed2c0a9a5863852197505a6821",
       "computedHash": "a1271fcaf6f275edf3b71f06371efe0ce346c44d1095114b311d66e6a9ed3d82",
@@ -119,6 +126,13 @@
       "source": "onmax/nuxt-skills",
       "sourceType": "github"
     },
+    "react-doctor": {
+      "commit": "04648c5fbb38e45c3b8f252374ecaae65c241dac",
+      "computedHash": "254cf9b310d844eef810660d6cf51b435c298473a594e8f99a761772a3c39b2a",
+      "skillPath": "skills/react-doctor/SKILL.md",
+      "source": "millionco/react-doctor",
+      "sourceType": "github"
+    },
     "research": {
       "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
       "computedHash": "7662666af51f8b1672ed7d88360d4b82656da21bb7b11c49e956eeb3036b85d5",
@@ -161,6 +175,13 @@
       "source": "cursor/plugins",
       "sourceType": "github"
     },
+    "vercel-composition-patterns": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
     "vue-best-practices": {
       "commit": "198f0cd8f7f9c0a3d9b566ccc16de6677519ee78",
       "computedHash": "2b4ee45c8b9d77d99896c510ca1c0ecb56914b7bdda84dcbd872f3941d3b9f54",
@@ -194,6 +215,13 @@
       "computedHash": "f4dc766acbf3883e5840669dbc347d519b084f559db6704ea6257b8e2443cdec",
       "skillPath": "skills/vue-testing-best-practices/SKILL.md",
       "source": "vuejs-ai/skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
       "sourceType": "github"
     },
     "writing-for-agents": {
