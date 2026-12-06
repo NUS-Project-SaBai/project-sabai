@@ -32,7 +32,7 @@ export default function DeleteRunModal({
           </tr>
         </tbody>
       </table>
-      <div className="flex flex-row gap-2">
+      <div className="flex flex-row gap-2 mt-10">
         <Button
           onClick={onCancel}
           colour="red"
