@@ -2,12 +2,12 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
-import { getPgErrorCode, PG_UNIQUE_VIOLATION } from "@/db/pgErrors";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc } from "drizzle-orm";
+import { isUniqueViolation } from "@/server/utils/dbErrors";
 
 function handleVillageCodeError(error: unknown): never {
-  if (getPgErrorCode(error) === PG_UNIQUE_VIOLATION) {
+  if (isUniqueViolation(error)) {
     throw new TRPCError({
       code: "CONFLICT",
       message: "Another village already has this code.",

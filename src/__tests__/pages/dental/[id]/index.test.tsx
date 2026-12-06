@@ -52,7 +52,11 @@ let savedRecords: Record<number, DentalWithDiagnoses> = {};
 const createMutate = vi.fn();
 const updateMutate = vi.fn();
 const setData = vi.fn();
-type MutationOptions = { onSuccess: (saved: DentalWithDiagnoses) => void };
+const invalidate = vi.fn();
+type MutationOptions = {
+  onSuccess: (saved: DentalWithDiagnoses) => void;
+  onError: (error: { data?: { code?: string } }) => void;
+};
 let createOptions: MutationOptions;
 
 beforeEach(() => {
@@ -60,7 +64,7 @@ beforeEach(() => {
   toast.remove();
   savedRecords = {};
   vi.mocked(trpc.useUtils).mockReturnValue({
-    dentalRouter: { getByVisitId: { setData } },
+    dentalRouter: { getByVisitId: { setData, invalidate } },
   } as unknown as ReturnType<typeof trpc.useUtils>);
   dentalQuery.mockImplementation(
     (input) =>
@@ -569,6 +573,64 @@ test("creates a record for a visit without one, sending unanswered fields as nul
   );
   expect(await screen.findByText("No form field changed!")).toBeInTheDocument();
   expect(createMutate).toHaveBeenCalledTimes(1);
+});
+
+test("after a CONFLICT on create, reloads the record and the next save updates it", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(
+    <>
+      <Toaster />
+      <PatientDentalPage />
+    </>,
+  );
+
+  await user.type(remarksInput(), "Anxious patient");
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(createMutate).toHaveBeenCalledTimes(1);
+
+  // Someone else created this visit's record after the form loaded.
+  act(() => createOptions.onError({ data: { code: "CONFLICT" } }));
+  expect(invalidate).toHaveBeenCalledWith({ visitId: latest.id });
+  expect(
+    await screen.findByText(/Someone else saved a dental record/),
+  ).toBeInTheDocument();
+
+  // The refetch returns their record; what was typed here is kept.
+  savedRecords = {
+    [latest.id]: dentalRecord({ id: 9, visitId: latest.id, toothache: true }),
+  };
+  rerender(
+    <>
+      <Toaster />
+      <PatientDentalPage />
+    </>,
+  );
+  expect(remarksInput()).toHaveValue("Anxious patient");
+
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(updateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 9, remarks: "Anxious patient" }),
+  );
+  expect(createMutate).toHaveBeenCalledTimes(1);
+});
+
+test("shows the generic error for other create failures", async () => {
+  render(
+    <>
+      <Toaster />
+      <PatientDentalPage />
+    </>,
+  );
+
+  act(() => createOptions.onError({ data: { code: "INTERNAL_SERVER_ERROR" } }));
+  expect(
+    await screen.findByText("Failed to save dental consultation."),
+  ).toBeInTheDocument();
+  expect(invalidate).not.toHaveBeenCalled();
 });
 
 test("updates the visit's existing record by id", async () => {

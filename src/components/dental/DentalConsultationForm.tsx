@@ -116,7 +116,21 @@ function DentalConsultationFormBody({
       toast.error("Failed to save dental consultation.");
     },
   };
-  const createMutation = trpc.dentalRouter.create.useMutation(mutationOptions);
+  const createMutation = trpc.dentalRouter.create.useMutation({
+    ...mutationOptions,
+    onError: (error) => {
+      if (error.data?.code !== "CONFLICT") {
+        mutationOptions.onError();
+        return;
+      }
+      // Someone else saved this visit's record after this form loaded. Load it
+      // so the next save updates that record, keeping what was typed here.
+      utils.dentalRouter.getByVisitId.invalidate({ visitId });
+      toast.error(
+        "Someone else saved a dental record for this visit. Saving again will overwrite it with this form.",
+      );
+    },
+  });
   const updateMutation = trpc.dentalRouter.update.useMutation(mutationOptions);
 
   const onSubmit = (values: DentalConsultationFormValues) => {

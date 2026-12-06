@@ -112,20 +112,35 @@ describe("dentalRouter (integration)", () => {
     it("returns null when the visit has no dental record", async () => {
       expect(await caller.dentalRouter.getByVisitId({ visitId })).toBeNull();
     });
-
-    it("returns the newest record if a visit has duplicates", async () => {
-      await caller.dentalRouter.create({ visitId, toothache: false });
-      const newer = await caller.dentalRouter.create({
-        visitId,
-        toothache: true,
-      });
-
-      const row = await caller.dentalRouter.getByVisitId({ visitId });
-      expect(row).toMatchObject({ id: newer.id, toothache: true });
-    });
   });
 
   describe("create()", () => {
+    it("rejects a second record for the same visit and keeps the first", async () => {
+      const first = await caller.dentalRouter.create({
+        visitId,
+        toothache: false,
+        diagnoses: ["Caries"],
+      });
+
+      await expect(
+        caller.dentalRouter.create({
+          visitId,
+          toothache: true,
+          diagnoses: ["Gingivitis"],
+        }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+
+      const rows = await db
+        .select({ id: dental.id })
+        .from(dental)
+        .where(eq(dental.visitId, visitId));
+      expect(rows).toEqual([{ id: first.id }]);
+
+      const row = await caller.dentalRouter.getByVisitId({ visitId });
+      expect(row).toMatchObject({ id: first.id, toothache: false });
+      expect(descriptions(row)).toEqual(["Caries"]);
+    });
+
     it("persists answered history fields and leaves unanswered ones NULL", async () => {
       await caller.dentalRouter.create({
         ...BLANK_HISTORY,
