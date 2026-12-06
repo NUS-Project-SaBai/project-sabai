@@ -1,74 +1,102 @@
-import { ReactNode } from "react";
+import Link from "next/link";
+import { cn } from "cn";
 import { trpc } from "@/utils/trpc";
+import { paths } from "@/utils/paths";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import { AppPanel } from "@/components/app/AppPanel";
 import {
   computeBmi,
   formatBloodPressure,
   formatDiabetes,
 } from "@/lib/utils/vitals";
 
-/**
- * A single read-only vitals field
- */
-function ReadOnlyField({
-  label,
-  value,
-  className = "",
-}: {
+type Value = string | number | null | undefined;
+
+const isMissing = (value: Value) =>
+  value === null || value === undefined || value === "" || value === "-";
+
+/** A reading with its unit, or "–" when it wasn't taken. */
+const show = (value: Value, unit?: string) =>
+  isMissing(value) ? "–" : unit ? `${value} ${unit}` : String(value);
+
+type SummaryRow = {
   label: string;
-  value: ReactNode;
-  className?: string;
-}) {
-  const isEmpty =
-    value === null || value === undefined || value === "" || value === "-";
-  return (
-    <div className={className}>
-      <p className="mb-1 text-sm font-bold text-slate-900">{label}</p>
-      <div className="min-h-[2.5rem] rounded bg-slate-100 px-3 py-2 text-sm text-slate-700">
-        {isEmpty ? "-" : value}
-      </div>
-    </div>
-  );
-}
+  value: string;
+  alert?: boolean;
+  mono?: boolean;
+};
 
-function DiabetesField({ value }: { value: boolean | null }) {
-  const label = formatDiabetes(value);
+function SummaryGrid({ rows }: { rows: SummaryRow[] }) {
   return (
-    <div>
-      <p className="mb-1 text-sm font-bold text-slate-900">Diabetes</p>
-      <div className="min-h-[2.5rem] rounded bg-slate-100 px-3 py-2 text-sm">
-        <span
-          className={
-            value === true ? "font-semibold text-red-600" : "text-slate-700"
-          }
+    <dl className="grid grid-cols-2 sm:grid-cols-4">
+      {rows.map((row) => (
+        <div
+          key={row.label}
+          className="min-w-0 border-r border-b border-border px-2 py-1.5"
         >
-          {label}
-        </span>
-      </div>
+          <dt className="text-xs font-semibold text-muted-foreground">
+            {row.label}
+          </dt>
+          <dd
+            className={cn(
+              "font-semibold break-words tabular-nums",
+              row.mono && "font-mono",
+              row.alert && "font-bold text-destructive",
+            )}
+          >
+            {row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Note({ label, value }: { label: string; value: Value }) {
+  return (
+    <div className="border-b border-border px-2 py-1.5 last:border-b-0">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <p className="whitespace-pre-wrap">{show(value)}</p>
     </div>
   );
 }
 
-function VitalsGroup({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
+function GroupHeading({ children }: { children: React.ReactNode }) {
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-bold text-slate-600">{title}</p>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">{children}</div>
-    </div>
+    <h3 className="border-b border-border bg-stripe px-2 py-1 text-xs font-semibold text-foreground">
+      {children}
+    </h3>
+  );
+}
+
+function EmptyLine({ children }: { children: React.ReactNode }) {
+  return <p className="px-3 py-2 text-sm text-muted-foreground">{children}</p>;
+}
+
+function PanelLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link
+      href={href}
+      className="text-xs font-semibold text-primary hover:underline touch:text-sm"
+    >
+      {children}
+    </Link>
   );
 }
 
 /**
- * Read-only panel showing the vitals and vision (eyesight) recorded for a
- * visit, displayed alongside consult form for doctor / medical student to reference.
+ * Read-only vitals and vision recorded for the visit, beside the consult form
+ * for the doctor to refer to. Collapsing a panel leaves its key readings in
+ * the header.
  */
-export function VisitSummaryPanel({ visitId }: { visitId: number }) {
+export function VisitSummaryPanel({
+  visitId,
+  patientId,
+}: {
+  visitId: number;
+  /** Adds "Edit vitals" / "Edit vision" links to those stations. */
+  patientId?: number;
+}) {
   const { data: vitals, isLoading: vitalsLoading } =
     trpc.vitalsRouter.getByVisitId.useQuery({ visitId });
   const { data: eyesight, isLoading: eyesightLoading } =
@@ -78,90 +106,157 @@ export function VisitSummaryPanel({ visitId }: { visitId: number }) {
     return <LoadingSpinner message="Loading vitals..." className="p-6" />;
   }
 
-  const bloodPressure = formatBloodPressure(
-    vitals?.systolic,
-    vitals?.diastolic,
-  );
+  const bloodPressure = vitals
+    ? formatBloodPressure(vitals.systolic, vitals.diastolic).replaceAll(
+        "-",
+        "–",
+      )
+    : "–";
+  const bmi = vitals
+    ? computeBmi(vitals.height ?? null, vitals.weight ?? null)
+    : null;
+
+  const vitalsSummary = vitals
+    ? [
+        bloodPressure !== "–" && `BP ${bloodPressure}`,
+        !isMissing(vitals.heartRate) && `HR ${vitals.heartRate}`,
+        !isMissing(vitals.temperature) && `${vitals.temperature} °C`,
+        vitals.diabetesMellitus === true && "Diabetic",
+      ]
+        .filter(Boolean)
+        .join(" · ") || "No readings"
+    : "Not recorded";
+
+  const visionSummary = eyesight
+    ? `R ${show(eyesight.rightEyeDegree)} · L ${show(eyesight.leftEyeDegree)}`
+    : "Not recorded";
 
   return (
-    <div className="space-y-8">
-      <section className="space-y-4">
-        <h2 className="text-base font-bold text-slate-900">Vitals</h2>
-        {vitals === null ? (
-          <p className="text-sm text-slate-500">
-            No vitals recorded for this visit.
-          </p>
+    <>
+      <AppPanel
+        title="Vitals"
+        description={vitalsSummary}
+        collapsible
+        defaultOpen
+        collapseKey="consult-vitals"
+        flush
+        actions={
+          patientId !== undefined && (
+            <PanelLink href={paths.vitalsDetail(patientId)}>
+              {vitals ? "Edit vitals →" : "Record vitals →"}
+            </PanelLink>
+          )
+        }
+      >
+        {!vitals ? (
+          <EmptyLine>No vitals recorded for this visit.</EmptyLine>
         ) : (
-          <div className="space-y-4">
-            <VitalsGroup title="Anthropometric">
-              <ReadOnlyField label="Height" value={vitals?.height} />
-              <ReadOnlyField label="Weight" value={vitals?.weight} />
-              <ReadOnlyField
-                label="BMI"
-                value={computeBmi(
-                  vitals?.height ?? null,
-                  vitals?.weight ?? null,
-                )}
+          <>
+            <section aria-label="Anthropometric">
+              <GroupHeading>Anthropometric</GroupHeading>
+              <SummaryGrid
+                rows={[
+                  { label: "Height", value: show(vitals.height, "cm") },
+                  { label: "Weight", value: show(vitals.weight, "kg") },
+                  {
+                    label: "BMI",
+                    value: bmi && !Number.isNaN(Number(bmi)) ? bmi : "–",
+                  },
+                ]}
               />
-            </VitalsGroup>
-
-            <VitalsGroup title="Cardiovascular / General">
-              <ReadOnlyField label="BP (mmHg)" value={bloodPressure} />
-              <ReadOnlyField label="Heart Rate" value={vitals?.heartRate} />
-              <ReadOnlyField label="Temperature" value={vitals?.temperature} />
-              <ReadOnlyField label="Hemocue Hb" value={vitals?.hemocueCount} />
-            </VitalsGroup>
-
-            <VitalsGroup title="Metabolic">
-              <ReadOnlyField
-                label="Non-Fasting BG"
-                value={vitals?.bloodGlucoseNonFasting}
+            </section>
+            <section aria-label="Cardiovascular / General">
+              <GroupHeading>Cardiovascular / General</GroupHeading>
+              <SummaryGrid
+                rows={[
+                  {
+                    label: "BP",
+                    value:
+                      bloodPressure === "–" ? "–" : `${bloodPressure} mmHg`,
+                  },
+                  { label: "Heart rate", value: show(vitals.heartRate, "bpm") },
+                  {
+                    label: "Temperature",
+                    value: show(vitals.temperature, "°C"),
+                  },
+                  {
+                    label: "Hemocue Hb",
+                    value: show(vitals.hemocueCount, "g/dL"),
+                  },
+                ]}
               />
-              <ReadOnlyField
-                label="Fasting BG"
-                value={vitals?.bloodGlucoseFasting}
+            </section>
+            <section aria-label="Metabolic">
+              <GroupHeading>Metabolic</GroupHeading>
+              <SummaryGrid
+                rows={[
+                  {
+                    label: "Non-fasting BG",
+                    value: show(vitals.bloodGlucoseNonFasting, "mmol/L"),
+                  },
+                  {
+                    label: "Fasting BG",
+                    value: show(vitals.bloodGlucoseFasting, "mmol/L"),
+                  },
+                  { label: "HbA1c", value: show(vitals.hba1c, "%") },
+                  {
+                    label: "Diabetes",
+                    value: formatDiabetes(vitals.diabetesMellitus ?? null),
+                    alert: vitals.diabetesMellitus === true,
+                  },
+                ]}
               />
-              <ReadOnlyField label="HbA1c" value={vitals?.hba1c} />
-              <DiabetesField value={vitals?.diabetesMellitus ?? null} />
-            </VitalsGroup>
-
-            <ReadOnlyField
-              label="Urinalysis Diagnostics"
-              value={vitals?.urineTest}
-              className="w-full"
-            />
-
-            <ReadOnlyField
-              label="Additional Clinical Remarks"
-              value={vitals?.others}
-              className="w-full"
-            />
-          </div>
+            </section>
+            <Note label="Urinalysis" value={vitals.urineTest} />
+            <Note label="Additional clinical remarks" value={vitals.others} />
+          </>
         )}
-      </section>
+      </AppPanel>
 
-      {/* Eyesight / Vision section */}
-      <section className="space-y-4">
-        <h2 className="text-base font-bold text-slate-900">Vision</h2>
-        {eyesight === null ? (
-          <p className="text-sm text-slate-500">
-            No vision recorded for this visit.
-          </p>
+      <AppPanel
+        title="Vision"
+        description={visionSummary}
+        collapsible
+        defaultOpen
+        collapseKey="consult-vision"
+        flush
+        actions={
+          patientId !== undefined && (
+            <PanelLink href={paths.visionUpdateVision(patientId)}>
+              {eyesight ? "Edit vision →" : "Record vision →"}
+            </PanelLink>
+          )
+        }
+      >
+        {!eyesight ? (
+          <EmptyLine>No vision recorded for this visit.</EmptyLine>
         ) : (
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <ReadOnlyField label="Right Eye" value={eyesight?.rightEyeDegree} />
-            <ReadOnlyField label="Left Eye" value={eyesight?.leftEyeDegree} />
-            <ReadOnlyField
-              label="Right Eye Pinhole"
-              value={eyesight?.rightEyePinhole}
-            />
-            <ReadOnlyField
-              label="Left Eye Pinhole"
-              value={eyesight?.leftEyePinhole}
-            />
-          </div>
+          <SummaryGrid
+            rows={[
+              {
+                label: "Right eye",
+                value: show(eyesight.rightEyeDegree),
+                mono: true,
+              },
+              {
+                label: "Left eye",
+                value: show(eyesight.leftEyeDegree),
+                mono: true,
+              },
+              {
+                label: "Right pinhole",
+                value: show(eyesight.rightEyePinhole),
+                mono: true,
+              },
+              {
+                label: "Left pinhole",
+                value: show(eyesight.leftEyePinhole),
+                mono: true,
+              },
+            ]}
+          />
         )}
-      </section>
-    </div>
+      </AppPanel>
+    </>
   );
 }

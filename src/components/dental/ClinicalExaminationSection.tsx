@@ -1,4 +1,5 @@
-import FormSection from "@/components/interactive/inputs/FormSection";
+import { AppPanel } from "@/components/app/AppPanel";
+import { dentalSection } from "@/components/dental/sections";
 import {
   TypedRadioField,
   absentPresentRadioOptions,
@@ -121,10 +122,10 @@ function ExaminationGroup({
 }) {
   return (
     <div>
-      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <h3 className="mb-2 border-b border-border pb-1 text-xs font-bold text-chrome touch:text-sm">
         {title}
-      </h4>
-      <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2 lg:grid-cols-3">
+      </h3>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
         {fields.map((field) => (
           <form.AppField key={field.name} name={field.name}>
             {(subField) => (
@@ -132,7 +133,7 @@ function ExaminationGroup({
                 field={subField}
                 label={field.label}
                 options={field.options}
-                inline
+                clearable
               />
             )}
           </form.AppField>
@@ -148,9 +149,9 @@ export function ClinicalExaminationSection({
   form: DentalConsultationFormApi;
 }) {
   return (
-    <FormSection
-      title="Clinical Examination"
-      description="Extraoral and intraoral findings."
+    <AppPanel
+      id="clinical-examination"
+      title={dentalSection("clinical-examination").title}
     >
       <div className="space-y-4">
         <ExaminationGroup
@@ -164,6 +165,6 @@ export function ClinicalExaminationSection({
           form={form}
         />
       </div>
-    </FormSection>
+    </AppPanel>
   );
 }
