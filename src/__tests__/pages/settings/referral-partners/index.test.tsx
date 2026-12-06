@@ -6,8 +6,10 @@ import {
   assertBreadcrumbs,
   assertLoadingSpinner,
   assertTableContents,
+  findToast,
 } from "@/__tests__/utils/helper-functions";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 
 const ACTIVE_PARTNER = {
   id: "8f14e45f-ceea-4e7a-9b1c-1a2b3c4d5e6f",
@@ -80,7 +82,7 @@ function renderPage() {
 
 describe("ReferralPartnersPage", () => {
   beforeEach(() => {
-    toast.dismissAll();
+    toast.dismiss();
 
     for (const hook of ["create", "update", "delete"] as const) {
       mockTrpc.referralPartnersRouter[hook].useMutation.mockReturnValue({
@@ -216,9 +218,7 @@ describe("ReferralPartnersPage", () => {
     await user.click(within(firstRow).getByRole("button", { name: "Edit" }));
     await user.click(within(firstRow).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "No form field changed!",
-    );
+    expect(await findToast()).toHaveTextContent("No form field changed!");
   });
 
   it("shows a validation error when the name is cleared", async () => {
@@ -259,9 +259,7 @@ describe("ReferralPartnersPage", () => {
       remarks: "All departments",
       isActive: false,
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully updated!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully updated!");
     expect(container.querySelector('input[name="name"]')).toBeNull();
   });
 
@@ -294,9 +292,7 @@ describe("ReferralPartnersPage", () => {
     );
 
     expect(mutate).toHaveBeenCalledWith({ id: ACTIVE_PARTNER.id });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully deleted.",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully deleted.");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
@@ -312,7 +308,7 @@ describe("ReferralPartnersPage", () => {
       within(dialog).getByRole("button", { name: "Delete Partner" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Unable to delete referral partner.",
     );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -342,9 +338,7 @@ describe("ReferralPartnersPage", () => {
       remarks: "",
       isActive: true,
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully created!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully created!");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

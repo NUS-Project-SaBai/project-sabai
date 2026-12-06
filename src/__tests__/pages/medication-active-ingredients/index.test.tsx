@@ -11,8 +11,10 @@ import { trpc } from "@/utils/trpc";
 import {
   assertLoadingSpinner,
   assertTableContents,
+  findToast,
 } from "@/__tests__/utils/helper-functions";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 
 const MOCK_ACTIVE_INGREDIENTS = {
   Paracetamol: {
@@ -102,7 +104,7 @@ const mockTrpc = trpc as any;
 
 describe("MedicationActiveIngredientsPage", () => {
   beforeEach(() => {
-    toast.dismissAll();
+    toast.dismiss();
 
     mockTrpc.medicationActiveIngredientsRouter.create.useMutation.mockReturnValue(
       {
@@ -335,7 +337,7 @@ describe("MedicationActiveIngredientsPage", () => {
     await user.click(inTable().getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toast = await screen.findByRole("status");
+    const toast = await findToast();
 
     expect(toast.textContent).toBe("No form field changed!");
   });
@@ -394,9 +396,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully updated!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully updated!");
   });
 
   it("shows an error message for negative integers and zero in the fallBelow edit form when a save is attempted", async () => {
@@ -519,9 +519,7 @@ describe("MedicationActiveIngredientsPage", () => {
     await user.click(confirmButton);
 
     // The open dialog aria-hides the page's toaster, hence `hidden`.
-    expect(
-      await screen.findByRole("status", { hidden: true }),
-    ).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Error! Check that there are no brands that depend on this active ingredient.",
     );
 
@@ -563,9 +561,7 @@ describe("MedicationActiveIngredientsPage", () => {
     });
     await user.click(confirmButton);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully deleted.",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully deleted.");
   });
 
   it("opens a modal to add new active ingredients when the Add Active Ingredient button is clicked", async () => {
@@ -741,9 +737,7 @@ describe("MedicationActiveIngredientsPage", () => {
     await user.type(fallBelowInput!, "1");
     await user.click(saveButton!);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully created!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully created!");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

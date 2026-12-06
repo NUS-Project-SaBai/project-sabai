@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { z } from "zod";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { cn } from "cn";
 import { useAppForm, type DropdownOption } from "@/components/form/app-form";
 import { Save } from "lucide-react";

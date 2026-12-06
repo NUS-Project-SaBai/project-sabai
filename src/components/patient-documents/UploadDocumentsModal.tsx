@@ -1,5 +1,5 @@
 import { useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";
 import { Upload } from "lucide-react";

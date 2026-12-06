@@ -30,7 +30,9 @@ over decoration.
 
 | Component | Use |
 | --- | --- |
-| `components/ui/*` | shadcn primitives (Button, Badge, Dialog, Sheet, Select, DropdownMenu…). Use these before writing your own. |
+| `components/ui/*` | shadcn primitives (Button, Badge, Dialog, Sheet, Popover, Command, DropdownMenu…). Use these before writing your own. |
+| `interactive/Combobox` | Every "pick one" control (there is no Select). A button showing the choice and a popover list; lists over 7 options get a search box that matches labels and `keywords`, never ids. In forms use `field.SelectField`, which renders it; give long lists a `searchPlaceholder` ("Search medicines…"). |
+| `ui/sonner` (`toast` from `sonner`) | Every toast: `toast.success`/`error`/`warning`/`info`, shown bottom right with rich colours and a close button. Inside a modal pass `{ toasterId: "modal" }` (the modal renders `ModalToast`) so the message is not hidden behind the dialog. |
 | `PageHeader` | Breadcrumbs, a compact title and the page's primary actions. A `description` only when it says something the title does not. |
 | `app/AppPanel` | A bordered section with a band header (title, one-line description, actions). `flush` for tables; `collapsible` + `collapseKey` for reference content (history, photos, notes), remembered per device. |
 | `data-table/DataTable` | Every list. TanStack Table on the shadcn Table: band header, striped dense rows, client-side sorting, and phone cards from the same rows (`mobileTitle`/`mobileFields`/`mobileActions`, or `mobileCard`). `meta: { className: "max-lg:hidden" }` hides a column below a width. |

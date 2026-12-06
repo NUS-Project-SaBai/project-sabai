@@ -21,7 +21,7 @@ import {
   useFormChanged,
   useStationRecord,
 } from "@/components/form/use-station-record";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
 
 // A saved record can hydrate a cleared field as `null`.

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import type { DentalWithDiagnoses } from "@/db/schema/dental";
 import QueryStateView from "@/components/interactive/QueryStateView";
 import { RotateCcw } from "lucide-react";

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "@testing-library/react";
 import UploadDocumentsModal from "@/components/patient-documents/UploadDocumentsModal";
@@ -56,7 +57,7 @@ async function renderModal() {
 
 describe("UploadDocumentsModal", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
     vi.stubGlobal("fetch", fetchMock);
     createUploadUrl.mockImplementation(async ({ fileName }) => ({
       key: `patients/${PATIENT_ID}/${fileName}`,

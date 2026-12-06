@@ -1,5 +1,5 @@
 import { type AnyFormApi } from "@tanstack/react-form";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { useMachine } from "@/lib/machines/machine";
 import {
   inlineEditMachine,

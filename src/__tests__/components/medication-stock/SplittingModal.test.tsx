@@ -2,8 +2,12 @@ import SplittingModal from "@/components/medication-stock/SplittingModal";
 import { trpc } from "@/utils/trpc";
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Toaster, toast } from "react-hot-toast";
-import { assertTableContents } from "@/__tests__/utils/helper-functions";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import {
+  assertTableContents,
+  findToast,
+} from "@/__tests__/utils/helper-functions";
 
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -88,7 +92,7 @@ async function addTwoValidSplits(user: ReturnType<typeof userEvent.setup>) {
 
 describe("SplittingModal", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
 
     onClose = vi.fn();
     createSplitsMutate = vi.fn();
@@ -376,7 +380,7 @@ describe("SplittingModal", () => {
 
     // Then an error toast is shown and the mutation is not called
     expect(createSplitsMutate).not.toHaveBeenCalled();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Submitting without a split does nothing!",
     );
   });
@@ -392,7 +396,7 @@ describe("SplittingModal", () => {
 
     // Then an error toast is shown and the mutation is not called
     expect(createSplitsMutate).not.toHaveBeenCalled();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please use the editing function instead to edit a single split!",
     );
   });
@@ -418,7 +422,7 @@ describe("SplittingModal", () => {
 
     // Then an error toast is shown and the mutation is not called
     expect(createSplitsMutate).not.toHaveBeenCalled();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Child stock quantity does not equal parent stock quantity!",
     );
   });
@@ -484,9 +488,7 @@ describe("SplittingModal", () => {
 
     // Then a success toast is shown (hidden: the mocked onClose keeps the
     // dialog open, so Radix aria-hides the rest of the page)
-    expect(
-      await screen.findByRole("status", { hidden: true }),
-    ).toHaveTextContent("Successfully split!");
+    expect(await findToast()).toHaveTextContent("Successfully split!");
   });
 
   it.each([
@@ -524,7 +526,7 @@ describe("SplittingModal", () => {
       await user.click(screen.getByRole("button", { name: "Confirm" }));
 
       // Then the mapped error toast is shown and the modal remains open
-      expect(await screen.findByRole("status")).toHaveTextContent(expected);
+      expect(await findToast()).toHaveTextContent(expected);
       expect(onClose).not.toHaveBeenCalled();
     },
   );

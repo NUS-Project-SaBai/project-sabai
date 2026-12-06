@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useSelector } from "@tanstack/react-form";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { CircleCheck, ScanSearch, UserPlus } from "lucide-react";
 import { trpc } from "@/utils/trpc";
 import { useAppForm } from "@/components/form/app-form";
