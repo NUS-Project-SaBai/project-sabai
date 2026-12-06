@@ -1,9 +1,21 @@
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { Button } from "@/components/interactive/Button/Button";
 import Modal from "@/components/interactive/Modal";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import EditPatientForm from "@/components/patient/EditPatientForm";
 import { trpc, type RouterOutput } from "@/utils/trpc";
+
+// The edit form pulls in React Hook Form, Zod, and the webcam input. Load it
+// only when the user opens the modal so read-only pages stay light.
+const EditPatientForm = dynamic(
+  () => import("@/components/patient/EditPatientForm"),
+  {
+    ssr: false,
+    loading: () => (
+      <LoadingSpinner message="Loading form..." className="p-8" />
+    ),
+  },
+);
 
 type Patient = NonNullable<RouterOutput["patientsRouter"]["getById"]>;
 

@@ -51,6 +51,31 @@ const tracingMiddleware = t.middleware(async ({ ctx, path, type, next }) =>
  **/
 export const publicProcedure = t.procedure.use(tracingMiddleware);
 
+type AppUser = { id: string; name: string };
+
+/**
+ * The auth lookup below runs in `isAuthed`, which executes once per procedure.
+ * A single batched HTTP request can carry several procedures (patient + visits
+ * + vitals + ...), so without memoisation the same `users` row is queried once
+ * per procedure. Cache the in-flight promise on the shared request context so
+ * all procedures in the batch await one query.
+ */
+const appUserByContext = new WeakMap<object, Promise<AppUser | null>>();
+
+function getAppUser(ctx: Context, authUserId: string): Promise<AppUser | null> {
+  let lookup = appUserByContext.get(ctx);
+  if (!lookup) {
+    lookup = db
+      .select({ id: users.id, name: users.name })
+      .from(users)
+      .where(eq(users.authUserId, authUserId))
+      .limit(1)
+      .then((rows) => rows[0] ?? null);
+    appUserByContext.set(ctx, lookup);
+  }
+  return lookup;
+}
+
 const isAuthed = t.middleware(async ({ ctx, next }) => {
   if (!ctx.user) {
     // ctx.user comes from context creation logic using Supabase Auth
@@ -59,11 +84,7 @@ const isAuthed = t.middleware(async ({ ctx, next }) => {
 
   // Every login must be linked by hand to a public.users row. That row's id
   // (not the auth user id) is what FKs such as consults.doctor_id reference.
-  const [appUser] = await db
-    .select()
-    .from(users)
-    .where(eq(users.authUserId, ctx.user.id))
-    .limit(1);
+  const appUser = await getAppUser(ctx, ctx.user.id);
 
   if (!appUser) {
     throw new TRPCError({

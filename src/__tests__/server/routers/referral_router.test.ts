@@ -23,7 +23,7 @@ import {
   diagnosis,
   users,
 } from "@/db/schema";
-import { PG_INTEGER_MAX } from "@/db/columnLimits";
+import { PG_INTEGER_MAX } from "@/lib/constants/postgres";
 import { getLinkedTestUser } from "./testUsers";
 
 // Fixture inserted into Postgres for the FK chain (not mocks).

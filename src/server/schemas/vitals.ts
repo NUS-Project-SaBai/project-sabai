@@ -1,7 +1,8 @@
 import { z } from "zod";
-import type { PgColumn } from "drizzle-orm/pg-core";
-import { vitals } from "@/db/schema/vitals";
-import { PG_INTEGER_MAX, numericColumnMax } from "@/db/columnLimits";
+import { PG_INTEGER_MAX, numericMax } from "@/lib/constants/postgres";
+import { VITALS_NUMERIC_COLUMNS } from "@/lib/constants/vitals";
+
+type NumericColumnConfig = { precision: number; scale: number };
 
 const toNumberOrNull = (value: unknown) => {
   if (value === null) return null;
@@ -25,10 +26,10 @@ const toNumberOrNull = (value: unknown) => {
  */
 const numericColumn = (
   label: string,
-  column: PgColumn,
+  column: NumericColumnConfig,
   { step }: { step: number },
 ) => {
-  const max = numericColumnMax(column);
+  const max = numericMax(column.precision, column.scale);
   return z
     .union([z.number(), z.string(), z.null()])
     .transform(toNumberOrNull)
@@ -69,30 +70,40 @@ const integerColumn = (label: string) =>
  * `step` values mirror the form input `step`; bounds come from the DB columns.
  */
 export const vitalsFieldsSchema = z.object({
-  height: numericColumn("Height", vitals.height, { step: 0.1 }), // cm
-  weight: numericColumn("Weight", vitals.weight, { step: 0.01 }), // kg
-  temperature: numericColumn("Body temperature", vitals.temperature, {
-    step: 0.1,
-  }), // °C
+  height: numericColumn("Height", VITALS_NUMERIC_COLUMNS.height, { step: 0.1 }), // cm
+  weight: numericColumn("Weight", VITALS_NUMERIC_COLUMNS.weight, {
+    step: 0.01,
+  }), // kg
+  temperature: numericColumn(
+    "Body temperature",
+    VITALS_NUMERIC_COLUMNS.temperature,
+    {
+      step: 0.1,
+    },
+  ), // °C
   systolic: integerColumn("Systolic blood pressure"), // mmHg
   diastolic: integerColumn("Diastolic blood pressure"), // mmHg
   heartRate: integerColumn("Heart rate"), // bpm
-  hemocueCount: numericColumn("Hemocue count", vitals.hemocueCount, {
-    step: 0.01,
-  }), // g/dL
+  hemocueCount: numericColumn(
+    "Hemocue count",
+    VITALS_NUMERIC_COLUMNS.hemocueCount,
+    {
+      step: 0.01,
+    },
+  ), // g/dL
   diabetesMellitus: z.boolean().nullable().optional(),
   urineTest: z.string().nullable().optional(),
   bloodGlucoseNonFasting: numericColumn(
     "Non-fasting blood glucose",
-    vitals.bloodGlucoseNonFasting,
+    VITALS_NUMERIC_COLUMNS.bloodGlucoseNonFasting,
     { step: 0.01 },
   ), // mmol/L
   bloodGlucoseFasting: numericColumn(
     "Fasting blood glucose",
-    vitals.bloodGlucoseFasting,
+    VITALS_NUMERIC_COLUMNS.bloodGlucoseFasting,
     { step: 0.01 },
   ), // mmol/L
-  hba1c: numericColumn("HbA1c", vitals.hba1c, { step: 0.01 }), // %
+  hba1c: numericColumn("HbA1c", VITALS_NUMERIC_COLUMNS.hba1c, { step: 0.01 }), // %
   others: z.string().nullable().optional(),
 });
 

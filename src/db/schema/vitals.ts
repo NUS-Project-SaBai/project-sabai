@@ -8,6 +8,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { visits } from "./patients";
+import { VITALS_NUMERIC_COLUMNS } from "@/lib/constants/vitals";
 
 /*
 Vitals Table:
@@ -29,24 +30,24 @@ Vitals Table:
 */
 export const vitals = pgTable("vitals", {
   id: serial("id").primaryKey(),
-  height: numeric("height", { precision: 5, scale: 2 }),
-  weight: numeric("weight", { precision: 5, scale: 2 }),
-  temperature: numeric("temperature", { precision: 4, scale: 2 }),
+  height: numeric("height", VITALS_NUMERIC_COLUMNS.height),
+  weight: numeric("weight", VITALS_NUMERIC_COLUMNS.weight),
+  temperature: numeric("temperature", VITALS_NUMERIC_COLUMNS.temperature),
   systolic: integer("systolic"),
   diastolic: integer("diastolic"),
   heartRate: integer("heart_rate"),
-  hemocueCount: numeric("hemocue_count", { precision: 5, scale: 2 }),
+  hemocueCount: numeric("hemocue_count", VITALS_NUMERIC_COLUMNS.hemocueCount),
   diabetesMellitus: boolean("diabetes_mellitus"),
   urineTest: text("urine_test"),
-  bloodGlucoseNonFasting: numeric("blood_glucose_non_fasting", {
-    precision: 5,
-    scale: 2,
-  }),
-  bloodGlucoseFasting: numeric("blood_glucose_fasting", {
-    precision: 5,
-    scale: 2,
-  }),
-  hba1c: numeric("hba1c", { precision: 5, scale: 2 }),
+  bloodGlucoseNonFasting: numeric(
+    "blood_glucose_non_fasting",
+    VITALS_NUMERIC_COLUMNS.bloodGlucoseNonFasting,
+  ),
+  bloodGlucoseFasting: numeric(
+    "blood_glucose_fasting",
+    VITALS_NUMERIC_COLUMNS.bloodGlucoseFasting,
+  ),
+  hba1c: numeric("hba1c", VITALS_NUMERIC_COLUMNS.hba1c),
   others: text("others"),
   visitId: integer("visit_id")
     .notNull()

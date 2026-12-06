@@ -41,17 +41,22 @@ export const createContext = async ({
     },
   });
 
-  // getUser() reads the session from cookies and validates it with Supabase
-  const {
-    data: { user },
-  } = await traceExternalCall("Supabase/Auth/verify", () =>
-    supabase.auth.getUser(),
+  // getClaims() verifies the JWT locally when the project uses asymmetric
+  // signing keys (no Auth round-trip) and refreshes an expiring session first.
+  // It falls back to the same server validation as getUser() for legacy
+  // symmetric keys, so this is safe for both configurations.
+  const { data: claimsData } = await traceExternalCall(
+    "Supabase/Auth/verify",
+    () => supabase.auth.getClaims(),
   );
+  const userId = claimsData?.claims?.sub;
 
   return {
     req,
     res,
-    user, // Authenticated Supabase user (or null)
+    // Only the auth user id is needed downstream; the public.users row is
+    // resolved by the isAuthed middleware.
+    user: userId ? { id: userId } : null,
   };
 };
 
