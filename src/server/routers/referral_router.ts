@@ -28,6 +28,7 @@ import {
   updateReferralPartyInput,
   updateReferralMoneyInput,
 } from "@/server/schemas/referrals";
+import { referralSummarySchema } from "@/lib/validation/consults";
 import { throwNotFound } from "@/server/utils/dbErrors";
 
 const referralStateSchema = z.enum(referralStateEnum.enumValues);
@@ -54,6 +55,7 @@ const enrichedReferralQuery = () =>
     .select({
       id: referrals.id,
       referredFor: referrals.referredFor,
+      referralSummary: referrals.referralSummary,
       referralNotes: referrals.referralNotes,
       referralState: referrals.referralState,
       consultId: referrals.consultId,
@@ -246,6 +248,7 @@ export const referralRouter = router({
       z.object({
         consultId: z.number().int(),
         referredFor: z.enum(REFERRAL_CATEGORIES),
+        referralSummary: referralSummarySchema,
         referralNotes: z.string().optional(),
       }),
     )

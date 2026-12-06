@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { REFERRAL_CATEGORIES } from "@/lib/constants/referralCategories";
+import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
 import { positiveQuantity } from "@/lib/validation/orders";
 
 /**
@@ -7,6 +8,15 @@ import { positiveQuantity } from "@/lib/validation/orders";
  * request schemas, safe to import on both server and client. Request-shape
  * schemas (createConsultInput/updateConsultInput) live in the server schemas.
  */
+
+export const referralSummarySchema = z
+  .string()
+  .trim()
+  .max(
+    TEXT_MAX_LENGTH,
+    `Referral summary must be ${TEXT_MAX_LENGTH} characters or fewer`,
+  )
+  .optional();
 
 export const consultTextSchema = z.string().trim();
 
@@ -29,6 +39,7 @@ export const consultFormSchema = z.object({
     }),
   ),
   referredFor: z.enum(REFERRAL_CATEGORIES),
+  referralSummary: referralSummarySchema,
   referralNotes: z.string().optional(),
   // Pending orders are validated in OrderModal and again by createConsultInput on submit.
   orders: z.array(

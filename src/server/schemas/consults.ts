@@ -4,6 +4,7 @@ import { REFERRAL_CATEGORIES } from "@/lib/constants/referralCategories";
 import {
   consultTextSchema,
   diagnosisDetailsSchema,
+  referralSummarySchema,
 } from "@/lib/validation/consults";
 import { createConsultOrderInput } from "@/server/schemas/orders";
 import { blankToNull } from "@/lib/validation/text";
@@ -28,6 +29,7 @@ export const createConsultInput = z.object({
   referral: z
     .object({
       referredFor: z.enum(REFERRAL_CATEGORIES),
+      referralSummary: referralSummarySchema,
       referralNotes: z.string().optional(),
     })
     .optional(),

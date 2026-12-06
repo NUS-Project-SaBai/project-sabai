@@ -3,6 +3,7 @@ import {
   serial,
   timestamp,
   text,
+  varchar,
   pgEnum,
   integer,
   uuid,
@@ -66,6 +67,7 @@ export const referrals = pgTable("referrals", {
   referredToId: uuid("referred_to_id").references(() => referralPartners.id, {
     onDelete: "restrict",
   }),
+  referralSummary: varchar("referral_summary", { length: 255 }),
   referralNotes: text("referral_notes"),
   referralState: referralStateEnum("referral_state").default("New").notNull(),
   consultId: integer("consult_id")

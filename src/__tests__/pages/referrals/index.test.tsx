@@ -35,6 +35,7 @@ const mockTrpc = vi.hoisted(() => ({
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
 
 const BASE_REFERRAL = {
+  referralSummary: null,
   referralNotes: null,
   referralState: "New",
   referralOutcome: null,
@@ -53,6 +54,7 @@ const ALICE = {
   ...BASE_REFERRAL,
   id: 11,
   referredFor: "Chronic",
+  referralSummary: "Chest X-ray",
   referralNotes: "Follow up",
   referredToId: "partner-calmette",
   referredToName: "Calmette Hospital",
@@ -204,6 +206,7 @@ describe("ReferralsPage", () => {
     const first = within(rows[0]);
     expect(first.getByText("SB0012")).toBeInTheDocument();
     expect(first.getByText("Alice Tan")).toBeInTheDocument();
+    expect(first.getByText("Chest X-ray")).toBeInTheDocument();
     expect(first.getByText("Referred for: Chronic")).toBeInTheDocument();
     // The first partner created gets the first hue, red
     expect(first.getByText("Calmette Hospital")).toHaveStyle({

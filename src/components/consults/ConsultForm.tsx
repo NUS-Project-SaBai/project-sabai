@@ -5,6 +5,8 @@ import toast from "react-hot-toast";
 import { HiOutlineTrash } from "react-icons/hi2";
 import { trpc } from "@/utils/trpc";
 import { consultFormSchema } from "@/lib/validation/consults";
+import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
+import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { Button } from "@/components/interactive/Button/Button";
@@ -51,7 +53,7 @@ export function ConsultForm({
   const { control, handleSubmit, watch, reset } = methods;
 
   const referredFor = watch("referredFor");
-  const showReferralNotes = referredFor !== "Not Referred";
+  const showReferralFields = referredFor !== "Not Referred";
 
   const {
     fields: diagnosisFields,
@@ -102,6 +104,7 @@ export function ConsultForm({
     createConsult.mutate(toCreateConsultInput(data, visitId), {
       onSuccess: (consult) => {
         if (data.referredFor !== "Not Referred") {
+          utils.referralRouter.list.invalidate();
           toast.success("Referral submitted!");
         }
 
@@ -297,13 +300,22 @@ export function ConsultForm({
               dropdownOptions={REFERRAL_CATEGORY_OPTIONS}
               placeholder="Not Referred"
             />
-            {showReferralNotes && (
-              <RHFTextArea
-                name="referralNotes"
-                label="Referral Notes"
-                rows={3}
-                placeholder="Type your referral notes here..."
-              />
+            {showReferralFields && (
+              <>
+                <RHFInput
+                  name="referralSummary"
+                  label="Referral Summary"
+                  type="text"
+                  maxLength={TEXT_MAX_LENGTH}
+                  placeholder="e.g. Chest X-ray"
+                />
+                <RHFTextArea
+                  name="referralNotes"
+                  label="Referral Notes"
+                  rows={3}
+                  placeholder="Type your referral notes here..."
+                />
+              </>
             )}
           </section>
         )}

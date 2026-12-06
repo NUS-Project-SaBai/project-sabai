@@ -1,3 +1,4 @@
+import { blankToOmitted } from "@/lib/validation/text";
 import type { DiagnosisCategory } from "@/lib/constants/consults";
 import type {
   CreateConsultInput,
@@ -83,6 +84,7 @@ export function toCreateConsultInput(
         ? undefined
         : {
             referredFor: values.referredFor,
+            referralSummary: blankToOmitted(values.referralSummary),
             referralNotes: values.referralNotes?.trim() || undefined,
           },
     orders: values.orders.map((order) => ({
