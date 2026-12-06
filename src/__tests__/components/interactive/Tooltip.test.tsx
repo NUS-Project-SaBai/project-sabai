@@ -1,15 +1,18 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Tooltip, TOUCH_DISPLAY_MS } from "@/components/interactive/Tooltip";
+import { Tooltip } from "@/components/interactive/Tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 describe("Tooltip", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   function renderTooltip({ disabled = false } = {}) {
     render(
-      <>
+      <TooltipProvider>
         <Tooltip id="tip" content="Not applicable">
           <input
             type="checkbox"
@@ -19,20 +22,28 @@ describe("Tooltip", () => {
           />
         </Tooltip>
         <p>Elsewhere</p>
-      </>,
+      </TooltipProvider>,
     );
   }
 
   const getControl = () => screen.getByRole("checkbox", { name: "Option" });
   const getTooltip = () => screen.getByRole("tooltip");
-  const expectShown = () => expect(getTooltip()).not.toHaveClass("sr-only");
-  const expectCollapsed = () => expect(getTooltip()).toHaveClass("sr-only");
+  const expectShown = () =>
+    waitFor(() =>
+      expect(getTooltip()).toHaveAttribute(
+        "data-state",
+        expect.stringMatching(/open/),
+      ),
+    );
+  const expectCollapsed = () =>
+    expect(getTooltip()).toHaveAttribute("data-state", "closed");
 
   it("keeps the tooltip in the accessibility tree while collapsed", () => {
     // Given - a control with a tooltip
     renderTooltip();
     // Then - the tooltip is present but visually hidden
     expectCollapsed();
+    expect(getTooltip()).toHaveAttribute("id", "tip");
     expect(getControl()).toHaveAccessibleDescription("Not applicable");
   });
 
@@ -44,7 +55,7 @@ describe("Tooltip", () => {
       // When - the control is hovered
       await user.hover(getControl());
       // Then - the tooltip shows
-      expectShown();
+      await expectShown();
       expect(getTooltip()).toHaveTextContent("Not applicable");
       // When - the pointer leaves
       await user.unhover(getControl());
@@ -59,52 +70,26 @@ describe("Tooltip", () => {
       // When - the control is hovered
       await user.hover(getControl());
       // Then - the tooltip shows
-      expectShown();
-    });
-
-    it("stays up while hovered, even after a click", () => {
-      // Given - a control with a tooltip, and a clock we control. Events are
-      // fired directly: user-event hangs under Vitest fake timers.
-      vi.useFakeTimers();
-      renderTooltip();
-      // When - the control is clicked and the pointer stays over it
-      const pointer = { pointerType: "mouse" };
-      fireEvent.pointerEnter(getControl(), pointer);
-      fireEvent.pointerDown(getControl(), pointer);
-      fireEvent.pointerUp(getControl(), pointer);
-      expectShown();
-      act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS));
-      // Then - the tooltip is still up; the tap display time does not apply
-      expectShown();
+      await expectShown();
     });
   });
 
   describe("touch or pen", () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-
-    /**
-     * A finger (or pen) tap. Fired directly rather than through user-event,
-     * which waits on a setTimeout after each action and so hangs under Vitest
-     * fake timers.
-     */
-    function tap(target: Element, pointerType: "touch" | "pen" = "touch") {
-      fireEvent.pointerDown(target, { pointerType });
-      fireEvent.pointerUp(target, { pointerType });
-    }
-
-    it("stays up after a tap until the display time runs out", () => {
+    it("opens on a tap and hides on a tap elsewhere", async () => {
       // Given - a disabled control with a tooltip, as used for adult patients
       renderTooltip({ disabled: true });
       // When - the control is tapped
-      tap(getControl());
-      // Then - the tooltip shows and is still up just before the timeout
-      expectShown();
-      act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS - 1));
-      expectShown();
-      // When - the display time runs out
-      act(() => vi.advanceTimersByTime(1));
+      fireEvent.pointerDown(getControl(), { pointerType: "touch" });
+      fireEvent.pointerUp(getControl(), { pointerType: "touch" });
+      // Then - the tooltip opens without waiting for hover
+      expect(getTooltip()).toHaveAttribute("data-state", "instant-open");
+      // Radix starts listening for outside presses on the next tick, so the
+      // opening press itself never dismisses the bubble.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      // When - the user taps somewhere else
+      fireEvent.pointerDown(screen.getByText("Elsewhere"), {
+        pointerType: "touch",
+      });
       // Then - it hides
       expectCollapsed();
     });
@@ -113,44 +98,9 @@ describe("Tooltip", () => {
       // Given - a disabled control with a tooltip
       renderTooltip({ disabled: true });
       // When - the control is tapped with a pen
-      tap(getControl(), "pen");
-      // Then - the tooltip shows, then hides when the display time runs out
-      expectShown();
-      act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS));
-      expectCollapsed();
-    });
-
-    it("restarts the display time when tapped again", () => {
-      // Given - a tooltip opened by a tap, partway through its display time
-      renderTooltip({ disabled: true });
-      tap(getControl());
-      act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS - 1000));
-      // When - it is tapped again
-      tap(getControl());
-      act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS - 1));
-      // Then - it is still up, timed from the second tap
-      expectShown();
-    });
-
-    it("still hides on time when the tap also focuses the control", () => {
-      // Given - an enabled control, which takes focus when tapped
-      renderTooltip();
-      // When - the control is tapped and gains focus
-      tap(getControl());
-      act(() => getControl().focus());
-      // Then - focus does not cancel the tap's display time
-      act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS));
-      expectCollapsed();
-    });
-
-    it("hides when the user taps elsewhere", () => {
-      // Given - a tooltip opened by a tap
-      renderTooltip({ disabled: true });
-      tap(getControl());
-      // When - the user taps somewhere else
-      tap(screen.getByText("Elsewhere"));
-      // Then - it hides straight away
-      expectCollapsed();
+      fireEvent.pointerDown(getControl(), { pointerType: "pen" });
+      // Then - the tooltip opens
+      expect(getTooltip()).toHaveAttribute("data-state", "instant-open");
     });
   });
 
@@ -162,7 +112,7 @@ describe("Tooltip", () => {
       // When - the control is tabbed to
       await user.tab();
       // Then - the tooltip shows
-      expectShown();
+      await expectShown();
       // When - focus moves away
       await user.tab();
       // Then - it hides

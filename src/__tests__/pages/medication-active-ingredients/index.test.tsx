@@ -328,7 +328,7 @@ describe("MedicationActiveIngredientsPage", () => {
     render(<MedicationActiveIngredientsBasePage />);
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
 
     const fallBelowText = await within(dialog).findByText(
       mockActiveIngredients[0].fallBelow,
@@ -357,23 +357,23 @@ describe("MedicationActiveIngredientsPage", () => {
 
     // test cancel button
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
 
     const cancelButton = await within(dialog).findByRole("button", {
       name: "Cancel",
     });
     await user.click(cancelButton!);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
     // test cross button
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialogSecond = await screen.findByRole("dialog");
+    const dialogSecond = await screen.findByRole("alertdialog");
 
     const closeButton = within(dialogSecond).getByRole("button", {
       name: "Close",
     });
     await user.click(closeButton);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("rejects deletion of active ingredients that are in use by medication brands with a toast and closes the modal", async () => {
@@ -408,7 +408,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     const confirmButton = within(dialog).getByRole("button", {
       name: "Delete Ingredient",
     });
@@ -418,7 +418,7 @@ describe("MedicationActiveIngredientsPage", () => {
       "Error! Check that there are no brands that depend on this active ingredient.",
     );
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("displays a toast confirmation if an active ingredient has been deleted", async () => {
@@ -449,7 +449,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     const confirmButton = within(dialog).getByRole("button", {
       name: "Delete Ingredient",
     });
