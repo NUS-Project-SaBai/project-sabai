@@ -39,7 +39,12 @@ function BannerPlaceholder({
       aria-label="Patient"
       className="mb-3 flex items-center gap-3 border border-band-border bg-banner px-3 py-2"
     >
-      <PatientPhoto pictureUrl={referral.patientImageUrl} size={48} />
+      <PatientPhoto
+        pictureUrl={referral.patientImageUrl}
+        size={48}
+        zoomable
+        name={referral.patientName}
+      />
       <div className="min-w-0">
         <p className="text-base leading-snug font-bold break-words sm:text-lg">
           {referral.patientName}
