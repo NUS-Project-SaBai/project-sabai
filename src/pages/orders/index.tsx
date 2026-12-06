@@ -121,14 +121,14 @@ function OrdersBasePage() {
   }
 
   return (
-    <div className="min-h-screen flex-1 p-4 sm:p-6">
+    <div className="min-h-dvh flex-1 p-4 sm:p-6">
       <PageTitle title="Orders" />
       <PageHeader
         breadcrumbs={[{ label: "Home", href: "/" }, { label: "Orders" }]}
         title="Orders"
         description="Approve or cancel pending prescriptions."
       />
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border bg-card">
         {renderContent()}
       </div>
     </div>

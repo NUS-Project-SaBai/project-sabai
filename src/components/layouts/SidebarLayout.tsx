@@ -66,7 +66,7 @@ export default function SidebarLayout({ children }: SidebarLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen flex-col lg:flex-row">
+    <div className="flex min-h-dvh flex-col lg:flex-row">
       {/* mobile sidebar */}
       <div className="lg:hidden relative">
         <div className="grid grid-cols-[auto_1fr_auto] w-full items-center gap-2 p-2 bg-[var(--color-navbar)]">
@@ -115,7 +115,9 @@ export default function SidebarLayout({ children }: SidebarLayoutProps) {
         <SidebarNavButtons />
       </div>
       {/* Main Content */}
-      <main className="w-full overflow-y-auto bg-neutral-75">{children}</main>
+      <main className="w-full lg:overflow-y-auto bg-neutral-75">
+        {children}
+      </main>
     </div>
   );
 }

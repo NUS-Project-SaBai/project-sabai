@@ -15,6 +15,18 @@ import type { VillageCodesRouterListItem } from "@/utils/trpc-types";
 
 const columnHelper = createColumnHelper<VillageCodesRouterListItem>();
 
+function StatusPill({ isVisible }: { isVisible: boolean }) {
+  return isVisible ? (
+    <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
+      Active
+    </span>
+  ) : (
+    <span className="inline-flex items-center rounded-full bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10">
+      Hidden
+    </span>
+  );
+}
+
 function Content({
   showHidden,
   openEdit,
@@ -47,10 +59,10 @@ function Content({
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
             <span
-              className="h-4 w-4 rounded-full border border-slate-200 shadow-sm"
+              className="h-4 w-4 rounded-full border border-border"
               style={{ backgroundColor: row.original.colorHex }}
             />
-            <span className="text-slate-500 font-mono text-xs">
+            <span className="font-mono text-xs text-muted-foreground">
               {row.original.colorHex}
             </span>
           </div>
@@ -59,16 +71,7 @@ function Content({
       columnHelper.accessor((code) => (code.isVisible ? 1 : 0), {
         id: "status",
         header: "Status",
-        cell: ({ row }) =>
-          row.original.isVisible ? (
-            <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
-              Active
-            </span>
-          ) : (
-            <span className="inline-flex items-center rounded-full bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10">
-              Hidden
-            </span>
-          ),
+        cell: ({ row }) => <StatusPill isVisible={row.original.isVisible} />,
       }),
       columnHelper.display({
         id: "actions",
@@ -79,11 +82,13 @@ function Content({
             <Button
               onClick={() => openEdit(row.original)}
               colour="indigo"
+              size="small"
               title="Edit"
             />
             <Button
               onClick={() => openDelete(row.original)}
               colour="red"
+              size="small"
               title="Delete"
             />
           </div>
@@ -105,6 +110,37 @@ function Content({
       data={codes ?? []}
       getRowId={(code) => (code.id != null ? String(code.id) : code.code)}
       emptyMessage="No village codes found."
+      mobileListLabel="Village codes"
+      mobileTitle={(code) => (
+        <span className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden
+            className="h-3 w-3 shrink-0 rounded-full border border-border"
+            style={{ backgroundColor: code.colorHex }}
+          />
+          <span className="shrink-0 font-mono font-medium">{code.code}</span>
+          <span className="truncate text-muted-foreground">{code.name}</span>
+        </span>
+      )}
+      mobileFields={(code) => [
+        { label: "Status", value: <StatusPill isVisible={code.isVisible} /> },
+      ]}
+      mobileActions={(code) => (
+        <>
+          <Button
+            onClick={() => openEdit(code)}
+            colour="indigo"
+            size="small"
+            title="Edit"
+          />
+          <Button
+            onClick={() => openDelete(code)}
+            colour="red"
+            size="small"
+            title="Delete"
+          />
+        </>
+      )}
     />
   );
 }
@@ -126,7 +162,7 @@ function VillageCodesPage() {
   const closeModal = () => setModal(null);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-8">
+    <div className="min-h-dvh bg-slate-50 p-4 sm:p-6 lg:p-8">
       <PageTitle title="Village Codes" />
       <div className="max-w-5xl">
         <Breadcrumbs
@@ -165,7 +201,7 @@ function VillageCodesPage() {
           {modal?.kind === "delete" && (
             <DeleteModal onClose={closeModal} code={modal.code} />
           )}
-          <div className="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
+          <div className="rounded-lg border bg-card">
             <Content
               openEdit={openEdit}
               openDelete={openDelete}

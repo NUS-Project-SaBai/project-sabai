@@ -178,7 +178,9 @@ describe("ReferralPartnersPage", () => {
     await user.click(within(firstRow).getByRole("button", { name: "Cancel" }));
 
     expect(container.querySelector('input[name="name"]')).toBeNull();
-    expect(screen.getByText("Angkor Hospital")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("Angkor Hospital"),
+    ).toBeInTheDocument();
   });
 
   it("rejects a save when nothing has changed", async () => {
