@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "react-hot-toast";
 import userEvent from "@testing-library/user-event";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import TakePhotoModal from "@/components/patient-documents/TakePhotoModal";
 
 const { mockTrpc, listInvalidate, createUploadUrl, confirmUpload } = vi.hoisted(
@@ -71,7 +71,6 @@ async function renderModal(defaultDescription?: string) {
 
 describe("TakePhotoModal", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
     vi.stubGlobal("fetch", fetchMock);
     createUploadUrl.mockImplementation(async ({ fileName }) => ({
@@ -84,7 +83,6 @@ describe("TakePhotoModal", () => {
   });
 
   afterEach(() => {
-    cleanup();
     vi.unstubAllGlobals();
   });
 

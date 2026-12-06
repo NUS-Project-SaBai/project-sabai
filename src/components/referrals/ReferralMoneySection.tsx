@@ -35,7 +35,9 @@ export function ReferralMoneySection({
 }: {
   referral: ReferralMoney;
 }) {
-  const pnMemberOptions = usePnMemberOptions(referral.memberWhoPaidId);
+  const { options: pnMemberOptions } = usePnMemberOptions(
+    referral.memberWhoPaidId,
+  );
 
   const utils = trpc.useUtils();
   const updateMoney = trpc.referralRouter.updateMoney.useMutation({

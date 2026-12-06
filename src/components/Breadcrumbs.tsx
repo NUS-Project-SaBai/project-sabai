@@ -13,7 +13,7 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
   return (
     <nav className="flex items-center gap-2 text-sm mb-6">
       {items.map((item, index) => (
-        <div key={index} className="flex items-center gap-2">
+        <div key={item.href ?? item.label} className="flex items-center gap-2">
           {item.href ? (
             <Link
               href={item.href}

@@ -84,7 +84,6 @@ type MutationOptions = {
 let createOptions: MutationOptions;
 
 beforeEach(() => {
-  vi.clearAllMocks();
   toast.remove();
   savedRecords = {};
   vi.mocked(trpc.useUtils).mockReturnValue({

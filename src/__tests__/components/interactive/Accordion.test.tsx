@@ -1,12 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AccordionSection } from "@/components/interactive/Accordion";
 
 describe("AccordionSection", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
   it("starts collapsed by default", () => {
     // Given - a section without defaultOpen
     render(

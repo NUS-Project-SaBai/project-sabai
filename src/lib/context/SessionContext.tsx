@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   ReactNode,
 } from "react";
@@ -66,10 +67,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setNewRelicUserId(session?.user.id ?? null);
   }, [loading, session?.user.id]);
 
+  const value = useMemo(() => ({ session, loading }), [session, loading]);
+
   return (
-    <SessionContext.Provider value={{ session, loading }}>
-      {children}
-    </SessionContext.Provider>
+    <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
   );
 }
 

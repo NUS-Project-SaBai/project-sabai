@@ -11,7 +11,9 @@ const EditPatientForm = dynamic(
   () => import("@/components/patient/EditPatientForm"),
   {
     ssr: false,
-    loading: () => <LoadingSpinner message="Loading form..." className="p-8" />,
+    loading: () => (
+      <LoadingSpinner message="Loading form..." className="p-8" />
+    ),
   },
 );
 
