@@ -7,6 +7,11 @@ import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import { Toaster } from "react-hot-toast";
 import { Noto_Sans_Khmer } from "next/font/google";
+import { initializeNewRelicBrowser } from "@/lib/newRelicBrowser";
+
+if (typeof window !== "undefined") {
+  void initializeNewRelicBrowser();
+}
 
 /**
  * Arial has no Khmer glyphs, so without this Khmer text falls back to

@@ -39,11 +39,14 @@ src/
 ├── proxy.ts                   # Next.js proxy for session refresh (Next 16)
 ├── pages/
 │   └── api/
-│       └── trpc/
-│           └── [trpc].ts      # tRPC API handler (catch-all route)
+│       ├── trpc/
+│       │   └── [trpc].ts      # tRPC API handler (catch-all route)
+│       └── referrals/[id]/
+│           └── pdf.ts         # Plain route for a non-JSON response (see section 6)
 ├── server/
 │   ├── context.ts             # Creates tRPC context with user from cookies
 │   ├── trpc.ts                # tRPC initialization, procedures, middleware
+│   ├── pdf/                   # Server-rendered PDFs (@react-pdf/renderer) and their fonts
 │   └── routers/
 │       ├── _app.ts            # Root router (merges all sub-routers)
 │       └── village_codes_router.ts  # Example feature router
@@ -463,7 +466,9 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key-here
 
 ## 6. API Structure
 
-All API logic is exposed via [tRPC](https://trpc.io/) under `/api/trpc/`.
+All API logic is exposed via [tRPC](https://trpc.io/) under `/api/trpc/`. The one
+exception is a response the browser must open as a file, such as a PDF; see
+[Files and other non-JSON responses](#files-and-other-non-json-responses).
 
 ### Queries (GET)
 
@@ -530,6 +535,44 @@ Used for mutations that carry **file uploads** (e.g. `patientsRouter.create`, `p
 | `hasBS2Card` | Text | `false` |
 | `hasSabaiCard` | Text | `false` |
 | `patientImage` | File | _(select a file)_ |
+
+### Files and other non-JSON responses
+
+tRPC responses are always JSON, so a link that should open a file (for example
+the referral PDF at `GET /api/referrals/:id/pdf`) needs a plain Next.js API
+route under `src/pages/api/`. Keep the data in a tRPC procedure and call it from
+the route with a server-side caller, so the route gets the same login and
+account-link checks as every other call:
+
+```ts
+// src/pages/api/referrals/[id]/pdf.ts (simplified)
+const ctx = await createContext({ req, res });
+const caller = appRouter.createCaller(ctx);
+
+let data;
+try {
+  data = await caller.referralRouter.getPdfData({ id });
+} catch (err) {
+  // The caller wraps every failure, database errors included, in a TRPCError.
+  const error = getTRPCErrorFromUnknown(err);
+  // UNAUTHORIZED -> 401, FORBIDDEN -> 403, NOT_FOUND -> 404, ...
+  const status = getHTTPStatusCodeFromError(error);
+  if (status >= 500) {
+    // Log server errors, and keep their details out of the response.
+    console.error("referral pdf: getPdfData failed", { referralId: id, error });
+    return res.status(status).json({ error: "Internal server error" });
+  }
+  return res.status(status).json({ error: error.message });
+}
+
+res.setHeader("Content-Type", "application/pdf");
+res.status(200).send(await renderReferralPdf(data));
+```
+
+Link to the route with a plain `<a>` (not `next/link`), since it is not a page.
+If the route reads files from disk at runtime (the PDF fonts in
+`src/server/pdf/fonts/`), list them under `outputFileTracingIncludes` in
+`next.config.ts`, or the deployed function will not have them.
 
 ## 7. Troubleshooting
 

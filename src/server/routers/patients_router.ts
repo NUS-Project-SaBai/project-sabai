@@ -21,6 +21,17 @@ import {
 import { dataUrlToFile } from "@/lib/utils/files";
 import { calculateAge } from "@/lib/utils/patient";
 
+// Puberty milestones screened at registration, per gender. Each milestone has
+// an optional age that is only meaningful when the milestone is true.
+const PUBERTY_FIELDS_BY_GENDER = {
+  male: ["voiceChange", "pubarche"],
+  female: ["menarche", "thelarche"],
+} as const;
+const ALL_PUBERTY_FIELDS = [
+  ...PUBERTY_FIELDS_BY_GENDER.male,
+  ...PUBERTY_FIELDS_BY_GENDER.female,
+] as const;
+
 type ReplacementImage = {
   imageUpdate: {
     patientImagePublicId: string;
@@ -220,17 +231,36 @@ export const patientsRouter = router({
           villageCodeId: zfd.text(z.coerce.number().int().optional()),
           scoliosis: z.enum(["normal", "abnormal"]).optional(),
           pallor: z.boolean().optional(),
+          voiceChange: z.boolean().optional(),
+          voiceChangeAge: z.number().int().positive().optional(),
           pubarche: z.boolean().optional(),
           pubarcheAge: z.number().int().positive().optional(),
+          menarche: z.boolean().optional(),
+          menarcheAge: z.number().int().positive().optional(),
+          thelarche: z.boolean().optional(),
+          thelarcheAge: z.number().int().positive().optional(),
         })
         .superRefine((data, ctx) => {
-          // pubarcheAge is only considered meaningful when pubarche is true
-          if (data.pubarcheAge !== undefined && data.pubarche !== true) {
-            ctx.addIssue({
-              code: "custom",
-              message: "pubarcheAge requires pubarche to be true",
-              path: ["pubarcheAge"],
-            });
+          const allowed: readonly string[] =
+            PUBERTY_FIELDS_BY_GENDER[data.gender];
+          for (const field of ALL_PUBERTY_FIELDS) {
+            const ageField = `${field}Age` as const;
+            // Each age is only meaningful when its milestone is true
+            if (data[ageField] !== undefined && data[field] !== true) {
+              ctx.addIssue({
+                code: "custom",
+                message: `${ageField} requires ${field} to be true`,
+                path: [ageField],
+              });
+            }
+            // Only the milestones screened for the patient's gender are accepted
+            if (!allowed.includes(field) && data[field] !== undefined) {
+              ctx.addIssue({
+                code: "custom",
+                message: `${field} is not screened for ${data.gender} patients`,
+                path: [field],
+              });
+            }
           }
         }),
     )
@@ -239,11 +269,31 @@ export const patientsRouter = router({
         villageCodeId,
         scoliosis,
         pallor,
+        voiceChange,
+        voiceChangeAge,
         pubarche,
         pubarcheAge,
+        menarche,
+        menarcheAge,
+        thelarche,
+        thelarcheAge,
         dateOfBirth,
         ...patientData
       } = input;
+
+      const pubertyData = {
+        voiceChange,
+        voiceChangeAge,
+        pubarche,
+        pubarcheAge,
+        menarche,
+        menarcheAge,
+        thelarche,
+        thelarcheAge,
+      };
+      const hasPuberty = ALL_PUBERTY_FIELDS.some(
+        (field) => pubertyData[field] !== undefined,
+      );
 
       if (!villageCodeId) {
         throw new TRPCError({
@@ -298,9 +348,7 @@ export const patientsRouter = router({
       // and at least one child field was provided.
       const hasChildVitals =
         isPediatric &&
-        (scoliosis !== undefined ||
-          pallor !== undefined ||
-          pubarche !== undefined);
+        (scoliosis !== undefined || pallor !== undefined || hasPuberty);
       if (hasChildVitals) {
         await db.transaction(async (tx) => {
           const [vitalsRecord] = await tx
@@ -312,10 +360,10 @@ export const patientsRouter = router({
             .insert(childVitals)
             .values({ scoliosis, pallor, vitalId: vitalsRecord.id });
 
-          if (pubarche !== undefined) {
+          if (hasPuberty) {
             await tx
               .insert(puberty)
-              .values({ pubarche, pubarcheAge, vitalId: vitalsRecord.id });
+              .values({ ...pubertyData, vitalId: vitalsRecord.id });
           }
         });
       }

@@ -81,22 +81,25 @@ export const dentalTreatmentSchema = z.object({
   scalingToothNumber: textField,
 });
 
+export const remarksSchema = z.object({
+  remarks: textField,
+});
+
 /** Every editable `dental` column (all but `id`, `visitId` and `createdAt`). */
 export const dentalSchema = dentalHistorySchema
   .extend(chiefComplaintSchema.shape)
   .extend(extraoralExamSchema.shape)
   .extend(intraoralExamSchema.shape)
   .extend(dentalTreatmentSchema.shape)
-  .extend({
-    remarks: textField,
-    image: z.string().nullable(),
-  });
+  .extend(remarksSchema.shape)
+  .extend({ image: z.string().nullable() });
 
 export type DentalHistory = z.infer<typeof dentalHistorySchema>;
 export type ChiefComplaint = z.infer<typeof chiefComplaintSchema>;
 export type ExtraoralExam = z.infer<typeof extraoralExamSchema>;
 export type IntraoralExam = z.infer<typeof intraoralExamSchema>;
 export type DentalTreatment = z.infer<typeof dentalTreatmentSchema>;
+export type Remarks = z.infer<typeof remarksSchema>;
 export type DentalFields = z.infer<typeof dentalSchema>;
 
 /** Form default values for a schema: every field unanswered (`null`). */

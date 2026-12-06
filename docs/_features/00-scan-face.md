@@ -73,10 +73,16 @@ shows optional **Child Vitals** fields:
 
 - **Scoliosis:** Normal or Abnormal
 - **Pallor:** Yes or No
-- **Pubarche:** Yes or No
+- **Puberty:** the items shown depend on the selected **Gender**. Until a
+  gender is selected, the section shows **Select a gender to screen for
+  puberty.**
+  - Male: **Voice Change** and **Pubarche (Pubic Hair Growth)**, each Yes or No
+  - Female: **Menarche** and **Thelarche (Breast Development)**, each Yes or No
 
-If **Pubarche** is set to **Yes**, a **Pubarche Age** field appears. If entered,
-the age must be at least 1 and cannot exceed the patient's current age.
+If a puberty item is set to **Yes**, an age field for it appears (for example,
+**Pubarche Age**). If entered, the age must be at least 1 and cannot exceed the
+patient's current age. Changing the gender clears answers to the other gender's
+puberty items.
 
 ### Creating the patient
 
