@@ -68,7 +68,8 @@ export function groupReferralsByRun<T extends SchedulableReferral>(
     if (referralRunId === null || runDate === null || runTime === null) {
       unscheduled.push(referral);
     } else {
-      const runs = runsByDate.get(runDate) ?? new Map();
+      const runs =
+        runsByDate.get(runDate) ?? new Map<number, ReferralRunGroup<T>>();
       const run = runs.get(referralRunId) ?? {
         runId: referralRunId,
         time: runTime,
