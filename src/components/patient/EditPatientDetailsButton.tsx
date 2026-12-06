@@ -1,6 +1,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { Button } from "@/components/interactive/Button/Button";
+import { Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import Modal from "@/components/interactive/Modal";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { trpc, type RouterOutput } from "@/utils/trpc";
@@ -45,7 +46,7 @@ export function EditPatientDetailsButton({
     }
     if (!patient) {
       return (
-        <p className="p-8 text-center font-semibold text-red-500">
+        <p className="p-8 text-center font-semibold text-destructive">
           Patient not found
         </p>
       );
@@ -63,17 +64,15 @@ export function EditPatientDetailsButton({
 
   return (
     <>
-      <Button
-        title="Edit Patient Details"
-        colour="indigo"
-        onClick={() => setIsEditing(true)}
-        className="shrink-0 max-w-min text-center sm:max-w-none"
-      />
+      <Button variant="outline" onClick={() => setIsEditing(true)}>
+        <Pencil aria-hidden />
+        Edit Patient Details
+      </Button>
       {isEditing && (
         <Modal
           title="Edit Patient Details"
           onClose={() => setIsEditing(false)}
-          maxWidthClassName="max-w-2xl"
+          maxWidthClassName="max-w-3xl"
         >
           {renderForm()}
         </Modal>
