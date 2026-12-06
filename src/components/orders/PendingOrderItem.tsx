@@ -12,11 +12,6 @@ export type PendingVisit =
   inferRouterOutputs<AppRouter>["ordersRouter"]["listPending"][number];
 export type PendingOrder = PendingVisit["orders"][number];
 
-/** e.g. "31/12/2027". */
-function formatExpiry(expiry: Date) {
-  return formatDate(expiry);
-}
-
 /**
  * One pending prescription with buttons to approve (dispense its reserved
  * stock) or cancel it (return its reserved stock to the shelf). Rejecting
@@ -58,7 +53,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           <ul className="space-y-0.5">
             {order.items.map((item) => (
               <li key={item.stockId}>
-                <p>Expiry: {formatExpiry(item.expiry)}</p>
+                <p>Expiry: {formatDate(item.expiry)}</p>
                 <p>Location: {item.location}</p>
                 <p>
                   Quantity: {item.quantity}
