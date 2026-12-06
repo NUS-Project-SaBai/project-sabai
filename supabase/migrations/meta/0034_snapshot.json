@@ -1,5 +1,5 @@
 {
-  "id": "f586d999-8549-4bd1-9fd6-8bd3ec3b757e",
+  "id": "ef55af96-1ccf-4e01-8bea-0b24428aa827",
   "prevId": "d005bca1-17ab-4157-9639-14854056633a",
   "version": "7",
   "dialect": "postgresql",
@@ -493,12 +493,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "mouth_photo_file_id": {
-          "name": "mouth_photo_file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -515,15 +509,6 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "dental_mouth_photo_file_id_files_id_fk": {
-          "name": "dental_mouth_photo_file_id_files_id_fk",
-          "tableFrom": "dental",
-          "tableTo": "files",
-          "columnsFrom": ["mouth_photo_file_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "dental_visit_id_visits_id_fk": {
           "name": "dental_visit_id_visits_id_fk",
           "tableFrom": "dental",
@@ -2139,15 +2124,7 @@
     "public.referral_state": {
       "name": "referral_state",
       "schema": "public",
-      "values": [
-        "CompletedFailure",
-        "New",
-        "Seen",
-        "Outgoing",
-        "CompletedSuccess",
-        "Completed",
-        "None"
-      ]
+      "values": ["New", "Seen", "Completed"]
     },
     "public.users_team": {
       "name": "users_team",

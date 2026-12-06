@@ -28,28 +28,21 @@ import {
   describeBloodPressureThreshold,
 } from "@/lib/utils/vitals";
 import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
-
-type VitalsFormValues = {
-  height?: string | null;
-  weight?: string | null;
-  temperature?: string | null;
-  systolic?: string | number | null;
-  diastolic?: string | number | null;
-  heartRate?: string | number | null;
-  hemocueCount?: string | null;
-  diabetesMellitus: boolean | null;
-  urineTest?: string | null;
-  bloodGlucoseNonFasting?: string | null;
-  bloodGlucoseFasting?: string | null;
-  hba1c?: string | null;
-  others?: string | null;
-  visitSelect: string;
-};
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  vitalsFormSchema,
+  type VitalsFormInput,
+  type VitalsFormOutput,
+} from "@/server/schemas/vitals";
 
 export default function PatientVitalsPage() {
   const router = useRouter();
   const { id } = router.query;
-  const methods = useForm();
+  // Validated against the same schema as the vitals router, so out-of-range
+  // values (e.g. ones that would overflow the DB column) are caught inline.
+  const methods = useForm<VitalsFormInput, unknown, VitalsFormOutput>({
+    resolver: zodResolver(vitalsFormSchema),
+  });
   const { setValue } = methods;
 
   // Fetch patient
@@ -186,7 +179,7 @@ function VitalsForm({
     handleSubmit,
     control,
     formState: { isDirty },
-  } = useFormContext<VitalsFormValues>();
+  } = useFormContext<VitalsFormInput, unknown, VitalsFormOutput>();
 
   const heightValue = useWatch({ control, name: "height" });
   const weightValue = useWatch({ control, name: "weight" });
@@ -278,29 +271,30 @@ function VitalsForm({
   if (vitalsLoading)
     return <LoadingSpinner message="Loading Vitals" className="p-12" />;
 
-  const onSubmit = (data: VitalsFormValues) => {
+  const onSubmit = (data: VitalsFormOutput) => {
     if (!isDirty) {
       toast("No form field changed!");
       return;
     }
 
-    // Send `null` (not `undefined`) for cleared fields so they are explicitly
-    // set to NULL on update — `undefined` is skipped by Drizzle and would leave
-    // the previous value untouched.
+    // `data` is already parsed by the schema: blank number inputs are `null`
+    // and an explicit 0 stays 0. Send `null` (not `undefined`) for cleared
+    // fields so they are explicitly set to NULL on update — `undefined` is
+    // skipped by Drizzle and would leave the previous value untouched.
     const payload = {
       visitId: visitId,
-      height: data.height || null,
-      weight: data.weight || null,
-      temperature: data.temperature || null,
-      systolic: data.systolic ? Number(data.systolic) : null,
-      diastolic: data.diastolic ? Number(data.diastolic) : null,
-      heartRate: data.heartRate ? Number(data.heartRate) : null,
-      hemocueCount: data.hemocueCount || null,
-      diabetesMellitus: data.diabetesMellitus,
+      height: data.height ?? null,
+      weight: data.weight ?? null,
+      temperature: data.temperature ?? null,
+      systolic: data.systolic ?? null,
+      diastolic: data.diastolic ?? null,
+      heartRate: data.heartRate ?? null,
+      hemocueCount: data.hemocueCount ?? null,
+      diabetesMellitus: data.diabetesMellitus ?? null,
       urineTest: data.urineTest || null,
-      bloodGlucoseNonFasting: data.bloodGlucoseNonFasting || null,
-      bloodGlucoseFasting: data.bloodGlucoseFasting || null,
-      hba1c: data.hba1c || null,
+      bloodGlucoseNonFasting: data.bloodGlucoseNonFasting ?? null,
+      bloodGlucoseFasting: data.bloodGlucoseFasting ?? null,
+      hba1c: data.hba1c ?? null,
       others: data.others || null,
     };
 

@@ -19,7 +19,11 @@ import {
   visits,
   patients,
   villageCodes,
+  referralPartners,
+  diagnosis,
+  users,
 } from "@/db/schema";
+import { PG_INTEGER_MAX } from "@/db/columnLimits";
 import { getLinkedTestUser } from "./testUsers";
 
 // Fixture inserted into Postgres for the FK chain (not mocks).
@@ -228,6 +232,127 @@ describe("referralRouter (integration)", () => {
     });
   });
 
+  describe("getPdfData()", () => {
+    let partnerId: string;
+    let doctorName: string;
+
+    beforeAll(async () => {
+      [{ id: partnerId }] = await db
+        .insert(referralPartners)
+        .values({ name: "PDF Test Hospital" })
+        .returning({ id: referralPartners.id });
+      [{ name: doctorName }] = await db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, userId));
+    });
+
+    // Referrals are wiped by the outer afterEach first, so the partner is free.
+    afterAll(async () => {
+      await db.delete(diagnosis).where(eq(diagnosis.consultId, consultId));
+      await db
+        .delete(referralPartners)
+        .where(eq(referralPartners.id, partnerId));
+    });
+
+    afterEach(async () => {
+      await db.delete(diagnosis).where(eq(diagnosis.consultId, consultId));
+    });
+
+    it("returns the referral with its patient, consult, doctor, partner and village", async () => {
+      // Given - a referral with booth details, sent to a partner
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Cardiology",
+        referralNotes: "Murmur heard",
+      });
+      await caller.referralRouter.updateBooth({
+        id: created.id,
+        referredToId: partnerId,
+        memberInChargeId: null,
+        guardiansContacted: "NotApplicable",
+        classOfService: "ImagingDiagnostics",
+        descriptionOfService: "Echocardiogram",
+        patientSummaryFromScreening: "ស្រី ឈឺទ្រូង", // Khmer survives the round trip
+      });
+      // When
+      const data = await caller.referralRouter.getPdfData({ id: created.id });
+      // Then
+      expect(data).toMatchObject({
+        referral: {
+          id: created.id,
+          referredFor: "Cardiology",
+          referralNotes: "Murmur heard",
+          guardiansContacted: "NotApplicable",
+          classOfService: "ImagingDiagnostics",
+          descriptionOfService: "Echocardiogram",
+          patientSummaryFromScreening: "ស្រី ឈឺទ្រូង",
+        },
+        consult: { id: consultId },
+        doctor: { name: doctorName },
+        patient: {
+          id: patientId,
+          name: SEED_PATIENT.name,
+          gender: SEED_PATIENT.gender,
+          drugAllergy: SEED_PATIENT.drugAllergy,
+        },
+        village: { code: VILLAGE_CODE.code, name: VILLAGE_CODE.name },
+        partner: { name: "PDF Test Hospital" },
+        diagnoses: [],
+      });
+      expect(data.patient.dateOfBirth).toEqual(SEED_PATIENT.dateOfBirth);
+    });
+
+    it("returns a null partner when the referral has not been sent anywhere", async () => {
+      // Given - a referral with no partner set
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "ENT",
+      });
+      // When
+      const data = await caller.referralRouter.getPdfData({ id: created.id });
+      // Then - the left join still returns the referral
+      expect(data.referral.id).toBe(created.id);
+      expect(data.partner).toBeNull();
+    });
+
+    it("lists the consult's diagnoses in the order they were recorded", async () => {
+      // Given - two diagnoses on the consult, one without a category
+      await db.insert(diagnosis).values([
+        { consultId, category: "Chronic", details: "Hypertension" },
+        { consultId, category: null, details: "Headache" },
+      ]);
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Neuro",
+      });
+      // When
+      const data = await caller.referralRouter.getPdfData({ id: created.id });
+      // Then
+      expect(data.diagnoses).toEqual([
+        { category: "Chronic", details: "Hypertension" },
+        { category: null, details: "Headache" },
+      ]);
+    });
+
+    it("rejects a referral that does not exist", async () => {
+      // When - the largest valid id, which no test referral reaches
+      const query = caller.referralRouter.getPdfData({ id: PG_INTEGER_MAX });
+      // Then
+      await expect(query).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it.each([0, -1, PG_INTEGER_MAX + 1])(
+      "rejects id %i before querying, as it cannot be a referral id",
+      async (id) => {
+        // When
+        const query = caller.referralRouter.getPdfData({ id });
+        // Then - a bad request, not a Postgres out-of-range error
+        await expect(query).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      },
+    );
+  });
+
   describe("getByConsultId()", () => {
     // Create 2 referrals for same consult, then query by consutlId, verify that it returns both and that the consultId matches.
     it("returns every referral for the consult", async () => {
@@ -240,19 +365,16 @@ describe("referralRouter (integration)", () => {
   });
 
   describe("updateState()", () => {
-    it("updates state and outcome", async () => {
+    it("updates the state", async () => {
       const created = await caller.referralRouter.create({
         consultId,
         referredFor: "Neurological Disorders",
       });
       const updated = await caller.referralRouter.updateState({
         id: created.id,
-        referralState: "CompletedSuccess",
-        referralOutcome: "Patient seen and treated",
+        referralState: "Completed",
       });
-      expect(updated).not.toBeNull();
-      expect(updated!.referralState).toBe("CompletedSuccess");
-      expect(updated!.referralOutcome).toBe("Patient seen and treated");
+      expect(updated.referralState).toBe("Completed");
     });
 
     // Confirm that zod rejects an invalid enum value, rather than passing it to the database.
@@ -282,32 +404,349 @@ describe("referralRouter (integration)", () => {
     });
   });
 
-  describe("updateOutcome()", () => {
-    it("updates the outcome without touching the state", async () => {
-      // Given - a referral whose state was changed to Completed
+  describe("updateBooth()", () => {
+    let partnerId: string;
+
+    beforeAll(async () => {
+      [{ id: partnerId }] = await db
+        .insert(referralPartners)
+        .values({ name: "Booth Test Hospital" })
+        .returning({ id: referralPartners.id });
+    });
+
+    // Referrals are wiped by the outer afterEach first, so the partner is free.
+    afterAll(async () => {
+      await db
+        .delete(referralPartners)
+        .where(eq(referralPartners.id, partnerId));
+    });
+
+    it("saves the booth fields without touching other sections", async () => {
+      // Given - a referral with a status and outcome already set
       const created = await caller.referralRouter.create({
         consultId,
         referredFor: "Ortho",
       });
       await caller.referralRouter.updateState({
         id: created.id,
-        referralState: "Completed",
+        referralState: "Seen",
       });
-      // When - the outcome is saved
-      const updated = await caller.referralRouter.updateOutcome({
+      await caller.referralRouter.updateParty({
         id: created.id,
-        referralOutcome: "Treated and discharged",
+        memberOnRunId: null,
+        presentAtReferralParty: false,
+        referralOutcome: "Waiting on scan",
+        followUp: false,
+        doctorsUpdated: false,
       });
-      // Then - the outcome changes and the state stays Completed
-      expect(updated.referralOutcome).toBe("Treated and discharged");
-      expect(updated.referralState).toBe("Completed");
+      // When - the booth section is saved
+      const updated = await caller.referralRouter.updateBooth({
+        id: created.id,
+        referredToId: partnerId,
+        memberInChargeId: userId,
+        guardiansContacted: "Yes",
+        classOfService: "ImagingDiagnostics",
+        descriptionOfService: "  X-ray of left arm  ",
+        patientSummaryFromScreening: "Fell from a tree",
+        remarksAtBooth: "Mother will attend",
+      });
+      // Then - the booth fields are saved (trimmed) and the rest is unchanged
+      expect(updated).toMatchObject({
+        referredToId: partnerId,
+        memberInChargeId: userId,
+        guardiansContacted: "Yes",
+        classOfService: "ImagingDiagnostics",
+        descriptionOfService: "X-ray of left arm",
+        patientSummaryFromScreening: "Fell from a tree",
+        remarksAtBooth: "Mother will attend",
+        referralState: "Seen",
+        referralOutcome: "Waiting on scan",
+      });
+      // And - getById returns them for the booth form
+      const found = await caller.referralRouter.getById({ id: created.id });
+      expect(found).toMatchObject({
+        referredToId: partnerId,
+        memberInChargeId: userId,
+        guardiansContacted: "Yes",
+        classOfService: "ImagingDiagnostics",
+      });
+    });
+
+    it("clears fields sent as null or blank text", async () => {
+      // Given - a referral with booth details saved
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Ortho",
+      });
+      await caller.referralRouter.updateBooth({
+        id: created.id,
+        referredToId: partnerId,
+        memberInChargeId: userId,
+        guardiansContacted: "No",
+        classOfService: "ChronicManagement",
+        descriptionOfService: "Diabetes follow-up",
+        patientSummaryFromScreening: "High glucose",
+        remarksAtBooth: "None",
+      });
+      // When - it is saved again with everything cleared
+      const updated = await caller.referralRouter.updateBooth({
+        id: created.id,
+        referredToId: null,
+        memberInChargeId: null,
+        guardiansContacted: null,
+        classOfService: null,
+        descriptionOfService: "",
+        patientSummaryFromScreening: "   ",
+        remarksAtBooth: null,
+      });
+      // Then - every booth field is null
+      expect(updated).toMatchObject({
+        referredToId: null,
+        memberInChargeId: null,
+        guardiansContacted: null,
+        classOfService: null,
+        descriptionOfService: null,
+        patientSummaryFromScreening: null,
+        remarksAtBooth: null,
+      });
     });
 
     it("rejects a referral that does not exist", async () => {
-      // When - the outcome of a missing referral is saved
-      const update = caller.referralRouter.updateOutcome({
+      // When - the booth section of a missing referral is saved
+      const update = caller.referralRouter.updateBooth({
         id: -1,
-        referralOutcome: "x",
+        referredToId: null,
+        memberInChargeId: null,
+        guardiansContacted: null,
+        classOfService: null,
+      });
+      // Then - it fails with NOT_FOUND instead of silently succeeding
+      await expect(update).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("updateParty()", () => {
+    it("defaults the party checkboxes to false on a new referral", async () => {
+      // When - a referral is created
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Ortho",
+      });
+      // Then - nothing is ticked yet
+      expect(created).toMatchObject({
+        presentAtReferralParty: false,
+        followUp: false,
+        doctorsUpdated: false,
+      });
+    });
+
+    it("saves the party fields without touching other sections", async () => {
+      // Given - a referral with booth details saved
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Ortho",
+      });
+      await caller.referralRouter.updateBooth({
+        id: created.id,
+        referredToId: null,
+        memberInChargeId: userId,
+        guardiansContacted: "Yes",
+        classOfService: "DefinitiveTreatment",
+        remarksAtBooth: "Booth remark",
+      });
+      // When - the party section is saved
+      const updated = await caller.referralRouter.updateParty({
+        id: created.id,
+        memberOnRunId: userId,
+        presentAtReferralParty: true,
+        referralOutcome: "  Seen by surgeon  ",
+        followUp: true,
+        doctorsUpdated: true,
+      });
+      // Then - the party fields are saved (trimmed) and the booth is unchanged
+      expect(updated).toMatchObject({
+        memberOnRunId: userId,
+        presentAtReferralParty: true,
+        referralOutcome: "Seen by surgeon",
+        followUp: true,
+        doctorsUpdated: true,
+        memberInChargeId: userId,
+        guardiansContacted: "Yes",
+        classOfService: "DefinitiveTreatment",
+        remarksAtBooth: "Booth remark",
+      });
+      // And - getById returns them for the party form
+      const found = await caller.referralRouter.getById({ id: created.id });
+      expect(found).toMatchObject({
+        memberOnRunId: userId,
+        presentAtReferralParty: true,
+        referralOutcome: "Seen by surgeon",
+        followUp: true,
+        doctorsUpdated: true,
+      });
+    });
+
+    it("clears the member and a blank outcome", async () => {
+      // Given - a referral with party details saved
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Ortho",
+      });
+      await caller.referralRouter.updateParty({
+        id: created.id,
+        memberOnRunId: userId,
+        presentAtReferralParty: true,
+        referralOutcome: "Seen",
+        followUp: true,
+        doctorsUpdated: true,
+      });
+      // When - it is saved again with every field cleared
+      const updated = await caller.referralRouter.updateParty({
+        id: created.id,
+        memberOnRunId: null,
+        presentAtReferralParty: false,
+        referralOutcome: "   ",
+        followUp: false,
+        doctorsUpdated: false,
+      });
+      // Then - the member and outcome are null and the checkboxes false
+      expect(updated).toMatchObject({
+        memberOnRunId: null,
+        presentAtReferralParty: false,
+        referralOutcome: null,
+        followUp: false,
+        doctorsUpdated: false,
+      });
+    });
+
+    it("rejects a referral that does not exist", async () => {
+      // When - the party section of a missing referral is saved
+      const update = caller.referralRouter.updateParty({
+        id: -1,
+        memberOnRunId: null,
+        presentAtReferralParty: false,
+        followUp: false,
+        doctorsUpdated: false,
+      });
+      // Then - it fails with NOT_FOUND instead of silently succeeding
+      await expect(update).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("updateMoney()", () => {
+    it("saves the amounts exactly without touching other sections", async () => {
+      // Given - a referral with party details saved
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Ortho",
+      });
+      await caller.referralRouter.updateParty({
+        id: created.id,
+        memberOnRunId: userId,
+        presentAtReferralParty: true,
+        referralOutcome: "Seen",
+        followUp: true,
+        doctorsUpdated: false,
+      });
+      // When - the money section is saved
+      const updated = await caller.referralRouter.updateMoney({
+        id: created.id,
+        amountPaidUsd: "0.30",
+        amountPaidRiels: 40000,
+        memberWhoPaidId: userId,
+      });
+      // Then - the amounts are stored exactly and the party is unchanged
+      expect(updated).toMatchObject({
+        amountPaidUsd: "0.30",
+        amountPaidRiels: 40000,
+        memberWhoPaidId: userId,
+        memberOnRunId: userId,
+        presentAtReferralParty: true,
+        referralOutcome: "Seen",
+        followUp: true,
+      });
+      // And - getById returns them for the money form
+      const found = await caller.referralRouter.getById({ id: created.id });
+      expect(found).toMatchObject({
+        amountPaidUsd: "0.30",
+        amountPaidRiels: 40000,
+        memberWhoPaidId: userId,
+      });
+    });
+
+    it("pads whole USD amounts to 2 decimals", async () => {
+      // Given - a referral
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Ortho",
+      });
+      // When - a whole USD amount is saved
+      const updated = await caller.referralRouter.updateMoney({
+        id: created.id,
+        amountPaidUsd: "15",
+        amountPaidRiels: null,
+        memberWhoPaidId: null,
+      });
+      // Then - it comes back from numeric(10, 2) with 2 decimals
+      expect(updated.amountPaidUsd).toBe("15.00");
+    });
+
+    it("clears every money field sent as null", async () => {
+      // Given - a referral with a payment saved
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Ortho",
+      });
+      await caller.referralRouter.updateMoney({
+        id: created.id,
+        amountPaidUsd: "12.50",
+        amountPaidRiels: 40000,
+        memberWhoPaidId: userId,
+      });
+      // When - it is saved again cleared
+      const updated = await caller.referralRouter.updateMoney({
+        id: created.id,
+        amountPaidUsd: null,
+        amountPaidRiels: null,
+        memberWhoPaidId: null,
+      });
+      // Then - every money field is null
+      expect(updated).toMatchObject({
+        amountPaidUsd: null,
+        amountPaidRiels: null,
+        memberWhoPaidId: null,
+      });
+    });
+
+    it.each([
+      ["a USD amount with 3 decimals", { amountPaidUsd: "12.345" }],
+      ["a negative USD amount", { amountPaidUsd: "-5" }],
+      [
+        "a USD amount too large for numeric(10, 2)",
+        { amountPaidUsd: "123456789" },
+      ],
+      ["a fractional riels amount", { amountPaidRiels: 100.5 }],
+      ["a negative riels amount", { amountPaidRiels: -1 }],
+    ])("rejects %s", async (_label, invalid) => {
+      // When - an invalid amount is saved
+      const update = caller.referralRouter.updateMoney({
+        id: -1,
+        amountPaidUsd: null,
+        amountPaidRiels: null,
+        memberWhoPaidId: null,
+        ...invalid,
+      });
+      // Then - input validation rejects it before the database
+      await expect(update).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("rejects a referral that does not exist", async () => {
+      // When - the money section of a missing referral is saved
+      const update = caller.referralRouter.updateMoney({
+        id: -1,
+        amountPaidUsd: null,
+        amountPaidRiels: null,
+        memberWhoPaidId: null,
       });
       // Then - it fails with NOT_FOUND instead of silently succeeding
       await expect(update).rejects.toMatchObject({ code: "NOT_FOUND" });

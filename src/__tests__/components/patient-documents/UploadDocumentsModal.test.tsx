@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "react-hot-toast";
 import userEvent from "@testing-library/user-event";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -43,10 +44,10 @@ function pdf(name: string, contents = "%PDF") {
 async function renderModal() {
   const onClose = vi.fn();
   const view = render(
-    <>
+    <QueryClientProvider client={new QueryClient()}>
       <UploadDocumentsModal patientId={PATIENT_ID} onClose={onClose} />
       <Toaster />
-    </>,
+    </QueryClientProvider>,
   );
   const input =
     view.container.querySelector<HTMLInputElement>('input[type="file"]')!;

@@ -4,17 +4,33 @@ import toast from "react-hot-toast";
 import { trpc } from "@/utils/trpc";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
+import { RHFRadio, yesNoOptions } from "@/components/interactive/RHF/RHFRadio";
 import { Mode } from "@/types/scan";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
 import { Button } from "@/components/interactive/Button/Button";
 import { calculateAge } from "@/lib/utils/patient";
+import { isFutureDate } from "@/lib/utils/date";
 import { genderDropdown, type Gender } from "@/types/patient";
 import {
   PEDIATRIC_AGE_THRESHOLD,
   SCOLIOSIS_OPTIONS,
-  PALLOR_OPTIONS,
-  PUBARCHE_OPTIONS,
+  PUBERTY_ITEMS_BY_GENDER,
+  ALL_PUBERTY_ITEMS,
+  type PubertyPayload,
 } from "./constants";
+
+/** Builds the puberty fields to submit, limited to the patient's gender. */
+function toPubertyPayload(data: PatientForm): PubertyPayload {
+  const payload: PubertyPayload = {};
+  for (const { flag, age } of PUBERTY_ITEMS_BY_GENDER[data.gender] ?? []) {
+    payload[flag] = data[flag] ?? undefined;
+    const ageValue = data[age];
+    if (data[flag] === true && ageValue) {
+      payload[age] = parseInt(ageValue, 10);
+    }
+  }
+  return payload;
+}
 
 export type PatientForm = {
   name: string;
@@ -26,10 +42,19 @@ export type PatientForm = {
   hasPoorCard: boolean;
   hasBS2Card: boolean;
   hasSabaiCard: boolean;
-  scoliosis?: "normal" | "abnormal";
-  pallor?: "yes" | "no";
-  pubarche?: "yes" | "no";
+  scoliosis?: "normal" | "abnormal" | "";
+  // Yes/no radios hold true / false, or null when unanswered
+  pallor?: boolean | null;
+  // Puberty (male)
+  voiceChange?: boolean | null;
+  voiceChangeAge?: string;
+  pubarche?: boolean | null;
   pubarcheAge?: string;
+  // Puberty (female)
+  menarche?: boolean | null;
+  menarcheAge?: string;
+  thelarche?: boolean | null;
+  thelarcheAge?: string;
 };
 
 export default function RegistrationPage({
@@ -53,15 +78,28 @@ export default function RegistrationPage({
   const { selectedVillageCodeId } = useVillageCode();
 
   const dobValue = form.watch("dateOfBirth");
-  const pubarcheValue = form.watch("pubarche");
+  const genderValue = form.watch("gender");
+  const pubertyValues = form.watch(ALL_PUBERTY_ITEMS.map((item) => item.flag));
+  const pubertyKey = pubertyValues.join("|");
 
-  // pubarcheAge is only valid when pubarche is "yes"; clear any stale value so
-  // it isn't submitted after pubarche is switched away from "yes".
+  // Puberty items depend on gender, and each age is only valid when its
+  // milestone is true. Clear stale values so they aren't kept in the form
+  // after the gender or the milestone answer changes.
   useEffect(() => {
-    if (pubarcheValue !== "yes") {
-      form.setValue("pubarcheAge", undefined);
+    const activeItems = genderValue ? PUBERTY_ITEMS_BY_GENDER[genderValue] : [];
+    for (const item of ALL_PUBERTY_ITEMS) {
+      const isActive = activeItems.includes(item);
+      if (!isActive && form.getValues(item.flag) != null) {
+        form.setValue(item.flag, null);
+      }
+      if (
+        (!isActive || form.getValues(item.flag) !== true) &&
+        form.getValues(item.age) !== undefined
+      ) {
+        form.setValue(item.age, undefined);
+      }
     }
-  }, [pubarcheValue, form]);
+  }, [genderValue, pubertyKey, form]);
 
   // Use "T00:00:00" to parse as local time — plain "YYYY-MM-DD" is parsed as
   // UTC midnight, which produces wrong age near the 18th-birthday boundary for
@@ -72,6 +110,8 @@ export default function RegistrationPage({
 
   const isPediatric =
     patientAge !== undefined && patientAge < PEDIATRIC_AGE_THRESHOLD;
+
+  const pubertyItems = genderValue ? PUBERTY_ITEMS_BY_GENDER[genderValue] : [];
 
   const handleSubmit = async (data: PatientForm) => {
     if (!imgDetails) {
@@ -98,14 +138,9 @@ export default function RegistrationPage({
         patientImage: imgDetails,
         villageCodeId: selectedVillageCodeId,
         ...(isPediatric && {
-          scoliosis: data.scoliosis,
-          pallor: data.pallor !== undefined ? data.pallor === "yes" : undefined,
-          pubarche:
-            data.pubarche !== undefined ? data.pubarche === "yes" : undefined,
-          pubarcheAge:
-            data.pubarche === "yes" && data.pubarcheAge
-              ? parseInt(data.pubarcheAge, 10)
-              : undefined,
+          scoliosis: data.scoliosis || undefined,
+          pallor: data.pallor ?? undefined,
+          ...toPubertyPayload(data),
         }),
       },
       {
@@ -162,6 +197,10 @@ export default function RegistrationPage({
             label="Date of Birth"
             type="date"
             isRequired
+            registerOptions={{
+              validate: (value: string) =>
+                !isFutureDate(value) || "Date of Birth cannot be in the future",
+            }}
           />
           {isPediatric && (
             <div className="rounded-lg border border-gray-500 p-4 space-y-4">
@@ -171,30 +210,44 @@ export default function RegistrationPage({
                 label="Scoliosis"
                 dropdownOptions={SCOLIOSIS_OPTIONS}
               />
-              <RHFDropdown
+              <RHFRadio
                 name="pallor"
                 label="Pallor"
-                dropdownOptions={PALLOR_OPTIONS}
+                radioOptions={yesNoOptions}
+                inline
               />
-              <RHFDropdown
-                name="pubarche"
-                label="Pubarche"
-                dropdownOptions={PUBARCHE_OPTIONS}
-              />
-              {pubarcheValue === "yes" && (
-                <RHFInput
-                  name="pubarcheAge"
-                  label="Pubarche Age"
-                  type="number"
-                  min={1}
-                  registerOptions={{
-                    max: {
-                      value: patientAge,
-                      message: `Pubarche Age cannot exceed patient's age (${patientAge})`,
-                    },
-                  }}
-                />
-              )}
+              <div className="space-y-4">
+                <p className="text-sm font-semibold">Puberty</p>
+                {pubertyItems.length === 0 && (
+                  <p className="text-sm text-gray-500">
+                    Select a gender to screen for puberty.
+                  </p>
+                )}
+                {pubertyItems.map(({ flag, age, label, ageLabel }) => (
+                  <div key={flag} className="space-y-4">
+                    <RHFRadio
+                      name={flag}
+                      label={label}
+                      radioOptions={yesNoOptions}
+                      inline
+                    />
+                    {form.watch(flag) === true && (
+                      <RHFInput
+                        name={age}
+                        label={ageLabel}
+                        type="number"
+                        min={1}
+                        registerOptions={{
+                          max: {
+                            value: patientAge,
+                            message: `${ageLabel} cannot exceed patient's age (${patientAge})`,
+                          },
+                        }}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
           <div className="rounded-lg border border-gray-200 bg-gray-50 divide-y divide-gray-200">

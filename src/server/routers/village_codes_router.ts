@@ -4,14 +4,10 @@ import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc } from "drizzle-orm";
+import { isUniqueViolation } from "@/server/utils/dbErrors";
 
 function handleVillageCodeError(error: unknown): never {
-  const dbError = error as {
-    code?: string;
-    cause?: { code?: string };
-  };
-
-  if ((dbError.cause?.code ?? dbError.code) === "23505") {
+  if (isUniqueViolation(error)) {
     throw new TRPCError({
       code: "CONFLICT",
       message: "Another village already has this code.",

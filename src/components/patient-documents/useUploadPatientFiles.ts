@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { trpc } from "@/utils/trpc";
 
 type FileToUpload = { file: File; description: string };
@@ -8,10 +9,20 @@ function failureMessage(file: File, reason: unknown) {
   return message.startsWith(file.name) ? message : `${file.name} - ${message}`;
 }
 
+type UploadFailure = { item: FileToUpload; message: string };
+type UploadedFile = { item: FileToUpload; fileId: number };
+
+/** Thrown when any file fails; carries the failed files so they can be retried. */
+export class UploadFailedError extends Error {
+  constructor(public failures: UploadFailure[]) {
+    super(`Failed to upload:\n${failures.map((f) => f.message).join("\n")}`);
+  }
+}
+
 /**
  * Uploads files for a patient and refreshes the patient's document list. Each file uploads on
- * its own, so one failure doesn't stop the rest; resolves with the uploaded files (and their
- * new file ids) and the files that failed.
+ * its own, so one failure doesn't stop the rest. Resolves with the uploaded files and their new
+ * file ids; if any file failed, the mutation instead errors with every failure.
  */
 export function useUploadPatientFiles(patientId: number) {
   const createUploadUrl = trpc.filesRouter.createUploadUrl.useMutation();
@@ -43,23 +54,26 @@ export function useUploadPatientFiles(patientId: number) {
     return id;
   };
 
-  return async (items: FileToUpload[]) => {
-    const settled = await Promise.allSettled(items.map(uploadOne));
-    const results = settled.map((result, i) => {
-      const item = items[i];
-      if (result.status === "rejected") {
-        console.error(result.reason);
-        const message = failureMessage(item.file, result.reason);
-        return { ok: false as const, item, message };
-      }
-      return { ok: true as const, item, fileId: result.value };
-    });
-    const uploaded = results.filter((result) => result.ok);
-    const failures = results.filter((result) => !result.ok);
-
-    if (uploaded.length > 0) {
+  return useMutation<UploadedFile[], UploadFailedError, FileToUpload[]>({
+    mutationFn: async (items) => {
+      const settled = await Promise.allSettled(items.map(uploadOne));
+      const results = settled.map((result, i) => {
+        const item = items[i];
+        if (result.status === "rejected") {
+          console.error(result.reason);
+          const message = failureMessage(item.file, result.reason);
+          return { ok: false as const, item, message };
+        }
+        return { ok: true as const, item, fileId: result.value };
+      });
+      const failures = results.filter((result) => !result.ok);
+      if (failures.length > 0) throw new UploadFailedError(failures);
+      return results.filter((result) => result.ok);
+    },
+    // Refresh whenever at least one file made it, even if others failed.
+    onSettled: (_data, error, items) => {
+      if (error && error.failures.length === items.length) return;
       utils.filesRouter.listByPatientId.invalidate({ patientId });
-    }
-    return { uploaded, failures };
-  };
+    },
+  });
 }

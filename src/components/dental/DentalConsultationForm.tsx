@@ -7,45 +7,65 @@ import {
   chiefComplaintDefaultValues,
 } from "@/components/dental/ChiefComplaintSection";
 import {
+  type ClinicalExaminationFormValues,
+  ClinicalExaminationSection,
+  clinicalExaminationDefaultValues,
+} from "@/components/dental/ClinicalExaminationSection";
+import { DentalDiagnosisSection } from "@/components/dental/DentalDiagnosisSection";
+import {
   DentalHistorySection,
   dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
 import { MouthPhotoSection } from "@/components/dental/MouthPhotoSection";
+import {
+  type DentalDiagnosisFormValues,
+  toDentalConsultationFormValues,
+  toDentalConsultationPayload,
+} from "@/lib/utils/dental";
+import {
+  RemarksSection,
+  remarksDefaultValues,
+} from "@/components/dental/RemarksSection";
+import {
+  TreatmentProvidedSection,
+  treatmentProvidedDefaultValues,
+} from "@/components/dental/TreatmentProvidedSection";
 import type {
   ChiefComplaint,
   DentalFields,
   DentalHistory,
+  DentalTreatment,
+  Remarks,
 } from "@/lib/validation/dental";
 import { trpc, type RouterOutput } from "@/utils/trpc";
 
+/** A saved record as the router returns it: with its diagnoses and mouth photo link. */
 type DentalRecord = NonNullable<RouterOutput["dentalRouter"]["getByVisitId"]>;
 
 // Extend with each new section's values as the remaining sections are built.
-type DentalConsultationFormValues = DentalHistory &
+type DentalColumnValues = DentalHistory &
   ChiefComplaint &
+  ClinicalExaminationFormValues &
+  DentalTreatment &
+  Remarks &
   Pick<DentalFields, "mouthPhotoFileId">;
 
-const defaultValues: DentalConsultationFormValues = {
+type DentalConsultationFormValues = DentalColumnValues &
+  DentalDiagnosisFormValues;
+
+const columnDefaults: DentalColumnValues = {
   ...dentalHistoryDefaultValues,
   ...chiefComplaintDefaultValues,
+  ...clinicalExaminationDefaultValues,
+  ...treatmentProvidedDefaultValues,
+  ...remarksDefaultValues,
   mouthPhotoFileId: null,
 };
 
-/**
- * Form values share the record's column types, so loading a record is just
- * picking the form's columns from it (missing ones fall back to the default).
- */
 const toFormValues = (
   record: DentalRecord | null,
 ): DentalConsultationFormValues =>
-  record
-    ? (Object.fromEntries(
-        Object.entries(defaultValues).map(([key, fallback]) => [
-          key,
-          record[key as keyof DentalConsultationFormValues] ?? fallback,
-        ]),
-      ) as DentalConsultationFormValues)
-    : defaultValues;
+  toDentalConsultationFormValues(record, columnDefaults);
 
 /**
  * Loads and saves the dental consultation for one visit. Render it with
@@ -111,7 +131,21 @@ function DentalConsultationFormBody({
       toast.error("Failed to save dental consultation.");
     },
   };
-  const createMutation = trpc.dentalRouter.create.useMutation(mutationOptions);
+  const createMutation = trpc.dentalRouter.create.useMutation({
+    ...mutationOptions,
+    onError: (error) => {
+      if (error.data?.code !== "CONFLICT") {
+        mutationOptions.onError();
+        return;
+      }
+      // Someone else saved this visit's record after this form loaded. Load it
+      // so the next save updates that record, keeping what was typed here.
+      utils.dentalRouter.getByVisitId.invalidate({ visitId });
+      toast.error(
+        "Someone else saved a dental record for this visit. Saving again will overwrite it with this form.",
+      );
+    },
+  });
   const updateMutation = trpc.dentalRouter.update.useMutation(mutationOptions);
 
   const onSubmit = (values: DentalConsultationFormValues) => {
@@ -119,10 +153,11 @@ function DentalConsultationFormBody({
       toast("No form field changed!");
       return;
     }
+    const payload = toDentalConsultationPayload(values);
     if (record) {
-      updateMutation.mutate({ id: record.id, ...values });
+      updateMutation.mutate({ id: record.id, ...payload });
     } else {
-      createMutation.mutate({ visitId, ...values });
+      createMutation.mutate({ visitId, ...payload });
     }
   };
 
@@ -132,6 +167,11 @@ function DentalConsultationFormBody({
         <DentalHistorySection />
         <ChiefComplaintSection />
         <MouthPhotoSection patientId={patientId} saved={record} />
+        <ClinicalExaminationSection />
+        <DentalDiagnosisSection />
+        <TreatmentProvidedSection />
+        {/* Referral goes here once built. */}
+        <RemarksSection />
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
           <Button
             title="Reset Form"

@@ -12,10 +12,12 @@ export default function OrderModal({
   setOrderModalIsOpen,
   onSave,
   stagedOrders,
+  drugAllergy,
 }: {
   setOrderModalIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onSave: (order: OrderFormValue) => void;
   stagedOrders: OrderFormValue[];
+  drugAllergy: string;
 }) {
   const { data, isLoading, isError } =
     trpc.medicationStockRouter.listGroupByActiveIngredient.useQuery();
@@ -64,7 +66,10 @@ export default function OrderModal({
   return (
     <Modal onClose={() => setOrderModalIsOpen(false)}>
       <h2 className="text-xl font-bold mb-4">Add Order</h2>
-      Patient allergies placeholder
+      <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
+        <span className="font-semibold">Drug Allergies:</span>{" "}
+        {drugAllergy.trim() || "Not recorded"}
+      </div>
       {isError && (
         <h1 className="text-red-500">
           An error has occurred while loading medicine.
@@ -78,7 +83,7 @@ export default function OrderModal({
           <form onSubmit={form.handleSubmit(handleSubmit)}>
             <RHFDropdown
               name="activeIngredientId"
-              label="Medicine:"
+              label="Medicine"
               dropdownOptions={(data ?? []).map((ingredient) => ({
                 value: `${ingredient.id}`,
                 label: `${ingredient.activeIngredientName}, (${ingredient.unitOfMeasurement}) (Qty: ${remainingFor(ingredient)})`,

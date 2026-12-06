@@ -128,7 +128,9 @@ export const dental = pgTable("dental", {
     onDelete: "set null",
   }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-  visitId: integer("visit_id").references(() => visits.id),
+  visitId: integer("visit_id")
+    .unique()
+    .references(() => visits.id),
 }).enableRLS();
 
 export type Dental = typeof dental.$inferSelect;
@@ -145,3 +147,6 @@ export const dentalDiagnosis = pgTable("dental_diagnosis", {
 
 export type DentalDiagnosis = typeof dentalDiagnosis.$inferSelect;
 export type NewDentalDiagnosis = typeof dentalDiagnosis.$inferInsert;
+
+/** A dental record as the router returns it: with its diagnoses attached. */
+export type DentalWithDiagnoses = Dental & { diagnoses: DentalDiagnosis[] };

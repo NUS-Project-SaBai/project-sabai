@@ -37,10 +37,10 @@ export default function TakePhotoModal({
 }) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [description, setDescription] = useState(defaultDescription);
-  const [isUploading, setIsUploading] = useState(false);
-  const uploadFiles = useUploadPatientFiles(patientId);
+  const upload = useUploadPatientFiles(patientId);
+  const isUploading = upload.isPending;
 
-  const handleUpload = async () => {
+  const handleUpload = () => {
     if (!photo) return;
     const file = dataUrlToFile(photo, photoFileName());
     const error = getFileError(file.size, file.type);
@@ -49,19 +49,14 @@ export default function TakePhotoModal({
       return;
     }
 
-    setIsUploading(true);
-    const { uploaded, failures } = await uploadFiles([{ file, description }]);
-    setIsUploading(false);
-
-    if (failures.length > 0) {
-      toast.error(`Failed to upload:\n${failures[0].message}`, {
-        toasterId: "modal",
-      });
-      return;
-    }
-    toast.success("Uploaded photo");
-    onUploaded?.({ fileId: uploaded[0].fileId, dataUrl: photo });
-    onClose();
+    upload.mutate([{ file, description }], {
+      onError: (error) => toast.error(error.message, { toasterId: "modal" }),
+      onSuccess: ([uploaded]) => {
+        toast.success("Uploaded photo");
+        onUploaded?.({ fileId: uploaded.fileId, dataUrl: photo });
+        onClose();
+      },
+    });
   };
 
   return (
