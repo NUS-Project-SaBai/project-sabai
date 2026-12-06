@@ -206,6 +206,28 @@ function VitalsFormBody({
         </div>
       </AppPanel>
 
+      {/* Phones: right under Body Measurements, next to the height and weight
+          it plots. Wide screens: a sticky side column spanning every row. */}
+      {showChart && (
+        <div
+          className="self-start min-[1128px]:sticky min-[1128px]:top-[calc(var(--app-header-h)+0.75rem)] min-[1128px]:col-start-2 min-[1128px]:row-span-6 min-[1128px]:row-start-1"
+          data-growth-chart
+        >
+          {/* Always open: the chart is the point of weighing a child. */}
+          <AppPanel
+            title="Growth Charts"
+            description="Height (blue) and weight (red) on the NCHS chart for this patient's age and gender"
+          >
+            <HeightWeightChart
+              age={patientAge}
+              height={chartHeight}
+              weight={chartWeight}
+              gender={patient.gender}
+            />
+          </AppPanel>
+        </div>
+      )}
+
       <AppPanel title="Cardiovascular" className={mainColumn}>
         <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3">
           <form.AppField name="systolic">
@@ -330,29 +352,6 @@ function VitalsFormBody({
           )}
         </form.AppField>
       </AppPanel>
-
-      {/* Narrow screens: after the fields, so opening it never pushes a field
-          away. Wide screens: a sticky side column spanning every row. */}
-      {showChart && (
-        <div
-          className="self-start min-[1128px]:sticky min-[1128px]:top-[calc(var(--app-header-h)+0.75rem)] min-[1128px]:col-start-2 min-[1128px]:row-span-6 min-[1128px]:row-start-1"
-          data-growth-chart
-        >
-          <AppPanel
-            title="Growth Charts"
-            description="NCHS chart: height blue, weight red"
-            collapsible
-            collapseKey="growth-chart"
-          >
-            <HeightWeightChart
-              age={patientAge}
-              height={chartHeight}
-              weight={chartWeight}
-              gender={patient.gender}
-            />
-          </AppPanel>
-        </div>
-      )}
 
       <SaveBar
         dirty={isDirty}
