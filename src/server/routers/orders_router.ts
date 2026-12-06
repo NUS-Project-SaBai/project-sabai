@@ -50,6 +50,8 @@ type PendingVisit = {
   patientId: number;
   patientName: string;
   patientImageUrl: string | null;
+  /** Free text, as recorded at registration; shown to the pharmacist. */
+  drugAllergy: string;
   villageCode: string;
   villageColorHex: string;
   diagnoses: { id: number; details: string; category: string | null }[];
@@ -67,6 +69,7 @@ function fetchPendingOrders() {
       visitDate: visits.date,
       patientId: patients.id,
       patientName: patients.name,
+      drugAllergy: patients.drugAllergy,
       patientImagePublicId: patients.patientImagePublicId,
       villageCode: villageCodes.code,
       villageColorHex: villageCodes.colorHex,
@@ -153,6 +156,7 @@ function groupByVisit(
         patientId: order.patientId,
         patientName: order.patientName,
         patientImageUrl,
+        drugAllergy: order.drugAllergy,
         villageCode: order.villageCode,
         villageColorHex: order.villageColorHex,
         diagnoses: diagnoses

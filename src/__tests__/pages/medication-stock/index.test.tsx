@@ -10,7 +10,6 @@ import {
 } from "@testing-library/react";
 import MedicationStockBasePage from "@/pages/medication-stock";
 import {
-  assertBreadcrumbs,
   assertLoadingSpinner,
   assertTableContents,
 } from "@/__tests__/utils/helper-functions";
@@ -74,13 +73,35 @@ vi.mock("@/utils/trpc", () => ({
         useQuery: vi.fn(),
       },
     },
+    medicationActiveIngredientsRouter: {
+      list: {
+        useQuery: vi.fn(),
+      },
+    },
   },
 }));
+
+// The brand list gives each stock row its unit.
+const MOCK_BRANDS = [
+  {
+    id: 1,
+    name: "Panadol",
+    activeIngredientId: 1,
+    activeIngredientName: "Paracetamol",
+    unitOfMeasurement: "tablets",
+    remarks: null,
+  },
+];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
 
 let updateMockMutation: ReturnType<typeof vi.fn>;
+
+/** The desktop table; phone cards repeat each row's actions. */
+function inTable() {
+  return within(screen.getByRole("table"));
+}
 let createSplitsMockMutation: ReturnType<typeof vi.fn>;
 
 function renderPage() {
@@ -111,19 +132,55 @@ describe("MedicationStockPage", () => {
       isPending: false,
     });
 
+    mockTrpc.medicationBrandRouter.listWithActiveIngredientName.useQuery.mockReturnValue(
+      { data: MOCK_BRANDS, isLoading: false },
+    );
+
+    mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
+      data: [],
+      isLoading: false,
+    });
+
     mockTrpc.medicationStockRouter.update.useMutation.mockReturnValue({
       mutate: updateMockMutation,
       isLoading: false,
     });
   });
 
-  it("renders page title and breadcrumbs", () => {
+  it("renders page title, breadcrumbs and the stock tabs", () => {
     renderPage();
     expect(
       screen.getByRole("heading", { name: "Medication Stock" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Manage medication stock.")).toBeInTheDocument();
-    assertBreadcrumbs(["Home", "Medication Stock"]);
+
+    const crumbs = within(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    );
+    expect(
+      crumbs.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual(["Home", "Medication Stock"]);
+    expect(crumbs.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+
+    // One Stock screen: tabs for stock, brands and active ingredients, with
+    // how many of each there are.
+    const tabs = within(
+      screen.getByRole("navigation", { name: "Stock sections" }),
+    );
+    expect(tabs.getByRole("link", { name: /^Stock/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(tabs.getByRole("link", { name: /^Stock/ })).toHaveTextContent("1");
+    expect(tabs.getByRole("link", { name: /^Brands/ })).toHaveAttribute(
+      "href",
+      "/medication-brands",
+    );
+    expect(
+      tabs.getByRole("link", { name: /Active ingredients/ }),
+    ).toHaveAttribute("href", "/medication-active-ingredients");
   });
 
   it("displays loading state", () => {
@@ -173,7 +230,7 @@ describe("MedicationStockPage", () => {
         "Location",
         "Qty",
         "Expiry",
-        "State",
+        "Status",
         "Remarks",
         "Actions",
       ],
@@ -181,7 +238,7 @@ describe("MedicationStockPage", () => {
         "Paracetamol",
         "Panadol",
         "Shelf 1",
-        "200",
+        "200 tablets",
         "21/05/2026",
         "active",
         "test remark",
@@ -223,7 +280,7 @@ describe("MedicationStockPage", () => {
     renderPage();
 
     expect(
-      screen.getByRole("link", { name: "Manage in Orders" }),
+      inTable().getByRole("link", { name: "Manage in Orders" }),
     ).toHaveAttribute("href", "/orders");
     expect(
       screen.queryByRole("button", { name: "Edit" }),
@@ -245,8 +302,12 @@ describe("MedicationStockPage", () => {
 
       renderPage();
 
-      expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Split" })).toBeInTheDocument();
+      expect(
+        inTable().getByRole("button", { name: "Edit" }),
+      ).toBeInTheDocument();
+      expect(
+        inTable().getByRole("button", { name: "Split" }),
+      ).toBeInTheDocument();
       expect(
         screen.queryByRole("link", { name: "Manage in Orders" }),
       ).not.toBeInTheDocument();
@@ -343,6 +404,113 @@ describe("MedicationStockPage", () => {
 
     expect(within(lowStockRow).getByText("Low")).toBeInTheDocument();
     expect(within(normalStockRow).queryByText("Low")).not.toBeInTheDocument();
+  });
+
+  describe("search and filters", () => {
+    const DAY = 86_400_000;
+    const mixedStock = [
+      {
+        ...MOCK_STOCK[0],
+        id: 1,
+        location: "Expired shelf",
+        expiry: new Date(Date.now() - 30 * DAY),
+        isLowStock: true,
+      },
+      {
+        ...MOCK_STOCK[0],
+        id: 2,
+        location: "Soon shelf",
+        expiry: new Date(Date.now() + 10 * DAY),
+        isLowStock: false,
+      },
+      {
+        ...MOCK_STOCK[0],
+        id: 3,
+        location: "Far shelf",
+        medicationBrandName: "Calpol",
+        expiry: new Date(Date.now() + 400 * DAY),
+        isLowStock: false,
+      },
+    ];
+
+    beforeEach(() => {
+      mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+        { data: mixedStock, isLoading: false },
+      );
+    });
+
+    function shownLocations() {
+      return inTable()
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.querySelectorAll("td")[2].textContent);
+    }
+
+    it("lists stock by active ingredient and earliest expiry", () => {
+      renderPage();
+      expect(shownLocations()).toEqual([
+        "Expired shelf",
+        "Soon shelf",
+        "Far shelf",
+      ]);
+    });
+
+    it("flags stock that expires soon with the days left", () => {
+      renderPage();
+      const row = inTable()
+        .getByRole("cell", { name: "Soon shelf" })
+        .closest("tr")!;
+      expect(within(row).getByText(/\d+ d left/)).toBeInTheDocument();
+      expect(within(row).queryByText("Expired")).not.toBeInTheDocument();
+    });
+
+    it("narrows the list to what the search matches", async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.type(
+        screen.getByRole("searchbox", { name: "Search stock" }),
+        "calpol",
+      );
+
+      expect(shownLocations()).toEqual(["Far shelf"]);
+      expect(screen.getByText("1 of 3 rows")).toBeInTheDocument();
+    });
+
+    it("shows only the flagged stock, with counts on each filter", async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      const filters = within(screen.getByRole("group", { name: "Show" }));
+      expect(
+        filters.getByRole("button", { name: /Expired/ }),
+      ).toHaveTextContent("Expired1");
+
+      await user.click(filters.getByRole("button", { name: /Expired/ }));
+      expect(shownLocations()).toEqual(["Expired shelf"]);
+
+      await user.click(filters.getByRole("button", { name: /Expiring soon/ }));
+      expect(shownLocations()).toEqual(["Soon shelf"]);
+
+      await user.click(filters.getByRole("button", { name: /Low stock/ }));
+      expect(shownLocations()).toEqual(["Expired shelf"]);
+    });
+
+    it("offers to clear filters when nothing matches", async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.type(
+        screen.getByRole("searchbox", { name: "Search stock" }),
+        "nothing like this",
+      );
+      expect(
+        screen.getByText("No stock matches these filters."),
+      ).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Clear filters" }));
+      expect(shownLocations()).toHaveLength(3);
+    });
   });
 
   it("opens a modal to add new stock when the Add Stock button is clicked", async () => {
@@ -573,7 +741,7 @@ describe("MedicationStockPage", () => {
 
   // Stock editing
 
-  it("changes to row editing mode when edit button is clicked", async () => {
+  it("opens the edit dialog when the edit button is clicked", async () => {
     const user = userEvent.setup();
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
@@ -583,14 +751,19 @@ describe("MedicationStockPage", () => {
     );
 
     const screen = renderPage();
-    expect(document.querySelectorAll("tbody input").length).toBe(0);
+    expect(
+      document.querySelector('input[name="location"]'),
+    ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     // Location field (free text input) and remarks field (free text textarea)
-    expect(document.querySelectorAll("tbody input").length).toBe(1);
-    expect(document.querySelectorAll('textarea[name="remarks"]').length).toBe(
-      1,
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.querySelector('input[name="location"]')).toHaveValue(
+      MOCK_STOCK[0].location,
+    );
+    expect(dialog.querySelector('textarea[name="remarks"]')).toHaveValue(
+      MOCK_STOCK[0].remarks,
     );
 
     // Dropdown field (Radix select trigger)
@@ -604,7 +777,7 @@ describe("MedicationStockPage", () => {
 
     renderPage();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const statusSelect = screen.getByRole("combobox");
 
@@ -629,12 +802,11 @@ describe("MedicationStockPage", () => {
     );
 
     const screen = renderPage();
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
-    expect(toastEl).toBeInTheDocument();
+    const toastEl = await screen.findByRole("status");
     expect(toastEl).toHaveTextContent("No fields changed!");
   });
 
@@ -660,7 +832,7 @@ describe("MedicationStockPage", () => {
 
     const screen = renderPage();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const locationInput = document.querySelector('input[name="location"]');
 
@@ -668,8 +840,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
-    expect(toastEl).toBeInTheDocument();
+    const toastEl = await screen.findByRole("status");
     expect(toastEl).toHaveTextContent("Successfully updated!");
   });
 
@@ -695,7 +866,7 @@ describe("MedicationStockPage", () => {
 
     const screen = renderPage();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const remarksInput = document.querySelector('textarea[name="remarks"]');
 
@@ -703,8 +874,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
-    expect(toastEl).toBeInTheDocument();
+    const toastEl = await screen.findByRole("status");
     expect(toastEl).toHaveTextContent("Successfully updated!");
   });
 
@@ -730,7 +900,7 @@ describe("MedicationStockPage", () => {
 
     const screen = renderPage();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const statusSelect = screen.getByRole("combobox");
 
@@ -739,8 +909,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
-    expect(toastEl).toBeInTheDocument();
+    const toastEl = await screen.findByRole("status");
     expect(toastEl).toHaveTextContent("Successfully updated!");
   });
 
@@ -768,7 +937,7 @@ describe("MedicationStockPage", () => {
 
     const screen = renderPage();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const remarksInput = document.querySelector('textarea[name="remarks"]');
 
@@ -776,8 +945,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
-    expect(toastEl).toBeInTheDocument();
+    const toastEl = await screen.findByRole("status");
     expect(toastEl).toHaveTextContent(
       "An error has occurred while updating the stock. Refresh and try again.",
     );
@@ -794,7 +962,7 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const locationInput = document.querySelector('input[name="location"]');
     await user.type(locationInput!, " New Shelf");
@@ -826,7 +994,7 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const locationInput = document.querySelector(
       'input[name="location"]',
@@ -838,10 +1006,12 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(
-      document.querySelector('input[name="location"]'),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText(MOCK_STOCK[0].location)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        document.querySelector('input[name="location"]'),
+      ).not.toBeInTheDocument(),
+    );
+    expect(inTable().getByText(MOCK_STOCK[0].location)).toBeInTheDocument();
     expect(updateMockMutation).not.toHaveBeenCalled();
   });
 
@@ -850,7 +1020,7 @@ describe("MedicationStockPage", () => {
   // opens the splitting modal and adds 2 distinct splits whose quantities add
   // up to the parent stock's quantity
   async function addValidSplits(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(await screen.findByRole("button", { name: "Split" }));
+    await user.click(await inTable().findByRole("button", { name: "Split" }));
 
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
@@ -892,7 +1062,7 @@ describe("MedicationStockPage", () => {
     );
     renderPage();
 
-    await user.click(screen.getByRole("button", { name: "Split" }));
+    await user.click(inTable().getByRole("button", { name: "Split" }));
 
     await waitFor(() => {
       const dialog = screen.getByRole("dialog");
@@ -928,7 +1098,7 @@ describe("MedicationStockPage", () => {
     );
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Split" }));
+    await user.click(await inTable().findByRole("button", { name: "Split" }));
 
     expect(screen.getByText("Add a split to begin.")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
@@ -951,7 +1121,7 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    await user.click(await screen.findByRole("button", { name: "Split" }));
+    await user.click(await inTable().findByRole("button", { name: "Split" }));
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
 
     await waitFor(() => {
@@ -984,7 +1154,7 @@ describe("MedicationStockPage", () => {
     });
   });
 
-  it("removes the split when the '-' button is clicked", async () => {
+  it("removes the split when its remove button is clicked", async () => {
     const user = userEvent.setup();
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
@@ -995,20 +1165,22 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    await user.click(await screen.findByRole("button", { name: "Split" }));
+    await user.click(await inTable().findByRole("button", { name: "Split" }));
 
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
 
     const dialog = screen.getByRole("dialog");
-    const removeButtons = within(dialog).getAllByRole("button", { name: "-" });
+    const removeButtons = within(dialog).getAllByRole("button", {
+      name: /Remove split/,
+    });
     expect(removeButtons).toHaveLength(2);
 
     await user.click(removeButtons[0]);
 
     await waitFor(() => {
       const updatedRemoveButtons = within(dialog).getAllByRole("button", {
-        name: "-",
+        name: /Remove split/,
       });
       expect(updatedRemoveButtons).toHaveLength(1);
     });
@@ -1025,7 +1197,7 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    await user.click(await screen.findByRole("button", { name: "Split" }));
+    await user.click(await inTable().findByRole("button", { name: "Split" }));
 
     const dialog = await screen.findByRole("dialog");
     const counter = within(dialog).getByText(/splits added/);
@@ -1047,10 +1219,14 @@ describe("MedicationStockPage", () => {
     await user.click(addSplitButton);
     expectCount(2);
 
-    await user.click(within(dialog).getAllByRole("button", { name: "-" })[0]);
+    await user.click(
+      within(dialog).getAllByRole("button", { name: /Remove split/ })[0],
+    );
     expectCount(1);
 
-    await user.click(within(dialog).getByRole("button", { name: "-" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: /Remove split/ }),
+    );
     expectCount(0);
   });
 
@@ -1065,7 +1241,7 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    await user.click(await screen.findByRole("button", { name: "Split" }));
+    await user.click(await inTable().findByRole("button", { name: "Split" }));
 
     const addSplitButton = await screen.findByRole("button", {
       name: "Add Split",
@@ -1080,16 +1256,18 @@ describe("MedicationStockPage", () => {
     expect(screen.getByText(limitErrorMessage)).toBeInTheDocument();
 
     const dialog = screen.getByRole("dialog");
-    const removeButtons = within(dialog).getAllByRole("button", { name: "-" });
+    const removeButtons = within(dialog).getAllByRole("button", {
+      name: /Remove split/,
+    });
     expect(removeButtons).toHaveLength(MAX_SPLITS);
 
     await user.click(removeButtons[0]);
 
     expect(addSplitButton).toBeEnabled();
     expect(screen.queryByText(limitErrorMessage)).not.toBeInTheDocument();
-    expect(within(dialog).getAllByRole("button", { name: "-" })).toHaveLength(
-      MAX_SPLITS - 1,
-    );
+    expect(
+      within(dialog).getAllByRole("button", { name: /Remove split/ }),
+    ).toHaveLength(MAX_SPLITS - 1);
   });
 
   it("rejects when confirming the split if there are less than 2 child stock", async () => {
@@ -1104,7 +1282,7 @@ describe("MedicationStockPage", () => {
 
     render(<MedicationStockBasePage />);
 
-    await user.click(await screen.findByRole("button", { name: "Split" }));
+    await user.click(await inTable().findByRole("button", { name: "Split" }));
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
 
     await user.click(screen.getByRole("button", { name: "Confirm" }));
@@ -1123,7 +1301,7 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    await user.click(await screen.findByRole("button", { name: "Split" }));
+    await user.click(await inTable().findByRole("button", { name: "Split" }));
 
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
@@ -1144,7 +1322,7 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    await user.click(await screen.findByRole("button", { name: "Split" }));
+    await user.click(await inTable().findByRole("button", { name: "Split" }));
 
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
