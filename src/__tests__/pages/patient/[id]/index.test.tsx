@@ -18,6 +18,12 @@ vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+vi.mock("@/components/PageTitle", () => ({
+  default: ({ title }: { title: string }) => (
+    <div data-testid="page-title">{title}</div>
+  ),
+}));
+
 // The real skeleton has no text to query, so swap in a marker we can look for.
 vi.mock("@/components/PatientDetailSkeleton", () => ({
   default: () => <div data-testid="patient-detail-skeleton" />,
@@ -172,7 +178,7 @@ describe("PatientPage", () => {
     test("does not include the patient's name in the document title", () => {
       render(<PatientPage />);
 
-      expect(document.title).toBe("Patient | Sa'Bai Biometrics");
+      expect(screen.getByTestId("page-title")).toHaveTextContent(/^Patient$/);
     });
 
     test("shows the patient's name and photo", () => {
