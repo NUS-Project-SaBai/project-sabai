@@ -2,7 +2,9 @@ import type { z } from "zod";
 import { useAppForm } from "@/components/form/app-form";
 import { trpc } from "@/utils/trpc";
 import { useFormMutation } from "@/hooks/useFormMutation";
-import { Button } from "@/components/interactive/Button/Button";
+import { Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   BROADCAST_BODY_MAX_LENGTH,
   BROADCAST_SEVERITIES,
@@ -48,7 +50,7 @@ export default function ComposeBroadcastForm() {
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         void form.handleSubmit();
@@ -85,13 +87,20 @@ export default function ComposeBroadcastForm() {
           />
         )}
       </form.AppField>
-      <Button
-        colour="emerald"
-        type="submit"
-        className="self-end"
-        title={sendMutation.isPending ? "Sending…" : "Send broadcast"}
-        loading={sendMutation.isPending}
-      />
+      <div className="flex justify-end border-t border-border pt-3">
+        <Button
+          type="submit"
+          disabled={sendMutation.isPending}
+          className="max-sm:w-full"
+        >
+          {sendMutation.isPending ? (
+            <Spinner aria-hidden />
+          ) : (
+            <Send aria-hidden />
+          )}
+          {sendMutation.isPending ? "Sending…" : "Send broadcast"}
+        </Button>
+      </div>
     </form>
   );
 }

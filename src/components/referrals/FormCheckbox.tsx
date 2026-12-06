@@ -1,4 +1,4 @@
-import { clsx } from "clsx";
+import { cn } from "cn";
 import { useFieldContext } from "@/components/form/form-context";
 
 /** Must be rendered inside a `<form.AppField>`. */
@@ -16,16 +16,18 @@ export function FormCheckbox({
 
   return (
     <label
-      className={clsx(
-        "inline-flex items-center gap-3 text-sm font-medium",
-        disabled ? "cursor-not-allowed text-slate-400" : "cursor-pointer",
+      className={cn(
+        "inline-flex min-h-8 items-center gap-2.5 text-sm font-semibold touch:min-h-11",
+        disabled
+          ? "cursor-not-allowed text-muted-foreground"
+          : "cursor-pointer",
       )}
     >
       <input
         type="checkbox"
         disabled={disabled}
         aria-describedby={describedBy}
-        className="h-4 w-4 cursor-pointer rounded border-gray-300 accent-blue-500 focus:ring-2 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-50"
+        className="size-4 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50 touch:size-5"
         checked={field.state.value === true}
         onChange={(event) => field.handleChange(event.target.checked)}
         onBlur={field.handleBlur}

@@ -9,7 +9,9 @@ describe("SettingsPage", () => {
     expect(
       screen.getByRole("link", { name: "Referral Partners" }),
     ).toHaveAttribute("href", "/settings/referral-partners");
-    expect(screen.getByText("Manage referral partners.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Clinics and hospitals patients are referred to."),
+    ).toBeInTheDocument();
   });
 
   it("links to referral runs", () => {
@@ -35,5 +37,8 @@ describe("SettingsPage", () => {
       "href",
       "/settings/village-codes",
     );
+    expect(
+      screen.getByText("The code and colour that start each patient's ID."),
+    ).toBeInTheDocument();
   });
 });

@@ -1,6 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRouter } from "next/router";
 import ReferralsPage from "@/pages/referrals";
 import {
   assertBreadcrumbs,
@@ -196,33 +195,39 @@ describe("ReferralsPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists each referral with its patient summary and actions", () => {
+  it("lists each referral as a row that opens the referral", () => {
     // Given - two referrals exist
     render(<ReferralsPage />);
-    // Then - each gets a row with patient code, name, referral reason, partner, links, status and bus run
+    // Then - each gets a row with patient code, name and referral reason, and
+    // the row itself links to the referral's details
     const rows = getBodyRows();
     expect(rows).toHaveLength(2);
 
     const first = within(rows[0]);
     expect(first.getByText("SB0012")).toBeInTheDocument();
     expect(first.getByText("Alice Tan")).toBeInTheDocument();
-    expect(first.getByText("Chest X-ray")).toBeInTheDocument();
-    expect(first.getByText("Referred for: Chronic")).toBeInTheDocument();
-    // The first partner created gets the first hue, red
-    expect(first.getByText("Calmette Hospital")).toHaveStyle({
-      backgroundColor: "hsl(0, 80%, 93%)",
-    });
+    expect(first.getByText("Chronic")).toBeInTheDocument();
+    expect(first.getByText("Follow up")).toBeInTheDocument();
     expect(
-      first.getByRole("link", { name: "Referral Details" }),
+      first.getByRole("link", { name: /^Open referral for\s*Alice Tan/ }),
     ).toHaveAttribute("href", "/referrals/11");
     expect(
-      first.getByRole("link", { name: "Go to patient's consults" }),
-    ).toHaveAttribute("href", "/consults/12");
+      first.queryByRole("link", { name: "Referral Details" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a PDF link and a status dropdown on each row", () => {
+    // Given - two referrals exist
+    render(<ReferralsPage />);
+    // Then - the row's compact actions open the PDF and change the status
+    const first = within(getBodyRows()[0]);
     const pdfLink = first.getByRole("link", { name: "View Referral PDF" });
     expect(pdfLink).toHaveAttribute("href", "/api/referrals/11/pdf");
     expect(pdfLink).toHaveAttribute("target", "_blank");
     expect(
-      first.getByRole("combobox", { name: "Referral status" }),
+      first.getByRole("combobox", {
+        name: "Referral status for Alice Tan",
+      }),
     ).toHaveValue("New");
     expect(first.getByRole("combobox", { name: "Bus run" })).toHaveValue("");
 
@@ -369,5 +374,66 @@ describe("ReferralsPage", () => {
         within(screen.getByRole("table")).getByText("Referred for: Dental"),
       ).toBeInTheDocument();
     });
+  });
+
+  it("shows a phone card per referral that links to it", () => {
+    // Given - two referrals exist
+    render(<ReferralsPage />);
+    // Then - the phone list has a card per referral with the same link and actions
+    const cards = within(
+      screen.getByRole("list", { name: "Referrals" }),
+    ).getAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+    const second = within(cards[1]);
+    expect(
+      second.getByRole("link", { name: /^Open referral for\s*Bob Lim/ }),
+    ).toHaveAttribute("href", "/referrals/10");
+    expect(
+      second.getByRole("combobox", { name: "Referral status for Bob Lim" }),
+    ).toHaveValue("Seen");
+    expect(
+      second.getByRole("link", { name: "View Referral PDF" }),
+    ).toHaveAttribute("href", "/api/referrals/10/pdf");
+  });
+
+  it("counts referrals by status and filters the list by one", async () => {
+    // Given - one New and one Seen referral
+    const user = userEvent.setup();
+    render(<ReferralsPage />);
+    const filter = within(
+      screen.getByRole("group", { name: "Filter by status" }),
+    );
+    expect(filter.getByRole("button", { name: /^All/ })).toHaveTextContent(
+      "All22 not completed",
+    );
+    expect(filter.getByRole("button", { name: /^New/ })).toHaveTextContent(
+      "New1",
+    );
+    expect(
+      filter.getByRole("button", { name: /^Completed/ }),
+    ).toHaveTextContent("Completed0");
+
+    // When - the Seen cell is picked
+    await user.click(filter.getByRole("button", { name: /^Seen/ }));
+
+    // Then - only the Seen referral is listed
+    expect(filter.getByRole("button", { name: /^Seen/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Seen referrals" }),
+    ).toBeInTheDocument();
+    const rows = getBodyRows();
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByText("Bob Lim")).toBeInTheDocument();
+
+    // When - a status with no referrals is picked
+    await user.click(filter.getByRole("button", { name: /^Completed/ }));
+
+    // Then - the list says there are none
+    expect(
+      within(screen.getByRole("table")).getByText("No completed referrals."),
+    ).toBeInTheDocument();
   });
 });

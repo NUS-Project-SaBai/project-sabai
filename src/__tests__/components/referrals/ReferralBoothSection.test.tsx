@@ -242,7 +242,9 @@ describe("ReferralBoothSection", () => {
         "Fell from a tree",
       );
       await user.type(screen.getByLabelText("Remarks"), "Mother will attend");
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
       // Then - the booth fields are sent
       expect(mockMutate).toHaveBeenCalledWith({
         id: 11,
@@ -261,7 +263,9 @@ describe("ReferralBoothSection", () => {
       const user = userEvent.setup();
       renderBooth(MINOR_REFERRAL);
       // When - it is saved as is
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
       // Then - guardians is No and the dropdowns are cleared
       expect(mockMutate).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -278,7 +282,9 @@ describe("ReferralBoothSection", () => {
       const user = userEvent.setup();
       renderBooth(ADULT_REFERRAL);
       // When - it is saved
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
       // Then - guardians contacted is not applicable
       expect(mockMutate).toHaveBeenCalledWith(
         expect.objectContaining({ guardiansContacted: "NotApplicable" }),
@@ -294,7 +300,9 @@ describe("ReferralBoothSection", () => {
       });
       // When - the clinic is set back to Not selected and saved
       await selectOption(user, CLINIC, "Not selected");
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
       // Then - the clinic is cleared
       expect(mockMutate).toHaveBeenCalledWith(
         expect.objectContaining({ referredToId: null }),

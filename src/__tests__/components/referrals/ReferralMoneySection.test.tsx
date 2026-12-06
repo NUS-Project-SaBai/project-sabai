@@ -122,7 +122,9 @@ describe("ReferralMoneySection", () => {
     await user.type(screen.getByLabelText("Amount paid (USD)"), "1234.56");
     await user.type(screen.getByLabelText("Amount paid (Riels)"), "40000");
     await selectOption(user, MEMBER_WHO_PAID, "Pat Nguyen");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      screen.getByRole("button", { name: "Save payment details" }),
+    );
     // Then - the money fields are sent
     expect(mockMutate).toHaveBeenCalledWith({
       id: 11,
@@ -145,7 +147,9 @@ describe("ReferralMoneySection", () => {
     await user.clear(screen.getByLabelText("Amount paid (USD)"));
     await user.clear(screen.getByLabelText("Amount paid (Riels)"));
     await selectOption(user, MEMBER_WHO_PAID, "Not selected");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      screen.getByRole("button", { name: "Save payment details" }),
+    );
     // Then - every money field is null
     expect(mockMutate).toHaveBeenCalledWith({
       id: 11,
@@ -161,7 +165,9 @@ describe("ReferralMoneySection", () => {
     renderMoney(BLANK_MONEY);
     // When - a USD amount with 3 decimals is saved
     await user.type(screen.getByLabelText("Amount paid (USD)"), "12.345");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      screen.getByRole("button", { name: "Save payment details" }),
+    );
     // Then - an error shows and nothing is saved
     expect(await screen.findByText(USD_AMOUNT_ERROR)).toBeInTheDocument();
     expect(mockMutate).not.toHaveBeenCalled();
@@ -173,7 +179,9 @@ describe("ReferralMoneySection", () => {
     renderMoney(BLANK_MONEY);
     // When - a fractional riels amount is saved
     await user.type(screen.getByLabelText("Amount paid (Riels)"), "100.5");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      screen.getByRole("button", { name: "Save payment details" }),
+    );
     // Then - an error shows and nothing is saved
     expect(await screen.findByText(RIELS_AMOUNT_ERROR)).toBeInTheDocument();
     expect(mockMutate).not.toHaveBeenCalled();

@@ -1,7 +1,8 @@
 import { trpc } from "@/utils/trpc";
 import Modal from "@/components/interactive/Modal";
 import type { VillageCode } from "@/db/schema/villageCodes";
-import { Button } from "@/components/interactive/Button/Button";
+import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import ModalToast from "@/components/interactive/ModalToast";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
@@ -28,23 +29,27 @@ export default function DeleteModal({
   return (
     <Modal title="Confirm Deletion" onClose={onClose}>
       <ModalToast />
-      <p>Code: {code.code}</p>
-      <p>Name: {code.name}</p>
-
-      <div className="flex gap-2 justify-center">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">Code</dt>
+        <dd className="font-mono font-semibold">{code.code}</dd>
+        <dt className="text-muted-foreground">Name</dt>
+        <dd>{code.name}</dd>
+      </dl>
+      <p className="mt-2 text-xs text-muted-foreground touch:text-sm">
+        A code used by any visit cannot be deleted; hide it instead.
+      </p>
+      <div className="mt-4 flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
+        <Button variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
         <Button
-          onClick={onClose}
-          colour="white"
-          title="Cancel"
-          className="w-full"
-        />
-        <Button
+          variant="destructive"
           onClick={() => deleteMutation.mutate({ id: code.id })}
           disabled={deleteMutation.isPending}
-          colour="red"
-          title={deleteMutation.isPending ? "Deleting..." : "Confirm"}
-          className="w-full"
-        />
+        >
+          <Trash2 aria-hidden />
+          {deleteMutation.isPending ? "Deleting..." : "Confirm"}
+        </Button>
       </div>
     </Modal>
   );
