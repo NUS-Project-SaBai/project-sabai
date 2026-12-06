@@ -23,6 +23,7 @@ const mockTrpc = vi.hoisted(() => ({
     updateState: { useMutation: vi.fn() },
     updateBooth: { useMutation: vi.fn() },
     updateParty: { useMutation: vi.fn() },
+    updateMoney: { useMutation: vi.fn() },
   },
   referralPartnersRouter: {
     list: { useQuery: vi.fn(() => ({ data: [] })) },
@@ -69,6 +70,9 @@ const MOCK_REFERRAL = {
   presentAtReferralParty: false,
   followUp: false,
   doctorsUpdated: false,
+  amountPaidUsd: null,
+  amountPaidRiels: null,
+  memberWhoPaidId: null,
 };
 
 function mockReferral(referral: Record<string, unknown> | null) {
@@ -107,6 +111,10 @@ describe("ReferralDetailsPage", () => {
       mutate: vi.fn(),
       isPending: false,
     });
+    mockTrpc.referralRouter.updateMoney.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
     mockReferral(MOCK_REFERRAL);
   });
 
@@ -124,6 +132,17 @@ describe("ReferralDetailsPage", () => {
     expect(
       screen.getByRole("region", { name: "Patient Details" }),
     ).toBeVisible();
+  });
+
+  it("links to the referral PDF in a new tab", () => {
+    // Given - a referral is opened
+    render(<ReferralDetailsPage />);
+    // Then - the header links to this referral's PDF
+    const pdfLink = screen.getByRole("link", {
+      name: "View Referral PDF",
+    });
+    expect(pdfLink).toHaveAttribute("href", "/api/referrals/11/pdf");
+    expect(pdfLink).toHaveAttribute("target", "_blank");
   });
 
   it("shows the patient's photo, name and code", () => {
@@ -193,6 +212,16 @@ describe("ReferralDetailsPage", () => {
     expect(
       screen.getByRole("button", { name: "Referral Party" }),
     ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows the money section collapsed below the referral party", () => {
+    // Given - a referral is opened
+    render(<ReferralDetailsPage />);
+    // Then - the money section is there but starts collapsed
+    expect(screen.getByRole("button", { name: "Money" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 
   it("shows a not found message when the referral does not exist", () => {

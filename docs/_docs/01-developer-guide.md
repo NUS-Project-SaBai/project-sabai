@@ -39,6 +39,7 @@ project-sabai/
 |   |   |-- api/
 |   |   |   |-- trpc/
 |   |   |   |   |-- [trpc].ts   # tRPC API handler (don't need to touch)
+|   |   |   |-- referrals/[id]/pdf.ts  # Plain route for a file response (rare; see tRPC docs)
 |   |   |-- index.tsx          # Home page
 |   |-- components/            # Shared UI components
 |   |   |-- interactive/RHF/   # RHF input components
@@ -48,6 +49,7 @@ project-sabai/
 |   |   |-- trpc.ts            # tRPC setup + procedures
 |   |   |-- routers/           # Feature routers
 |   |   |   |-- _app.ts        # Root router
+|   |   |-- pdf/               # Server-rendered PDFs and their fonts
 |   |-- utils/
 |   |   |-- trpc.ts            # tRPC React hooks
 |   |-- db/
@@ -67,6 +69,7 @@ Quick pointers:
 - New page: add a file in [src/pages](https://github.com/NUS-Project-SaBai/project-sabai/tree/dev/src/pages).
 - New UI component: add to [src/components](https://github.com/NUS-Project-SaBai/project-sabai/tree/dev/src/components).
 - New API procedure: add to a router in [src/server/routers](https://github.com/NUS-Project-SaBai/project-sabai/tree/dev/src/server/routers) and mount in [src/server/routers/\_app.ts](https://github.com/NUS-Project-SaBai/project-sabai/blob/dev/src/server/routers/_app.ts).
+- New file download (PDF etc.): keep the data in a procedure and serve the file from a plain route in `src/pages/api/`. See [Files and other non-JSON responses]({{ '/docs/trpc/' | relative_url }}#files-and-other-non-json-responses).
 - New DB table/column: edit the relevant domain file in [src/db/schema/](https://github.com/NUS-Project-SaBai/project-sabai/tree/dev/src/db/schema) and create a migration in [supabase/migrations](https://github.com/NUS-Project-SaBai/project-sabai/tree/dev/supabase/migrations).
 
 ## 4. Common tasks
