@@ -383,6 +383,81 @@ describe("VitalsForm", () => {
 
     expect(await screen.findByText("HTN")).toBeInTheDocument();
   });
+  describe("growth chart", () => {
+    // 10 years old at the visit (2024-06-15): inside the chart's 2-18 range.
+    const CHILD = {
+      ...MOCK_PATIENT,
+      gender: "male",
+      dateOfBirth: new Date("2014-06-01"),
+    };
+
+    test("is open for a child and plots the typed height and weight", async () => {
+      const user = userEvent.setup();
+      mockTrpc.patientsRouter.getById.useQuery.mockReturnValue({
+        data: CHILD,
+        isLoading: false,
+      });
+      mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+
+      renderPage();
+
+      const panel = await screen.findByRole("region", {
+        name: "Growth Charts",
+      });
+      expect(panel).toHaveTextContent(
+        "Enter height and weight to plot the growth chart.",
+      );
+      await user.type(screen.getByLabelText("Height (cm)"), "138");
+      await user.type(screen.getByLabelText("Weight (kg)"), "32");
+      expect(
+        screen.getByRole("img", {
+          name: "Growth chart: 138 cm and 32 kg at age 10",
+        }),
+      ).toBeVisible();
+    });
+
+    test("says when the values are below the chart's axes", async () => {
+      const user = userEvent.setup();
+      mockTrpc.patientsRouter.getById.useQuery.mockReturnValue({
+        data: CHILD,
+        isLoading: false,
+      });
+      mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+
+      renderPage();
+
+      await user.type(await screen.findByLabelText("Height (cm)"), "70");
+      await user.type(screen.getByLabelText("Weight (kg)"), "8");
+      expect(
+        screen.getByText(/Growth chart only plots heights from 80 cm/),
+      ).toBeInTheDocument();
+    });
+
+    test("is not shown for an adult", async () => {
+      mockTrpc.patientsRouter.getById.useQuery.mockReturnValue({
+        data: { ...CHILD, dateOfBirth: new Date("1990-01-01") },
+        isLoading: false,
+      });
+      mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+
+      renderPage();
+
+      await screen.findByLabelText("Height (cm)");
+      expect(
+        screen.queryByRole("region", { name: "Growth Charts" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   test("shows BMI from the typed height and weight", async () => {
     const user = userEvent.setup();
     mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
