@@ -21,7 +21,8 @@ export default function DeleteBrandDialog({
       invalidate: () =>
         utils.medicationBrandRouter.listWithActiveIngredientName.invalidate(),
       onSuccess: onClose,
-      onError: onClose,
+      // Stays open on error so the reason (e.g. still in use) sits next to
+      // what was being deleted; Cancel closes it.
     },
   );
 

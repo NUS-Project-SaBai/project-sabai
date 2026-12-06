@@ -318,6 +318,29 @@ describe("OrdersPage", () => {
       expect(resolved).toEqual([]);
     });
 
+    it("keeps the confirmation open when the rejection fails", async () => {
+      const dialog = await openRejectModal({
+        resolve: () => {
+          throw new Error("Order is busy");
+        },
+      });
+      fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
+
+      await waitFor(() => expect(resolved).toHaveLength(1));
+      await waitFor(() =>
+        expect(dialog.getByRole("button", { name: "Confirm" })).toBeEnabled(),
+      );
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    });
+
+    it("closes the confirmation once the rejection succeeds", async () => {
+      const dialog = await openRejectModal();
+      fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+      );
+    });
+
     it("disables the confirm button while the rejection is saving", async () => {
       const dialog = await openRejectModal({
         resolve: () => new Promise(() => {}),

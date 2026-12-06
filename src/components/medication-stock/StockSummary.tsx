@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import type { MedicationStockWithBrandAndActiveIngredient } from "@/types/medication-stock";
+import { isLiveStock } from "@/lib/domain/medicationStock";
 import { ExpiryDate } from "./ExpiryStatus";
 import { formatQuantity } from "./quantity";
 import { StockStatusBadge } from "./StockStatusBadge";
@@ -39,7 +40,7 @@ export function StockSummary({
           <dd>
             <ExpiryDate
               expiry={stock.expiry}
-              flagged={stock.stockStatus !== "dispensed"}
+              flagged={isLiveStock(stock.stockStatus)}
             />
           </dd>
         </div>

@@ -12,11 +12,7 @@ import { Button } from "@/components/ui/button";
 import ModalToast from "@/components/interactive/ModalToast";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
-export default function CreateModal({
-  setModalIsOpen,
-}: {
-  setModalIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
-}) {
+export default function CreateModal({ onClose }: { onClose: () => void }) {
   const utils = trpc.useUtils();
 
   // The controls start blank; the zod schema coerces and validates them.
@@ -25,7 +21,7 @@ export default function CreateModal({
     quantity: "",
     expiry: "",
     location: "",
-    stockStatus: "" as CreateFormFields["stockStatus"],
+    stockStatus: "",
     remarks: "",
   };
 
@@ -50,13 +46,13 @@ export default function CreateModal({
         utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
       onSuccess: () => {
         form.reset();
-        setModalIsOpen(false);
+        onClose();
       },
     },
   );
 
   return (
-    <Modal title="Add New Stock" onClose={() => setModalIsOpen(false)}>
+    <Modal title="Add New Stock" onClose={onClose}>
       <ModalToast />
       <form
         onSubmit={(e) => {
@@ -127,7 +123,7 @@ export default function CreateModal({
             variant="outline"
             onClick={() => {
               form.reset();
-              setModalIsOpen(false);
+              onClose();
             }}
           >
             Cancel

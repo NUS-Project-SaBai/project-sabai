@@ -5,10 +5,9 @@ import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { trpc } from "@/utils/trpc";
 import { Button } from "@/components/ui/button";
-import {
-  ExpiredBadge,
-  isExpired,
-} from "@/components/medication-stock/ExpiryStatus";
+import { ExpiredBadge } from "@/components/medication-stock/ExpiryStatus";
+import { isExpired } from "@/lib/domain/medicationStock";
+import { ORDER_RESOLUTIONS } from "@/lib/domain/order";
 import { formatQuantity } from "@/components/medication-stock/quantity";
 import { formatDate } from "@/lib/utils/date";
 import RejectConfirmModal from "./RejectConfirmModal";
@@ -24,21 +23,24 @@ const cell = "px-3 py-1.5 align-top max-sm:block max-sm:px-0 max-sm:py-0";
  * One pending order as a row of its visit's table: the medication, how much
  * (with the unit), the stock it is dispensed from, the instructions and its
  * actions. Dispensing marks the reserved stock dispensed; rejecting returns
- * it to the shelf.
+ * it to the shelf (ORDER_RESOLUTIONS in src/lib/domain/order.ts).
+ *
+ * Dispensing expired reserved stock, or an order with no reserved stock, is
+ * allowed; both are flagged on the row instead.
  */
 export function PendingOrderItem({ order }: { order: PendingOrder }) {
   const [isConfirmingReject, setIsConfirmingReject] = useState(false);
   const utils = trpc.useUtils();
   const resolve = trpc.ordersRouter.resolve.useMutation({
     onSuccess: (_, { status }) => {
-      toast.success(
-        status === "APPROVED" ? "Order dispensed" : "Order rejected",
-      );
+      // Only a successful resolve closes the Reject confirmation; on error it
+      // stays open next to the message so the pharmacist can retry or cancel.
+      setIsConfirmingReject(false);
+      toast.success(`Order ${ORDER_RESOLUTIONS[status].done}`);
     },
     onError: (error) => toast.error(error.message),
     // Refresh on error too: a CONFLICT means the list is stale.
     onSettled: async () => {
-      setIsConfirmingReject(false);
       await Promise.all([
         utils.ordersRouter.listPending.invalidate(),
         utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
@@ -104,25 +106,25 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
             type="button"
             size="sm"
             variant="outline"
-            aria-label={`Reject ${medication}`}
+            aria-label={`${ORDER_RESOLUTIONS.CANCELLED.action} ${medication}`}
             disabled={resolve.isPending}
             onClick={() => setIsConfirmingReject(true)}
             className="text-destructive hover:text-destructive"
           >
             <X aria-hidden />
-            Reject
+            {ORDER_RESOLUTIONS.CANCELLED.action}
           </Button>
           <Button
             type="button"
             size="sm"
-            aria-label={`Dispense ${medication}`}
+            aria-label={`${ORDER_RESOLUTIONS.APPROVED.action} ${medication}`}
             disabled={resolve.isPending}
             onClick={() =>
               resolve.mutate({ orderId: order.id, status: "APPROVED" })
             }
           >
             <Check aria-hidden />
-            Dispense
+            {ORDER_RESOLUTIONS.APPROVED.action}
           </Button>
         </div>
         {isConfirmingReject && (

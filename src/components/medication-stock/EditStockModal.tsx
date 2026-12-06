@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useSelector } from "@tanstack/react-form";
 import { z } from "zod";
 import toast from "react-hot-toast";
@@ -10,8 +11,11 @@ import {
   MedicationStockWithBrandAndActiveIngredient,
   StockStatus,
   StockStatusSchema,
-  stockStatusDropdown,
 } from "@/types/medication-stock";
+import {
+  stockTargets,
+  stockTransitionError,
+} from "@/lib/domain/medicationStock";
 import { useFormMutation } from "@/hooks/useFormMutation";
 import { StockSummary } from "./StockSummary";
 
@@ -30,7 +34,19 @@ const stockEditFormSchema = z.object({
   remarks: z.string(),
 });
 
-/** Edits a stock row's location, status and remarks. */
+function sameValues(a: EditFormFields, b: EditFormFields) {
+  return (
+    a.location === b.location &&
+    a.stockStatus === b.stockStatus &&
+    a.remarks === b.remarks
+  );
+}
+
+/**
+ * Edits a stock row's location, status and remarks. `stock` is the live row,
+ * so if an order reserves it while the dialog is open, saving is disabled
+ * with the reason instead of failing on the server.
+ */
 export default function EditStockModal({
   stock,
   unit,
@@ -41,21 +57,30 @@ export default function EditStockModal({
   onClose: () => void;
 }) {
   const utils = trpc.useUtils();
+  const invalidate = () =>
+    utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate();
+
+  // What the dialog opened with; "changed" means different from these,
+  // so typing a change and then undoing it counts as unchanged.
+  const [initialValues] = useState<EditFormFields>(() => ({
+    id: stock.id,
+    location: stock.location,
+    stockStatus: stock.stockStatus,
+    remarks: stock.remarks ?? "",
+  }));
 
   const form = useAppForm({
-    defaultValues: {
-      id: stock.id,
-      location: stock.location,
-      stockStatus: stock.stockStatus,
-      remarks: stock.remarks ?? "",
-    } as EditFormFields,
+    defaultValues: initialValues,
     validators: { onChange: stockEditFormSchema },
     onSubmit: ({ value }) => {
       updateMutation.mutate(value);
     },
   });
 
-  const isDirty = useSelector(form.store, (state) => state.isDirty);
+  const isChanged = useSelector(
+    form.store,
+    (state) => !sameValues(state.values, initialValues),
+  );
 
   const updateMutation = useFormMutation<EditFormFields>(
     trpc.medicationStockRouter.update.useMutation,
@@ -64,21 +89,36 @@ export default function EditStockModal({
       errorMessage:
         "An error has occurred while updating the stock. Refresh and try again.",
       errorToast: { toasterId: "modal" },
-      invalidate: () =>
-        utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
+      invalidate,
       onSuccess: onClose,
+      // A CONFLICT means the row moved on (reserved or split by an order);
+      // refresh it so the dialog shows where it went.
+      onError: () => void invalidate(),
     },
+  );
+
+  const refused = stockTransitionError(stock, "edit");
+  const statusOptions = stockTargets(initialValues.stockStatus, "edit").map(
+    (status) => ({ label: status, value: status }),
   );
 
   return (
     <Modal title="Edit Stock" onClose={onClose}>
       <ModalToast />
       <StockSummary stock={stock} unit={unit} className="mb-4" />
+      {refused ? (
+        <p
+          role="alert"
+          className="mb-4 border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-warning"
+        >
+          {refused}
+        </p>
+      ) : null}
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!isDirty) {
+          if (!isChanged) {
             toast.error("No fields changed!", { toasterId: "modal" });
             return;
           }
@@ -92,7 +132,7 @@ export default function EditStockModal({
           {(field) => (
             <field.SelectField
               label="Status"
-              dropdownOptions={stockStatusDropdown}
+              dropdownOptions={statusOptions}
               isRequired
             />
           )}
@@ -104,7 +144,10 @@ export default function EditStockModal({
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={updateMutation.isPending}>
+          <Button
+            type="submit"
+            disabled={updateMutation.isPending || refused !== null}
+          >
             {updateMutation.isPending ? "Saving..." : "Save"}
           </Button>
         </div>

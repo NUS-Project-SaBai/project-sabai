@@ -2,12 +2,13 @@ import Link from "next/link";
 import { Pencil, Split } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import { isStockLocked } from "@/lib/constants/medicationStock";
+import { isStockLockedStatus } from "@/lib/domain/medicationStock";
 import { paths } from "@/utils/paths";
 
 /**
- * A stock row's actions. Reserved stock belongs to a pending order, so it is
- * managed from Orders; dispensed stock has left the shelf and has none.
+ * A stock row's actions, from the lifecycle table (STOCK_TRANSITIONS):
+ * staff-settable stock can be edited and split. Reserved stock belongs to a
+ * pending order, so it is managed from Orders; dispensed stock is final.
  */
 export function StockActions({
   status,
@@ -23,7 +24,7 @@ export function StockActions({
   onSplit: () => void;
   className?: string;
 }) {
-  if (isStockLocked(status)) {
+  if (isStockLockedStatus(status)) {
     return status === "reserved" ? (
       <Link
         href={paths.orders()}
