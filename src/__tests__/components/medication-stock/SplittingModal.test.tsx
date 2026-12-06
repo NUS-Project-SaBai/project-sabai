@@ -244,6 +244,50 @@ describe("SplittingModal", () => {
     },
   );
 
+  it.each([
+    ["reserved", /reserved for a pending order/],
+    ["dispensed", /has been dispensed/],
+  ])(
+    "disables Add Split with the reason when the parent is %s",
+    async (status, reason) => {
+      renderModal({ ...MOCK_STOCK, stockStatus: status });
+
+      const addSplit = await screen.findByRole("button", { name: "Add Split" });
+      expect(addSplit).toBeDisabled();
+      expect(addSplit).toHaveAccessibleDescription(reason);
+      expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    },
+  );
+
+  it("disables Add Split when the parent has been split away", async () => {
+    renderModal({ ...MOCK_STOCK, quantity: 0 });
+
+    const addSplit = await screen.findByRole("button", { name: "Add Split" });
+    expect(addSplit).toBeDisabled();
+    expect(addSplit).toHaveAccessibleDescription(/already been split/);
+  });
+
+  it("explains what is wrong with the draft as the user edits it", async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.click(await screen.findByRole("button", { name: "Add Split" }));
+    await user.click(screen.getByRole("button", { name: "Add Split" }));
+    const childTable = within(screen.getByRole("dialog")).getAllByRole(
+      "table",
+    )[1];
+    const [location] = within(childTable).getAllByDisplayValue(
+      MOCK_STOCK.location,
+    );
+    await user.clear(location);
+
+    expect(location).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Split 1: Enter a location.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(createSplitsMutate).not.toHaveBeenCalled();
+  });
+
   it("does not add child stock when the parent is reserved", async () => {
     // Given reserved stock is passed directly to the modal
     const user = userEvent.setup();

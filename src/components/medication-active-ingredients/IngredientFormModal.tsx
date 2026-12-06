@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useSelector } from "@tanstack/react-form";
 import toast from "react-hot-toast";
 import { useAppForm } from "@/components/form/app-form";
@@ -30,14 +31,20 @@ export default function IngredientFormModal({
   const invalidate = () =>
     utils.medicationActiveIngredientsRouter.list.invalidate();
 
+  // What the dialog opened with; "changed" is measured against these.
+  const [initialValues] = useState(
+    () =>
+      (ingredient
+        ? toIngredientFormValues(ingredient)
+        : {
+            ...INGREDIENT_DEFAULT_VALUES,
+            // The threshold starts empty on purpose; typing a value stores a number.
+            fallBelow: undefined as unknown as number,
+          }) as IngredientFormValues,
+  );
+
   const form = useAppForm({
-    defaultValues: (ingredient
-      ? toIngredientFormValues(ingredient)
-      : {
-          ...INGREDIENT_DEFAULT_VALUES,
-          // The threshold starts empty on purpose; typing a value stores a number.
-          fallBelow: undefined as unknown as number,
-        }) as IngredientFormValues,
+    defaultValues: initialValues,
     validators: { onChange: ingredientFormSchema },
     onSubmit: ({ value }) => {
       const values = ingredientFormSchema.parse(value);
@@ -49,7 +56,15 @@ export default function IngredientFormModal({
     },
   });
 
-  const isDirty = useSelector(form.store, (state) => state.isDirty);
+  // Typing a change and then undoing it counts as unchanged.
+  const isChanged = useSelector(
+    form.store,
+    (state) =>
+      state.values.name !== initialValues.name ||
+      state.values.unitOfMeasurement !== initialValues.unitOfMeasurement ||
+      state.values.fallBelow !== initialValues.fallBelow ||
+      (state.values.remarks ?? "") !== (initialValues.remarks ?? ""),
+  );
 
   const createMutation = useFormMutation<IngredientFormValues>(
     trpc.medicationActiveIngredientsRouter.create.useMutation,
@@ -89,7 +104,7 @@ export default function IngredientFormModal({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (ingredient && !isDirty) {
+          if (ingredient && !isChanged) {
             toast.error("No form field changed!", { toasterId: "modal" });
             return;
           }
@@ -113,7 +128,8 @@ export default function IngredientFormModal({
             <div>
               <field.NumberField label="Low at" isRequired />
               <p className="mt-1 text-xs text-muted-foreground touch:text-sm">
-                Flagged as low stock when the active stock is at or below this.
+                Flagged as low stock when the available (active, unexpired)
+                stock is at or below this.
               </p>
             </div>
           )}

@@ -224,6 +224,8 @@ describe("broadcastsRouter.send (integration)", () => {
       createdBy: sender.id,
       senderName: sender.name,
       attempts: 0,
+      delivery: "published",
+      deliveryRecorded: true,
     });
     expect(result.publishedAt).toBeInstanceOf(Date);
     expect(result).toMatchObject(await findRow(result.id));
@@ -254,6 +256,8 @@ describe("broadcastsRouter.send (integration)", () => {
       ...validInput,
       publishedAt: null,
       attempts: 1,
+      delivery: "failed",
+      deliveryRecorded: true,
     });
     expect(result).toMatchObject(await findRow(result.id));
     expect(consoleErrorSpy).toHaveBeenCalled();
@@ -287,7 +291,8 @@ describe("broadcastsRouter.send (integration)", () => {
     const [listed] = await senderCaller.broadcastsRouter.list({
       since: result.id - 1,
     });
-    expect(listed).toEqual(result);
+    const { delivery: _delivery, deliveryRecorded: _recorded, ...row } = result;
+    expect(listed).toEqual(row);
   });
 
   it("blocks deleting a user who has sent broadcasts", async () => {
@@ -310,8 +315,36 @@ describe("broadcastsRouter.send (integration)", () => {
     }
   });
 
-  it("returns the saved row when marking it published fails", async () => {
+  it("reports a delivered push whose publishedAt could not be saved", async () => {
     publishBroadcastMock.mockResolvedValue(undefined);
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    vi.spyOn(db, "update").mockImplementationOnce(() => {
+      throw new Error("connection reset");
+    });
+
+    const result = await senderCaller.broadcastsRouter.send(validInput);
+    createdIds.push(result.id);
+
+    // The row still looks unsent, but the response says it was delivered.
+    expect(result).toMatchObject({
+      ...validInput,
+      publishedAt: null,
+      delivery: "published",
+      deliveryRecorded: false,
+    });
+    expect(await findRow(result.id)).toMatchObject({ publishedAt: null });
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "was delivered but publishedAt could not be saved",
+      ),
+      expect.any(Error),
+    );
+  });
+
+  it("reports a failed push whose attempt could not be counted", async () => {
+    publishBroadcastMock.mockRejectedValue(new Error("realtime down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(db, "update").mockImplementationOnce(() => {
       throw new Error("connection reset");
@@ -320,8 +353,12 @@ describe("broadcastsRouter.send (integration)", () => {
     const result = await senderCaller.broadcastsRouter.send(validInput);
     createdIds.push(result.id);
 
-    expect(result).toMatchObject({ ...validInput, publishedAt: null });
-    expect(await findRow(result.id)).toBeDefined();
+    expect(result).toMatchObject({
+      publishedAt: null,
+      attempts: 0,
+      delivery: "failed",
+      deliveryRecorded: false,
+    });
   });
 
   it.each([

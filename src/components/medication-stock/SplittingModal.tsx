@@ -12,13 +12,13 @@ import {
   SplitChild,
 } from "@/types/medication-stock";
 import { trpc } from "@/utils/trpc";
-import { validateSplits } from "@/lib/utils/medication-stock";
+import { checkSplitDraft, checkSplitRow } from "@/lib/utils/medication-stock";
+import { MAX_SPLITS, MIN_SPLITS } from "@/lib/constants/medicationStock";
 import {
-  isStockLocked,
-  MAX_SPLITS,
-  MIN_SPLITS,
-  stockPageStatusValues,
-} from "@/lib/constants/medicationStock";
+  stockTargets,
+  stockTransitionError,
+  type StaffSettableStockStatus,
+} from "@/lib/domain/medicationStock";
 import { useFormMutation } from "@/hooks/useFormMutation";
 import { formatQuantity } from "./quantity";
 
@@ -70,24 +70,28 @@ export default function SplittingModal({
   }
 
   const hasReachedMaxSplits = splits.length >= MAX_SPLITS;
+  // `stock` is the live row: reserved, dispensed or split away since the
+  // dialog opened means it cannot be split, and Add Split says why.
+  const splitRefused = stockTransitionError(stock, "split");
+  const childStatuses = stockTargets(stock.stockStatus, "split");
   const allocated = splits.reduce((total, split) => total + split.quantity, 0);
 
+  const payload: SplitPayload[] = splits.map((split) => ({
+    location: split.location,
+    stockStatus: split.stockStatus,
+    quantity: split.quantity,
+    remarks: split.remarks ?? undefined,
+  }));
+  // The draft is either valid or invalid with the reason, shown under the
+  // table as the user types and again (as a toast) on Confirm.
+  const draft = checkSplitDraft(payload, stock.quantity);
+
   function handleSubmit() {
-    const payload = splits.map((split) => ({
-      location: split.location,
-      stockStatus: split.stockStatus,
-      quantity: split.quantity,
-      remarks: split.remarks ?? undefined,
-    }));
-
-    const validationResults = validateSplits(payload, stock.quantity);
-
-    if (validationResults.success) {
-      splitMutation.mutate({ splits: payload, parentId: stock.id });
+    if (draft.kind === "invalid") {
+      toast.error(draft.reason, { toasterId: "modal" });
       return;
     }
-
-    toast.error(validationResults.message, { toasterId: "modal" });
+    splitMutation.mutate({ splits: payload, parentId: stock.id });
   }
 
   const parentRows: [string, React.ReactNode][] = [
@@ -156,6 +160,7 @@ export default function SplittingModal({
             <tbody>
               {splits.map((split, index) => {
                 const rowNumber = index + 1;
+                const check = checkSplitRow(split);
                 return (
                   <tr
                     key={split.rowKey}
@@ -172,6 +177,11 @@ export default function SplittingModal({
                         onChange={(e) =>
                           updateSplit(index, { location: e.target.value })
                         }
+                        aria-invalid={
+                          (check.kind === "invalid" &&
+                            !split.location.trim()) ||
+                          undefined
+                        }
                         className={fieldClass}
                       />
                     </td>
@@ -182,12 +192,12 @@ export default function SplittingModal({
                         onChange={(e) => {
                           updateSplit(index, {
                             stockStatus: e.target
-                              .value as SplitPayload["stockStatus"],
+                              .value as StaffSettableStockStatus,
                           });
                         }}
                         className="h-8 w-full border border-input bg-card px-2 text-sm capitalize touch:min-h-11 touch:text-base"
                       >
-                        {stockPageStatusValues.map((status) => (
+                        {childStatuses.map((status) => (
                           <option key={status}>{status}</option>
                         ))}
                       </select>
@@ -198,6 +208,11 @@ export default function SplittingModal({
                         aria-label={`Quantity of split ${rowNumber}`}
                         value={split.quantity}
                         min="1"
+                        aria-invalid={
+                          (check.kind === "invalid" &&
+                            Boolean(split.location.trim())) ||
+                          undefined
+                        }
                         onChange={(e) => {
                           const quantity = Number.parseInt(e.target.value, 10);
                           // Keep an emptied input numeric; validation rejects 0.
@@ -254,26 +269,40 @@ export default function SplittingModal({
           </table>
         </div>
       )}
+      {splits.length > 0 && draft.kind === "invalid" ? (
+        <p className="mt-1 text-xs text-destructive touch:text-sm">
+          {draft.reason}
+        </p>
+      ) : null}
       <div className="mt-2">
         <Button
           type="button"
           variant="outline"
           onClick={() => {
             const status = stock.stockStatus;
-            if (isStockLocked(status)) {
-              return;
-            }
+            // Unreachable while disabled; narrows the parent's status.
+            if (splitRefused || !childStatuses.includes(status)) return;
             const rowKey = nextRowKey.current++;
             setSplits((previous) => [
               ...previous,
-              { ...stock, stockStatus: status, rowKey },
+              {
+                ...stock,
+                stockStatus: status as StaffSettableStockStatus,
+                rowKey,
+              },
             ]);
           }}
-          disabled={hasReachedMaxSplits}
+          disabled={hasReachedMaxSplits || splitRefused !== null}
+          aria-describedby={splitRefused ? "split-refused" : undefined}
         >
           <Plus aria-hidden />
           Add Split
         </Button>
+        {splitRefused ? (
+          <p id="split-refused" className="mt-1 text-sm text-destructive">
+            {splitRefused}
+          </p>
+        ) : null}
         {hasReachedMaxSplits && (
           <p className="mt-1 text-sm text-destructive" role="status">
             Maximum of {MAX_SPLITS} splits reached!
@@ -287,7 +316,7 @@ export default function SplittingModal({
         <Button
           type="button"
           onClick={handleSubmit}
-          disabled={splitMutation.isPending}
+          disabled={splitMutation.isPending || splitRefused !== null}
         >
           Confirm
         </Button>

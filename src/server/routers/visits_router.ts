@@ -5,6 +5,10 @@ import { visits, patients } from "@/db/schema/patients";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc, and, gte } from "drizzle-orm";
 import { mapDrizzleError } from "@/server/utils/dbErrors";
+import { assertVillageCodeAssignable } from "@/server/utils/assignments";
+
+export const VISIT_IN_USE_MESSAGE =
+  "This visit has consults or dental records and cannot be deleted.";
 
 const selectVisitFields = {
   id: visits.id,
@@ -95,6 +99,9 @@ export const visitsRouter = router({
       }),
     )
     .mutation(async ({ input }) => {
+      // A hidden village is kept for old visits but not offered for new ones.
+      await assertVillageCodeAssignable(db, input.villageCodeId);
+
       try {
         const [newVisit] = await db.insert(visits).values(input).returning();
 
@@ -118,6 +125,20 @@ export const visitsRouter = router({
     )
     .mutation(async ({ input }) => {
       const { id, ...updateData } = input;
+
+      // Moving a visit to another village is a new assignment; keeping its
+      // current (possibly now hidden) village is not.
+      if (updateData.villageCodeId !== undefined) {
+        const [current] = await db
+          .select({ villageCodeId: visits.villageCodeId })
+          .from(visits)
+          .where(eq(visits.id, id))
+          .limit(1);
+        if (current && current.villageCodeId !== updateData.villageCodeId) {
+          await assertVillageCodeAssignable(db, updateData.villageCodeId);
+        }
+      }
+
       const [result] = await db
         .update(visits)
         .set(updateData)
@@ -130,10 +151,16 @@ export const visitsRouter = router({
   delete: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .mutation(async ({ input }) => {
-      const [result] = await db
-        .delete(visits)
-        .where(eq(visits.id, input.id))
-        .returning({ id: visits.id });
+      // Vitals and eyesight cascade with the visit; consults and dental block it.
+      let result;
+      try {
+        [result] = await db
+          .delete(visits)
+          .where(eq(visits.id, input.id))
+          .returning({ id: visits.id });
+      } catch (error) {
+        mapDrizzleError(error, { fkMessage: VISIT_IN_USE_MESSAGE });
+      }
 
       return { success: !!result };
     }),

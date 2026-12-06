@@ -1,38 +1,16 @@
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils/date";
+import { daysUntilExpiry, expiryFlag } from "@/lib/domain/medicationStock";
 
-/** A batch is flagged this many days before it expires. */
-export const EXPIRING_SOON_DAYS = 90;
-
-const DAY_MS = 86_400_000;
-
-function endOfDay(date: Date | string) {
-  const end = new Date(date);
-  end.setHours(23, 59, 59, 999);
-  return end;
-}
-
-/** True once the stock's expiry date has passed (expiry is a whole day). */
-export function isExpired(expiry: Date | string, now = new Date()) {
-  return endOfDay(expiry) < now;
-}
-
-/** Whole days left until the end of the expiry day (0 on the day itself). */
-export function daysUntilExpiry(expiry: Date | string, now = new Date()) {
-  return Math.floor((endOfDay(expiry).getTime() - now.getTime()) / DAY_MS);
-}
-
-export type ExpiryFlag = "expired" | "soon" | null;
-
-/** "expired", "soon" (within `EXPIRING_SOON_DAYS`) or null. */
-export function expiryFlag(
-  expiry: Date | string,
-  now = new Date(),
-): ExpiryFlag {
-  if (isExpired(expiry, now)) return "expired";
-  return daysUntilExpiry(expiry, now) < EXPIRING_SOON_DAYS ? "soon" : null;
-}
+// One expiry rule for the server and every page: see expiryCutoff.
+export {
+  daysUntilExpiry,
+  EXPIRING_SOON_DAYS,
+  expiryFlag,
+  isExpired,
+  type ExpiryFlag,
+} from "@/lib/domain/medicationStock";
 
 export function ExpiredBadge({ className }: { className?: string }) {
   return (
@@ -49,7 +27,7 @@ export function ExpiryDate({
   now,
 }: {
   expiry: Date | string;
-  /** False for stock that has left the shelf (dispensed). */
+  /** False for stock that is not live (see `isLiveStock`). */
   flagged?: boolean;
   now?: Date;
 }) {

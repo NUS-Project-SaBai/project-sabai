@@ -17,10 +17,8 @@ import { patients, visits } from "@/db/schema/patients";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { TRPCError } from "@trpc/server";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
-import {
-  RESOLVED_ORDER_STATUSES,
-  RESOLVED_STOCK_STATUS,
-} from "@/lib/constants/order";
+import { RESOLVED_ORDER_STATUSES } from "@/lib/constants/order";
+import { orderTransitionError, stockStatusOnResolve } from "@/lib/domain/order";
 import { throwNotFound } from "@/server/utils/dbErrors";
 
 const resolveOrderInput = z.object({
@@ -228,16 +226,15 @@ export const ordersRouter = router({
           throwNotFound("Order not found");
         }
 
-        if (order.status !== "PENDING") {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: `Order is already ${order.status.toLowerCase()}`,
-          });
+        const refused = orderTransitionError(order.status, input.status);
+        if (refused) {
+          throw new TRPCError({ code: "CONFLICT", message: refused });
         }
 
+        // Only rows still reserved move; see ORDER_RESOLUTIONS.
         await tx
           .update(medicationStock)
-          .set({ stockStatus: RESOLVED_STOCK_STATUS[input.status] })
+          .set({ stockStatus: stockStatusOnResolve(input.status) })
           .where(
             and(
               eq(medicationStock.stockStatus, "reserved"),
