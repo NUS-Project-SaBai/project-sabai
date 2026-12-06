@@ -93,6 +93,7 @@ export default function CreateModal({ onClose }: { onClose: () => void }) {
             {(field) => (
               <field.SelectField
                 label="Brand + Active Ingredient"
+                searchPlaceholder="Search brands or ingredients…"
                 dropdownOptions={(brandsQuery.data ?? []).map((brand) => ({
                   value: brand.id.toString(),
                   label: `${brand.activeIngredientName} (${brand.name})`,

@@ -1,3 +1,4 @@
+import { pickOption } from "@/__tests__/utils/helper-functions";
 import { Toaster, toast } from "react-hot-toast";
 import userEvent from "@testing-library/user-event";
 import { act, render, screen } from "@testing-library/react";
@@ -59,22 +60,24 @@ describe("ReferralStateDropdown", () => {
     mockMutation();
   });
 
-  it("shows every referral state with the current one selected", () => {
+  it("shows every referral state with the current one selected", async () => {
     // Given - a referral whose current state is New
     renderDropdown();
     // Then - every state is an option, in lifecycle order, with New selected
     const select = screen.getByRole("combobox", { name: "Referral status" });
-    expect(select).toHaveValue("New");
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-      ...REFERRAL_STATES,
-    ]);
+    expect(select).toHaveTextContent("New");
+    await userEvent.click(select);
+    const options = await screen.findAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual([...REFERRAL_STATES]);
+    expect(options[0]).toHaveAttribute("data-checked", "true");
   });
 
   it("saves the new state without sending an outcome", async () => {
     // Given - the dropdown for referral 7
     renderDropdown();
     // When - the user picks Seen
-    await userEvent.selectOptions(
+    await pickOption(
+      userEvent,
       screen.getByRole("combobox", { name: "Referral status" }),
       "Seen",
     );
@@ -126,15 +129,15 @@ describe("ReferralStateDropdown", () => {
     const select = screen.getByRole("combobox", { name: "Referral status" });
 
     // When - Seen is picked
-    await userEvent.selectOptions(select, "Seen");
+    await pickOption(userEvent, select, "Seen");
 
     // Then - Seen shows (not New) while saving, and after success until the refresh lands
-    expect(select).toHaveValue("Seen");
+    expect(select).toHaveTextContent("Seen");
     expect(select).toBeDisabled();
     await act(async () => {
       void mutationOptions.onSuccess();
     });
-    expect(select).toHaveValue("Seen");
+    expect(select).toHaveTextContent("Seen");
     expect(select).toBeDisabled();
 
     await act(async () => finishRefresh());
@@ -145,12 +148,12 @@ describe("ReferralStateDropdown", () => {
   it("goes back to the saved status when the update fails", async () => {
     renderDropdown();
     const select = screen.getByRole("combobox", { name: "Referral status" });
-    await userEvent.selectOptions(select, "Completed");
-    expect(select).toHaveValue("Completed");
+    await pickOption(userEvent, select, "Completed");
+    expect(select).toHaveTextContent("Completed");
 
     act(() => mutationOptions.onError());
 
-    expect(select).toHaveValue("New");
+    expect(select).toHaveTextContent("New");
     expect(select).toBeEnabled();
   });
 });

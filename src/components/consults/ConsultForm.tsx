@@ -265,6 +265,7 @@ export function ConsultForm({
                             {(field) => (
                               <field.SelectField
                                 label="Category"
+                                searchPlaceholder="Search categories…"
                                 dropdownOptions={DIAGNOSIS_CATEGORY_OPTIONS}
                                 isRequired
                                 placeholder="Choose a category"
@@ -367,6 +368,7 @@ export function ConsultForm({
                     {(field) => (
                       <field.SelectField
                         label="Referred for"
+                        searchPlaceholder="Search referral reasons…"
                         dropdownOptions={REFERRAL_CATEGORY_OPTIONS}
                         placeholder="Not Referred"
                       />

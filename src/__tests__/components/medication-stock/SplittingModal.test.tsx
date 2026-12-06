@@ -191,9 +191,9 @@ describe("SplittingModal", () => {
       expect(
         within(childTable).getByDisplayValue(MOCK_STOCK.location),
       ).toBeInTheDocument();
-      expect(
-        within(childTable).getByDisplayValue(MOCK_STOCK.stockStatus),
-      ).toBeInTheDocument();
+      expect(within(childTable).getByRole("combobox")).toHaveTextContent(
+        new RegExp(MOCK_STOCK.stockStatus, "i"),
+      );
       expect(
         within(childTable).getByDisplayValue(String(MOCK_STOCK.quantity)),
       ).toBeInTheDocument();
@@ -215,12 +215,13 @@ describe("SplittingModal", () => {
     const dialog = screen.getByRole("dialog");
     const childTable = within(dialog).getAllByRole("table")[1];
     const dropdown = within(childTable).getByRole("combobox");
-    const options = within(dropdown).getAllByRole("option");
+    await user.click(dropdown);
+    const options = await screen.findAllByRole("option");
 
     expect(options.map((option) => option.textContent)).toEqual([
-      "active",
-      "discarded",
-      "donated",
+      "Active",
+      "Discarded",
+      "Donated",
     ]);
   });
 
@@ -240,7 +241,9 @@ describe("SplittingModal", () => {
       const dialog = screen.getByRole("dialog");
       const childTable = within(dialog).getAllByRole("table")[1];
 
-      expect(within(childTable).getByRole("combobox")).toHaveValue(status);
+      expect(within(childTable).getByRole("combobox")).toHaveTextContent(
+        new RegExp(status, "i"),
+      );
     },
   );
 

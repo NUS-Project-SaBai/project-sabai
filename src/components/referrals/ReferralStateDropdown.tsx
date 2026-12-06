@@ -1,7 +1,7 @@
 import { useRef } from "react";
-import { ChevronDown } from "lucide-react";
 import { cn } from "cn";
 import { trpc } from "@/utils/trpc";
+import { Combobox } from "@/components/interactive/Combobox";
 import { useFormMutation } from "@/hooks/useFormMutation";
 import { useMachine } from "@/lib/machines/machine";
 import {
@@ -21,8 +21,8 @@ export const REFERRAL_STATE_CLASS: Record<ReferralState, string> = {
 };
 
 /**
- * Changes a referral's status as soon as one is picked. A native select, so
- * phones get their own picker. Tinted by status so a list scans by colour.
+ * Changes a referral's status as soon as one is picked. Tinted by status so a
+ * list scans by colour.
  * Shows the picked status while it saves (`referralStatusChange` machine).
  */
 export function ReferralStateDropdown({
@@ -75,28 +75,18 @@ export function ReferralStateDropdown({
   };
 
   return (
-    <label className={cn("relative z-[1] block font-normal", className)}>
-      <span className="sr-only">{label}</span>
-      <select
+    <div className={cn("relative z-[1] block font-normal", className)}>
+      <Combobox
+        aria-label={label}
+        options={REFERRAL_STATES.map((state) => ({
+          value: state,
+          label: state,
+        }))}
         value={shown}
-        disabled={updateState.isPending || change.kind === "saving"}
-        aria-busy={change.kind === "saving"}
-        onChange={(e) => pick(e.target.value as ReferralState)}
-        className={cn(
-          "h-8 w-full cursor-pointer appearance-none border py-0 pr-8 pl-2.5 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-wait disabled:opacity-60 touch:h-11 touch:text-base",
-          REFERRAL_STATE_CLASS[shown],
-        )}
-      >
-        {REFERRAL_STATES.map((state) => (
-          <option key={state} value={state}>
-            {state}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 opacity-70"
+        onChange={pick}
+        busy={updateState.isPending || change.kind === "saving"}
+        className={cn("font-semibold", REFERRAL_STATE_CLASS[shown])}
       />
-    </label>
+    </div>
   );
 }
