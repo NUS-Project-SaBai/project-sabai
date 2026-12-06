@@ -49,9 +49,16 @@ const noop = vi.fn();
 const PALLOR = /^Pallor/;
 const VOICE_CHANGE = /^Voice Change/;
 const PUBARCHE = /^Pubarche/;
+const TESTICULAR_GROWTH = /^Testicular Growth/;
 const MENARCHE = /^Menarche/;
 const THELARCHE = /^Thelarche/;
-const PUBERTY_LABELS = [VOICE_CHANGE, PUBARCHE, MENARCHE, THELARCHE];
+const PUBERTY_LABELS = [
+  VOICE_CHANGE,
+  PUBARCHE,
+  TESTICULAR_GROWTH,
+  MENARCHE,
+  THELARCHE,
+];
 
 function renderPage(imgDetails: string | null = "data:image/jpeg;base64,x") {
   return render(
@@ -192,7 +199,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     }
   });
 
-  it("shows Voice Change and Pubarche for a male pediatric patient", async () => {
+  it("shows Voice Change, Pubarche and Testicular Growth for a male pediatric patient", async () => {
     // Given: the registration form is rendered
     const user = userEvent.setup();
     const { container } = renderPage();
@@ -203,6 +210,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     // Then: only the male puberty items are visible
     expect(queryYesNo(VOICE_CHANGE)).toBeInTheDocument();
     expect(queryYesNo(PUBARCHE)).toBeInTheDocument();
+    expect(queryYesNo(TESTICULAR_GROWTH)).toBeInTheDocument();
     expect(queryYesNo(MENARCHE)).not.toBeInTheDocument();
     expect(queryYesNo(THELARCHE)).not.toBeInTheDocument();
   });
@@ -220,6 +228,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     expect(queryYesNo(THELARCHE)).toBeInTheDocument();
     expect(queryYesNo(VOICE_CHANGE)).not.toBeInTheDocument();
     expect(queryYesNo(PUBARCHE)).not.toBeInTheDocument();
+    expect(queryYesNo(TESTICULAR_GROWTH)).not.toBeInTheDocument();
   });
 
   it("clears male puberty answers when gender is switched to female and back", async () => {

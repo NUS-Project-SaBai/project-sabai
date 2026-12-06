@@ -50,6 +50,8 @@ export type PatientForm = {
   voiceChangeAge?: string;
   pubarche?: boolean | null;
   pubarcheAge?: string;
+  testicularGrowth?: boolean | null;
+  testicularGrowthAge?: string;
   // Puberty (female)
   menarche?: boolean | null;
   menarcheAge?: string;

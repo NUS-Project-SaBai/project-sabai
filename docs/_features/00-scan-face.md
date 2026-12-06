@@ -76,7 +76,8 @@ shows optional **Child Vitals** fields:
 - **Puberty:** the items shown depend on the selected **Gender**. Until a
   gender is selected, the section shows **Select a gender to screen for
   puberty.**
-  - Male: **Voice Change** and **Pubarche (Pubic Hair Growth)**, each Yes or No
+  - Male: **Voice Change**, **Pubarche (Pubic Hair Growth)** and **Testicular
+    Growth**, each Yes or No
   - Female: **Menarche** and **Thelarche (Breast Development)**, each Yes or No
 
 If a puberty item is set to **Yes**, an age field for it appears (for example,

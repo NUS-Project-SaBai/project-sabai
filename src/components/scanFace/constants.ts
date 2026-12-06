@@ -8,7 +8,8 @@ export const SCOLIOSIS_OPTIONS: DropdownOption[] = [
   { label: "Abnormal", value: "abnormal" },
 ];
 
-export type PubertyFlag = "voiceChange" | "pubarche" | "menarche" | "thelarche";
+export type PubertyFlag =
+  "voiceChange" | "pubarche" | "testicularGrowth" | "menarche" | "thelarche";
 export type PubertyAgeField = `${PubertyFlag}Age`;
 
 export type PubertyItem = {
@@ -20,7 +21,7 @@ export type PubertyItem = {
 
 /**
  * Puberty milestones screened during registration, split by gender.
- * Male: voice change, pubic hair growth (pubarche).
+ * Male: voice change, pubic hair growth (pubarche), testicular growth.
  * Female: menarche, thelarche.
  */
 export const PUBERTY_ITEMS_BY_GENDER: Record<Gender, PubertyItem[]> = {
@@ -36,6 +37,12 @@ export const PUBERTY_ITEMS_BY_GENDER: Record<Gender, PubertyItem[]> = {
       age: "pubarcheAge",
       label: "Pubarche (Pubic Hair Growth)",
       ageLabel: "Pubarche Age",
+    },
+    {
+      flag: "testicularGrowth",
+      age: "testicularGrowthAge",
+      label: "Testicular Growth",
+      ageLabel: "Testicular Growth Age",
     },
   ],
   female: [

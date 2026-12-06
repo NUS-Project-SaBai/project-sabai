@@ -24,7 +24,7 @@ import { calculateAge } from "@/lib/utils/patient";
 // Puberty milestones screened at registration, per gender. Each milestone has
 // an optional age that is only meaningful when the milestone is true.
 const PUBERTY_FIELDS_BY_GENDER = {
-  male: ["voiceChange", "pubarche"],
+  male: ["voiceChange", "pubarche", "testicularGrowth"],
   female: ["menarche", "thelarche"],
 } as const;
 const ALL_PUBERTY_FIELDS = [
@@ -235,6 +235,8 @@ export const patientsRouter = router({
           voiceChangeAge: z.number().int().positive().optional(),
           pubarche: z.boolean().optional(),
           pubarcheAge: z.number().int().positive().optional(),
+          testicularGrowth: z.boolean().optional(),
+          testicularGrowthAge: z.number().int().positive().optional(),
           menarche: z.boolean().optional(),
           menarcheAge: z.number().int().positive().optional(),
           thelarche: z.boolean().optional(),
@@ -273,6 +275,8 @@ export const patientsRouter = router({
         voiceChangeAge,
         pubarche,
         pubarcheAge,
+        testicularGrowth,
+        testicularGrowthAge,
         menarche,
         menarcheAge,
         thelarche,
@@ -286,6 +290,8 @@ export const patientsRouter = router({
         voiceChangeAge,
         pubarche,
         pubarcheAge,
+        testicularGrowth,
+        testicularGrowthAge,
         menarche,
         menarcheAge,
         thelarche,
