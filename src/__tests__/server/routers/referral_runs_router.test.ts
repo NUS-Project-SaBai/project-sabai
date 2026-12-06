@@ -10,7 +10,7 @@
 // switches on `typeof window` and only exposes DATABASE_URL server-side.
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq, gte } from "drizzle-orm";
+import { eq, gte, or } from "drizzle-orm";
 import { appRouter } from "@/server/routers/_app";
 import { db } from "@/db/drizzle";
 import type { Context } from "@/server/context";
@@ -29,6 +29,9 @@ import { getLinkedTestUser } from "./testUsers";
 const FIRST_TEST_DATE = "2099-01-01";
 const DAY = "2099-01-05";
 const OTHER_DAY = "2099-01-06";
+// A day long gone, for runs that have already left. Only inserted directly,
+// since the router refuses to create one, and deleted after each test.
+const PAST_DAY = "2000-01-05";
 
 const SEED_PATIENT = {
   name: "Referral Runs Test Patient",
@@ -101,7 +104,12 @@ describe("referralRunsRouter (integration)", () => {
     await db.delete(referrals).where(eq(referrals.consultId, consultId));
     await db
       .delete(referralRuns)
-      .where(gte(referralRuns.date, FIRST_TEST_DATE));
+      .where(
+        or(
+          gte(referralRuns.date, FIRST_TEST_DATE),
+          eq(referralRuns.date, PAST_DAY),
+        ),
+      );
   });
 
   // Tear down the seed chain in FK-dependency order.
@@ -142,6 +150,15 @@ describe("referralRunsRouter (integration)", () => {
       expect(await testRuns()).toHaveLength(2);
     });
 
+    it("rejects a day in the past", async () => {
+      await expect(
+        caller.referralRunsRouter.createDay({ date: PAST_DAY }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: expect.stringContaining("Run date cannot be in the past"),
+      });
+    });
+
     it("rejects a day that already has all of its runs", async () => {
       await caller.referralRunsRouter.createDay({ date: DAY });
 
@@ -152,6 +169,12 @@ describe("referralRunsRouter (integration)", () => {
   });
 
   describe("create()", () => {
+    it("rejects a run in the past", async () => {
+      await expect(
+        caller.referralRunsRouter.create({ date: PAST_DAY, time: "09:00" }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
     it("rejects a second run at the same date and time", async () => {
       await caller.referralRunsRouter.create({ date: DAY, time: "10:30" });
 
@@ -235,6 +258,44 @@ describe("referralRunsRouter (integration)", () => {
 
       expect(updated).toMatchObject({
         time: "09:00:00",
+        isAcceptingNewReferrals: false,
+      });
+    });
+
+    it("rejects moving a run onto a past day", async () => {
+      const run = await caller.referralRunsRouter.create({
+        date: DAY,
+        time: "09:00",
+      });
+
+      await expect(
+        caller.referralRunsRouter.update({
+          id: run.id,
+          date: PAST_DAY,
+          time: "09:00",
+          isAcceptingNewReferrals: true,
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Run date cannot be in the past",
+      });
+    });
+
+    it("still edits a run that has already left, keeping its date", async () => {
+      const [run] = await db
+        .insert(referralRuns)
+        .values({ date: PAST_DAY, time: "09:00" })
+        .returning();
+
+      const updated = await caller.referralRunsRouter.update({
+        id: run.id,
+        date: PAST_DAY,
+        time: "09:00",
+        isAcceptingNewReferrals: false,
+      });
+
+      expect(updated).toMatchObject({
+        date: PAST_DAY,
         isAcceptingNewReferrals: false,
       });
     });

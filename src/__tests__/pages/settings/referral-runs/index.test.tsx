@@ -37,6 +37,11 @@ const mockRuns = [MORNING_RUN, AFTERNOON_RUN];
 
 const MORNING_LABEL = "Tue 8 Dec 2026 9:00 AM";
 
+// Today, for the past-date checks: a week before the runs above. Only Date is
+// faked, so toasts and user events still run on real timers.
+const TODAY = new Date(2026, 11, 1, 12, 0);
+const YESTERDAY = "2026-11-30";
+
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
@@ -102,6 +107,8 @@ describe("ReferralRunsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     toast.dismissAll();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(TODAY);
 
     for (const hook of ["createDay", "update", "delete"] as const) {
       mockTrpc.referralRunsRouter[hook].useMutation.mockReturnValue({
@@ -118,6 +125,7 @@ describe("ReferralRunsPage", () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
   });
 
   it("renders page title and breadcrumbs", () => {
@@ -213,6 +221,44 @@ describe("ReferralRunsPage", () => {
       "No form field changed!",
     );
     expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("won't move a run onto a past day", async () => {
+    const user = userEvent.setup();
+    const mutate = mockMutationCalling("update", "onSuccess");
+    renderPage();
+
+    const row = await startEditingFirstRow(user);
+    fireEvent.change(screen.getByLabelText(`${MORNING_LABEL} date`), {
+      target: { value: YESTERDAY },
+    });
+    await user.click(within(row).getByRole("button", { name: "Save" }));
+
+    expect(
+      await within(row).findByText("Run date cannot be in the past"),
+    ).toBeInTheDocument();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("still edits a run that has already left, keeping its date", async () => {
+    // The morning run left yesterday
+    vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
+    const user = userEvent.setup();
+    const mutate = mockMutationCalling("update", "onSuccess");
+    renderPage();
+
+    const row = await startEditingFirstRow(user);
+    await user.click(
+      screen.getByRole("checkbox", { name: `${MORNING_LABEL} is active` }),
+    );
+    await user.click(within(row).getByRole("button", { name: "Save" }));
+
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        date: MORNING_RUN.date,
+        isAcceptingNewReferrals: false,
+      }),
+    );
   });
 
   it("shows the server's message when a run is moved onto a taken slot", async () => {
@@ -321,6 +367,26 @@ describe("ReferralRunsPage", () => {
 
     expect(
       await within(dialog).findByText("Enter a valid date"),
+    ).toBeInTheDocument();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("won't add a clinic day in the past", async () => {
+    const user = userEvent.setup();
+    const mutate = mockMutationCalling("createDay", "onSuccess");
+    render(<ReferralRunsPage />);
+
+    await user.click(screen.getByRole("button", { name: "Add Clinic Day" }));
+    const dialog = await screen.findByRole("dialog");
+    const dateInput = within(dialog).getByLabelText(/Date/);
+    // The picker greys out past days...
+    expect(dateInput).toHaveAttribute("min", "2026-12-01");
+    // ...and a typed-in one is still rejected
+    fireEvent.change(dateInput, { target: { value: YESTERDAY } });
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(
+      await within(dialog).findByText("Run date cannot be in the past"),
     ).toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
   });

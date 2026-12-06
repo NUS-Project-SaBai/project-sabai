@@ -13,7 +13,7 @@ import {
   toTimeInputValue,
 } from "@/lib/utils/referralRun";
 import {
-  updateReferralRunInput,
+  updateReferralRunFormInput,
   type UpdateReferralRunInput,
 } from "@/server/schemas/referralRuns";
 import { trpc } from "@/utils/trpc";
@@ -32,7 +32,7 @@ export default function RunRow(run: ReferralRun) {
   };
 
   const form = useForm<UpdateReferralRunInput>({
-    resolver: zodResolver(updateReferralRunInput),
+    resolver: zodResolver(updateReferralRunFormInput(run.date)),
     values: savedValues,
   });
 

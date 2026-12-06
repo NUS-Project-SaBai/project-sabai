@@ -4,6 +4,7 @@ import {
   parseDateInput,
   todayIso,
   isFutureDate,
+  isPastDate,
 } from "@/lib/utils/date";
 describe("toDateInputValue", () => {
   it("returns yyyy-MM-dd for an ISO string with a time component", () => {
@@ -93,5 +94,16 @@ describe("isFutureDate", () => {
     expect(isFutureDate("2024-01-06")).toBe(true);
     expect(isFutureDate("2024-01-05")).toBe(false);
     expect(isFutureDate("2023-12-31")).toBe(false);
+  });
+});
+
+describe("isPastDate", () => {
+  afterEach(() => vi.useRealTimers());
+  it("is true only before today's local day", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2024, 0, 5, 0, 1));
+    expect(isPastDate("2024-01-04")).toBe(true);
+    expect(isPastDate("2024-01-05")).toBe(false);
+    expect(isPastDate("2024-01-06")).toBe(false);
   });
 });

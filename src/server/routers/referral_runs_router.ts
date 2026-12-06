@@ -13,6 +13,8 @@ import { DEFAULT_REFERRAL_RUN_TIMES } from "@/lib/constants/referralRunTimes";
 import {
   createReferralRunDayInput,
   createReferralRunInput,
+  isAllowedRunDate,
+  PAST_RUN_DATE_MESSAGE,
   updateReferralRunInput,
 } from "@/server/schemas/referralRuns";
 
@@ -104,6 +106,20 @@ export const referralRunsRouter = router({
     .input(updateReferralRunInput)
     .mutation(async ({ input }) => {
       const { id, ...data } = input;
+
+      const [saved] = await db
+        .select({ date: referralRuns.date })
+        .from(referralRuns)
+        .where(eq(referralRuns.id, id));
+      if (!saved) {
+        notFound();
+      }
+      if (!isAllowedRunDate(data.date, saved.date)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: PAST_RUN_DATE_MESSAGE,
+        });
+      }
 
       let updated;
       try {

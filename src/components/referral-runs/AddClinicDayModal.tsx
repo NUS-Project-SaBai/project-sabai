@@ -6,6 +6,7 @@ import Modal from "@/components/interactive/Modal";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { Button } from "@/components/interactive/Button/Button";
 import { DEFAULT_REFERRAL_RUN_TIMES } from "@/lib/constants/referralRunTimes";
+import { todayIso } from "@/lib/utils/date";
 import { formatRunTime } from "@/lib/utils/referralRun";
 import {
   createReferralRunDayInput,
@@ -60,6 +61,8 @@ export default function AddClinicDayModal() {
         <Modal title="Add Clinic Day" onClose={closeModal}>
           <FormProvider {...form}>
             <form
+              // The schema reports errors, not the browser's own popups
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
                 form.handleSubmit(handleSubmit)(e);
@@ -69,7 +72,15 @@ export default function AddClinicDayModal() {
                 Creates a run at {DEFAULT_TIMES_TEXT} on this day. You can edit
                 each run afterwards.
               </p>
-              <RHFInput name="date" label="Date" type="date" isRequired />
+              {/* min only greys out past days in the picker; the schema
+                  still rejects one that is typed in */}
+              <RHFInput
+                name="date"
+                label="Date"
+                type="date"
+                min={todayIso()}
+                isRequired
+              />
               <div className="mt-4 flex flex-row gap-2">
                 <Button
                   colour="emerald"
