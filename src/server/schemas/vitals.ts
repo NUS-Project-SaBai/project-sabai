@@ -1,9 +1,6 @@
 import { z } from "zod";
-import {
-  PG_INTEGER_MAX,
-  VITALS_NUMERIC_COLUMNS,
-  numericMax,
-} from "@/lib/constants/vitals";
+import { PG_INTEGER_MAX, numericMax } from "@/lib/constants/postgres";
+import { VITALS_NUMERIC_COLUMNS } from "@/lib/constants/vitals";
 
 type NumericColumnConfig = { precision: number; scale: number };
 

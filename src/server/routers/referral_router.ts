@@ -15,7 +15,7 @@ import {
 } from "@/db/schema";
 import { eq, desc, asc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { PG_INTEGER_MAX } from "@/db/columnLimits";
+import { PG_INTEGER_MAX } from "@/lib/constants/postgres";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
 import {
   updateReferralBoothInput,
@@ -211,11 +211,7 @@ export const referralRouter = router({
       .from(referrals)
       .innerJoin(consults, eq(referrals.consultId, consults.id))
       .innerJoin(visits, eq(consults.visitId, visits.id))
-      .orderBy(
-        visits.patientId,
-        desc(referrals.createdAt),
-        desc(referrals.id),
-      );
+      .orderBy(visits.patientId, desc(referrals.createdAt), desc(referrals.id));
   }),
   // Get all referrals for a consult
   getByConsultId: protectedProcedure
