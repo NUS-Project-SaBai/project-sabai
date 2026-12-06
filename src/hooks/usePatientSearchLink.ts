@@ -3,32 +3,44 @@ import { useRouter } from "next/router";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
 
-const stationLinks: {
-  prefix: string;
-  label: string;
-  link: (id: number) => string;
-}[] = [
-  { prefix: "/vitals", label: "Vitals", link: paths.vitalsDetail },
-  { prefix: "/vision", label: "Vision", link: paths.visionUpdateVision },
-  { prefix: "/consults", label: "Consult", link: paths.consultsDetail },
-  { prefix: "/dental", label: "Dental", link: paths.dentalDetail },
-];
+/** Each place a patient can be opened, for the search's quick links. */
+export const patientDestinations = [
+  { key: "record", label: "Record", link: paths.patientDetail },
+  { key: "vitals", label: "Vitals", link: paths.vitalsDetail },
+  { key: "vision", label: "Vision", link: paths.visionUpdateVision },
+  { key: "consults", label: "Consult", link: paths.consultsDetail },
+  { key: "dental", label: "Dental", link: paths.dentalDetail },
+] as const;
+
+export type PatientDestinationKey =
+  (typeof patientDestinations)[number]["key"] | "referral";
+
+const stationPrefixes: Record<string, PatientDestinationKey> = {
+  "/vitals": "vitals",
+  "/vision": "vision",
+  "/consults": "consults",
+  "/dental": "dental",
+};
 
 function matches(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
 /**
- * Where a patient picked in the header search opens, from the current route:
- * a station's form on station screens, the latest referral on referral
- * screens, otherwise the patient record. `placeholder` says which.
+ * Where a patient picked in the search opens, from the current route: a
+ * station's form on station screens, the latest referral on referral screens,
+ * otherwise the patient record. `openLabel` and `placeholder` say which.
  */
 export function usePatientSearchLink(): {
   getPatientLink: (patientId: number) => string;
+  target: PatientDestinationKey;
+  openLabel: string;
   placeholder: string;
 } {
   const { pathname } = useRouter();
-  const station = stationLinks.find((entry) => matches(pathname, entry.prefix));
+  const stationKey = Object.entries(stationPrefixes).find(([prefix]) =>
+    matches(pathname, prefix),
+  )?.[1];
   const onReferrals = matches(pathname, paths.referrals());
 
   const { data: latestReferrals } =
@@ -37,9 +49,12 @@ export function usePatientSearchLink(): {
     });
 
   return useMemo(() => {
+    const station = patientDestinations.find((d) => d.key === stationKey);
     if (station) {
       return {
         getPatientLink: station.link,
+        target: station.key,
+        openLabel: station.label,
         placeholder: `Find patient for ${station.label}…`,
       };
     }
@@ -54,12 +69,16 @@ export function usePatientSearchLink(): {
             ? paths.referralsDetail(referralId)
             : paths.patientDetail(patientId);
         },
+        target: "referral",
+        openLabel: "latest referral",
         placeholder: "Find a patient's referral…",
       };
     }
     return {
       getPatientLink: paths.patientDetail,
-      placeholder: "Search patients…",
+      target: "record",
+      openLabel: "patient record",
+      placeholder: "Search patients and sections…",
     };
-  }, [station, onReferrals, latestReferrals]);
+  }, [stationKey, onReferrals, latestReferrals]);
 }

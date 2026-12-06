@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { useEffect } from "react";
 import { useRouter } from "next/router";
+import { rememberPatient } from "@/hooks/useRecentPatients";
 import {
   ChevronRight,
   Eye,
@@ -66,6 +68,12 @@ export default function PatientPage() {
       { patientId: patientId ?? 0 },
       { enabled: !!patientId },
     );
+
+  const foundId = patient?.id;
+  useEffect(() => {
+    // Listed under "Recent patients" in the search.
+    if (foundId) rememberPatient(foundId);
+  }, [foundId]);
 
   if (!router.isReady || !patientId || isLoading) {
     return <PatientSkeleton />;

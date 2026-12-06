@@ -14,14 +14,18 @@ vi.mock("@/components/VillageSelector", () => ({
   default: () => <div />,
 }));
 
-vi.mock("@/components/layouts/PatientSearch", () => ({
-  default: () => <div />,
+// The shell loads the search with next/dynamic; stand in a marker for it.
+vi.mock("next/dynamic", () => ({
+  default: () =>
+    function SearchStub({ open }: { open: boolean }) {
+      return open ? <div role="dialog" aria-label="Search" /> : null;
+    },
 }));
 
 vi.mock("@/hooks/usePatientSearchLink", () => ({
   usePatientSearchLink: () => ({
     getPatientLink: (id: number) => `/patient/${id}`,
-    placeholder: "Search patients…",
+    placeholder: "Search patients and sections…",
   }),
 }));
 
@@ -61,5 +65,25 @@ describe("SidebarLayout mobile menu", () => {
         screen.queryByTestId("mobile-sidebar-menu"),
       ).not.toBeInTheDocument(),
     );
+  });
+});
+
+describe("SidebarLayout search", () => {
+  it("opens the search from the app bar", async () => {
+    const user = userEvent.setup();
+    render(<SidebarLayout>content</SidebarLayout>);
+    await user.click(screen.getByRole("button", { name: /Search patients/ }));
+    expect(
+      await screen.findByRole("dialog", { name: "Search" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the search with / outside a text field", async () => {
+    const user = userEvent.setup();
+    render(<SidebarLayout>content</SidebarLayout>);
+    await user.keyboard("/");
+    expect(
+      await screen.findByRole("dialog", { name: "Search" }),
+    ).toBeInTheDocument();
   });
 });

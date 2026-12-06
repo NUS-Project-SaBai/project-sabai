@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { formatDate } from "@/lib/utils/date";
-import { calculateAge, formatPatientCode } from "@/lib/utils/patient";
+import {
+  calculateAge,
+  formatPatientCode,
+  patientCards,
+} from "@/lib/utils/patient";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { AllergyFlag } from "@/components/patient/AllergyFlag";
 import { paths } from "@/utils/paths";
@@ -18,19 +22,6 @@ export interface BannerPatient {
   hasBS2Card: boolean;
   hasSabaiCard: boolean;
   patientImageUrl: string | null;
-}
-
-/** The patient's card schemes as short names, e.g. ["POOR", "BS2"]. */
-export function patientCards(patient: {
-  hasPoorCard: boolean;
-  hasBS2Card: boolean;
-  hasSabaiCard: boolean;
-}) {
-  return [
-    patient.hasPoorCard && "POOR",
-    patient.hasBS2Card && "BS2",
-    patient.hasSabaiCard && "Sabai",
-  ].filter((card): card is string => Boolean(card));
 }
 
 /**
