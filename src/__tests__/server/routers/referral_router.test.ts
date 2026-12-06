@@ -521,6 +521,32 @@ describe("referralRouter (integration)", () => {
       });
     });
 
+    it("lists the name of the partner a referral is sent to", async () => {
+      // Given - one referral sent to a partner and one not sent anywhere
+      const sent = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Acute",
+      });
+      const unsent = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Chronic",
+      });
+      await caller.referralRouter.updateBooth({
+        id: sent.id,
+        referredToId: partnerId,
+        memberInChargeId: null,
+        guardiansContacted: "NotApplicable",
+        classOfService: null,
+      });
+      // When
+      const rows = await caller.referralRouter.list();
+      // Then - the sent one carries the partner's name, the other null
+      expect(rows.find((r) => r.id === sent.id)?.referredToName).toBe(
+        "Booth Test Hospital",
+      );
+      expect(rows.find((r) => r.id === unsent.id)?.referredToName).toBeNull();
+    });
+
     it("clears fields sent as null or blank text", async () => {
       // Given - an adult referral with booth details saved
       const created = await caller.referralRouter.create({

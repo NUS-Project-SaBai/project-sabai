@@ -47,8 +47,8 @@ async function updateReferralFields(id: number, data: Partial<NewReferral>) {
 }
 
 // Referral joined to its consult, visit, patient, the village code of the
-// visit the referral was made at (not the patient's latest visit), and the bus
-// run it is scheduled on, if any.
+// visit the referral was made at (not the patient's latest visit), the partner
+// it is referred to, and the bus run it is scheduled on, if any.
 const enrichedReferralQuery = () =>
   db
     .select({
@@ -61,6 +61,8 @@ const enrichedReferralQuery = () =>
       updatedAt: referrals.updatedAt,
       // Referral booth section
       referredToId: referrals.referredToId,
+      // Null when the referral has not been sent anywhere yet.
+      referredToName: referralPartners.name,
       memberInChargeId: referrals.memberInChargeId,
       guardiansContacted: referrals.guardiansContacted,
       classOfService: referrals.classOfService,
@@ -99,6 +101,7 @@ const enrichedReferralQuery = () =>
     .innerJoin(visits, eq(consults.visitId, visits.id))
     .innerJoin(patients, eq(visits.patientId, patients.id))
     .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
+    .leftJoin(referralPartners, eq(referrals.referredToId, referralPartners.id))
     .leftJoin(referralRuns, eq(referrals.referralRunId, referralRuns.id))
     .$dynamic();
 
