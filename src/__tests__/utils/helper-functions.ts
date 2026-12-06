@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 
 /**
  * Asserts that the LoadingSpinner component is being used.
@@ -74,4 +74,28 @@ export async function pickOption(
 ) {
   await user.click(combobox);
   await user.click(await screen.findByRole("option", { name: option }));
+}
+
+/** Toasts the Sonner toaster is showing, newest first. */
+function shownToasts(): HTMLElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>("[data-sonner-toast]"),
+  );
+}
+
+/** The newest toast, or null when none is shown. */
+export function queryToast(): HTMLElement | null {
+  return shownToasts()[0] ?? null;
+}
+
+/** The newest toast; throws when none is shown. */
+export function getToast(): HTMLElement {
+  const shown = queryToast();
+  if (!shown) throw new Error("Expected a toast to be shown, but none is.");
+  return shown;
+}
+
+/** Waits for a toast to be shown and returns the newest. */
+export function findToast(): Promise<HTMLElement> {
+  return waitFor(getToast);
 }

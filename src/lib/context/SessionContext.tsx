@@ -9,7 +9,7 @@ import {
 import { useRouter } from "next/router";
 import type { Session } from "@supabase/supabase-js";
 import { QueryClientContext } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { setNewRelicUserId } from "@/lib/newRelicBrowser";
 import { clearRecentPatients } from "@/hooks/useRecentPatients";
 import { forgetSelectedVillage } from "@/lib/context/VillageCodeContext";

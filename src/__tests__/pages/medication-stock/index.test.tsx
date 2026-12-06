@@ -1,4 +1,5 @@
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import {
@@ -13,6 +14,8 @@ import {
   assertLoadingSpinner,
   assertTableContents,
   pickOption,
+  findToast,
+  getToast,
 } from "@/__tests__/utils/helper-functions";
 import { MAX_SPLITS, MIN_SPLITS } from "@/lib/constants/medicationStock";
 
@@ -106,7 +109,7 @@ function renderPage() {
 
 describe("MedicationStockPage", () => {
   beforeEach(() => {
-    toast.removeAll();
+    toast.dismiss();
 
     updateMockMutation = vi.fn();
     createSplitsMockMutation = vi.fn();
@@ -728,9 +731,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully created!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully created!");
   });
 
   // Stock editing
@@ -800,7 +801,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = await screen.findByRole("status");
+    const toastEl = await findToast();
     expect(toastEl).toHaveTextContent("No fields changed!");
   });
 
@@ -815,9 +816,7 @@ describe("MedicationStockPage", () => {
     await user.type(location, "{Backspace}");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "No fields changed!",
-    );
+    expect(await findToast()).toHaveTextContent("No fields changed!");
     expect(updateMockMutation).not.toHaveBeenCalled();
   });
 
@@ -912,7 +911,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = await screen.findByRole("status");
+    const toastEl = await findToast();
     expect(toastEl).toHaveTextContent("Successfully updated!");
   });
 
@@ -946,7 +945,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = await screen.findByRole("status");
+    const toastEl = await findToast();
     expect(toastEl).toHaveTextContent("Successfully updated!");
   });
 
@@ -981,7 +980,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = await screen.findByRole("status");
+    const toastEl = await findToast();
     expect(toastEl).toHaveTextContent("Successfully updated!");
   });
 
@@ -1017,7 +1016,7 @@ describe("MedicationStockPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = await screen.findByRole("status");
+    const toastEl = await findToast();
     expect(toastEl).toHaveTextContent(
       "An error has occurred while updating the stock. Refresh and try again.",
     );
@@ -1504,7 +1503,7 @@ describe("MedicationStockPage", () => {
 
     expect(createSplitsMockMutation).toHaveBeenCalled();
 
-    const toastEl = screen.getByRole("status");
+    const toastEl = getToast();
     expect(toastEl).toBeInTheDocument();
     expect(toastEl).toHaveTextContent(
       "An error occurred while splitting stock.",

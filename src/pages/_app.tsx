@@ -12,7 +12,7 @@ import {
 import { trpc } from "@/utils/trpc";
 import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
-import { Toaster } from "react-hot-toast";
+import { Toaster } from "@/components/ui/sonner";
 import {
   Atkinson_Hyperlegible_Mono,
   Atkinson_Hyperlegible_Next,
@@ -165,7 +165,7 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
                 {...pageProps}
                 key={isPatientRoute ? router.asPath : undefined}
               />
-              <Toaster />
+              <Toaster position="bottom-right" richColors closeButton />
             </>,
           )}
         </TooltipProvider>
