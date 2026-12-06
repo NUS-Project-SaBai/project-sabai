@@ -76,46 +76,48 @@ function MedicationStockBasePage() {
         onRetry={refetch}
       >
         {stock ? (
-          <div className="overflow-x-auto">
-            {splittingStock && (
-              <SplittingModal
-                onClose={() => setSplittingStock(null)}
-                stock={splittingStock}
-              />
-            )}
-            <table
-              className={`min-w-full divide-y divide-slate-200 ${isPlaceholderData ? "opacity-60" : ""}`}
-              aria-busy={isPlaceholderData}
-            >
-              <TableHeader
-                headers={[
-                  "Active Ingredient",
-                  "Brand",
-                  "Location",
-                  "Quantity",
-                  "Expiry",
-                  "State",
-                  "Remarks",
-                  "Actions",
-                ]}
-              />
-              <tbody className="bg-white divide-y divide-slate-200">
-                {stock.items.map((item) => (
-                  <StockRow
-                    key={item.id}
-                    setSplittingStock={setSplittingStock}
-                    item={item}
-                  />
-                ))}
-              </tbody>
-            </table>
+          <>
+            <div className="overflow-x-auto">
+              {splittingStock && (
+                <SplittingModal
+                  onClose={() => setSplittingStock(null)}
+                  stock={splittingStock}
+                />
+              )}
+              <table
+                className={`min-w-full divide-y divide-slate-200 ${isPlaceholderData ? "opacity-60" : ""}`}
+                aria-busy={isPlaceholderData}
+              >
+                <TableHeader
+                  headers={[
+                    "Active Ingredient",
+                    "Brand",
+                    "Location",
+                    "Quantity",
+                    "Expiry",
+                    "State",
+                    "Remarks",
+                    "Actions",
+                  ]}
+                />
+                <tbody className="bg-white divide-y divide-slate-200">
+                  {stock.items.map((item) => (
+                    <StockRow
+                      key={item.id}
+                      setSplittingStock={setSplittingStock}
+                      item={item}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               page={page}
               pageSize={STOCK_PAGE_SIZE}
               total={stock.total}
               onPageChange={setPage}
             />
-          </div>
+          </>
         ) : null}
       </QueryStateView>
     );
