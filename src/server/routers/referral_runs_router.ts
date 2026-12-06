@@ -16,31 +16,39 @@ import {
   updateReferralRunInput,
 } from "@/server/schemas/referralRuns";
 
-// Turns the Postgres errors a user can cause into readable tRPC errors.
-function handleReferralRunError(error: unknown): never {
-  const code = getPgErrorCode(error);
+class ReferralRunDatabaseError extends TRPCError {
+  constructor(error: unknown) {
+    const code = getPgErrorCode(error);
+    const options =
+      code === PG_UNIQUE_VIOLATION
+        ? {
+            code: "CONFLICT" as const,
+            message: "A run already exists at this date and time.",
+          }
+        : code === PG_FOREIGN_KEY_VIOLATION
+          ? {
+              code: "CONFLICT" as const,
+              message:
+                "This run still has referrals scheduled on it. Deactivate it instead.",
+            }
+          : undefined;
 
-  if (code === PG_UNIQUE_VIOLATION) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "A run already exists at this date and time.",
-    });
+    if (!options) {
+      throw error;
+    }
+
+    super(options);
   }
-  if (code === PG_FOREIGN_KEY_VIOLATION) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message:
-        "This run still has referrals scheduled on it. Deactivate it instead.",
-    });
+}
+
+class ReferralRunNotFoundError extends TRPCError {
+  constructor() {
+    super({ code: "NOT_FOUND", message: "Referral run not found" });
   }
-  throw error;
 }
 
 function notFound(): never {
-  throw new TRPCError({
-    code: "NOT_FOUND",
-    message: "Referral run not found",
-  });
+  throw new ReferralRunNotFoundError();
 }
 
 export const referralRunsRouter = router({
@@ -87,7 +95,7 @@ export const referralRunsRouter = router({
       try {
         [created] = await db.insert(referralRuns).values(input).returning();
       } catch (error) {
-        handleReferralRunError(error);
+        throw new ReferralRunDatabaseError(error);
       }
       return created;
     }),
@@ -105,7 +113,7 @@ export const referralRunsRouter = router({
           .where(eq(referralRuns.id, id))
           .returning();
       } catch (error) {
-        handleReferralRunError(error);
+        throw new ReferralRunDatabaseError(error);
       }
 
       if (!updated) {
@@ -125,7 +133,7 @@ export const referralRunsRouter = router({
           .where(eq(referralRuns.id, input.id))
           .returning({ id: referralRuns.id });
       } catch (error) {
-        handleReferralRunError(error);
+        throw new ReferralRunDatabaseError(error);
       }
 
       if (!deleted) {
