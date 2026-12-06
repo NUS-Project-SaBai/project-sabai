@@ -644,7 +644,7 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         memberOnRunId: userId,
         presentAtReferralParty: true,
-        referralPartyResults: "Seen",
+        referralOutcome: "Seen",
         followUp: true,
         doctorsUpdated: false,
       });
@@ -662,7 +662,7 @@ describe("referralRouter (integration)", () => {
         memberWhoPaidId: userId,
         memberOnRunId: userId,
         presentAtReferralParty: true,
-        referralPartyResults: "Seen",
+        referralOutcome: "Seen",
         followUp: true,
       });
       // And - getById returns them for the money form
