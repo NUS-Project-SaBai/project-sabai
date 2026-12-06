@@ -1,4 +1,5 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
+import clsx from "clsx";
 import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import TableRow from "@/components/TableRow";
@@ -45,6 +46,11 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
   });
 
   const { isDirty } = form.formState;
+
+  // Same rule as stock allocation, which skips stock whose expiry has passed.
+  // The time is read once on mount, as render must not read the clock.
+  const [now] = useState(Date.now);
+  const isExpired = item.expiry.getTime() < now;
 
   const utils = trpc.useUtils();
 
@@ -104,9 +110,20 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
             <TruncatedText text={String(item.quantity)} />
           </span>
         </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
+        {/* `relative` keeps the absolutely positioned sr-only text inside the
+            cell; otherwise it is placed against the page and makes the
+            document scroll past the bottom. */}
+        <TableCell className="relative">
+          <span
+            className={clsx(
+              "text-sm",
+              isExpired
+                ? "font-bold text-red-700"
+                : "font-medium text-slate-900",
+            )}
+          >
             <TruncatedText text={formatDate(item.expiry)} />
+            {isExpired && <span className="sr-only"> (expired)</span>}
           </span>
         </TableCell>
         <TableCell>
