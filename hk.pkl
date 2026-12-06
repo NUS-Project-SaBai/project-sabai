@@ -1,0 +1,55 @@
+amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Builtins.pkl"
+
+// Git hooks and `hk check` / `hk fix`, replacing husky and lint-staged.
+// Set up with `mise install` (or install hk yourself and run `hk install`).
+
+// Lint and format the changed files. The tools come from node_modules, so
+// they run through pnpm; their settings live in .oxlintrc.json and
+// .oxfmtrc.json.
+local linters = new Mapping<String, Step> {
+  ["oxlint"] = (Builtins.ox_lint) {
+    prefix = List("pnpm", "exec")
+  }
+  ["oxfmt"] = (Builtins.oxfmt) {
+    prefix = List("pnpm", "exec")
+  }
+}
+
+// main and dev only take changes through pull requests.
+local function protectBranch(action: String): Step = new Step {
+  check = """
+    branch=$(git branch --show-current)
+    if [ "$branch" = "main" ] || [ "$branch" = "dev" ]; then
+      echo "Cannot \(action) on '$branch': use your own branch and open a pull request." >&2
+      exit 1
+    fi
+    """
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ["protect-branch"] = protectBranch("commit")
+      ...linters
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["protect-branch"] = protectBranch("push")
+      // The whole codebase, as the old husky pre-push did.
+      ["lint"] = new Step {
+        check = "pnpm run lint"
+      }
+    }
+  }
+  ["check"] {
+    steps = linters
+  }
+  ["fix"] {
+    fix = true
+    steps = linters
+  }
+}

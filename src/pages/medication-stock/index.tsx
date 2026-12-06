@@ -90,11 +90,13 @@ function MedicationStockBasePage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
+  // Expiry is judged against when the page opened, read once so rendering
+  // stays pure.
+  const [now] = useState(() => new Date());
   const rows = useMemo<StockView[]>(() => {
     const unitByBrand = new Map(
       (brands ?? []).map((brand) => [brand.id, brand.unitOfMeasurement]),
     );
-    const now = new Date();
     return (stock ?? [])
       .map((item) => ({
         ...item,
@@ -109,7 +111,7 @@ function MedicationStockBasePage() {
           new Date(a.expiry).getTime() - new Date(b.expiry).getTime() ||
           a.id - b.id,
       );
-  }, [stock, brands]);
+  }, [stock, brands, now]);
 
   const query = search.trim().toLowerCase();
   const shown = rows.filter(

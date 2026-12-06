@@ -170,8 +170,14 @@ Use these commands from the project root:
 | `pnpm dev`        | Starts Next.js in development mode.                      | Day-to-day local development.                                                        |
 | `pnpm build`      | Builds the production bundle.                            | Before deploy checks and CI validation.                                              |
 | `pnpm start`      | Runs the production build.                               | Local production-like smoke testing after `pnpm build`.                              |
-| `pnpm lint`       | Runs ESLint checks.                                      | Runs before push. Note: It checks the current codebase, including uncommited changes |
-| `pnpm format`     | Formats source files with Prettier.                      | Runs before every commit.                                                            |
+| `pnpm lint`       | Runs oxlint (`.oxlintrc.json`).                          | Runs before push. Note: It checks the current codebase, including uncommited changes |
+| `pnpm format`     | Formats files with oxfmt (`.oxfmtrc.json`).              | The pre-commit hook formats staged files for you.                                    |
+| `pnpm format:check` | Checks formatting without writing.                     | In CI or before opening a pull request.                                              |
+
+Git hooks run through [hk](https://hk.jdx.dev) (`hk.pkl`): on commit, oxlint and
+oxfmt fix the staged files; on push, `pnpm lint` checks the whole codebase.
+Commits and pushes to `main` and `dev` are refused. `hk check` and `hk fix`
+run the same lint and format steps by hand.
 | `pnpm seed:db`    | Resets local Supabase DB and reapplies migrations/seeds. | When you need a clean local database state.                                          |
 | `pnpm seed:users` | Seeds auth users from `supabase/scripts/seed-users.ts`.  | When test users are missing locally.                                                 |
 | `pnpm seed:all`   | Runs DB reset/seed, then user seeding.                   | Full local environment reset.                                                        |
