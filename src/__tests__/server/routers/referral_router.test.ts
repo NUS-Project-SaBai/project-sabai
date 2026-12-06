@@ -53,8 +53,9 @@ const LATER_VILLAGE_CODE = {
 };
 
 // Far-future date, so the test run never clashes with runs made by hand in
-// local dev.
-const RUN_DATE = "2099-02-01";
+// local dev. Before 2099: the referral runs tests delete and list every run
+// from 2099 on, and the two files can run at the same time.
+const RUN_DATE = "2098-02-01";
 
 const EXPECTED_IMAGE_URL = `${serverEnv.CLOUDINARY_URL_PREFIX}/${SEED_PATIENT.patientImagePublicId}`;
 
