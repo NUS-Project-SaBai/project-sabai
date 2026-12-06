@@ -1,9 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MedicationBrandsBasePage from "@/pages/medication-brands";
 import { trpc } from "@/utils/trpc";
 import {
-  assertBreadcrumbs,
   assertLoadingSpinner,
   assertTableContents,
 } from "@/__tests__/utils/helper-functions";
@@ -71,8 +70,25 @@ vi.mock("@/utils/trpc", () => ({
         useQuery: vi.fn(),
       },
     },
+    medicationStockRouter: {
+      listWithBrandAndActiveIngredient: {
+        useQuery: vi.fn(),
+      },
+    },
   },
 }));
+
+// Panadol has 500 mg on the shelf; reserved stock does not count.
+const mockStock = [
+  { id: 1, medicationBrandId: 1, quantity: 300, stockStatus: "active" },
+  { id: 2, medicationBrandId: 1, quantity: 200, stockStatus: "active" },
+  { id: 3, medicationBrandId: 1, quantity: 50, stockStatus: "reserved" },
+];
+
+/** The desktop table; phone cards repeat each row's actions. */
+function inTable() {
+  return within(screen.getByRole("table"));
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
@@ -114,6 +130,10 @@ describe("MedicationBrandsBasePage", () => {
       isLoading: false,
       isError: false,
     });
+
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      { data: mockStock, isLoading: false, isError: false },
+    );
   });
 
   afterEach(() => {
@@ -124,10 +144,32 @@ describe("MedicationBrandsBasePage", () => {
     render(<MedicationBrandsBasePage />);
 
     expect(
-      screen.getByRole("heading", { name: "Medication Brands" }),
+      screen.getByRole("heading", { name: "Medication Stock" }),
     ).toBeInTheDocument();
 
-    assertBreadcrumbs(["Home", "Medication Stock", "Medication Brands"]);
+    const crumbs = within(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    );
+    expect(
+      crumbs.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual(["Home", "Medication Stock", "Brands"]);
+    expect(
+      crumbs.getByRole("link", { name: "Medication Stock" }),
+    ).toHaveAttribute("href", "/medication-stock");
+
+    const tabs = within(
+      screen.getByRole("navigation", { name: "Stock sections" }),
+    );
+    expect(tabs.getByRole("link", { name: /^Brands/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // Counts: 3 stock rows, 1 brand, 2 active ingredients.
+    expect(tabs.getByRole("link", { name: /^Stock/ })).toHaveTextContent("3");
+    expect(tabs.getByRole("link", { name: /^Brands/ })).toHaveTextContent("1");
+    expect(
+      tabs.getByRole("link", { name: /Active ingredients/ }),
+    ).toHaveTextContent("2");
   });
 
   it("displays loading state", () => {
@@ -167,85 +209,85 @@ describe("MedicationBrandsBasePage", () => {
 
     assertTableContents(screen.getByRole("table"), [
       [
-        "Brand ID",
-        "Brand Name",
-        "Active Ingredient Name",
-        "Unit of Measurement",
+        "Brand",
+        "Active Ingredient",
+        "Unit",
+        "Active stock",
         "Remarks",
         "Actions",
       ],
-      ["1", "Panadol", "Paracetamol", "mg", "test", "EditDelete"],
+      ["Panadol", "Paracetamol", "mg", "500 mg", "test", "EditDelete"],
     ]);
   });
 
-  it("changes EditableCell to edit state when Edit is clicked", async () => {
+  it("opens the brand in an edit dialog when Edit is clicked", async () => {
     const user = userEvent.setup();
-    const { container } = render(<MedicationBrandsBasePage />);
+    render(<MedicationBrandsBasePage />);
 
-    const table = within(screen.getByRole("table"));
-    expect(table.getByText("Panadol")).toBeInTheDocument();
-    expect(table.getByText("Paracetamol")).toBeInTheDocument();
-
+    expect(inTable().getByText("Panadol")).toBeInTheDocument();
+    expect(inTable().getByText("Paracetamol")).toBeInTheDocument();
     expect(
-      container.querySelector('input[name="name"]'),
-    ).not.toBeInTheDocument();
-    expect(
-      container.querySelector('textarea[name="remarks"]'),
+      document.querySelector('input[name="name"]'),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(
+      inTable().getByRole("button", { name: "Delete" }),
+    ).toBeInTheDocument();
 
-    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
-
-    expect(container.querySelector('input[name="name"]')).toHaveValue(
-      "Panadol",
-    );
-    expect(container.querySelector('textarea[name="remarks"]')).toHaveValue(
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("heading", { name: "Edit Brand" }),
+    ).toBeInTheDocument();
+    expect(dialog.querySelector('input[name="name"]')).toHaveValue("Panadol");
+    expect(dialog.querySelector('textarea[name="remarks"]')).toHaveValue(
       "test",
     );
-    expect(screen.getByRole("combobox")).toHaveTextContent("Paracetamol");
+    expect(within(dialog).getByRole("combobox")).toHaveTextContent(
+      "Paracetamol",
+    );
+
+    // The unit comes from the ingredient and is not edited here.
+    expect(within(dialog).getByText("mg")).toBeInTheDocument();
+    expect(
+      dialog.querySelector('input[name="unitOfMeasurement"]'),
+    ).not.toBeInTheDocument();
 
     expect(
-      within(screen.getByRole("table")).getByText("mg"),
+      within(dialog).getByRole("button", { name: "Save" }),
     ).toBeInTheDocument();
     expect(
-      container.querySelector('input[name="unitOfMeasurement"]'),
-    ).not.toBeInTheDocument();
-
-    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Edit" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Delete" }),
-    ).not.toBeInTheDocument();
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    ).toBeInTheDocument();
   });
 
   it("discards edits and returns to normal state when Cancel is clicked", async () => {
     const user = userEvent.setup();
-    const { container } = render(<MedicationBrandsBasePage />);
+    render(<MedicationBrandsBasePage />);
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const nameInput =
-      container.querySelector<HTMLInputElement>('input[name="name"]')!;
+      document.querySelector<HTMLInputElement>('input[name="name"]')!;
 
     await user.clear(nameInput);
     await user.type(nameInput, "Unsaved Brand");
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(
-      within(screen.getByRole("table")).getByText("Panadol"),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(inTable().getByText("Panadol")).toBeInTheDocument();
     expect(screen.queryByText("Unsaved Brand")).not.toBeInTheDocument();
     expect(
-      container.querySelector('input[name="name"]'),
+      document.querySelector('input[name="name"]'),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    expect(inTable().getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(
+      inTable().getByRole("button", { name: "Delete" }),
+    ).toBeInTheDocument();
   });
 
   it("displays a toast rejecting edits when no field changed", async () => {
@@ -263,7 +305,7 @@ describe("MedicationBrandsBasePage", () => {
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -282,17 +324,17 @@ describe("MedicationBrandsBasePage", () => {
       }),
     );
 
-    const { container } = render(
+    render(
       <>
         <MedicationBrandsBasePage />
         <Toaster />
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const nameInput =
-      container.querySelector<HTMLInputElement>('input[name="name"]')!;
+      document.querySelector<HTMLInputElement>('input[name="name"]')!;
 
     await user.clear(nameInput);
     await user.type(nameInput, "Updated Brand");
@@ -320,7 +362,7 @@ describe("MedicationBrandsBasePage", () => {
 
     render(<MedicationBrandsBasePage />);
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const dropdown = screen.getByRole("combobox");
 
@@ -346,7 +388,7 @@ describe("MedicationBrandsBasePage", () => {
 
     render(<MedicationBrandsBasePage />);
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
 
     const dialog = await screen.findByRole("alertdialog");
 
@@ -369,14 +411,14 @@ describe("MedicationBrandsBasePage", () => {
 
     render(<MedicationBrandsBasePage />);
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
 
     let dialog = await screen.findByRole("alertdialog");
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
 
     dialog = await screen.findByRole("alertdialog");
 
@@ -402,7 +444,7 @@ describe("MedicationBrandsBasePage", () => {
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
 
     const dialog = await screen.findByRole("alertdialog");
 
@@ -435,7 +477,7 @@ describe("MedicationBrandsBasePage", () => {
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
 
     const dialog = await screen.findByRole("alertdialog");
 
@@ -463,7 +505,9 @@ describe("MedicationBrandsBasePage", () => {
       within(dialog).getByRole("heading", { name: "Add New Brand" }),
     ).toBeInTheDocument();
     expect(dialog.querySelector('input[name="name"]')).toBeInTheDocument();
-    expect(dialog.querySelector('input[name="remarks"]')).toBeInTheDocument();
+    expect(
+      dialog.querySelector('textarea[name="remarks"]'),
+    ).toBeInTheDocument();
     expect(
       within(dialog).getByRole("combobox", { name: /Active Ingredient/ }),
     ).toBeInTheDocument();
@@ -542,8 +586,8 @@ describe("MedicationBrandsBasePage", () => {
     const dialog = await screen.findByRole("dialog");
     const nameInput =
       dialog.querySelector<HTMLInputElement>('input[name="name"]')!;
-    const remarksInput = dialog.querySelector<HTMLInputElement>(
-      'input[name="remarks"]',
+    const remarksInput = dialog.querySelector<HTMLTextAreaElement>(
+      'textarea[name="remarks"]',
     )!;
 
     await user.type(nameInput, "New Brand");

@@ -248,4 +248,91 @@ describe("EyesightForm", () => {
       screen.getByRole("button", { name: /save records/i }),
     ).toBeDisabled();
   });
+
+  describe("guided vision test", () => {
+    async function openGuide(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole("button", { name: "Guided test" }));
+      return screen.findByRole("dialog", { name: "Guided vision test" });
+    }
+
+    test("walks both eyes and fills the acuity and pinhole fields", async () => {
+      // Given: a visit with no eyesight record yet
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+      renderForm();
+      const dialog = await openGuide(user);
+      expect(dialog).toHaveTextContent("Step 1 of 4: Set up");
+
+      // When: the right eye reads 6/18 missing one, then 6/9 through the pinhole
+      await user.click(
+        screen.getByRole("button", { name: /Start with the right eye/ }),
+      );
+      await user.click(screen.getByRole("button", { name: "Line 6/18" }));
+      await user.click(screen.getByRole("radio", { name: "Missed 1" }));
+      await user.click(screen.getByRole("button", { name: /Record 6\/18-1/ }));
+      expect(screen.getByText(/right eye: pinhole/i)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Line 6/9" }));
+      await user.click(screen.getByRole("button", { name: /Record 6\/9/ }));
+
+      // And: the left eye cannot read the chart but counts fingers, with no
+      // improvement through the pinhole
+      await user.click(
+        screen.getByRole("button", { name: "Cannot read the top line" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Yes, record CF" }));
+      await user.click(
+        screen.getByRole("button", { name: "No improvement (NI)" }),
+      );
+
+      // Then: the review lists both eyes, and filling the form copies them in
+      expect(screen.getByText("Check the readings")).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Fill in the form" }),
+      );
+      expect(
+        screen.queryByRole("dialog", { name: "Guided vision test" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/Right eye degree/)).toHaveValue("6/18-1");
+      expect(screen.getByLabelText(/Right eye pinhole/)).toHaveValue("6/9");
+      expect(screen.getByLabelText(/Left eye degree/)).toHaveValue("CF");
+      expect(screen.getByLabelText(/Left eye pinhole/)).toHaveValue("NI");
+    });
+
+    test("leaves a skipped eye as it was and can go back a step", async () => {
+      // Given: a saved record for the left eye
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+        data: { visitId: VISIT_ID, leftEyeDegree: "6/6" },
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+      renderForm();
+      await openGuide(user);
+      await user.click(
+        screen.getByRole("button", { name: /Start with the right eye/ }),
+      );
+
+      // When: the right eye reads 6/6, Back is used, then 6/6 is recorded again
+      await user.click(screen.getByRole("button", { name: "Line 6/6" }));
+      await user.click(screen.getByRole("button", { name: /Record 6\/6/ }));
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      expect(screen.getByText(/right eye: visual acuity/i)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Line 6/6" }));
+      await user.click(screen.getByRole("button", { name: /Record 6\/6/ }));
+      // And: the left eye is skipped
+      await user.click(screen.getByRole("button", { name: "Skip this eye" }));
+
+      // Then: the review keeps the saved left eye, and only the right eye is filled
+      expect(
+        screen.getByText("Skipped, form left as it is"),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Fill in the form" }),
+      );
+      expect(screen.getByLabelText(/Right eye degree/)).toHaveValue("6/6");
+      expect(screen.getByLabelText(/Left eye degree/)).toHaveValue("6/6");
+    });
+  });
 });

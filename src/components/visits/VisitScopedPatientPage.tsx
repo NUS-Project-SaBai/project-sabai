@@ -1,10 +1,21 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { rememberPatient } from "@/hooks/useRecentPatients";
 import { useRouter } from "next/router";
-import { useSelector } from "@tanstack/react-form";
-import LoadingSpinner from "@/components/LoadingSpinner";
-import { useAppForm } from "@/components/form/app-form";
+import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { PatientBanner } from "@/components/patient/PatientBanner";
+import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc, type RouterOutput } from "@/utils/trpc";
+import { paths } from "@/utils/paths";
 
 export type VisitScopedPatient = NonNullable<
   RouterOutput["patientsRouter"]["getById"]
@@ -14,6 +25,8 @@ export type VisitScopedVisit =
 
 export interface VisitScopedPatientPageProps {
   patientId: number;
+  /** The station, e.g. "Vitals", and its worklist for the breadcrumbs. */
+  station: { name: string; href: string };
   /**
    * `"single"` selects the visit only when there is exactly one; `"first"`
    * selects the newest visit unless a still-existing visit is already chosen.
@@ -25,41 +38,60 @@ export interface VisitScopedPatientPageProps {
     selectedVisit: VisitScopedVisit | null,
   ) => ReactNode;
   emptyVisitsMessage: string;
-  header: (patient: VisitScopedPatient) => ReactNode;
-  containerClassName?: string;
+  /** Extra buttons for the patient banner (Edit details is always there). */
+  actions?: (patient: VisitScopedPatient) => ReactNode;
 }
 
-const loadingSpinner = (
-  <LoadingSpinner message="Loading patient and visits..." className="p-12" />
-);
+function LoadingState() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading patient and visits..."
+      className="flex flex-col gap-2"
+    >
+      <Skeleton className="h-4 w-48" />
+      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  );
+}
+
+function ErrorState({ message }: { message: string }) {
+  return (
+    <p
+      role="alert"
+      className="border border-destructive/40 bg-destructive/5 p-4 text-sm font-semibold text-destructive"
+    >
+      {message}
+    </p>
+  );
+}
 
 /**
- * Patient and visit-picker scaffold shared by the consult, dental, vitals and
- * vision pages.
+ * The frame of the consult, dental, vitals and vision screens: breadcrumbs,
+ * the patient banner (with the drug allergy band), and a one-line visit
+ * picker above the station's form.
  */
 export function VisitScopedPatientPage(props: VisitScopedPatientPageProps) {
   const router = useRouter();
 
   // Don't query with the placeholder id from before the router is ready.
-  if (!router.isReady) return loadingSpinner;
+  if (!router.isReady) return <LoadingState />;
 
   return <VisitScopedPatientPageContent {...props} />;
 }
 
 function VisitScopedPatientPageContent({
   patientId,
+  station,
   autoSelect,
   children,
   emptyVisitsMessage,
-  header,
-  containerClassName = "w-full max-w-5xl has-[[data-growth-chart]]:max-w-7xl",
+  actions,
 }: VisitScopedPatientPageProps) {
-  const visitForm = useAppForm({ defaultValues: { visitSelect: "" } });
-
-  const selectedVisitValue = useSelector(
-    visitForm.store,
-    (state) => state.values.visitSelect,
-  );
+  // The user's pick, while that visit still exists; otherwise the default.
+  const [chosenVisitValue, setChosenVisitValue] = useState<string | null>(null);
 
   const patientQuery = trpc.patientsRouter.getById.useQuery(
     { id: patientId },
@@ -71,93 +103,121 @@ function VisitScopedPatientPageContent({
   );
 
   const visits = visitsQuery.data;
+  const defaultVisitValue =
+    autoSelect === "single"
+      ? visits?.length === 1
+        ? visits[0].id.toString()
+        : ""
+      : (visits?.[0]?.id.toString() ?? "");
+  const selectedVisitValue =
+    chosenVisitValue !== null &&
+    visits?.some((visit) => visit.id.toString() === chosenVisitValue)
+      ? chosenVisitValue
+      : defaultVisitValue;
 
+  const foundId = patientQuery.data?.id;
   useEffect(() => {
-    if (!visits) return;
+    // Listed under "Recent patients" in the search.
+    if (foundId) rememberPatient(foundId);
+  }, [foundId]);
 
-    if (autoSelect === "single") {
-      if (visits.length === 1) {
-        visitForm.setFieldValue("visitSelect", visits[0].id.toString());
-      }
-      return;
-    }
-
-    const current = visitForm.getFieldValue("visitSelect");
-    if (!visits.some((visit) => visit.id.toString() === current)) {
-      visitForm.setFieldValue("visitSelect", visits[0]?.id.toString() ?? "");
-    }
-  }, [visits, autoSelect, visitForm]);
-
-  if (patientQuery.isLoading || visitsQuery.isLoading) return loadingSpinner;
+  if (patientQuery.isLoading || visitsQuery.isLoading) return <LoadingState />;
 
   if (patientQuery.isError || visitsQuery.isError) {
     return (
-      <div className="p-8 text-center font-semibold text-red-500">
-        Unable to load patient and visits. Please try again.
-      </div>
+      <ErrorState message="Unable to load patient and visits. Please try again." />
     );
   }
 
   const patient = patientQuery.data;
-  if (!patient) {
-    return (
-      <div className="p-8 text-center font-semibold text-red-500">
-        Patient not found
-      </div>
-    );
-  }
+  if (!patient) return <ErrorState message="Patient not found" />;
 
   const selectedVisit =
     visits?.find((visit) => visit.id.toString() === selectedVisitValue) ?? null;
   const hasVisits = !!visits && visits.length > 0;
 
   return (
-    <div className="min-h-dvh flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
-      <div className={containerClassName}>
-        {header(patient)}
+    <div className="flex flex-col">
+      {/* No patient name in the tab title: it shows in history and on shared screens. */}
+      <PageTitle title={station.name} />
+      <PageHeader
+        hideTitle
+        title={`${station.name}: ${patient.name}`}
+        className="mb-2"
+        breadcrumbs={[
+          { label: "Home", href: paths.home() },
+          { label: station.name, href: station.href },
+          { label: patient.name },
+        ]}
+      />
+      <PatientBanner
+        patient={patient}
+        villageCode={visits?.[0]?.villageCode ?? null}
+        linkToRecord
+        actions={
+          <>
+            {actions?.(patient)}
+            <EditPatientDetailsButton patient={patient} />
+          </>
+        }
+      />
 
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 bg-slate-50/50 p-6">
-            {hasVisits ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-center">
-                <div className="w-full max-w-md">
-                  <visitForm.AppField name="visitSelect">
-                    {(field) => (
-                      <field.SelectField
-                        label="Choose visit"
-                        placeholder="Select a visit"
-                        dropdownOptions={visits.map((visit) => ({
-                          label: formatVisitDate(visit.date),
-                          value: visit.id.toString(),
-                        }))}
-                      />
-                    )}
-                  </visitForm.AppField>
-                </div>
-                <div className="text-center text-sm text-slate-600">
-                  Filling up record for visit on{" "}
-                  <span className="font-semibold text-slate-900">
-                    {selectedVisit ? formatVisitDate(selectedVisit.date) : "-"}
+      {hasVisits ? (
+        <div className="mb-3 flex items-center gap-x-3 border border-border bg-card px-3 py-1.5">
+          <label
+            htmlFor="visit-select"
+            className="text-xs font-bold text-chrome touch:text-sm"
+          >
+            Visit
+          </label>
+          <Select
+            value={selectedVisitValue}
+            onValueChange={setChosenVisitValue}
+          >
+            <SelectTrigger
+              id="visit-select"
+              aria-label="Choose visit"
+              className="h-8 min-w-0 flex-1 sm:max-w-sm"
+            >
+              <SelectValue placeholder="Select a visit" />
+            </SelectTrigger>
+            <SelectContent>
+              {visits.map((visit, index) => (
+                <SelectItem key={visit.id} value={visit.id.toString()}>
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: visit.villageCodeColor }}
+                  />
+                  {formatVisitDate(visit.date)}
+                  <span className="text-muted-foreground">
+                    {visit.villageCodeName}
+                    {index === 0 ? " · latest" : ""}
                   </span>
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-700">
-                {emptyVisitsMessage}
-              </div>
-            )}
-          </div>
-
-          {hasVisits && children(patient, selectedVisit)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {visits.length > 1 ? (
+            <span className="shrink-0 text-xs text-muted-foreground touch:text-sm">
+              {visits.length} visits
+            </span>
+          ) : null}
         </div>
-      </div>
+      ) : (
+        <p className="mb-3 border border-warning-border bg-warning-subtle px-3 py-2 text-sm font-semibold text-warning">
+          {emptyVisitsMessage}
+        </p>
+      )}
+
+      {hasVisits && children(patient, selectedVisit)}
     </div>
   );
 }
 
 export function VisitPlaceholder({ message }: { message: string }) {
   return (
-    <div className="text-center py-12 text-slate-400 font-medium border-2 border-dashed border-slate-200 rounded-xl">
+    <div className="border-2 border-dashed border-border py-12 text-center text-sm font-medium text-muted-foreground">
       {message}
     </div>
   );

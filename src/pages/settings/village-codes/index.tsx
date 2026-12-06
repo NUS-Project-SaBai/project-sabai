@@ -3,27 +3,69 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { createColumnHelper } from "@tanstack/react-table";
 import { trpc } from "@/utils/trpc";
 import type { VillageCode } from "@/db/schema/villageCodes";
-import Breadcrumbs from "@/components/Breadcrumbs";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { cn } from "cn";
+import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
+import { AppPanel } from "@/components/app/AppPanel";
 import DataTable from "@/components/data-table/DataTable";
 import DeleteModal from "@/components/village-codes/DeleteModal";
 import ChangeModal from "@/components/village-codes/ChangeModal";
-import LoadingSpinner from "@/components/LoadingSpinner";
-import { Button } from "@/components/interactive/Button/Button";
+import QueryStateView from "@/components/interactive/QueryStateView";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { paths } from "@/utils/paths";
 import type { VillageCodesRouterListItem } from "@/utils/trpc-types";
 
 const columnHelper = createColumnHelper<VillageCodesRouterListItem>();
 
+/** Hidden codes are kept for old visits but not offered for new ones. */
 function StatusPill({ isVisible }: { isVisible: boolean }) {
-  return isVisible ? (
-    <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
-      Active
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 items-center border px-1.5 text-xs font-semibold",
+        isVisible
+          ? "border-success/40 bg-success-subtle text-success"
+          : "border-border bg-muted text-muted-foreground",
+      )}
+    >
+      {isVisible ? "Active" : "Hidden"}
     </span>
-  ) : (
-    <span className="inline-flex items-center rounded-full bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10">
-      Hidden
-    </span>
+  );
+}
+
+function Swatch({ colorHex }: { colorHex: string }) {
+  return (
+    <span
+      aria-hidden
+      className="size-3.5 shrink-0 border border-border"
+      style={{ backgroundColor: colorHex }}
+    />
+  );
+}
+
+function RowActions({
+  code,
+  openEdit,
+  openDelete,
+}: {
+  code: VillageCode;
+  openEdit: (code: VillageCode) => void;
+  openDelete: (code: VillageCode) => void;
+}) {
+  return (
+    <>
+      <Button variant="outline" onClick={() => openEdit(code)}>
+        <Pencil aria-hidden />
+        Edit
+      </Button>
+      <Button variant="destructive" onClick={() => openDelete(code)}>
+        <Trash2 aria-hidden />
+        Delete
+      </Button>
+    </>
   );
 }
 
@@ -36,7 +78,12 @@ function VillageCodesTable({
   openEdit: (code: VillageCode) => void;
   openDelete: (code: VillageCode) => void;
 }) {
-  const { data: codes, isLoading } = trpc.villageCodesRouter.list.useQuery(
+  const {
+    data: codes,
+    isLoading,
+    isError,
+    refetch,
+  } = trpc.villageCodesRouter.list.useQuery(
     { includeHidden: showHidden },
     // Keep the table visible while toggling "Show hidden".
     { placeholderData: keepPreviousData },
@@ -46,23 +93,24 @@ function VillageCodesTable({
     () => [
       columnHelper.accessor("code", {
         header: "Code",
+        cell: ({ row }) => (
+          <span className="flex items-center gap-2">
+            <Swatch colorHex={row.original.colorHex} />
+            <span className="font-mono font-semibold">{row.original.code}</span>
+          </span>
+        ),
       }),
       columnHelper.accessor("name", {
         header: "Name",
       }),
       columnHelper.accessor("colorHex", {
-        header: "Color",
+        header: "Colour",
         enableSorting: false,
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2">
-            <span
-              className="h-4 w-4 rounded-full border border-border"
-              style={{ backgroundColor: row.original.colorHex }}
-            />
-            <span className="font-mono text-xs text-muted-foreground">
-              {row.original.colorHex}
-            </span>
-          </div>
+        meta: { className: "max-md:hidden" },
+        cell: ({ getValue }) => (
+          <span className="font-mono text-xs text-muted-foreground">
+            {getValue()}
+          </span>
         ),
       }),
       columnHelper.accessor((code) => (code.isVisible ? 1 : 0), {
@@ -72,21 +120,14 @@ function VillageCodesTable({
       }),
       columnHelper.display({
         id: "actions",
-        header: "Actions",
+        header: () => <span className="sr-only">Actions</span>,
         enableSorting: false,
         cell: ({ row }) => (
-          <div className="flex gap-2">
-            <Button
-              onClick={() => openEdit(row.original)}
-              colour="indigo"
-              size="small"
-              title="Edit"
-            />
-            <Button
-              onClick={() => openDelete(row.original)}
-              colour="red"
-              size="small"
-              title="Delete"
+          <div className="flex justify-end gap-1.5">
+            <RowActions
+              code={row.original}
+              openEdit={openEdit}
+              openDelete={openDelete}
             />
           </div>
         ),
@@ -95,50 +136,38 @@ function VillageCodesTable({
     [openEdit, openDelete],
   );
 
-  if (isLoading) {
-    return (
-      <LoadingSpinner message="Loading Village Codes..." className="p-12" />
-    );
-  }
-
   return (
-    <DataTable
-      columns={columns}
-      data={codes ?? []}
-      getRowId={(code) => (code.id != null ? String(code.id) : code.code)}
-      emptyMessage="No village codes found."
-      mobileListLabel="Village codes"
-      mobileTitle={(code) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <span
-            aria-hidden
-            className="h-3 w-3 shrink-0 rounded-full border border-border"
-            style={{ backgroundColor: code.colorHex }}
-          />
-          <span className="shrink-0 font-mono font-medium">{code.code}</span>
-          <span className="truncate text-muted-foreground">{code.name}</span>
-        </span>
-      )}
-      mobileFields={(code) => [
-        { label: "Status", value: <StatusPill isVisible={code.isVisible} /> },
-      ]}
-      mobileActions={(code) => (
-        <>
-          <Button
-            onClick={() => openEdit(code)}
-            colour="indigo"
-            size="small"
-            title="Edit"
-          />
-          <Button
-            onClick={() => openDelete(code)}
-            colour="red"
-            size="small"
-            title="Delete"
-          />
-        </>
-      )}
-    />
+    <QueryStateView
+      isLoading={isLoading}
+      isError={isError && !codes}
+      isEmpty={false}
+      loadingMessage="Loading Village Codes..."
+      emptyMessage=""
+      onRetry={refetch}
+    >
+      <DataTable
+        columns={columns}
+        data={codes ?? []}
+        getRowId={(code) => (code.id != null ? String(code.id) : code.code)}
+        emptyMessage="No village codes found."
+        mobileListLabel="Village codes"
+        mobileTitle={(code) => (
+          <span className="flex min-w-0 items-center gap-2">
+            <Swatch colorHex={code.colorHex} />
+            <span className="shrink-0 font-mono">{code.code}</span>
+            <span className="truncate font-normal text-muted-foreground">
+              {code.name}
+            </span>
+          </span>
+        )}
+        mobileFields={(code) => [
+          { label: "Status", value: <StatusPill isVisible={code.isVisible} /> },
+        ]}
+        mobileActions={(code) => (
+          <RowActions code={code} openEdit={openEdit} openDelete={openDelete} />
+        )}
+      />
+    </QueryStateView>
   );
 }
 
@@ -157,54 +186,48 @@ function VillageCodesPage() {
   const closeModal = () => setModal(null);
 
   return (
-    <div className="min-h-dvh bg-slate-50 p-4 sm:p-6 lg:p-8">
+    <div className="flex max-w-5xl flex-col">
       <PageTitle title="Village Codes" />
-      <div className="max-w-5xl">
-        <Breadcrumbs
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Settings", href: paths.settings() },
-            { label: "Village Codes" },
-          ]}
-        />
-        <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
-          <h1 className="text-3xl font-bold text-slate-900">Village Codes</h1>
-          <div className="flex flex-col items-center gap-3">
-            <label className="flex items-center gap-2 text-sm text-slate-600 whitespace-nowrap">
-              <input
-                type="checkbox"
+      <PageHeader
+        breadcrumbs={[
+          { label: "Home", href: paths.home() },
+          { label: "Settings", href: paths.settings() },
+          { label: "Village Codes" },
+        ]}
+        title="Village Codes"
+        actions={
+          <>
+            <div className="flex min-h-8 items-center gap-2 touch:min-h-11">
+              <Checkbox
+                id="show-hidden"
                 checked={showHidden}
-                onChange={(e) => setShowHidden(e.target.checked)}
-                className="rounded border-slate-300"
+                onCheckedChange={(checked) => setShowHidden(checked === true)}
               />
-              Show Hidden
-            </label>
-            <Button
-              onClick={() => setModal({ kind: "new" })}
-              colour="emerald"
-              title="New Village Code"
-            />
-          </div>
-        </div>
-        <div className="max-w-5xl">
-          {modal?.kind === "new" && (
-            <ChangeModal onClose={closeModal} mode="new" />
-          )}
-          {modal?.kind === "edit" && (
-            <ChangeModal onClose={closeModal} mode="edit" code={modal.code} />
-          )}
-          {modal?.kind === "delete" && (
-            <DeleteModal onClose={closeModal} code={modal.code} />
-          )}
-          <div className="rounded-lg border bg-card">
-            <VillageCodesTable
-              openEdit={openEdit}
-              openDelete={openDelete}
-              showHidden={showHidden}
-            />
-          </div>
-        </div>
-      </div>
+              <Label htmlFor="show-hidden" className="font-semibold">
+                Show Hidden
+              </Label>
+            </div>
+            <Button onClick={() => setModal({ kind: "new" })}>
+              <Plus aria-hidden />
+              New Village Code
+            </Button>
+          </>
+        }
+      />
+      {modal?.kind === "new" && <ChangeModal onClose={closeModal} mode="new" />}
+      {modal?.kind === "edit" && (
+        <ChangeModal onClose={closeModal} mode="edit" code={modal.code} />
+      )}
+      {modal?.kind === "delete" && (
+        <DeleteModal onClose={closeModal} code={modal.code} />
+      )}
+      <AppPanel flush>
+        <VillageCodesTable
+          openEdit={openEdit}
+          openDelete={openDelete}
+          showHidden={showHidden}
+        />
+      </AppPanel>
     </div>
   );
 }

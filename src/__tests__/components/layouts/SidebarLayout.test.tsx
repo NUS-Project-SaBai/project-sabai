@@ -14,6 +14,21 @@ vi.mock("@/components/VillageSelector", () => ({
   default: () => <div />,
 }));
 
+// The shell loads the search with next/dynamic; stand in a marker for it.
+vi.mock("next/dynamic", () => ({
+  default: () =>
+    function SearchStub({ open }: { open: boolean }) {
+      return open ? <div role="dialog" aria-label="Search" /> : null;
+    },
+}));
+
+vi.mock("@/hooks/usePatientSearchLink", () => ({
+  usePatientSearchLink: () => ({
+    getPatientLink: (id: number) => `/patient/${id}`,
+    placeholder: "Search patients and sections…",
+  }),
+}));
+
 describe("SidebarLayout mobile menu", () => {
   const getMobileMenu = () => screen.findByTestId("mobile-sidebar-menu");
 
@@ -26,7 +41,9 @@ describe("SidebarLayout mobile menu", () => {
     const user = userEvent.setup();
     render(<SidebarLayout>content</SidebarLayout>);
 
-    await user.click(screen.getAllByRole("button")[0]);
+    await user.click(
+      screen.getByRole("button", { name: "Open navigation menu" }),
+    );
 
     const menu = await getMobileMenu();
     expect(menu).toBeInTheDocument();
@@ -37,7 +54,9 @@ describe("SidebarLayout mobile menu", () => {
     const user = userEvent.setup();
     render(<SidebarLayout>content</SidebarLayout>);
 
-    await user.click(screen.getAllByRole("button")[0]);
+    await user.click(
+      screen.getByRole("button", { name: "Open navigation menu" }),
+    );
     const menu = await getMobileMenu();
     await user.click(within(menu).getByRole("link", { name: /vitals/i }));
 
@@ -46,5 +65,44 @@ describe("SidebarLayout mobile menu", () => {
         screen.queryByTestId("mobile-sidebar-menu"),
       ).not.toBeInTheDocument(),
     );
+  });
+});
+
+describe("SidebarLayout search", () => {
+  it("opens the search from the app bar box and the phone search icon", async () => {
+    const user = userEvent.setup();
+    render(<SidebarLayout>content</SidebarLayout>);
+    // The box (tablets and up) and the icon (phones) both open it.
+    const triggers = screen.getAllByRole("button", { name: /Search patients/ });
+    expect(triggers).toHaveLength(2);
+    for (const trigger of triggers) {
+      await user.click(trigger);
+      expect(
+        await screen.findByRole("dialog", { name: "Search" }),
+      ).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+    }
+  });
+
+  it("names the current section in the app bar for phones", () => {
+    render(<SidebarLayout>content</SidebarLayout>);
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("Patients")).toBeInTheDocument();
+  });
+
+  it("links to scan face from the app bar", () => {
+    render(<SidebarLayout>content</SidebarLayout>);
+    expect(
+      screen.getByRole("link", { name: "Find patient by face" }),
+    ).toHaveAttribute("href", "/scan-face");
+  });
+
+  it("opens the search with / outside a text field", async () => {
+    const user = userEvent.setup();
+    render(<SidebarLayout>content</SidebarLayout>);
+    await user.keyboard("/");
+    expect(
+      await screen.findByRole("dialog", { name: "Search" }),
+    ).toBeInTheDocument();
   });
 });

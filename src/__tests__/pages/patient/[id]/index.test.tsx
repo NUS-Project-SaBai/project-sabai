@@ -12,19 +12,15 @@ vi.mock("@/components/layouts/withDefaultLayout", () => ({
   default: (page: React.ReactNode) => page,
 }));
 
-vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
 vi.mock("@/components/PageTitle", () => ({
   default: ({ title }: { title: string }) => (
     <div data-testid="page-title">{title}</div>
   ),
 }));
 
-// The real skeleton has no text to query, so swap in a marker we can look for.
-vi.mock("@/components/PatientDetailSkeleton", () => ({
-  default: () => <div data-testid="patient-detail-skeleton" />,
+// Documents have their own tests and queries.
+vi.mock("@/components/patient-documents/PatientDocuments", () => ({
+  default: () => <button type="button">Documents</button>,
 }));
 
 // EditPatientForm has its own tests; these only cover opening and closing it.
@@ -81,10 +77,10 @@ const MOCK_VISITS = [
   },
 ];
 
-// Each detail is rendered as <p>{label}</p><p>{value}</p>, so the value is the
-// label's next sibling.
+// The banner renders each detail as <dt>{label}</dt><dd>{value}</dd>.
 function detailValue(label: string) {
-  return screen.getByText(label).nextElementSibling;
+  const banner = screen.getByRole("region", { name: "Patient" });
+  return within(banner).getByText(label, { selector: "dt" }).nextElementSibling;
 }
 
 function mockPatientQuery(result: object) {
@@ -111,7 +107,9 @@ describe("PatientPage", () => {
 
     render(<PatientPage />);
 
-    expect(screen.getByTestId("patient-detail-skeleton")).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading patient" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Patient not found")).not.toBeInTheDocument();
   });
 
@@ -134,7 +132,7 @@ describe("PatientPage", () => {
   test("formats DOB and visit dates", () => {
     mockVisitsQuery({ data: MOCK_VISITS, isLoading: false });
     render(<PatientPage />);
-    expect(detailValue("Date of Birth")).toHaveTextContent("15/03/1985");
+    expect(detailValue("DOB")).toHaveTextContent("15/03/1985");
     expect(screen.getByText("01/07/2024")).toBeInTheDocument();
     expect(screen.getByText("15/06/2024")).toBeInTheDocument();
   });
@@ -150,7 +148,8 @@ describe("PatientPage", () => {
       render(<PatientPage />);
       expect(screen.getByText("01/07/2024")).toBeInTheDocument();
       expect(
-        screen.getByText(new Date("2024-06-30T18:30:00Z").toLocaleTimeString()),
+        // 18:30 UTC is 02:30 the next day in Singapore.
+        screen.getByText("02:30"),
       ).toBeInTheDocument();
     } finally {
       if (previous === undefined) delete process.env.TZ;
@@ -200,22 +199,33 @@ describe("PatientPage", () => {
       expect(detailValue("ID")).toHaveTextContent(/^0001$/);
     });
 
-    test("capitalises the gender", () => {
+    test("prefixes the ID with the latest visit's village code", () => {
+      mockVisitsQuery({
+        data: [{ ...MOCK_VISITS[0], villageCode: "PC" }],
+        isLoading: false,
+      });
       render(<PatientPage />);
 
-      expect(detailValue("Gender")).toHaveTextContent(/^Male$/);
+      expect(detailValue("ID")).toHaveTextContent(/^PC0001$/);
     });
 
-    test("shows Yes or No for the POOR, BS2 and Sabai Card fields", () => {
+    test("shows age and sex, ID number and phone", () => {
+      render(<PatientPage />);
+
+      const banner = screen.getByRole("region", { name: "Patient" });
+      expect(within(banner).getByText(/^\d+ y/)).toHaveTextContent(/male/);
+      expect(detailValue("ID no.")).toHaveTextContent("ID001");
+      expect(detailValue("Phone")).toHaveTextContent("08-1234-5678");
+    });
+
+    test("lists only the cards the patient holds", () => {
       render(<PatientPage />);
 
       // MOCK_PATIENT: POOR card yes, BS2 card no, Sabai card yes
-      expect(detailValue("POOR")).toHaveTextContent(/^Yes$/);
-      expect(detailValue("BS2")).toHaveTextContent(/^No$/);
-      expect(detailValue("Sabai Card")).toHaveTextContent(/^Yes$/);
+      expect(detailValue("Cards")).toHaveTextContent(/^POOR, Sabai$/);
     });
 
-    test("shows No for every card when the patient has none", () => {
+    test("leaves out the cards line when the patient has none", () => {
       mockPatientQuery({
         data: {
           ...MOCK_PATIENT,
@@ -229,9 +239,30 @@ describe("PatientPage", () => {
 
       render(<PatientPage />);
 
-      expect(detailValue("POOR")).toHaveTextContent(/^No$/);
-      expect(detailValue("BS2")).toHaveTextContent(/^No$/);
-      expect(detailValue("Sabai Card")).toHaveTextContent(/^No$/);
+      expect(screen.queryByText("Cards")).not.toBeInTheDocument();
+    });
+
+    test("shows the drug allergy band", () => {
+      render(<PatientPage />);
+
+      const band = screen.getByRole("group", { name: "Drug allergy" });
+      expect(band).toHaveTextContent("Penicillin");
+    });
+
+    test("links to every station for this patient", () => {
+      render(<PatientPage />);
+
+      const stations = screen.getByRole("navigation", { name: "Stations" });
+      expect(
+        within(stations)
+          .getAllByRole("link")
+          .map((link) => link.getAttribute("href")),
+      ).toEqual([
+        "/vitals/1",
+        "/vision/update-vision/1",
+        "/consults/1",
+        "/dental/1",
+      ]);
     });
 
     test("does not show the raw patient image URL", () => {

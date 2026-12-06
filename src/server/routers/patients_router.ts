@@ -173,6 +173,7 @@ export const patientsRouter = router({
         ...selectPatientFields,
         villageCode: villageCodes.code,
         villageColorHex: villageCodes.colorHex,
+        lastVisitDate: latestVisit.date,
       })
       .from(patients)
       .leftJoin(latestVisit, eq(latestVisit.patientId, patients.id))

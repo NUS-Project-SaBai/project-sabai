@@ -4,7 +4,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import DataTable from "@/components/data-table/DataTable";
 import SeverityPill from "@/components/notifications/SeverityPill";
 import ExpandableText from "@/components/notifications/ExpandableText";
-import { formatVisitDate } from "@/lib/utils/visit";
+import { formatShortVisitDate, formatVisitDate } from "@/lib/utils/visit";
 import type { BroadcastsRouterListItem } from "@/utils/trpc-types";
 
 type BroadcastRow = BroadcastsRouterListItem;
@@ -13,36 +13,52 @@ function senderLabel(broadcast: BroadcastRow) {
   return broadcast.senderName ?? "Unknown";
 }
 
+/** Short date in the list; the full date and time on hover. */
+function SentAt({ date }: { date: Date }) {
+  return (
+    <time
+      dateTime={new Date(date).toISOString()}
+      title={formatVisitDate(date)}
+      className="whitespace-nowrap tabular-nums"
+    >
+      {formatShortVisitDate(date)}
+    </time>
+  );
+}
+
 const columnHelper = createColumnHelper<BroadcastRow>();
 
 const columns = [
   columnHelper.accessor("severity", {
     header: "Severity",
+    meta: { className: "w-24" },
     cell: ({ row }) => <SeverityPill severity={row.original.severity} />,
   }),
   columnHelper.accessor("title", {
-    header: "Title",
+    header: "Broadcast",
     cell: ({ row }) => (
-      <p className="max-w-xs whitespace-normal break-words font-medium">
-        {row.original.title}
-      </p>
-    ),
-  }),
-  columnHelper.accessor("body", {
-    header: "Body",
-    enableSorting: false,
-    cell: ({ row }) => (
-      <ExpandableText text={row.original.body} className="min-w-64 max-w-md" />
+      <div className="max-w-xl min-w-56 whitespace-normal">
+        <p className="font-semibold break-words">{row.original.title}</p>
+        <ExpandableText
+          text={row.original.body}
+          className="text-muted-foreground"
+        />
+      </div>
     ),
   }),
   columnHelper.accessor(senderLabel, {
     id: "sender",
     header: "Sent by",
+    meta: { className: "max-lg:hidden" },
   }),
-  columnHelper.accessor("createdAt", {
-    header: "Sent at",
-    cell: ({ row }) => formatVisitDate(row.original.createdAt),
-  }),
+  columnHelper.accessor(
+    (broadcast) => new Date(broadcast.createdAt).getTime(),
+    {
+      id: "sentAt",
+      header: "Sent",
+      cell: ({ row }) => <SentAt date={row.original.createdAt} />,
+    },
+  ),
 ];
 
 export default function BroadcastHistoryTable() {
@@ -57,18 +73,22 @@ export default function BroadcastHistoryTable() {
   // when there is nothing to display.
   if (isError && !broadcasts) {
     return (
-      <p className="p-12 text-center text-red-500">
+      <p role="alert" className="px-3 py-10 text-center text-destructive">
         Failed to load broadcasts.
       </p>
     );
   }
 
   if (isLoading) {
-    return <LoadingSpinner message="Loading broadcasts…" className="p-12" />;
+    return <LoadingSpinner message="Loading broadcasts…" className="p-10" />;
   }
 
   if (!broadcasts || broadcasts.length === 0) {
-    return <p className="p-12 text-center text-slate-500">No broadcasts yet</p>;
+    return (
+      <p className="px-3 py-10 text-center text-muted-foreground">
+        No broadcasts yet
+      </p>
+    );
   }
 
   return (
@@ -85,19 +105,14 @@ export default function BroadcastHistoryTable() {
 
 function BroadcastCard({ broadcast }: { broadcast: BroadcastRow }) {
   return (
-    <li className="flex flex-col gap-2 px-4 py-3">
+    <li className="flex flex-col gap-1 px-3 py-2.5">
       <div className="flex items-start justify-between gap-3">
-        <p className="font-semibold break-words text-slate-900">
-          {broadcast.title}
-        </p>
+        <p className="font-semibold break-words">{broadcast.title}</p>
         <SeverityPill severity={broadcast.severity} />
       </div>
-      <ExpandableText
-        text={broadcast.body}
-        className="leading-relaxed text-slate-700"
-      />
-      <p className="text-xs text-slate-500">
-        {senderLabel(broadcast)} · {formatVisitDate(broadcast.createdAt)}
+      <ExpandableText text={broadcast.body} className="text-foreground" />
+      <p className="text-xs text-muted-foreground touch:text-[0.8125rem]">
+        {senderLabel(broadcast)} · <SentAt date={broadcast.createdAt} />
       </p>
     </li>
   );

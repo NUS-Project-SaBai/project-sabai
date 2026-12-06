@@ -217,20 +217,22 @@ describe("ConsultForm", () => {
 
     // only one diagnosis: Remove button is hidden
     expect(
-      screen.queryByRole("button", { name: "Remove" }),
+      screen.queryByRole("button", { name: /^Remove diagnosis/ }),
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add Diagnosis" }));
     expect(screen.getByText("Diagnosis 2")).toBeInTheDocument();
 
     // with two, both Remove buttons are visible; removing one hides the button again
-    const removeButtons = screen.getAllByRole("button", { name: "Remove" });
+    const removeButtons = screen.getAllByRole("button", {
+      name: /^Remove diagnosis/,
+    });
     expect(removeButtons).toHaveLength(2);
     await user.click(removeButtons[0]);
 
     expect(screen.queryByText("Diagnosis 2")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Remove" }),
+      screen.queryByRole("button", { name: /^Remove diagnosis/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -271,7 +273,7 @@ describe("ConsultForm", () => {
 
     // the staged order is listed on the consult form
     expect(screen.getByText("Paracetamol")).toBeInTheDocument();
-    expect(screen.getByText("Quantity: 30")).toBeInTheDocument();
+    expect(screen.getByText("Qty 30")).toBeInTheDocument();
     expect(screen.getByText("Twice daily")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Save Consult" }));
@@ -299,8 +301,9 @@ describe("ConsultForm", () => {
     await fillValidForm(user);
     await addOrder(user, 30);
 
-    // the single diagnosis has no Remove button, so this is the order's
-    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(
+      screen.getByRole("button", { name: "Remove order Paracetamol" }),
+    );
     expect(screen.queryByText("Paracetamol")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Save Consult" }));
@@ -344,7 +347,7 @@ describe("ConsultForm", () => {
     expect(
       screen.getByRole("button", { name: "Save Order" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/^Quantity: /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Qty /)).not.toBeInTheDocument();
   });
 
   test("counts staged orders against the available stock", async () => {
@@ -366,7 +369,7 @@ describe("ConsultForm", () => {
         name: "Paracetamol, (tablets) (Qty: 20)",
       }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/^Quantity: /)).toHaveLength(1);
+    expect(screen.getAllByText(/^Qty /)).toHaveLength(1);
   });
 
   test("keeps the consult and warns when an order cannot be filled", async () => {

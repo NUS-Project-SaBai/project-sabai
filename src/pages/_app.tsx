@@ -13,7 +13,11 @@ import { trpc } from "@/utils/trpc";
 import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import { Toaster } from "react-hot-toast";
-import { Atkinson_Hyperlegible_Next, Noto_Sans_Khmer } from "next/font/google";
+import {
+  Atkinson_Hyperlegible_Mono,
+  Atkinson_Hyperlegible_Next,
+  Noto_Sans_Khmer,
+} from "next/font/google";
 import { initializeNewRelicBrowser } from "@/lib/newRelicBrowser";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -55,6 +59,14 @@ const atkinsonHyperlegibleNext = Atkinson_Hyperlegible_Next({
   display: "swap",
 });
 
+// Patient IDs and codes: the mono cut keeps 0/O and 1/l/I apart in columns.
+const atkinsonHyperlegibleMono = Atkinson_Hyperlegible_Mono({
+  weight: ["400", "600"],
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+});
+
 const notoSansKhmer = Noto_Sans_Khmer({
   subsets: ["khmer"],
   // Most text is Latin, so don't preload 57 KB on every page; the font still
@@ -88,19 +100,17 @@ class AppErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-            <h1 className="text-2xl font-bold text-slate-900">
-              An error has occurred!
-            </h1>
-            <p className="mt-2 text-sm text-slate-500">
+        <main className="flex min-h-dvh items-center justify-center bg-background px-4">
+          <div className="w-full max-w-md border border-border bg-card p-6 text-center">
+            <h1 className="text-lg font-bold">An error has occurred!</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
               Something went wrong while rendering this page. Reload to try
               again.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-6 inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+              className="mt-6 inline-flex items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
             >
               Reload page
             </button>
@@ -133,6 +143,7 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
               :root {
                 --font-khmer: ${notoSansKhmer.style.fontFamily};
                 --font-atkinson: ${atkinsonHyperlegibleNext.style.fontFamily};
+                --font-atkinson-mono: ${atkinsonHyperlegibleMono.style.fontFamily};
               }
             `}</style>
             <Component

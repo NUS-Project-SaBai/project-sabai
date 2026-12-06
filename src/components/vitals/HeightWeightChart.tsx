@@ -152,7 +152,7 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
 
   if (!hasValues) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-muted-foreground">
         Enter height and weight to plot the growth chart.
       </p>
     );
@@ -160,7 +160,7 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
 
   if (!inRange) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-muted-foreground">
         Growth chart only plots heights from {MIN_HEIGHT_CM} cm and weights from{" "}
         {MIN_WEIGHT_KG} kg.
       </p>
@@ -169,7 +169,7 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
 
   if (imageError) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-muted-foreground">
         Growth chart could not be loaded.
       </p>
     );

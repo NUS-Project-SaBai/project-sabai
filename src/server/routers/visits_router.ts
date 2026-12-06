@@ -11,6 +11,7 @@ const selectVisitFields = {
   date: visits.date,
   patientId: visits.patientId,
   villageCodeId: visits.villageCodeId,
+  villageCode: villageCodes.code,
   villageCodeName: villageCodes.name,
   villageCodeColor: villageCodes.colorHex,
 };

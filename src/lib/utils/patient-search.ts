@@ -6,7 +6,13 @@ interface SearchablePatient {
   name: string;
   identificationNumber: string | null;
   villageCode: string | null;
+  contactNo?: string | null;
 }
+
+/** Phone numbers are typed with or without spaces, dashes and brackets. */
+const digitsOnly = (value: string) => value.replace(/\D/g, "");
+/** A phone query needs enough digits not to match short patient IDs. */
+const MIN_PHONE_DIGITS = 4;
 
 const textFields = ["name", "identificationNumber"] as const;
 const codeFields = [
@@ -56,6 +62,7 @@ export function createPatientSearch<T extends SearchablePatient>(
     const query = searchText.trim().toLowerCase();
     if (!query) return [];
     const isVillageQuery = villageCodes.has(query);
+    const phoneQuery = /^[\d\s()+-]+$/.test(query) ? digitsOnly(query) : "";
 
     // Only digit-containing, non-village queries search patient-code fields.
     const fields =
@@ -80,8 +87,16 @@ export function createPatientSearch<T extends SearchablePatient>(
           document[field].toLowerCase().includes(query),
         );
         const villageMatch = patient.villageCode?.toLowerCase() === query;
+        const phoneMatch =
+          phoneQuery.length >= MIN_PHONE_DIGITS &&
+          digitsOnly(patient.contactNo ?? "").includes(phoneQuery);
         const score = scores.get(patient.id) ?? 0;
-        if (!substringMatch && !scores.has(patient.id) && !villageMatch) {
+        if (
+          !substringMatch &&
+          !scores.has(patient.id) &&
+          !villageMatch &&
+          !phoneMatch
+        ) {
           return [];
         }
 
@@ -89,14 +104,16 @@ export function createPatientSearch<T extends SearchablePatient>(
           (field) => document[field].toLowerCase() === query,
         );
 
-        // Order: exact, substring, MiniSearch-only, then village-only.
+        // Order: exact, substring, phone, MiniSearch-only, then village-only.
         const rank = exactMatch
           ? 0
           : substringMatch
             ? 1
-            : scores.has(patient.id)
+            : phoneMatch
               ? 2
-              : 3;
+              : scores.has(patient.id)
+                ? 3
+                : 4;
         return [{ patient, rank, score }];
       })
       .sort(

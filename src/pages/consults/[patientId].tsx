@@ -1,9 +1,5 @@
 import { useState } from "react";
 import { useRouter } from "next/router";
-import withDefaultLayout from "@/components/layouts/withDefaultLayout";
-import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
-import Breadcrumbs from "@/components/Breadcrumbs";
-import { formatPatientId } from "@/lib/utils/patient";
 import { ConsultForm } from "@/components/consults/ConsultForm";
 import { PreviousConsults } from "@/components/consults/PreviousConsults";
 import { VisitSummaryPanel } from "@/components/consults/VisitSummaryPanel";
@@ -11,6 +7,7 @@ import { BLANK_CONSULT } from "@/types/consults";
 import { toConsultFormValues } from "@/lib/mappers/consult.mapper";
 import PatientDocuments from "@/components/patient-documents/PatientDocuments";
 import type { ConsultWithDiagnoses } from "@/types/consults";
+import { paths } from "@/utils/paths";
 import {
   VisitPlaceholder,
   VisitScopedPatientPage,
@@ -25,40 +22,16 @@ function ConsultsPage() {
   return (
     <VisitScopedPatientPage
       patientId={Number(patientId)}
+      station={{ name: "Consults", href: paths.consults() }}
       autoSelect="single"
-      containerClassName="w-full max-w-7xl"
       emptyVisitsMessage="No visits found for this patient. Please create a visit first to record a consult."
-      header={(patient) => (
-        <>
-          <Breadcrumbs
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Consults", href: "/consults" },
-              { label: `Consult — ${patient.name}` },
-            ]}
-          />
-
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold text-slate-900">
-                Consult — {patient.name}
-              </h1>
-              <p className="mt-2 text-slate-600">
-                Patient ID: {formatPatientId(patient.id)}
-              </p>
-            </div>
-            <PatientDocuments patientId={patient.id} />
-          </div>
-        </>
-      )}
+      actions={(patient) => <PatientDocuments patientId={patient.id} />}
     >
       {(patient, selectedVisit) =>
         selectedVisit ? (
           <ConsultContent patient={patient} selectedVisit={selectedVisit} />
         ) : (
-          <div className="p-6">
-            <VisitPlaceholder message="Please choose a visit to record a consult." />
-          </div>
+          <VisitPlaceholder message="Choose a visit to record a consult." />
         )
       }
     </VisitScopedPatientPage>
@@ -83,9 +56,11 @@ function ConsultContent({
     editingState?.visitId === selectedVisitId ? editingState.consult : null;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 lg:h-[calc(100vh-280px)]">
-      <aside className="min-w-0 overflow-y-auto p-6 lg:border-r lg:border-slate-100">
-        <VisitSummaryPanel visitId={selectedVisitId} />
+    // The form leads on phones; on laptops the visit summary and history sit
+    // beside it, scrolling on their own.
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+      <aside className="order-2 flex min-w-0 flex-col gap-3 lg:order-1 lg:sticky lg:top-[calc(var(--app-header-h)+0.75rem)] lg:max-h-[calc(100dvh-var(--app-header-h)-1.5rem)] lg:overflow-y-auto">
+        <VisitSummaryPanel visitId={selectedVisitId} patientId={patient.id} />
         <PreviousConsults
           visitId={selectedVisitId}
           editingId={editingConsult?.id ?? null}
@@ -94,7 +69,7 @@ function ConsultContent({
           }
         />
       </aside>
-      <div className="overflow-y-auto p-6">
+      <div className="order-1 min-w-0 lg:order-2">
         <ConsultForm
           key={`${selectedVisitId}-${editingConsult?.id ?? "new"}`}
           visitId={selectedVisitId}
@@ -109,12 +84,5 @@ function ConsultContent({
     </div>
   );
 }
-
-ConsultsPage.getLayout = (page: React.ReactNode) =>
-  withDefaultLayout(
-    <PatientTopMenuLayout getPatientLink={(id) => `/consults/${id}`}>
-      {page}
-    </PatientTopMenuLayout>,
-  );
 
 export default ConsultsPage;

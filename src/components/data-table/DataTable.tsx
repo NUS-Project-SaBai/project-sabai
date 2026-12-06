@@ -10,7 +10,8 @@ import {
   type RowData,
   type SortingState,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import Link from "next/link";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import {
   Table,
@@ -20,6 +21,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
+declare module "@tanstack/react-table" {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface ColumnMeta<TData extends RowData, TValue> {
+    /** Classes for the column's header and cells, e.g. "max-lg:hidden". */
+    className?: string;
+  }
+}
 
 /** One label/value pair in a declarative mobile card's definition list. */
 export interface MobileField {
@@ -46,16 +55,31 @@ export interface DataTableProps<TData extends RowData> {
   mobileListLabel?: string;
   enableSorting?: boolean;
   /**
-   * For row components that render their own `<tr>` (e.g. StockRow). Headers
+   * For row components that render their own `<tr>`. Headers
    * and sorting still come from `columns`.
    */
   renderRow?: (row: TData) => ReactNode;
   rowClassName?: (row: TData) => string | undefined;
+  /**
+   * Makes each row one link (desktop row and phone card): the first cell's
+   * content becomes a link stretched over the row, so there is no per-row
+   * "View" button. Buttons and inputs in other cells stay clickable.
+   */
+  getRowHref?: (row: TData) => string;
+  /** Screen-reader prefix for the row link, e.g. "Open record:". */
+  rowLinkLabel?: string;
+  /** Extra classes for the desktop table wrapper. */
+  className?: string;
 }
 
 const headerClass =
-  "sticky top-0 z-10 bg-background px-3 py-2 text-left text-xs font-medium text-muted-foreground";
-const cellClass = "px-3 py-2 text-sm";
+  "h-8 border-b border-input bg-band px-3 py-1 text-left text-xs font-semibold text-chrome";
+const cellClass = "px-3 py-1.5 text-sm align-middle";
+/** A link stretched over its row; other controls sit above it (z-[1]). */
+const stretchedLink =
+  "after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring";
+const raised =
+  "[&_a:not(.row-link)]:relative [&_a:not(.row-link)]:z-[1] [&_button]:relative [&_button]:z-[1] [&_input]:relative [&_input]:z-[1] [&_select]:relative [&_select]:z-[1] [&_[role=combobox]]:relative [&_[role=combobox]]:z-[1]";
 
 const ariaSort = { asc: "ascending", desc: "descending" } as const;
 
@@ -77,6 +101,9 @@ export default function DataTable<TData extends RowData>({
   enableSorting = true,
   renderRow,
   rowClassName,
+  getRowHref,
+  rowLinkLabel,
+  className,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
 
@@ -117,20 +144,45 @@ export default function DataTable<TData extends RowData>({
               }
 
               const fields = mobileFields?.(row.original) ?? [];
+              const href = getRowHref?.(row.original);
+              const title = mobileTitle?.(row.original);
 
               return (
                 <li
                   key={row.id}
-                  className="flex flex-col gap-2 px-4 py-3 sm:px-5"
+                  className={cn(
+                    "flex flex-col gap-1.5 px-3 py-2.5",
+                    href &&
+                      "relative hover:bg-accent/60 has-[a.row-link:focus-visible]:bg-accent",
+                    href && raised,
+                  )}
                 >
-                  <div className="flex min-h-11 items-center justify-between gap-3">
-                    <div className="min-w-0 text-sm font-medium text-foreground">
-                      {mobileTitle?.(row.original)}
+                  <div className="flex min-h-9 items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+                      {href ? (
+                        <Link
+                          href={href}
+                          className={cn("row-link block", stretchedLink)}
+                        >
+                          {rowLinkLabel ? (
+                            <span className="sr-only">{`${rowLinkLabel} `}</span>
+                          ) : null}
+                          {title}
+                        </Link>
+                      ) : (
+                        title
+                      )}
                     </div>
                     {mobileActions ? (
                       <div className="flex shrink-0 items-center gap-2">
                         {mobileActions(row.original)}
                       </div>
+                    ) : null}
+                    {href ? (
+                      <ChevronRight
+                        aria-hidden
+                        className="size-4 shrink-0 text-muted-foreground"
+                      />
                     ) : null}
                   </div>
                   {fields.length > 0 ? (
@@ -154,11 +206,9 @@ export default function DataTable<TData extends RowData>({
         </ul>
       ) : null}
 
-      <div
-        className={cn("overflow-x-auto", hasMobileCards && "hidden sm:block")}
-      >
+      <div className={cn(hasMobileCards && "hidden sm:block", className)}>
         <Table className="min-w-full tabular-nums">
-          <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-background">
+          <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow
                 key={headerGroup.id}
@@ -182,7 +232,10 @@ export default function DataTable<TData extends RowData>({
                     <TableHead
                       key={header.id}
                       colSpan={header.colSpan}
-                      className={headerClass}
+                      className={cn(
+                        headerClass,
+                        header.column.columnDef.meta?.className,
+                      )}
                       aria-sort={sorted ? ariaSort[sorted] : undefined}
                     >
                       {header.isPlaceholder ? null : canSort ? (
@@ -206,14 +259,17 @@ export default function DataTable<TData extends RowData>({
                     </TableHead>
                   );
                 })}
+                {getRowHref ? (
+                  <TableHead aria-hidden className={cn(headerClass, "w-8")} />
+                ) : null}
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody className="bg-card">
+          <TableBody className="bg-card [&>tr:nth-child(even)]:bg-stripe">
             {rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell
-                  colSpan={columnCount}
+                  colSpan={columnCount + (getRowHref ? 1 : 0)}
                   className="p-12 text-center text-sm text-muted-foreground"
                 >
                   {emptyMessage}
@@ -224,24 +280,61 @@ export default function DataTable<TData extends RowData>({
                 <Fragment key={row.id}>{renderRow(row.original)}</Fragment>
               ))
             ) : (
-              rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  className={cn(
-                    "border-border/60 hover:bg-muted/40",
-                    rowClassName?.(row.original),
-                  )}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className={cellClass}>
-                      {flexRender(
+              rows.map((row) => {
+                const href = getRowHref?.(row.original);
+                return (
+                  <TableRow
+                    key={row.id}
+                    className={cn(
+                      "group/row border-border/70 hover:bg-accent/50 focus-within:bg-accent",
+                      href && "relative cursor-pointer",
+                      href && raised,
+                      rowClassName?.(row.original),
+                    )}
+                  >
+                    {row.getVisibleCells().map((cell, index) => {
+                      const content = flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext(),
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+                      );
+                      return (
+                        <TableCell
+                          key={cell.id}
+                          className={cn(
+                            cellClass,
+                            cell.column.columnDef.meta?.className,
+                          )}
+                        >
+                          {href && index === 0 ? (
+                            <Link
+                              href={href}
+                              className={cn(
+                                "row-link block group-hover/row:text-primary",
+                                stretchedLink,
+                              )}
+                            >
+                              {rowLinkLabel ? (
+                                <span className="sr-only">{`${rowLinkLabel} `}</span>
+                              ) : null}
+                              {content}
+                            </Link>
+                          ) : (
+                            content
+                          )}
+                        </TableCell>
+                      );
+                    })}
+                    {href ? (
+                      <TableCell className={cn(cellClass, "w-8 pl-0")}>
+                        <ChevronRight
+                          aria-hidden
+                          className="size-4 text-muted-foreground group-hover/row:text-primary"
+                        />
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>

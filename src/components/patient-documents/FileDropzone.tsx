@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import clsx from "clsx";
+import { Upload } from "lucide-react";
+import { cn } from "cn";
 import { ALLOWED_FILE_TYPES } from "@/lib/constants/files";
 
 /** A drop zone that also opens the file picker when clicked. */
@@ -36,13 +37,13 @@ export default function FileDropzone({
         setIsDragging(false);
         if (!disabled) onFiles(e.dataTransfer.files);
       }}
-      className={clsx(
-        "relative overflow-clip rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-within:ring-2 focus-within:ring-indigo-400",
+      className={cn(
+        "relative flex flex-col items-center gap-1 overflow-clip border-2 border-dashed p-4 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid",
         disabled
-          ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60"
+          ? "cursor-not-allowed border-border bg-muted opacity-60"
           : isDragging
-            ? "cursor-pointer border-indigo-400 bg-indigo-50"
-            : "cursor-pointer border-slate-300 bg-slate-50 hover:bg-slate-100",
+            ? "cursor-pointer border-primary bg-accent"
+            : "cursor-pointer border-input bg-muted hover:bg-accent",
       )}
     >
       <input
@@ -57,10 +58,14 @@ export default function FileDropzone({
           e.target.value = "";
         }}
       />
-      <p className="text-slate-600">
-        Drag and drop files here, or click to select files
+      <Upload aria-hidden="true" className="size-5 text-muted-foreground" />
+      <p className="font-medium">
+        <span className="touch:hidden">
+          Drop files here, or click to choose
+        </span>
+        <span className="hidden touch:inline">Tap to choose files</span>
       </p>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="text-xs text-muted-foreground touch:text-sm">
         PDF, JPEG, PNG or DOCX, up to 25 MB each
       </p>
     </label>

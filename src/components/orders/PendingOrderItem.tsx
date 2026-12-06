@@ -1,5 +1,6 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { Check, X } from "lucide-react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { trpc } from "@/utils/trpc";
@@ -8,6 +9,7 @@ import {
   ExpiredBadge,
   isExpired,
 } from "@/components/medication-stock/ExpiryStatus";
+import { formatQuantity } from "@/components/medication-stock/quantity";
 import { formatDate } from "@/lib/utils/date";
 import RejectConfirmModal from "./RejectConfirmModal";
 
@@ -15,14 +17,22 @@ export type PendingVisit =
   inferRouterOutputs<AppRouter>["ordersRouter"]["listPending"][number];
 export type PendingOrder = PendingVisit["orders"][number];
 
-/** Approving dispenses the reserved stock; rejecting returns it to the shelf. */
+/** Cell classes: a table row from `sm` up, a stacked card below it. */
+const cell = "px-3 py-1.5 align-top max-sm:block max-sm:px-0 max-sm:py-0";
+
+/**
+ * One pending order as a row of its visit's table: the medication, how much
+ * (with the unit), the stock it is dispensed from, the instructions and its
+ * actions. Dispensing marks the reserved stock dispensed; rejecting returns
+ * it to the shelf.
+ */
 export function PendingOrderItem({ order }: { order: PendingOrder }) {
   const [isConfirmingReject, setIsConfirmingReject] = useState(false);
   const utils = trpc.useUtils();
   const resolve = trpc.ordersRouter.resolve.useMutation({
     onSuccess: (_, { status }) => {
       toast.success(
-        status === "APPROVED" ? "Order approved" : "Order rejected",
+        status === "APPROVED" ? "Order dispensed" : "Order rejected",
       );
     },
     onError: (error) => toast.error(error.message),
@@ -37,69 +47,97 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
   });
 
   const medication = order.activeIngredientName ?? "Unknown medication";
-  // An order can draw on several brands of the same active ingredient.
-  const brands = [...new Set(order.items.map((item) => item.brandName))];
-  const unit = order.unitOfMeasurement ? ` ${order.unitOfMeasurement}` : "";
+  const unit = order.unitOfMeasurement;
+  const quantity = formatQuantity(order.quantity, unit);
 
   return (
-    <li className="flex items-start justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
-      <div className="min-w-0 space-y-0.5 whitespace-normal text-sm text-muted-foreground">
-        <p className="font-medium text-foreground">
+    <tr className="border-b border-border/70 last:border-0 even:bg-stripe max-sm:flex max-sm:flex-col max-sm:gap-1.5 max-sm:px-3 max-sm:py-2.5">
+      <td className={`${cell} font-semibold whitespace-normal`}>
+        <span className="flex items-baseline justify-between gap-3">
           {medication}
-          {brands.length > 0 && ` (${brands.join(", ")})`}
-        </p>
+          {/* On phones the quantity sits beside the name. */}
+          <span className="whitespace-nowrap tabular-nums sm:hidden">
+            {quantity}
+          </span>
+        </span>
+      </td>
+      <td
+        className={`${cell} text-right font-bold whitespace-nowrap tabular-nums max-sm:hidden`}
+      >
+        {quantity}
+      </td>
+      <td className={`${cell} whitespace-normal`}>
         {order.items.length > 0 ? (
-          <ul>
+          <ul aria-label="Dispense from" className="flex flex-col gap-1">
             {order.items.map((item) => (
-              <li key={item.stockId} className="tabular-nums">
-                {item.quantity}
-                {unit} · {item.location} · exp {formatDate(item.expiry)}
-                {isExpired(item.expiry) && <ExpiredBadge />}
+              <li
+                key={item.stockId}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-l-2 border-band-border pl-2 text-xs touch:text-[0.8125rem]"
+              >
+                <span className="min-w-0 break-words">
+                  <span>
+                    {`${item.brandName} · ${item.location} · exp ${formatDate(item.expiry)}`}
+                  </span>
+                  {isExpired(item.expiry) && (
+                    <ExpiredBadge className="ml-1.5" />
+                  )}
+                </span>
+                <span className="font-semibold whitespace-nowrap tabular-nums">
+                  {formatQuantity(item.quantity, unit)}
+                </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p>
-            No stock reserved · {order.quantity}
-            {unit}
+          <p className="text-xs text-warning touch:text-[0.8125rem]">
+            No stock reserved
           </p>
         )}
-        <p className="text-foreground">{order.dosageInstructions}</p>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        <Button
-          size="small"
-          aria-label={`Approve ${medication}`}
-          disabled={resolve.isPending}
-          onClick={() =>
-            resolve.mutate({ orderId: order.id, status: "APPROVED" })
-          }
-        >
-          Approve
-        </Button>
-        <Button
-          size="small"
-          variant="outline"
-          aria-label={`Reject ${medication}`}
-          disabled={resolve.isPending}
-          onClick={() => setIsConfirmingReject(true)}
-          className="text-destructive hover:text-destructive"
-        >
-          Reject
-        </Button>
-      </div>
-      {isConfirmingReject && (
-        <RejectConfirmModal
-          medication={medication}
-          quantity={`${order.quantity}${unit}`}
-          dosageInstructions={order.dosageInstructions}
-          isRejecting={resolve.isPending}
-          onCancel={() => setIsConfirmingReject(false)}
-          onConfirm={() =>
-            resolve.mutate({ orderId: order.id, status: "CANCELLED" })
-          }
-        />
-      )}
-    </li>
+      </td>
+      <td className={`${cell} whitespace-normal`}>
+        <span className="sr-only sm:hidden">Instructions: </span>
+        {order.dosageInstructions}
+      </td>
+      <td className={`${cell} sm:text-right`}>
+        <div className="flex gap-1.5 max-sm:grid max-sm:grid-cols-2 max-sm:pt-1 sm:justify-end">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={`Reject ${medication}`}
+            disabled={resolve.isPending}
+            onClick={() => setIsConfirmingReject(true)}
+            className="text-destructive hover:text-destructive"
+          >
+            <X aria-hidden />
+            Reject
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            aria-label={`Dispense ${medication}`}
+            disabled={resolve.isPending}
+            onClick={() =>
+              resolve.mutate({ orderId: order.id, status: "APPROVED" })
+            }
+          >
+            <Check aria-hidden />
+            Dispense
+          </Button>
+        </div>
+        {isConfirmingReject && (
+          <RejectConfirmModal
+            medication={medication}
+            quantity={quantity}
+            dosageInstructions={order.dosageInstructions}
+            isRejecting={resolve.isPending}
+            onCancel={() => setIsConfirmingReject(false)}
+            onConfirm={() =>
+              resolve.mutate({ orderId: order.id, status: "CANCELLED" })
+            }
+          />
+        )}
+      </td>
+    </tr>
   );
 }

@@ -1,52 +1,63 @@
 import Link from "next/link";
-import { MdOutlineHandshake, MdOutlineLocationOn } from "react-icons/md";
+import { Building2, ChevronRight, MapPin } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
+import { AppPanel } from "@/components/app/AppPanel";
 import { paths } from "@/utils/paths";
 
 const settingsItems = [
   {
     name: "Village Codes",
     href: paths.settingsVillageCodes(),
-    icon: MdOutlineLocationOn,
-    description: "Manage village codes.",
+    icon: MapPin,
+    description: "The code and colour that start each patient's ID.",
   },
   {
     name: "Referral Partners",
     href: paths.settingsReferralPartners(),
-    icon: MdOutlineHandshake,
-    description: "Manage referral partners.",
+    icon: Building2,
+    description: "Clinics and hospitals patients are referred to.",
   },
 ];
 
 export default function SettingsPage() {
   return (
-    <div className="min-h-dvh bg-slate-50 p-4 sm:p-6 lg:p-8">
-      <div className="max-w-5xl">
-        <PageHeader
-          breadcrumbs={[{ label: "Home", href: "/" }, { label: "Settings" }]}
-          title="Settings"
-          description="Manage configuration for this clinic deployment."
-        />
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+    <div className="flex max-w-3xl flex-col">
+      <PageTitle title="Settings" />
+      <PageHeader
+        breadcrumbs={[
+          { label: "Home", href: paths.home() },
+          { label: "Settings" },
+        ]}
+        title="Settings"
+      />
+      <AppPanel flush>
+        <ul className="divide-y divide-border">
           {settingsItems.map((item) => (
-            <div
+            <li
               key={item.name}
-              className="relative p-6 bg-white rounded-xl border border-slate-200 shadow-sm hover:border-indigo-300 hover:shadow-md has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 transition"
+              className="group relative flex items-center gap-3 px-3 py-2 hover:bg-accent/60 has-[a:focus-visible]:bg-accent touch:min-h-14"
             >
-              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-                <item.icon aria-hidden className="h-6 w-6 text-indigo-800" />
+              <item.icon aria-hidden className="size-5 shrink-0 text-chrome" />
+              <div className="min-w-0 flex-1">
                 <Link
                   href={item.href}
-                  className="after:absolute after:inset-0 focus:outline-none"
+                  className="block font-bold group-hover:text-primary after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
                 >
                   {item.name}
                 </Link>
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">{item.description}</p>
-            </div>
+                <p className="text-xs text-muted-foreground touch:text-sm">
+                  {item.description}
+                </p>
+              </div>
+              <ChevronRight
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground group-hover:text-primary"
+              />
+            </li>
           ))}
-        </div>
-      </div>
+        </ul>
+      </AppPanel>
     </div>
   );
 }
