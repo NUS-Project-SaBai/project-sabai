@@ -13,6 +13,7 @@ export const BLANK_CONSULT: ConsultFormValues = {
   remarks: "",
   diagnoses: [{ details: "", category: "" }],
   referredFor: "Not Referred",
+  referralSummary: "",
   referralNotes: "",
   orders: [],
 };

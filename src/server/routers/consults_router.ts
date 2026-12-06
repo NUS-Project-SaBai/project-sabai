@@ -45,6 +45,7 @@ export const consultsRouter = router({
           await insertReferral(tx, {
             consultId: consult.id,
             referredFor: referral.referredFor,
+            referralSummary: referral.referralSummary,
             referralNotes: referral.referralNotes,
           });
         }
