@@ -132,7 +132,9 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div className="w-32 sm:w-52">
+                  {/* Fits the longest run label, "Wed 30 Dec 2026 · 12:00 PM
+                      (inactive)", without cutting it off */}
+                  <div className="w-76">
                     <ReferralRunDropdown
                       referralId={referral.id}
                       referralRunId={referral.referralRunId}
