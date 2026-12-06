@@ -120,7 +120,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
             )}
           </span>
         </TableCell>
-        <TableCell className="!whitespace-normal max-w-xs break-words">
+        <TableCell className="whitespace-normal! wrap-anywhere min-w-64">
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
               isEditing={isEditing}
