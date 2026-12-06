@@ -1,0 +1,238 @@
+{
+  "version": 3,
+  "skills": {
+    "adapter-aws-lambda": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/adapter-aws-lambda/SKILL.md"
+    },
+    "adapter-express": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/adapter-express/SKILL.md"
+    },
+    "adapter-fastify": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/adapter-fastify/SKILL.md"
+    },
+    "adapter-fetch": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/adapter-fetch/SKILL.md"
+    },
+    "adapter-standalone": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/adapter-standalone/SKILL.md"
+    },
+    "auth": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/auth/SKILL.md"
+    },
+    "caching": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/caching/SKILL.md"
+    },
+    "client-setup": {
+      "package": "@trpc/client",
+      "version": "11.18.0",
+      "skillPath": "skills/client-setup/SKILL.md"
+    },
+    "dotenv": {
+      "package": "dotenv",
+      "version": "17.4.2",
+      "skillPath": "skills/dotenv/SKILL.md"
+    },
+    "dotenvx": {
+      "package": "dotenv",
+      "version": "17.4.2",
+      "skillPath": "skills/dotenvx/SKILL.md"
+    },
+    "error-handling": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/error-handling/SKILL.md"
+    },
+    "links": {
+      "package": "@trpc/client",
+      "version": "11.18.0",
+      "skillPath": "skills/links/SKILL.md"
+    },
+    "middlewares": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/middlewares/SKILL.md"
+    },
+    "nextjs-app-router": {
+      "package": "@trpc/next",
+      "version": "11.18.0",
+      "skillPath": "skills/nextjs-app-router/SKILL.md"
+    },
+    "nextjs-pages-router": {
+      "package": "@trpc/next",
+      "version": "11.18.0",
+      "skillPath": "skills/nextjs-pages-router/SKILL.md"
+    },
+    "non-json-content-types": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/non-json-content-types/SKILL.md"
+    },
+    "server-setup": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/server-setup/SKILL.md"
+    },
+    "server-side-calls": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/server-side-calls/SKILL.md"
+    },
+    "service-oriented-architecture": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/service-oriented-architecture/SKILL.md"
+    },
+    "subscriptions": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/subscriptions/SKILL.md"
+    },
+    "superjson": {
+      "package": "@trpc/client",
+      "version": "11.18.0",
+      "skillPath": "skills/superjson/SKILL.md"
+    },
+    "trpc-router": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/trpc-router/SKILL.md"
+    },
+    "validators": {
+      "package": "@trpc/server",
+      "version": "11.18.0",
+      "skillPath": "skills/validators/SKILL.md"
+    }
+  },
+  "remote": {
+    "agent-browser": {
+      "package": "@antfu/skills",
+      "source": "vercel-labs/agent-browser"
+    },
+    "antfu": {
+      "package": "@antfu/skills",
+      "source": "antfu/skills"
+    },
+    "antfu-create-pr": {
+      "package": "@antfu/skills",
+      "source": "antfu/skills"
+    },
+    "antfu-issue-triage": {
+      "package": "@antfu/skills",
+      "source": "antfu/skills"
+    },
+    "antfu-query": {
+      "package": "@antfu/skills",
+      "source": "antfu/skills"
+    },
+    "antfu-simplify": {
+      "package": "@antfu/skills",
+      "source": "antfu/skills"
+    },
+    "code-review": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    },
+    "codebase-design": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    },
+    "create-adaptable-composable": {
+      "package": "@antfu/skills",
+      "source": "vuejs-ai/skills"
+    },
+    "dry-refactoring": {
+      "package": "@antfu/skills",
+      "source": "kucherenko/jscpd/skills/dry-refactoring"
+    },
+    "frontend-design": {
+      "package": "@antfu/skills",
+      "source": "anthropics/skills/skills/frontend-design"
+    },
+    "grill-me": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    },
+    "grilling": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    },
+    "handoff": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    },
+    "i-have-adhd": {
+      "package": "@antfu/skills",
+      "source": "ayghri/i-have-adhd"
+    },
+    "improve": {
+      "package": "@antfu/skills",
+      "source": "shadcn/improve"
+    },
+    "nuxt-modules": {
+      "package": "@antfu/skills",
+      "source": "onmax/nuxt-skills"
+    },
+    "research": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    },
+    "simple-english": {
+      "package": "@antfu/skills",
+      "source": "AminBlg/SimpleEnglish"
+    },
+    "tdd": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    },
+    "teach": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    },
+    "to-questionnaire": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    },
+    "unslop": {
+      "package": "@antfu/skills",
+      "source": "cursor/plugins/pstack/skills/unslop"
+    },
+    "vue-best-practices": {
+      "package": "@antfu/skills",
+      "source": "vuejs-ai/skills"
+    },
+    "vue-debug-guides": {
+      "package": "@antfu/skills",
+      "source": "vuejs-ai/skills"
+    },
+    "vue-pinia-best-practices": {
+      "package": "@antfu/skills",
+      "source": "vuejs-ai/skills"
+    },
+    "vue-router-best-practices": {
+      "package": "@antfu/skills",
+      "source": "vuejs-ai/skills"
+    },
+    "vue-testing-best-practices": {
+      "package": "@antfu/skills",
+      "source": "vuejs-ai/skills"
+    },
+    "writing-for-agents": {
+      "package": "@antfu/skills",
+      "source": "mattpocock/skills"
+    }
+  }
+}
