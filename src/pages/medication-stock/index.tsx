@@ -11,6 +11,7 @@ import { trpc } from "@/utils/trpc";
 import Link from "next/link";
 import { paths } from "@/utils/paths";
 import { useState } from "react";
+import clsx from "clsx";
 import { keepPreviousData } from "@tanstack/react-query";
 import { STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
 import { MedicationStockWithBrandAndActiveIngredient } from "@/types/medication-stock";
@@ -85,7 +86,10 @@ function MedicationStockBasePage() {
                 />
               )}
               <table
-                className={`min-w-full divide-y divide-slate-200 ${isPlaceholderData ? "opacity-60" : ""}`}
+                className={clsx(
+                  "min-w-full divide-y divide-slate-200",
+                  isPlaceholderData && "opacity-60",
+                )}
                 aria-busy={isPlaceholderData}
               >
                 <TableHeader
