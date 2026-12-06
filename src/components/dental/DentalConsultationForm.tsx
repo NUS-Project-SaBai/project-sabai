@@ -1,8 +1,16 @@
 import { useMemo } from "react";
 import toast from "react-hot-toast";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { useAppForm } from "@/components/form/app-form";
-import { Button } from "@/components/interactive/Button/Button";
+import { useSelector } from "@tanstack/react-form";
+import { RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  KeyboardForm,
+  SaveBar,
+  SaveButton,
+  useAppForm,
+} from "@/components/form/app-form";
+import { DENTAL_SECTIONS } from "@/components/dental/sections";
 import {
   ChiefComplaintSection,
   chiefComplaintDefaultValues,
@@ -132,7 +140,10 @@ export function DentalConsultationForm({
   }
   if (dentalQuery.isError) {
     return (
-      <div className="p-8 text-center font-semibold text-red-500">
+      <div
+        role="alert"
+        className="border border-destructive/40 bg-destructive/10 p-4 text-center font-semibold text-destructive"
+      >
         Unable to load dental records for this visit. Please try again.
       </div>
     );
@@ -201,48 +212,62 @@ function DentalConsultationFormBody({
     }
   });
 
+  const isDirty = useSelector(form.store, (state) => state.isDirty);
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        form.handleSubmit();
-      }}
-      className="space-y-6"
-    >
-      <DentalHistorySection form={form} />
-      <ChiefComplaintSection form={form} />
-      <DentalAttachments patientId={patientId} visitId={visitId} />
-      <MouthPhotoSection
-        form={form}
-        patientId={patientId}
-        saved={
-          record
-            ? {
-                mouthPhotoFileId: record.mouthPhotoFileId,
-                mouthPhotoUrl: record.mouthPhotoUrl,
-              }
-            : null
-        }
-      />
-      <ClinicalExaminationSection form={form} />
-      <DentalDiagnosisSection form={form} />
-      <TreatmentProvidedSection form={form} />
-      <DentalReferralSection form={form} />
-      <RemarksSection form={form} />
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <Button
-          title="Reset Form"
-          colour="indigo"
-          variant="outline"
-          onClick={() => form.reset()}
-        />
-        <Button
-          type="submit"
-          title="Save Dental Consultation"
-          colour="emerald"
-          loading={createMutation.isPending || updateMutation.isPending}
-        />
+    <KeyboardForm onSubmit={form.handleSubmit} aria-label="Dental consultation">
+      <SectionJumpBar />
+      <div className="flex flex-col gap-3">
+        <DentalHistorySection form={form} />
+        <ChiefComplaintSection form={form} />
+        <ClinicalExaminationSection form={form} />
+        <DentalDiagnosisSection form={form} />
+        <TreatmentProvidedSection form={form} />
+        <RemarksSection form={form} />
       </div>
-    </form>
+      <SaveBar dirty={isDirty}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!isDirty}
+          onClick={() => form.reset()}
+          aria-label="Reset Form"
+        >
+          <RotateCcw aria-hidden="true" />
+          <span>
+            Reset<span className="max-sm:hidden"> form</span>
+          </span>
+        </Button>
+        <SaveButton label="Save Dental Consultation" saving={isSaving}>
+          <span>
+            Save<span className="max-sm:hidden"> dental consultation</span>
+          </span>
+        </SaveButton>
+      </SaveBar>
+    </KeyboardForm>
+  );
+}
+
+/** Section links that stick under the app bar; scrolls sideways on phones. */
+function SectionJumpBar() {
+  return (
+    <nav
+      aria-label="Dental consultation sections"
+      className="sticky top-[var(--app-header-h)] z-20 mb-3 flex gap-px overflow-x-auto border border-border bg-band"
+    >
+      {DENTAL_SECTIONS.map((section, index) => (
+        <a
+          key={section.id}
+          href={`#${section.id}`}
+          className="flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs font-semibold whitespace-nowrap text-chrome hover:bg-accent focus-visible:bg-accent touch:py-3 touch:text-sm"
+        >
+          <span aria-hidden className="text-muted-foreground tabular-nums">
+            {index + 1}
+          </span>
+          {section.tab}
+        </a>
+      ))}
+    </nav>
   );
 }

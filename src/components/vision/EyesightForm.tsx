@@ -1,13 +1,18 @@
-import { useMemo, useState } from "react";
-import { Eye } from "lucide-react";
+import { useMemo } from "react";
+import { useSelector } from "@tanstack/react-form";
 import { z } from "zod";
 import type { Eyesight } from "@/db/schema/vitals";
 import { visualAcuitySchema, pinholeSchema } from "@/lib/validation/eyesight";
 import { toEyesightPayload } from "@/lib/mappers/eyesight.mapper";
 import { trpc } from "@/utils/trpc";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { useAppForm } from "@/components/form/app-form";
-import { Button } from "@/components/interactive/Button/Button";
+import { AppPanel } from "@/components/app/AppPanel";
+import {
+  KeyboardForm,
+  SaveBar,
+  SaveButton,
+  useAppForm,
+} from "@/components/form/app-form";
 import toast from "react-hot-toast";
 import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
 import { SnellenGuide } from "@/components/vision/SnellenGuide";
@@ -26,44 +31,49 @@ const eyesightFormSchema = z.object({
   comments: z.string().nullish(),
 });
 
+// Right eye first, as clinicians record it (OD then OS).
 const EYE_SECTIONS: {
   title: string;
+  /** Visual acuity codes: monospace and capitalised on phone keyboards. */
+  acuity?: boolean;
   fields: {
     name: keyof EyesightFormValues;
     label: string;
   }[];
 }[] = [
   {
-    title: "Visual Acuity (Degree)",
+    title: "Visual acuity",
+    acuity: true,
     fields: [
-      { name: "leftEyeDegree", label: "Left Eye Degree" },
-      { name: "rightEyeDegree", label: "Right Eye Degree" },
+      { name: "rightEyeDegree", label: "Right eye degree" },
+      { name: "leftEyeDegree", label: "Left eye degree" },
     ],
   },
   {
     title: "Pinhole",
+    acuity: true,
     fields: [
-      { name: "leftEyePinhole", label: "Left Eye Pinhole" },
-      { name: "rightEyePinhole", label: "Right Eye Pinhole" },
+      { name: "rightEyePinhole", label: "Right eye pinhole" },
+      { name: "leftEyePinhole", label: "Left eye pinhole" },
     ],
   },
   {
     title: "Astigmatism",
     fields: [
-      { name: "leftAstigmatism", label: "Left Astigmatism" },
-      { name: "rightAstigmatism", label: "Right Astigmatism" },
+      { name: "rightAstigmatism", label: "Right astigmatism" },
+      { name: "leftAstigmatism", label: "Left astigmatism" },
     ],
   },
   {
-    title: "Prescribed Glasses (Degree)",
+    title: "Prescribed glasses",
     fields: [
       {
-        name: "leftPrescribedGlassesDegree",
-        label: "Left Prescribed Glasses Degree",
+        name: "rightPrescribedGlassesDegree",
+        label: "Right glasses degree",
       },
       {
-        name: "rightPrescribedGlassesDegree",
-        label: "Right Prescribed Glasses Degree",
+        name: "leftPrescribedGlassesDegree",
+        label: "Left glasses degree",
       },
     ],
   },
@@ -139,6 +149,7 @@ function EyesightFormBody({
 
   const isSubmitting =
     createEyesightMutation.isPending || updateEyesightMutation.isPending;
+  const isDirty = useSelector(form.store, (state) => state.isDirty);
 
   /** Acuity/pinhole snapshot when the guide opened; null while closed. */
   const [guideFrom, setGuideFrom] = useState<GuideResults | null>(null);
@@ -164,69 +175,49 @@ function EyesightFormBody({
   }
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        form.handleSubmit();
-      }}
-      className="space-y-8"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-600">
-          Not sure how to measure? The guided test walks you through the Snellen
-          chart, right eye first.
-        </p>
-        <Button
-          title="Guided test"
-          icon={<Eye aria-hidden className="size-4" />}
-          colour="white"
-          variant="outline"
-          size="small"
-          onClick={openGuide}
-        />
-      </div>
-
-      {EYE_SECTIONS.map((section) => (
-        <section key={section.title} className="space-y-4">
-          <h2 className="text-sm font-semibold text-slate-700">
-            {section.title}
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {section.fields.map((field) => (
-              <form.AppField key={field.name} name={field.name}>
-                {(subField) => (
-                  <subField.TextField label={field.label} type="text" />
-                )}
-              </form.AppField>
-            ))}
+    <KeyboardForm onSubmit={form.handleSubmit} aria-label="Vision record">
+      <AppPanel
+        title="Eyesight"
+        description="Right eye first. VA: 6/9, 6/9+2, CF, HM, LP, NLP; pinhole also NI."
+      >
+        <div className="flex flex-col divide-y divide-border">
+          {EYE_SECTIONS.map((section) => (
+            <div
+              key={section.title}
+              className="grid grid-cols-2 gap-3 py-3 first:pt-0 md:grid-cols-[11rem_1fr_1fr] md:items-start"
+            >
+              <h3 className="col-span-2 text-[0.8125rem] font-bold text-chrome md:col-span-1 md:pt-6 touch:text-sm">
+                {section.title}
+              </h3>
+              {section.fields.map((field) => (
+                <form.AppField key={field.name} name={field.name}>
+                  {(subField) => (
+                    <subField.TextField
+                      label={field.label}
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      {...(section.acuity && {
+                        autoCapitalize: "characters",
+                        inputClassName: "font-mono uppercase",
+                      })}
+                    />
+                  )}
+                </form.AppField>
+              ))}
+            </div>
+          ))}
+          <div className="pt-3">
+            <form.AppField name="comments">
+              {(field) => <field.TextareaField label="Comments" rows={3} />}
+            </form.AppField>
           </div>
-        </section>
-      ))}
-
-      <section className="space-y-4">
-        <form.AppField name="comments">
-          {(field) => <field.TextareaField label="Comments" rows={3} />}
-        </form.AppField>
-      </section>
-
-      <div className="flex justify-end pt-4 border-t border-slate-100">
-        <div className="w-full md:w-44">
-          <Button
-            type="submit"
-            title="Save Records"
-            colour="emerald"
-            variant="filled"
-            loading={isSubmitting}
-          />
         </div>
-      </div>
-      {guideFrom ? (
-        <SnellenGuide
-          current={guideFrom}
-          onApply={applyGuide}
-          onClose={() => setGuideFrom(null)}
-        />
-      ) : null}
-    </form>
+      </AppPanel>
+
+      <SaveBar dirty={isDirty}>
+        <SaveButton label="Save Records" saving={isSubmitting} />
+      </SaveBar>
+    </KeyboardForm>
   );
 }

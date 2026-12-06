@@ -1,4 +1,5 @@
-import FormSection from "@/components/interactive/inputs/FormSection";
+import { AppPanel } from "@/components/app/AppPanel";
+import { dentalSection } from "@/components/dental/sections";
 import type { DentalConsultationFormApi } from "@/components/dental/DentalConsultationForm";
 import {
   DENTAL_TEXT_MAX,
@@ -10,17 +11,18 @@ export const remarksDefaultValues = nullDefaults(remarksSchema);
 
 export function RemarksSection({ form }: { form: DentalConsultationFormApi }) {
   return (
-    <FormSection title="Remarks">
+    <AppPanel id="remarks" title={dentalSection("remarks").title}>
       <form.AppField name="remarks">
         {(field) => (
           <field.TextareaField
             label="Remarks"
-            rows={4}
+            labelClassName="sr-only"
+            rows={3}
             placeholder="Additional notes..."
             maxLength={DENTAL_TEXT_MAX}
           />
         )}
       </form.AppField>
-    </FormSection>
+    </AppPanel>
   );
 }

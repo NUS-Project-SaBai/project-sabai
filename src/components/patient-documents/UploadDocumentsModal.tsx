@@ -2,7 +2,9 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";
-import { Button } from "@/components/interactive/Button/Button";
+import { Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { getFileError } from "@/lib/utils/files";
 import FileDropzone from "./FileDropzone";
 import SelectedFileRow from "./SelectedFileRow";
@@ -72,9 +74,9 @@ export default function UploadDocumentsModal({
       maxWidthClassName="max-w-2xl"
     >
       <ModalToast />
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         {selected.length > 0 && (
-          <ul className="flex flex-col divide-y divide-slate-100 rounded-lg border border-slate-200">
+          <ul className="flex flex-col divide-y divide-border border border-border">
             {selected.map((item, index) => (
               <SelectedFileRow
                 // Unique, since the same file can't be added twice.
@@ -92,13 +94,18 @@ export default function UploadDocumentsModal({
         <FileDropzone onFiles={addFiles} disabled={isUploading} />
 
         <Button
-          colour="emerald"
-          title={isUploading ? "Uploading…" : "Upload"}
-          loading={isUploading}
-          disabled={selected.length === 0}
+          type="button"
+          disabled={isUploading || selected.length === 0}
           onClick={handleUpload}
-          className="w-full"
-        />
+          className="w-full font-semibold"
+        >
+          {isUploading ? (
+            <Spinner aria-hidden="true" />
+          ) : (
+            <Upload aria-hidden="true" />
+          )}
+          {isUploading ? "Uploading…" : "Upload"}
+        </Button>
       </div>
     </Modal>
   );

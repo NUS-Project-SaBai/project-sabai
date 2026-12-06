@@ -1,50 +1,59 @@
-import { HiOutlineTrash } from "react-icons/hi";
-import FormSection from "@/components/interactive/inputs/FormSection";
+import { Plus, Trash2 } from "lucide-react";
+import { AppPanel } from "@/components/app/AppPanel";
+import { Button } from "@/components/ui/button";
 import type { DentalConsultationFormApi } from "@/components/dental/DentalConsultationForm";
-import { Button } from "@/components/interactive/Button/Button";
+import { dentalSection } from "@/components/dental/sections";
 
+/** One line per diagnosis; blank lines are dropped on save. */
 export function DentalDiagnosisSection({
   form,
 }: {
   form: DentalConsultationFormApi;
 }) {
   return (
-    <FormSection title="Dental Diagnosis">
+    <AppPanel
+      id="dental-diagnosis"
+      title={dentalSection("dental-diagnosis").title}
+    >
       <form.Field name="diagnoses" mode="array">
         {(field) => (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-2">
             {field.state.value.map((_, index) => (
-              <div key={index} className="relative">
+              <div key={index} className="flex items-start gap-2">
                 <form.AppField name={`diagnoses[${index}].description`}>
                   {(subField) => (
-                    <subField.TextareaField
+                    <subField.TextField
                       label={`Diagnosis ${index + 1}`}
-                      rows={2}
+                      labelClassName="sr-only"
                       placeholder="e.g. Dental caries on 36"
+                      className="flex-1"
                     />
                   )}
                 </form.AppField>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => field.removeValue(index)}
                   aria-label={`Remove diagnosis ${index + 1}`}
-                  className="absolute right-0 top-0 inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                 >
-                  <HiOutlineTrash className="h-4 w-4" />
-                  Remove
-                </button>
+                  <Trash2 aria-hidden="true" />
+                  <span className="max-sm:hidden">Remove</span>
+                </Button>
               </div>
             ))}
             <Button
-              title="Add Diagnosis +"
-              colour="indigo"
+              type="button"
               variant="outline"
-              size="small"
+              className="self-start max-sm:w-full"
               onClick={() => field.pushValue({ description: "" })}
-            />
+            >
+              <Plus aria-hidden="true" />
+              Add Diagnosis
+            </Button>
           </div>
         )}
       </form.Field>
-    </FormSection>
+    </AppPanel>
   );
 }
