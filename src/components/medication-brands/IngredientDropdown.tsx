@@ -43,6 +43,7 @@ export default function IngredientDropdown({
     <SelectField<number>
       label={label}
       isRequired={isRequired}
+      searchPlaceholder="Search active ingredients…"
       dropdownOptions={ingredients.map((ingredient) => ({
         value: ingredient.id,
         label: ingredient.name,

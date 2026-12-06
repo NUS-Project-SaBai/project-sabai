@@ -211,6 +211,7 @@ export function ReferralBoothSection({
             {(field) => (
               <field.SelectField
                 label="Clinic referred to"
+                searchPlaceholder="Search partner clinics…"
                 dropdownOptions={partnerOptions}
                 placeholder="Select a clinic"
               />
@@ -243,6 +244,7 @@ export function ReferralBoothSection({
             {(field) => (
               <field.SelectField
                 label="PN member in charge"
+                searchPlaceholder="Search PN members…"
                 dropdownOptions={pnMemberOptions}
                 placeholder="Select a PN member"
               />
