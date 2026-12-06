@@ -25,10 +25,6 @@ import { ALL_PUBERTY_ITEMS, refinePubertyAges } from "@/lib/constants/puberty";
 import { throwNotFound } from "@/server/utils/dbErrors";
 import { blankToOmitted } from "@/lib/validation/text";
 
-// Gender-scoped puberty milestones, derived from the shared table so the
-// registration UI, request validation, and mappers cannot drift apart.
-const ALL_PUBERTY_FIELDS = ALL_PUBERTY_ITEMS.map(({ flag }) => flag);
-
 type ReplacementImage = {
   imageUpdate: {
     patientImagePublicId: string;
@@ -41,12 +37,12 @@ type ReplacementImage = {
 };
 
 /**
- * Uploads a replacement photo and faceprint. Returns null when the patient
+ * Uploads a replacement photo and faceprint, or returns null when the patient
  * does not exist. `rekognitionFaceId` is omitted when the new photo could not
  * be indexed, so the previous faceprint stays in place.
  *
- * Previous assets are not deleted here. Call `deleteReplacedPatientAssets`
- * only after the new ids have been saved, so a failed write keeps the old photo.
+ * Call `deleteReplacedPatientAssets` only once the new ids are saved, so a
+ * failed write keeps the old photo.
  */
 async function uploadReplacementPatientImage(
   id: number,
@@ -66,13 +62,12 @@ async function uploadReplacementPatientImage(
     return null;
   }
 
-  const imageFile: File = dataUrlToFile(patientImage, fileName);
+  const imageFile = dataUrlToFile(patientImage, fileName);
 
   const [patientImagePublicId, rekognitionFaceId] = await Promise.all([
     uploadToCloudinary(imageFile),
     generateFaceprint(patientImage).catch((error) => {
-      // An AWS outage must not fail the photo update; keep the previous
-      // faceprint so the patient stays searchable by face.
+      // An AWS outage must not fail the photo update.
       console.error(
         `Faceprint generation failed for patient ${id}; keeping the previous faceprint.`,
         error,
@@ -81,8 +76,6 @@ async function uploadReplacementPatientImage(
     }),
   ]);
 
-  // No faceprint means the new photo wasn't indexed; keep the old one so
-  // the patient stays searchable by face.
   if (!rekognitionFaceId) {
     console.warn(
       `Faceprint not generated for patient ${id}; new photo is not searchable by face. Keeping previous faceprint.`,
@@ -146,10 +139,6 @@ async function deleteReplacedPatientAssets(
   }
 }
 
-/**
- * Common select fields for patient queries joined to their latest village, to
- * ensure consistency and reduce code duplication across procedures.
- */
 const selectPatientFields = {
   id: patients.id,
   name: patients.name,
@@ -188,14 +177,12 @@ export const patientsRouter = router({
       .from(patients)
       .leftJoin(latestVisit, eq(latestVisit.patientId, patients.id))
       .leftJoin(villageCodes, eq(villageCodes.id, latestVisit.villageCodeId))
-      // Patients with a visit first (isNotNull true sorts before false), then
-      // most recent visit on top; visit-less patients sink to the bottom.
+      // Most recent visit first; patients without a visit last.
       .orderBy(desc(isNotNull(latestVisit.date)), desc(latestVisit.date));
 
     return result.map(getPatientWithImageUrl);
   }),
 
-  // Get single patient by ID with village details
   getById: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
@@ -205,15 +192,9 @@ export const patientsRouter = router({
         .where(eq(patients.id, input.id))
         .limit(1);
 
-      if (result) {
-        // Create patientImageUrl via map function based on patientImagePublicId and CLOUDINARY_URL
-        return getPatientWithImageUrl(result);
-      }
-
-      return null;
+      return result ? getPatientWithImageUrl(result) : null;
     }),
 
-  // Create new patient
   create: protectedProcedure
     .input(
       z
@@ -276,8 +257,8 @@ export const patientsRouter = router({
         thelarche,
         thelarcheAge,
       };
-      const hasPuberty = ALL_PUBERTY_FIELDS.some(
-        (field) => pubertyData[field] !== undefined,
+      const hasPuberty = ALL_PUBERTY_ITEMS.some(
+        ({ flag }) => pubertyData[flag] !== undefined,
       );
 
       if (!villageCodeId) {
@@ -297,7 +278,7 @@ export const patientsRouter = router({
       // Re-derive pediatric status server-side
       const isPediatric = calculateAge(dateOfBirth) < PEDIATRIC_AGE_THRESHOLD;
 
-      const patientImage: File = dataUrlToFile(
+      const patientImage = dataUrlToFile(
         input.patientImage,
         `${input.name}.jpg`,
       );
@@ -305,8 +286,7 @@ export const patientsRouter = router({
       const [patientImagePublicId, rekognitionFaceId] = await Promise.all([
         uploadToCloudinary(patientImage),
         generateFaceprint(input.patientImage).catch((error) => {
-          // Intake must not block on AWS: register the patient without a
-          // faceprint and warn once the row exists.
+          // Intake must not block on AWS; save the patient without a faceprint.
           console.error(
             "Faceprint generation failed during patient registration:",
             error,
@@ -315,36 +295,28 @@ export const patientsRouter = router({
         }),
       ]);
 
-      const newPatientInput = {
-        ...patientData,
-        dateOfBirth,
-        patientImagePublicId,
-        rekognitionFaceId,
-      };
-
       const [newPatient] = await db
         .insert(patients)
-        .values(newPatientInput)
+        .values({
+          ...patientData,
+          dateOfBirth,
+          patientImagePublicId,
+          rekognitionFaceId,
+        })
         .returning();
 
-      // Registration must not fail because AWS could not index the photo, but
-      // a patient with no faceprint can never be found by face search. Log it
-      // with the new id so the gap is observable (New Relic carries ctx).
       if (!rekognitionFaceId) {
         console.error(
           `Faceprint not generated for patient ${newPatient.id}; this patient is not searchable by face.`,
         );
       }
 
-      // Automatically create the patient's first visit
       const newVisit = await openVisitForPatient(
         db,
         newPatient.id,
         villageCodeId,
       );
 
-      // Only persist child vitals when the patient is actually pediatric
-      // and at least one child field was provided.
       const hasChildVitals =
         isPediatric &&
         (scoliosis !== undefined || pallor !== undefined || hasPuberty);
@@ -370,11 +342,10 @@ export const patientsRouter = router({
       return newPatient;
     }),
 
-  // Update patient
   update: protectedProcedure
     .input(
       z.object({
-        id: z.coerce.number().int(), // ID must be included for updates
+        id: z.coerce.number().int(),
         // A blank field is omitted so a partial update leaves the column alone.
         name: z.preprocess(blankToOmitted, z.string().optional()),
         identificationNumber: z.preprocess(
@@ -399,8 +370,7 @@ export const patientsRouter = router({
           updateData.identificationNumber.trim();
       }
 
-      // Reject an identificationNumber that already belongs to a different
-      // patient. This is the guard against creating duplicate IDs via updates.
+      // Reject an identificationNumber that belongs to another patient.
       if (updateData.identificationNumber) {
         const [conflict] = await db
           .select({ id: patients.id })
@@ -424,16 +394,13 @@ export const patientsRouter = router({
         }
       }
 
-      let uploaded: ReplacementImage | null = null;
-
-      // Client sends a new base64 image (recapture)
-      if (patientImage) {
-        uploaded = await uploadReplacementPatientImage(
-          id,
-          patientImage,
-          `${input.name ?? id}.jpg`,
-        );
-      }
+      const uploaded = patientImage
+        ? await uploadReplacementPatientImage(
+            id,
+            patientImage,
+            `${input.name ?? id}.jpg`,
+          )
+        : null;
 
       const [result] = await db
         .update(patients)
@@ -473,9 +440,8 @@ export const patientsRouter = router({
         throwNotFound("Patient not found.");
       }
 
-      // The point of this flow is to make the patient recognisable next time.
-      // Without a new faceprint, saving the photo would report success while
-      // face matching keeps failing, so reject and ask for a retake instead.
+      // This flow exists to make the patient recognisable by face, so a photo
+      // that could not be indexed is rejected rather than saved.
       if (!uploaded.imageUpdate.rekognitionFaceId) {
         await deleteFromCloudinary(
           uploaded.imageUpdate.patientImagePublicId,
@@ -520,7 +486,6 @@ export const patientsRouter = router({
       return saved;
     }),
 
-  // Delete patient
   delete: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .mutation(async ({ input }) => {
@@ -532,33 +497,20 @@ export const patientsRouter = router({
       return { success: !!result };
     }),
 
-  // searchPatientsByPicture uses AWS Rekognition to find matching patients based on a provided face image.
-  // It returns an array of patients whose rekognitionFaceId matches any of the FaceIds found in the search results.
-  // NOTE: Though this endpoint does not modify any data, it is a mutation because it receives a base64-encoded image as input, which can be large.
-  // Using a mutation allows for larger payloads compared to a query.
+  // Patients whose faceprint matches the picture. A mutation even though it
+  // only reads, because the base64 image is too large for a query's URL.
   searchPatientsByPicture: protectedProcedure
     .input(z.object({ picture: z.string() }))
     .mutation(async ({ input }) => {
-      // Step 1: Search for faceprint matches using the provided picture.
-      // Errors propagate to the client's error UI: an AWS outage must not
-      // look like "no match", which would push staff toward a duplicate.
-      const searchFaceprintResults = await searchFaceprint(input.picture);
-
-      // If there are no matches, return an empty array
-      if (!searchFaceprintResults || searchFaceprintResults.length === 0) {
-        return [];
-      }
-
-      // get the FaceIds from the search results, filtering out any undefined values
-      const faceIds = searchFaceprintResults
-        .map((item) => item.Face?.FaceId)
-        .filter((id): id is string => typeof id === "string"); // use Type Predicate to ensure TypeScript knows these are strings
+      const matches = await searchFaceprint(input.picture);
+      const faceIds = (matches ?? [])
+        .map((match) => match.Face?.FaceId)
+        .filter((id): id is string => typeof id === "string");
 
       if (faceIds.length === 0) {
         return [];
       }
 
-      // Step 2: Query the database for patients whose rekognitionFaceId matches any of the FaceIds found
       const matchingPatients = await db
         .select(selectPatientFields)
         .from(patients)

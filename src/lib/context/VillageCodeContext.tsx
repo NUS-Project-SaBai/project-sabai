@@ -15,8 +15,6 @@ interface VillageCodeContextValue {
   setSelectedVillageCodeId: (id: number | null) => void;
   villageCodes: VillageCode[] | undefined;
   isLoading: boolean;
-  isError: boolean;
-  error: unknown;
 }
 
 const VillageCodeContext = createContext<VillageCodeContextValue | undefined>(
@@ -24,14 +22,8 @@ const VillageCodeContext = createContext<VillageCodeContextValue | undefined>(
 );
 
 export function VillageCodeProvider({ children }: { children: ReactNode }) {
-  const {
-    data: villageCodes,
-    isLoading,
-    isError,
-    error,
-  } = trpc.villageCodesRouter.list.useQuery({
-    includeHidden: false,
-  });
+  const { data: villageCodes, isLoading } =
+    trpc.villageCodesRouter.list.useQuery({ includeHidden: false });
 
   const [villageState, setVillageState] = useSaveOnWrite<{
     selectedVillageCodeId: number | null;
@@ -46,7 +38,7 @@ export function VillageCodeProvider({ children }: { children: ReactNode }) {
     [setVillageState],
   );
 
-  // A hidden/deleted village drops out of the (visible-only) list, so clear it from storage
+  // Clear a stored village that has since been hidden or deleted.
   useEffect(() => {
     if (
       villageCodes &&
@@ -63,17 +55,8 @@ export function VillageCodeProvider({ children }: { children: ReactNode }) {
       setSelectedVillageCodeId,
       villageCodes,
       isLoading,
-      isError,
-      error,
     }),
-    [
-      selectedVillageCodeId,
-      setSelectedVillageCodeId,
-      villageCodes,
-      isLoading,
-      isError,
-      error,
-    ],
+    [selectedVillageCodeId, setSelectedVillageCodeId, villageCodes, isLoading],
   );
 
   return (

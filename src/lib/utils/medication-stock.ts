@@ -44,7 +44,7 @@ function splitKey(split: SplitPayload) {
 }
 
 function areSplitsDistinct(splits: SplitPayload[]) {
-  return new Set(splits.map(splitKey)).size == splits.length;
+  return new Set(splits.map(splitKey)).size === splits.length;
 }
 
 export function validateSplits(splits: SplitPayload[], parentQty: number) {

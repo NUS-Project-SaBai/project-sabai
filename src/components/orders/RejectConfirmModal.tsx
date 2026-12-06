@@ -1,9 +1,5 @@
 import { ConfirmDialog } from "@/components/interactive/ConfirmDialog";
 
-/**
- * Asks the pharmacist to confirm rejecting an order before its reserved stock
- * is returned to the shelf.
- */
 export default function RejectConfirmModal({
   medication,
   quantity,

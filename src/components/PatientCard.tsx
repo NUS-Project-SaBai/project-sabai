@@ -1,22 +1,12 @@
 import { ReactNode } from "react";
 import { PatientPhoto } from "@/components/PatientPhoto";
 
-/**
- * Stacked list of patient cards, shown on small screens (e.g mobile) in place of a table.
- * Hidden from the `md` breakpoint up.
- */
+/** Stacked patient cards shown in place of a table below `md`. */
 export function PatientCardList({ children }: { children: ReactNode }) {
   return <ul className="divide-y divide-border/60 md:hidden">{children}</ul>;
 }
 
-/**
- * Patient card for use inside PatientCardList: photo on the left, with the patient code,
- * name and any page-specific details or actions stacked on the right.
- * @param pictureUrl - The URL of the patient's photo.
- * @param patientCode - The patient's ID or code, e.g. a PatientCode component.
- * @param name - The patient's name.
- * @param children - Page-specific details and actions shown below the name.
- */
+/** A PatientCardList item; `children` (details, actions) go below the name. */
 export function PatientCard({
   pictureUrl,
   patientCode,

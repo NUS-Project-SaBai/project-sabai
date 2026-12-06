@@ -5,9 +5,6 @@ export type PatientsRouterListWithLatestVisitOutput =
 export type PatientsRouterListWithLatestVisitItem =
   PatientsRouterListWithLatestVisitOutput[number];
 
-export type MedicationStockRouterListWithBrandAndActiveIngredientItem =
-  RouterOutput["medicationStockRouter"]["listWithBrandAndActiveIngredient"][number];
-
 export type MedicationActiveIngredientsRouterListItem =
   RouterOutput["medicationActiveIngredientsRouter"]["list"][number];
 

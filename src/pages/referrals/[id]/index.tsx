@@ -15,7 +15,6 @@ import { ReferralMoneySection } from "@/components/referrals/ReferralMoneySectio
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
 import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
-import { formatPatientCode } from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
@@ -52,11 +51,6 @@ function ReferralDetailsPage() {
     );
   }
 
-  const patientCode = formatPatientCode(
-    referral.villageCode,
-    referral.patientId,
-  );
-
   return (
     <div className="min-h-dvh flex-1 p-4 sm:p-6">
       <PageTitle title="Referral Details" />
@@ -67,9 +61,8 @@ function ReferralDetailsPage() {
           { label: "Referral Details" },
         ]}
         title="Referral Details"
-        description={"Viewing Referral Details"}
+        description="Viewing Referral Details"
         actions={
-          // One equal-width column, like the PatientDocuments buttons it holds.
           <div className="flex w-full flex-col gap-2 sm:w-auto">
             <ReferralPdfLink referralId={referral.id} size="medium" />
             <PatientDocuments patientId={referral.patientId} showTakePhoto />
@@ -79,7 +72,7 @@ function ReferralDetailsPage() {
 
       <div className="mb-4 divide-y divide-slate-300 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
         <AccordionSection title="Patient Details" defaultOpen>
-          <ReferralOverviewSection referral={{ ...referral, patientCode }} />
+          <ReferralOverviewSection referral={referral} />
         </AccordionSection>
         <AccordionSection title="Referral Booth">
           <ReferralBoothSection key={referral.id} referral={referral} />

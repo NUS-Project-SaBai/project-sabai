@@ -2,12 +2,7 @@ import type { DropdownOption } from "@/components/form/app-form";
 
 export const CONSULT_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Clinical list of diagnosis categories.
- *
- * To be SSOT (Single Source of Truth) shared between the client dropdown and the
- * server-side validation.
- */
+/** Diagnosis categories, shared by the dropdown and server validation. */
 export const DIAGNOSIS_CATEGORIES = [
   "Cardiovascular",
   "Dermatology",
@@ -28,9 +23,6 @@ export const DIAGNOSIS_CATEGORIES = [
 
 export type DiagnosisCategory = (typeof DIAGNOSIS_CATEGORIES)[number];
 
-/**
- * The diagnosis categories formatted as RHFDropdown options.
- */
 export const DIAGNOSIS_CATEGORY_OPTIONS: DropdownOption[] =
   DIAGNOSIS_CATEGORIES.map((category) => ({
     label: category,

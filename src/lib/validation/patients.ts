@@ -5,13 +5,6 @@ import { ALL_PUBERTY_ITEMS } from "@/lib/constants/puberty";
 import { isFutureDate } from "@/lib/utils/date";
 import { calculateAge } from "@/lib/utils/patient";
 
-/**
- * Shared, dependency-free validation for the patient demographics form,
- * safe to import on both server and client. Request-shape schemas (the
- * form-data inputs consumed by `patientsRouter`) stay in
- * `@/server/schemas/patients` and compose the primitives here.
- */
-
 // A yyyy-MM-dd day, as submitted by <input type="date">.
 const dateOfBirthDay = z
   .string()
@@ -23,10 +16,7 @@ export const dateOfBirthSchema = dateOfBirthDay.refine(
   "Date of Birth cannot be in the future",
 );
 
-/**
- * The nine demographics fields shared by registration and editing. Both forms
- * use this exact schema, so the create and edit paths cannot drift apart.
- */
+/** Demographics fields, shared by registration and editing. */
 export const patientDemographicsSchema = z.object({
   name: z
     .string()
@@ -56,9 +46,8 @@ export type PatientDemographicsValues = z.infer<
 >;
 
 /**
- * Defaults for a blank demographics form. `gender` is intentionally omitted:
- * no empty value is valid for the enum, so the field starts unanswered and the
- * schema reports "Missing Gender!" on submit.
+ * `gender` is omitted: the enum has no blank value, so it starts unanswered
+ * and the schema reports "Missing Gender!" on submit.
  */
 export const blankPatientDemographics: Partial<PatientDemographicsValues> = {
   name: "",
@@ -72,9 +61,8 @@ export const blankPatientDemographics: Partial<PatientDemographicsValues> = {
 };
 
 /**
- * Registration adds the child-vitals fields screened on the create path.
- * Radios hold `true`/`false`/`null`; age inputs hold a string until the mapper
- * converts them to numbers, matching what RHF stores.
+ * Registration adds the child-vitals screening fields. Radios hold
+ * `true`/`false`/`null`; ages stay strings until the mapper parses them.
  */
 export const patientRegistrationSchema = patientDemographicsSchema
   .extend({

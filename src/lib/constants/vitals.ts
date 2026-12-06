@@ -1,11 +1,4 @@
-/**
- * Vitals column limits safe to import from client code.
- *
- * The numeric precision/scale values are also used by the Drizzle table
- * definition, so the form validation and the database columns stay in sync
- * without bundling Drizzle into the vitals page.
- */
-
+/** Vitals `numeric` column sizes, shared with the Drizzle table. */
 export const VITALS_NUMERIC_COLUMNS = {
   height: { precision: 5, scale: 2 },
   weight: { precision: 5, scale: 2 },

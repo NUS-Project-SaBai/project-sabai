@@ -4,8 +4,6 @@ import type { Tx } from "@/db/withUserTransaction";
 import type { ReferralCategory } from "@/lib/constants/referralCategories";
 import { INITIAL_REFERRAL_STATE } from "@/lib/constants/referralStates";
 
-// Accept either the shared connection or a transaction handle, so callers can
-// create the referral on its own or inside the consult transaction.
 type DbExecutor = typeof db | Tx;
 
 type InsertReferralInput = {
@@ -14,12 +12,7 @@ type InsertReferralInput = {
   referralNotes?: string | null;
 };
 
-/**
- * Creates a referral for a consult in the initial state.
- *
- * Shared by the consult-embedded creation path (inside its transaction) and
- * the standalone referral create procedure.
- */
+/** Creates a referral for a consult in the initial state. */
 export async function insertReferral(
   executor: DbExecutor,
   { consultId, referredFor, referralNotes }: InsertReferralInput,

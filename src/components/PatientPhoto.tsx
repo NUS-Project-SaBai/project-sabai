@@ -2,12 +2,8 @@ import { ImgProps } from "next/dist/shared/lib/get-img-props";
 import Image from "next/image";
 
 /**
- * Cloudinary stores the original upload, which can be many megabytes. The UI
- * only ever shows patient photos at a few hundred pixels, so ask Cloudinary
- * for a resized, auto-format copy instead of downloading the full image.
- *
- * Non-Cloudinary URLs (including the bundled default photo) are returned
- * unchanged.
+ * Asks Cloudinary for a resized copy instead of the multi-megabyte original.
+ * Other URLs are returned unchanged.
  */
 function withCloudinaryThumbnail(url: string, width: number) {
   const marker = "/image/upload/";
@@ -26,12 +22,8 @@ function withCloudinaryThumbnail(url: string, width: number) {
 }
 
 /**
- * PatientPhoto component displays a patient's photo, or a default image if the src is missing.
- * Defaults to a 128x128 pixel thumbnail, the standard size for patient list views.
- * Passing `className` replaces the default styling entirely.
- * @param pictureUrl - The URL of the patient's photo.
- * @param imgProps - Additional image properties to be passed to the Image component.
- * @returns The PatientPhoto component.
+ * A patient's photo (or a default image) as a 128px thumbnail. Passing
+ * `className` replaces the default styling.
  */
 export function PatientPhoto({
   pictureUrl,

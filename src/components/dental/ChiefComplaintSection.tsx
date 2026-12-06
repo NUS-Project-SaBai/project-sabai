@@ -8,7 +8,6 @@ import {
 
 export const chiefComplaintDefaultValues = nullDefaults(chiefComplaintSchema);
 
-/** Chief complaint section for the dental consultation. */
 export function ChiefComplaintSection({
   form,
 }: {

@@ -15,7 +15,6 @@ function photoFileName(date = new Date()) {
   return `photo-${day}-${time}.jpg`;
 }
 
-/** Takes a photo with the device camera and uploads it as a patient document. */
 export default function TakePhotoModal({
   patientId,
   onClose,

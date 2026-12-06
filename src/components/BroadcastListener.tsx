@@ -5,13 +5,9 @@ import { useBroadcastListener } from "@/lib/hooks/useBroadcastListener";
 import { trpc } from "@/utils/trpc";
 
 /**
- * Shows a toast for each live broadcast while a user is signed in, and keeps
- * the broadcast history in sync.
- *
- * The Realtime payload is already a complete list row, so it is written
- * straight into the cached history instead of refetching the whole list for
- * every connected client. When the history is not cached yet (the user is not
- * on /notifications), invalidate so the next visit fetches it.
+ * Toasts each live broadcast and writes it into the cached history, since the
+ * payload is already a complete list row. With no cached history, invalidate
+ * so the next visit fetches it.
  */
 export default function BroadcastListener() {
   const { session } = useSession();
@@ -29,9 +25,8 @@ export default function BroadcastListener() {
         return;
       }
 
-      // The router returns newest first and caps the default list at
-      // BROADCAST_LIST_DEFAULT_LIMIT; match both when prepending. Filter first
-      // so a refetch that already picked up this row cannot duplicate it.
+      // Match the router: newest first, capped at the default limit. Filter in
+      // case a refetch already picked up this row.
       list.setData(
         undefined,
         [broadcast, ...cached.filter((row) => row.id !== broadcast.id)].slice(

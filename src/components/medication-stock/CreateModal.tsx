@@ -37,12 +37,8 @@ export default function CreateModal({
     },
   });
 
-  const {
-    data: brandWithActiveIngredientData,
-    isLoading: brandWithActiveIngredientIsLoading,
-    isError: brandWithActiveIngredientIsError,
-    refetch: refetchBrandsWithActiveIngredient,
-  } = trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
+  const brandsQuery =
+    trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
 
   const createMutation = useFormMutation<CreateFormFields>(
     trpc.medicationStockRouter.create.useMutation,
@@ -90,23 +86,21 @@ export default function CreateModal({
         </form.AppField>
 
         <QueryStateView
-          isLoading={brandWithActiveIngredientIsLoading}
-          isError={brandWithActiveIngredientIsError}
+          isLoading={brandsQuery.isLoading}
+          isError={brandsQuery.isError}
           isEmpty={false}
           emptyMessage=""
           loadingMessage="Loading brands with active ingredients..."
-          onRetry={refetchBrandsWithActiveIngredient}
+          onRetry={brandsQuery.refetch}
         >
           <form.AppField name="medicationBrandId">
             {(field) => (
               <field.SelectField
                 label="Brand + Active Ingredient"
-                dropdownOptions={(brandWithActiveIngredientData ?? []).map(
-                  (elem) => ({
-                    value: elem.id.toString(),
-                    label: `${elem.activeIngredientName} (${elem.name})`,
-                  }),
-                )}
+                dropdownOptions={(brandsQuery.data ?? []).map((brand) => ({
+                  value: brand.id.toString(),
+                  label: `${brand.activeIngredientName} (${brand.name})`,
+                }))}
                 className="mb-4"
                 isRequired
               />

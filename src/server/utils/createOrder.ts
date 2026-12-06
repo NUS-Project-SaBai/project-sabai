@@ -87,11 +87,10 @@ export async function createOrderInTransaction(
 
 /**
  * Splits `stock` into a reserved child for the amount taken by the order and
- * an active remainder, then zeroes the parent stock.
- *
- * The caller must already hold a row lock on `stock` (`.for("update")`).
+ * an active remainder, then zeroes the parent stock. The caller must already
+ * hold a row lock on `stock`.
  */
-export async function splitStockForReservation(
+async function splitStockForReservation(
   tx: Tx,
   stock: typeof medicationStock.$inferSelect,
   take: number,

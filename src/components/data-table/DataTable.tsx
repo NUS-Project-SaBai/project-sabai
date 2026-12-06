@@ -7,7 +7,6 @@ import {
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
-  type OnChangeFn,
   type RowData,
   type SortingState,
 } from "@tanstack/react-table";
@@ -36,26 +35,19 @@ export interface DataTableProps<TData extends RowData> {
   getRowId?: (originalRow: TData, index: number) => string;
   emptyMessage: string;
   /**
-   * Fully custom mobile card. Return a complete `<li>`; the DataTable supplies
-   * the `<ul>`. Use this when a row needs bespoke layout, otherwise prefer the
-   * declarative `mobileTitle`/`mobileFields`/`mobileActions` trio below.
+   * Custom mobile card returning a complete `<li>`. Otherwise use
+   * `mobileTitle`/`mobileFields`/`mobileActions` for a standard card.
    */
   mobileCard?: (row: TData) => ReactNode;
-  /** Headline of the declarative mobile card, e.g. a brand name. */
   mobileTitle?: (row: TData) => ReactNode;
-  /** Definition-list fields shown under the mobile card headline. */
   mobileFields?: (row: TData) => MobileField[];
-  /** Actions rendered on the right of the mobile card headline. */
+  /** Shown to the right of the mobile card title. */
   mobileActions?: (row: TData) => ReactNode;
-  /** Accessible name for the stacked-card list, e.g. "Broadcast history". */
   mobileListLabel?: string;
   enableSorting?: boolean;
-  /** Controlled sorting state. Omit to let the DataTable own it. */
-  sorting?: SortingState;
-  onSortingChange?: OnChangeFn<SortingState>;
   /**
-   * Escape hatch for legacy row components that render their own `<tr>`
-   * (e.g. StockRow). Headers and sorting still come from `columns`.
+   * For row components that render their own `<tr>` (e.g. StockRow). Headers
+   * and sorting still come from `columns`.
    */
   renderRow?: (row: TData) => ReactNode;
   rowClassName?: (row: TData) => string | undefined;
@@ -65,15 +57,12 @@ const headerClass =
   "sticky top-0 z-10 bg-background px-3 py-2 text-left text-xs font-medium text-muted-foreground";
 const cellClass = "px-3 py-2 text-sm";
 
+const ariaSort = { asc: "ascending", desc: "descending" } as const;
+
 /**
- * Shared data table: one TanStack Table row model feeds the >=sm table and the
- * <sm cards. Sorting is client-side; lists are clinic-scale, so there is
- * intentionally no pagination row model.
- *
- * Mobile cards come in two shapes. `mobileCard` is a full custom `<li>` for
- * rows with bespoke layout; `mobileTitle` builds a quiet definition-style card
- * from the same row model, so ordinary administration tables need no
- * hand-written card renderer.
+ * A table from `sm` up and stacked cards below it, both fed by one TanStack
+ * row model. Sorting is client-side and there is no pagination: lists are
+ * clinic-scale.
  */
 export default function DataTable<TData extends RowData>({
   columns,
@@ -86,25 +75,20 @@ export default function DataTable<TData extends RowData>({
   mobileActions,
   mobileListLabel,
   enableSorting = true,
-  sorting,
-  onSortingChange,
   renderRow,
   rowClassName,
 }: DataTableProps<TData>) {
-  const [internalSorting, setInternalSorting] = useState<SortingState>([]);
-  const sortingState = sorting ?? internalSorting;
-  const handleSortingChange = onSortingChange ?? setInternalSorting;
+  const [sorting, setSorting] = useState<SortingState>([]);
 
-  // TanStack Table returns functions that cannot be memoized by the React
-  // Compiler; the library's own memoization is the source of truth.
+  // TanStack Table memoizes internally; the React Compiler cannot.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    state: { sorting: sortingState },
-    onSortingChange: handleSortingChange,
+    state: { sorting },
+    onSortingChange: setSorting,
     getRowId,
     enableSorting,
   });
@@ -115,22 +99,7 @@ export default function DataTable<TData extends RowData>({
 
   return (
     <>
-      {mobileCard ? (
-        <ul
-          aria-label={mobileListLabel}
-          className="divide-y divide-border/60 sm:hidden"
-        >
-          {rows.length === 0 ? (
-            <li className="p-12 text-center text-sm text-muted-foreground">
-              {emptyMessage}
-            </li>
-          ) : (
-            rows.map((row) => (
-              <Fragment key={row.id}>{mobileCard(row.original)}</Fragment>
-            ))
-          )}
-        </ul>
-      ) : mobileTitle ? (
+      {hasMobileCards ? (
         <ul
           aria-label={mobileListLabel}
           className="divide-y divide-border/60 sm:hidden"
@@ -141,6 +110,12 @@ export default function DataTable<TData extends RowData>({
             </li>
           ) : (
             rows.map((row) => {
+              if (mobileCard) {
+                return (
+                  <Fragment key={row.id}>{mobileCard(row.original)}</Fragment>
+                );
+              }
+
               const fields = mobileFields?.(row.original) ?? [];
 
               return (
@@ -150,7 +125,7 @@ export default function DataTable<TData extends RowData>({
                 >
                   <div className="flex min-h-11 items-center justify-between gap-3">
                     <div className="min-w-0 text-sm font-medium text-foreground">
-                      {mobileTitle(row.original)}
+                      {mobileTitle?.(row.original)}
                     </div>
                     {mobileActions ? (
                       <div className="flex shrink-0 items-center gap-2">
@@ -192,19 +167,23 @@ export default function DataTable<TData extends RowData>({
                 {headerGroup.headers.map((header) => {
                   const canSort = header.column.getCanSort();
                   const sorted = header.column.getIsSorted();
+                  const SortIcon =
+                    sorted === "asc"
+                      ? ArrowUp
+                      : sorted === "desc"
+                        ? ArrowDown
+                        : ArrowUpDown;
+                  const label = flexRender(
+                    header.column.columnDef.header,
+                    header.getContext(),
+                  );
 
                   return (
                     <TableHead
                       key={header.id}
                       colSpan={header.colSpan}
                       className={headerClass}
-                      aria-sort={
-                        sorted === "asc"
-                          ? "ascending"
-                          : sorted === "desc"
-                            ? "descending"
-                            : undefined
-                      }
+                      aria-sort={sorted ? ariaSort[sorted] : undefined}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -212,26 +191,17 @@ export default function DataTable<TData extends RowData>({
                           onClick={header.column.getToggleSortingHandler()}
                           className="flex items-center gap-1 text-left hover:text-foreground"
                         >
-                          {flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                          {sorted === "asc" ? (
-                            <ArrowUp aria-hidden className="h-3.5 w-3.5" />
-                          ) : sorted === "desc" ? (
-                            <ArrowDown aria-hidden className="h-3.5 w-3.5" />
-                          ) : (
-                            <ArrowUpDown
-                              aria-hidden
-                              className="h-3.5 w-3.5 text-muted-foreground/60"
-                            />
-                          )}
+                          {label}
+                          <SortIcon
+                            aria-hidden
+                            className={cn(
+                              "h-3.5 w-3.5",
+                              !sorted && "text-muted-foreground/60",
+                            )}
+                          />
                         </button>
                       ) : (
-                        flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )
+                        label
                       )}
                     </TableHead>
                   );

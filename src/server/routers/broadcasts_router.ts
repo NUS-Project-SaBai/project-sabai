@@ -48,13 +48,11 @@ export const broadcastsRouter = router({
   send: protectedProcedure
     .input(sendBroadcastSchema)
     .mutation(async ({ input, ctx }) => {
-      // `isAuthed` already loaded this user's public.users row.
-      const sender = ctx.appUser;
-      const senderName = sender.name;
+      const { id: senderId, name: senderName } = ctx.appUser;
 
       const [inserted] = await db
         .insert(broadcasts)
-        .values({ ...input, createdBy: sender.id })
+        .values({ ...input, createdBy: senderId })
         .returning();
       // Same shape as list, so clients can render the toast without a lookup.
       const row = { ...inserted, senderName };

@@ -16,8 +16,7 @@ type ChartConfig = {
   heightScale: number;
 };
 
-// Pixel offsets are calibrated to each printed chart. Typing this record
-// exhaustively ensures a future gender is configured before it can compile.
+// Pixel offsets calibrated to each printed chart.
 const CHART_CONFIG = {
   male: {
     src: "/boyhwgraph.png",
@@ -123,12 +122,12 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
     if (!canvas || !ctx || !inRange) return;
 
     const config = CHART_CONFIG[gender];
-    // age axis starts at 2, weight axis at 10 kg, height axis at 80 cm
+    // The age axis starts at 2.
     const xPixel = config.xOrigin + (age - 2) * config.xStep;
     const weightPixel =
-      config.weightOrigin - (weight - 10) * config.weightScale;
+      config.weightOrigin - (weight - MIN_WEIGHT_KG) * config.weightScale;
     const heightPixel =
-      config.heightOrigin - (height - 80) * config.heightScale;
+      config.heightOrigin - (height - MIN_HEIGHT_CM) * config.heightScale;
 
     const image = new Image();
     // Required so drawImage doesn't taint the canvas if the asset moves to a CDN.

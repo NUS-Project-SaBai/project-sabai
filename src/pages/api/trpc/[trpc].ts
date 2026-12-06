@@ -1,6 +1,3 @@
-/**
- * This file contains tRPC's HTTP response handler
- */
 import * as trpcNext from "@trpc/server/adapters/next";
 import { createContext } from "@/server/context";
 import { appRouter } from "@/server/routers/_app";
@@ -13,24 +10,12 @@ export const config = {
 
 export default trpcNext.createNextApiHandler({
   router: appRouter,
-  /**
-   * @see https://trpc.io/docs/v11/context
-   */
   createContext,
-  /**
-   * @see https://trpc.io/docs/v11/error-handling
-   */
   onError({ error }) {
     if (error.code === "INTERNAL_SERVER_ERROR") {
-      // The New Relic tracing middleware in src/server/trpc.ts records these
-      // with transaction context; this log is the local fallback.
+      // Local fallback; the tracing middleware in src/server/trpc.ts reports
+      // these to New Relic.
       console.error("Something went wrong", error);
     }
   },
-  /**
-   * @see https://trpc.io/docs/v11/caching#api-response-caching
-   */
-  // responseMeta() {
-  //   // ...
-  // },
 });

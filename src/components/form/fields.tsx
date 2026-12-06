@@ -18,36 +18,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useFieldContext } from "./form-context";
 
 /**
- * Field components for `useAppForm`. Each renders one labelled control wired
- * to its TanStack Form field, with the app's error display contract:
- * `aria-invalid` + `aria-describedby` + a red error line under the control.
- *
- * Usage — never import these directly; render them through the form:
- * ```tsx
- * <form.AppField
- *   name="email"
- *   children={(field) => <field.TextField label="Email" type="email" isRequired />}
- * />
- * ```
- *
- * Sizing follows the clinic-device floor: every control is at least 44px
- * tall and renders 16px text on every breakpoint, so iPhone/iPad Safari
- * never zooms on focus and touch targets stay comfortable.
+ * Field components for `useAppForm`; render them inside `<form.AppField>`.
+ * Controls are at least 44px tall with 16px text so iOS Safari never zooms
+ * on focus.
  */
 
-/** Values a dropdown option can hold; stored in form state as-is. */
 export type DropdownValue = string | number | boolean;
 
 export type DropdownOption<T extends DropdownValue = string> = {
   label: string;
   value: T;
-  /** Renders the option as unavailable, e.g. a loading placeholder. */
   disabled?: boolean;
 };
 
 type RadioOption = { label: string; value: string };
 
-/** Shared label + error scaffolding for the stacked field layout. */
 function FieldShell({
   id,
   label,
@@ -57,7 +42,7 @@ function FieldShell({
 }: {
   id: string;
   label?: string;
-  isRequired?: boolean;
+  isRequired: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -66,7 +51,7 @@ function FieldShell({
       {label && (
         <label htmlFor={id}>
           {label}
-          <IsRequiredStar isRequired={isRequired ?? false} />
+          <IsRequiredStar isRequired={isRequired} />
         </label>
       )}
       {children}
@@ -74,15 +59,9 @@ function FieldShell({
   );
 }
 
-/** Renders the field's validation errors below a control. */
-function FieldErrors({
-  errorId,
-  errors,
-}: {
-  errorId: string;
-  errors: Array<unknown>;
-}) {
-  const messages = errors
+/** Messages from a field's `meta.errors` (strings or zod issues). */
+export const errorMessages = (errors: Array<unknown>): string[] =>
+  errors
     .map((error) =>
       typeof error === "string"
         ? error
@@ -90,6 +69,14 @@ function FieldErrors({
     )
     .filter(Boolean) as string[];
 
+function FieldErrors({
+  errorId,
+  errors,
+}: {
+  errorId: string;
+  errors: Array<unknown>;
+}) {
+  const messages = errorMessages(errors);
   if (messages.length === 0) return null;
 
   return (
@@ -97,6 +84,22 @@ function FieldErrors({
       {messages.join(", ")}
     </p>
   );
+}
+
+/** The context field plus the ids that link its label and error line. */
+function useBoundField<T>() {
+  const field = useFieldContext<T>();
+  const errors = useSelector(field.store, (state) => state.meta.errors);
+  // A form can render the same field name more than once (e.g. medication
+  // stock rows), so the name alone can't link the label to the control.
+  const id = useId();
+  return {
+    field,
+    errors,
+    id,
+    errorId: `${id}-error`,
+    hasError: errors.length > 0,
+  };
 }
 
 export function TextField({
@@ -108,13 +111,7 @@ export function TextField({
   label?: string;
   isRequired?: boolean;
 }) {
-  const field = useFieldContext<string>();
-  const errors = useSelector(field.store, (state) => state.meta.errors);
-  // A form can render the same field name more than once (e.g. medication
-  // stock rows), so the name alone can't link the label to the control.
-  const id = useId();
-  const errorId = `${id}-error`;
-  const hasError = errors.length > 0;
+  const { field, errors, id, errorId, hasError } = useBoundField<string>();
 
   return (
     <FieldShell
@@ -148,14 +145,9 @@ export function NumberField({
   label?: string;
   isRequired?: boolean;
 }) {
-  const field = useFieldContext<number>();
-  const errors = useSelector(field.store, (state) => state.meta.errors);
-  const id = useId();
-  const errorId = `${id}-error`;
-  const hasError = errors.length > 0;
+  const { field, errors, id, errorId, hasError } = useBoundField<number>();
 
-  // Block the exponent characters <input type="number"> accepts but the app
-  // does not want ("e"/"E"), on keydown and on paste.
+  // type="number" accepts exponents ("1e3"); block typing or pasting them.
   const blockExponentKeys = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "e" || event.key === "E") event.preventDefault();
     props.onKeyDown?.(event);
@@ -203,11 +195,7 @@ export function TextareaField({
   label?: string;
   isRequired?: boolean;
 }) {
-  const field = useFieldContext<string>();
-  const errors = useSelector(field.store, (state) => state.meta.errors);
-  const id = useId();
-  const errorId = `${id}-error`;
-  const hasError = errors.length > 0;
+  const { field, errors, id, errorId, hasError } = useBoundField<string>();
 
   return (
     <FieldShell
@@ -245,19 +233,15 @@ export function SelectField<T extends DropdownValue = string>({
   className?: string;
   placeholder?: string;
 }) {
-  const field = useFieldContext<T>();
-  const errors = useSelector(field.store, (state) => state.meta.errors);
-  const id = useId();
-  const errorId = `${id}-error`;
-  const hasError = errors.length > 0;
+  const { field, errors, id, errorId, hasError } = useBoundField<T>();
 
-  // The Radix select reports chosen items as strings; map back to the
-  // option's original value so numbers/booleans stay typed in form state.
+  // Radix reports the chosen item as a string; map it back to the option's
+  // typed value.
   const handleChange = (itemValue: string) => {
     const option = dropdownOptions.find(
       (candidate) => String(candidate.value) === itemValue,
     );
-    field.handleChange((option ? option.value : "") as T);
+    field.handleChange((option?.value ?? "") as T);
   };
 
   return (
@@ -269,11 +253,7 @@ export function SelectField<T extends DropdownValue = string>({
     >
       <Select
         name={field.name}
-        value={
-          field.state.value == null || field.state.value === ("" as T)
-            ? ""
-            : String(field.state.value)
-        }
+        value={String(field.state.value ?? "")}
         onValueChange={handleChange}
       >
         <SelectTrigger
@@ -313,11 +293,7 @@ export function RadioGroupField({
   isRequired?: boolean;
   className?: string;
 }) {
-  const field = useFieldContext<string>();
-  const errors = useSelector(field.store, (state) => state.meta.errors);
-  const id = useId();
-  const errorId = `${id}-error`;
-  const hasError = errors.length > 0;
+  const { field, errors, id, errorId, hasError } = useBoundField<string>();
 
   return (
     <FieldShell
@@ -330,7 +306,7 @@ export function RadioGroupField({
         id={id}
         name={field.name}
         value={field.state.value ?? ""}
-        onValueChange={(value) => field.handleChange(value)}
+        onValueChange={field.handleChange}
         onBlur={field.handleBlur}
         aria-invalid={hasError}
         aria-describedby={hasError ? errorId : undefined}
@@ -360,11 +336,7 @@ export function CheckboxField({
   label: string;
   isRequired?: boolean;
 }) {
-  const field = useFieldContext<boolean>();
-  const errors = useSelector(field.store, (state) => state.meta.errors);
-  const id = useId();
-  const errorId = `${id}-error`;
-  const hasError = errors.length > 0;
+  const { field, errors, id, errorId, hasError } = useBoundField<boolean>();
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
@@ -388,7 +360,7 @@ export function CheckboxField({
           className="justify-self-end"
         />
       </label>
-      {hasError && <FieldErrors errorId={errorId} errors={errors} />}
+      <FieldErrors errorId={errorId} errors={errors} />
     </div>
   );
 }

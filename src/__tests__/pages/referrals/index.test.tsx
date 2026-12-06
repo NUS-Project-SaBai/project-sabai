@@ -5,7 +5,6 @@ import {
   assertLoadingSpinner,
 } from "@/__tests__/utils/helper-functions";
 
-// Hoisted so the mock factory and the tests share one typed object.
 const mockTrpc = vi.hoisted(() => ({
   useUtils: vi.fn(() => ({
     referralRouter: {

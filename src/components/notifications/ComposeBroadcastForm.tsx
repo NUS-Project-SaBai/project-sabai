@@ -41,9 +41,7 @@ export default function ComposeBroadcastForm() {
     {
       successMessage: "Broadcast sent!",
       errorMessage: "Failed to send broadcast.",
-      // The Realtime event owns the history refresh: the sender's own
-      // BroadcastListener writes the pushed row into the cached list.
-      // Keep the form values so the sender can retry.
+      // No invalidate: the sender's BroadcastListener adds the pushed row.
       onSuccess: () => form.reset(),
     },
   );

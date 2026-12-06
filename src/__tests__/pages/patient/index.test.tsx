@@ -4,7 +4,6 @@ import { RouterContext } from "next/dist/shared/lib/router-context.shared-runtim
 import type { NextRouter } from "next/router";
 import PatientsBasePage from "@/pages/patient";
 
-// Hoisted so the mock factory and the tests share one typed object.
 const mockTrpc = vi.hoisted(() => ({
   patientsRouter: {
     listWithLatestVisit: { useQuery: vi.fn() },

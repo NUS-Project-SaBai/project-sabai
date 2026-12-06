@@ -10,19 +10,16 @@ const toNumberOrNull = (value: unknown) => {
   if (typeof value === "string") {
     const trimmed = value.trim();
     if (trimmed === "") return null;
-    return Number(trimmed); // Returns a valid number or NaN
+    return Number(trimmed);
   }
 
   return value;
 };
 
 /**
- * Validator for a PostgreSQL `numeric` column. Accepts a number or numeric
- * string, checks it fits the column (bounds derived from the column's
- * precision/scale) and the input's `step`, then serializes back to the string
- * that Drizzle `numeric` columns expect.
- * A blank/cleared field is preserved as `null` (never coerced to 0).
- * `label` is used in error messages.
+ * A Postgres `numeric` column: takes a number or numeric string, checks it
+ * fits the column and the input's `step`, and outputs the string Drizzle
+ * expects. Blank stays `null` (never 0).
  */
 const numericColumn = (
   label: string,
@@ -45,10 +42,7 @@ const numericColumn = (
     .optional();
 };
 
-/**
- * Validator for a PostgreSQL `integer` column. Bounded to the int4 range so it
- * can never overflow. A blank/cleared value stays `null`.
- */
+/** A Postgres `integer` column, bounded to int4. Blank stays `null`. */
 const integerColumn = (label: string) =>
   z
     .union([z.number(), z.string(), z.null()])
@@ -65,10 +59,7 @@ const integerColumn = (label: string) =>
     )
     .optional();
 
-/**
- * The editable vitals fields, shared by the tRPC router and the vitals form.
- * `step` values mirror the form input `step`; bounds come from the DB columns.
- */
+/** The editable vitals fields; `step` mirrors each form input's `step`. */
 export const vitalsFieldsSchema = z.object({
   height: numericColumn("Height", VITALS_NUMERIC_COLUMNS.height, { step: 0.1 }), // cm
   weight: numericColumn("Weight", VITALS_NUMERIC_COLUMNS.weight, {
@@ -119,7 +110,6 @@ export const updateVitalsByVisitIdInput = vitalsFieldsSchema.partial().extend({
   visitId: z.number().int().positive(),
 });
 
-/** Form variant: the same clinical fields the form edits. */
 export const vitalsFormSchema = vitalsFieldsSchema;
 
 export type VitalsFormInput = z.input<typeof vitalsFormSchema>;

@@ -14,7 +14,7 @@ import {
 } from "@/lib/validation/referralPartners";
 
 export default function AddPartnerModal() {
-  const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
+  const [modalIsOpen, setModalIsOpen] = useState(false);
 
   const form = useAppForm({
     defaultValues: PARTNER_DEFAULT_VALUES,

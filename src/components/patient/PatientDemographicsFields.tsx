@@ -2,15 +2,7 @@ import { withForm } from "@/components/form/app-form";
 import type { PatientDemographicsValues } from "@/lib/validation/patients";
 import { genderDropdown } from "@/types/patient";
 
-/**
- * The nine patient demographics fields, shared by registration and editing.
- * Both forms use `patientDemographicsSchema` (see `@/lib/validation/patients`)
- * and pass their form in, so this JSX is the only place the field names and
- * labels are declared.
- *
- * `defaultValues` only drives the child form's type-checking; the parent form
- * owns the actual state.
- */
+// Only types the child form; the parent (registration or edit) owns the state.
 const demographicsDefaults: PatientDemographicsValues = {
   name: "",
   identificationNumber: "",

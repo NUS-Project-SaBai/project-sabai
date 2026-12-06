@@ -78,7 +78,6 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/Details/), "Hypertension");
 }
 
-/** Selects a referral category from the dropdown. */
 async function selectReferralCategory(
   user: ReturnType<typeof userEvent.setup>,
   category: string,
@@ -93,8 +92,8 @@ async function addOrder(
   dosageInstructions = "Twice daily",
 ) {
   await user.click(screen.getByRole("button", { name: "Add Order" }));
-  // Modal opens the <dialog> inside a requestAnimationFrame, so wait for it —
-  // until it is open, its contents are hidden from role queries.
+  // The modal opens on the next animation frame; until then its contents are
+  // hidden from role queries.
   const medicineSelect = await screen.findByRole("combobox", {
     name: /Medicine/,
   });

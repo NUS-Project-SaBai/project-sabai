@@ -13,14 +13,12 @@ const videoConstraints = {
 export function WebcamInput({
   imageDetails,
   setImageDetails,
-  cameraIsOpenCallback,
   size = 250,
   label = "Photo",
   required = true,
 }: {
   imageDetails: string | null;
   setImageDetails: (picture: string | null) => void;
-  cameraIsOpenCallback?: (isOpen: boolean) => void;
   size?: number;
   label?: string;
   required?: boolean;
@@ -29,21 +27,14 @@ export function WebcamInput({
 
   const webcamRef = useRef<Webcam>(null);
   const webcamCapture = useCallback(() => {
-    const imgSrc = webcamRef?.current?.getScreenshot() || null;
+    const imgSrc = webcamRef.current?.getScreenshot() || null;
     setImageDetails(imgSrc);
   }, [setImageDetails]);
 
+  // Show the camera only while there is no photo (just taken or passed in).
   useEffect(() => {
-    // close camera if image is already available (either photo just taken, or
-    // photo is already available when you open registration modal)
-    if (imageDetails) setCameraIsOpen(false);
-    // open camera automatically if there is no image
-    else setCameraIsOpen(true);
+    setCameraIsOpen(!imageDetails);
   }, [imageDetails, setCameraIsOpen]);
-
-  useEffect(() => {
-    if (cameraIsOpenCallback) cameraIsOpenCallback(cameraIsOpen);
-  }, [cameraIsOpen, cameraIsOpenCallback]);
 
   return (
     <div className="flex flex-col items-center">
@@ -98,7 +89,7 @@ export function WebcamInput({
             />
           )
         ) : (
-          // don't show cancel button when there is no image captured yet
+          // Cancel needs a photo to go back to.
           imageDetails != null && (
             <Button colour="white" title="Cancel" onClick={toggleCameraOpen} />
           )

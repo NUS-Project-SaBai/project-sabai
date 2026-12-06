@@ -8,7 +8,6 @@ import {
 
 export const remarksDefaultValues = nullDefaults(remarksSchema);
 
-/** Remarks section for the dental consultation. */
 export function RemarksSection({ form }: { form: DentalConsultationFormApi }) {
   return (
     <FormSection title="Remarks">

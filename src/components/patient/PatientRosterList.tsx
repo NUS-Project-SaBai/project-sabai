@@ -22,27 +22,18 @@ export interface PatientRosterColumn {
 
 export interface PatientRosterListProps {
   emptyMessage: string;
+  /** Rendered in each card and in the table's Actions column. */
   action: (patient: Patient) => ReactNode;
   transform?: (
     patients: PatientsRouterListWithLatestVisitOutput,
   ) => PatientsRouterListWithLatestVisitOutput;
   renderCardExtras?: (patient: Patient) => ReactNode;
+  /** Inserted before the Actions column. */
   extraColumns?: PatientRosterColumn[];
+  /** Replaces the ID and Photo columns. */
   identityColumn?: PatientRosterColumn;
 }
 
-/**
- * Renders the patient roster as mobile cards and a desktop table. Owns the
- * shared `listWithLatestVisit` query, its loading/error/empty states, and the
- * table/card scaffolding so roster pages only supply their own copy and actions.
- *
- * @param emptyMessage - Copy shown when there are no patients.
- * @param action - Per-patient action rendered in the card and the table's Actions column.
- * @param transform - Optional transform applied to the fetched roster, e.g. sorting.
- * @param renderCardExtras - Optional extra content shown on each mobile card.
- * @param extraColumns - Optional extra desktop columns inserted before Actions.
- * @param identityColumn - Replaces the default ID and Photo columns with one combined column.
- */
 export default function PatientRosterList({
   emptyMessage,
   action,

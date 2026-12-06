@@ -41,7 +41,7 @@ export function useBroadcastListener({
   // Keyed on `enabled` only, so a refreshed token or new callback doesn't
   // remove and re-add the channel.
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled) return;
 
     let cancelled = false;
     let channel: RealtimeChannel | null = null;

@@ -83,7 +83,6 @@ const CLINIC = "Clinic referred to";
 const SERVICE_CLASS = "Class of service";
 const MEMBER_IN_CHARGE = "PN member in charge";
 
-// Radix Select is a button trigger with the label as its accessible name.
 function dropdown(label: string) {
   return screen.getByRole("combobox", { name: label });
 }

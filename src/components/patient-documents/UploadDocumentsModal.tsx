@@ -13,7 +13,6 @@ type SelectedFile = { file: File; description: string };
 const isSameFile = (a: File, b: File) =>
   a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
-/** Picks files with descriptions and uploads them. Failed files stay in the list to retry. */
 export default function UploadDocumentsModal({
   patientId,
   onClose,
@@ -25,7 +24,6 @@ export default function UploadDocumentsModal({
   const upload = useUploadPatientFiles(patientId);
   const isUploading = upload.isPending;
 
-  // Rejects invalid files before they reach S3, and skips files already in the list.
   const addFiles = (files: FileList) => {
     const valid = Array.from(files).filter((file) => {
       const error = getFileError(file.size, file.type);

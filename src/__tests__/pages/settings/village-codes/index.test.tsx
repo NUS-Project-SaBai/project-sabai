@@ -5,7 +5,6 @@ import { trpc } from "@/utils/trpc";
 import { toast, Toaster } from "react-hot-toast";
 import { assertLoadingSpinner } from "@/__tests__/utils/helper-functions";
 
-// Mock tRPC
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
@@ -76,10 +75,10 @@ const mockVillageCodes = [
 describe("VillageCodesPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    toast.remove(); // remove actually removes everything immediately.
-    //dismiss might cause conflicts if multiple testcases are using toasts.
+    // remove() clears immediately; dismiss() animates out and can leak into
+    // the next test.
+    toast.remove();
 
-    // Mock the mutations with default implementations
     mockTrpc.villageCodesRouter.create.useMutation.mockReturnValue({
       mutate: vi.fn(),
     });
@@ -243,10 +242,7 @@ describe("VillageCodesPage", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    // The toast can fire while the Radix dialog is still mounted, and Radix
-    // marks the world outside an open dialog aria-hidden — including the
-    // global toast region. The app unmounts the dialog on success, which
-    // lifts the hiding; this synchronous lookup must opt into hidden nodes.
+    // The dialog is still mounted, so Radix aria-hides the toast region.
     const toastEl = screen.getByRole("status", { hidden: true });
 
     expect(toastEl).toBeInTheDocument();
@@ -528,14 +524,12 @@ describe("VillageCodesPage", () => {
   it("shows only visible village codes by default (hidden checkbox unchecked)", () => {
     render(<VillageCodesPage />);
 
-    // Should show visible village codes (PC and CA)
     const table = within(screen.getByRole("table"));
     expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
     expect(table.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
     expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
     expect(table.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
 
-    // Should NOT show hidden village code (TK)
     expect(
       screen.queryByText(MOCK_VILLAGE_CODES.TK.code),
     ).not.toBeInTheDocument();
@@ -544,7 +538,6 @@ describe("VillageCodesPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  // IncludeHidden = true
   it("shows all village codes when hidden checkbox is checked", async () => {
     const user = userEvent.setup();
 
@@ -554,7 +547,6 @@ describe("VillageCodesPage", () => {
     await user.click(showHiddenCheckbox);
 
     await waitFor(() => {
-      // Should show all village codes including hidden ones
       const table = within(screen.getByRole("table"));
       expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
       expect(table.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
@@ -565,7 +557,6 @@ describe("VillageCodesPage", () => {
     });
   });
 
-  // IncludeHidden = false
   it("hides village codes again when hidden checkbox is unchecked", async () => {
     const user = userEvent.setup();
 
@@ -590,7 +581,6 @@ describe("VillageCodesPage", () => {
       ).not.toBeInTheDocument();
     });
 
-    // Visible ones should still be there
     const table = within(screen.getByRole("table"));
     expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
     expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();

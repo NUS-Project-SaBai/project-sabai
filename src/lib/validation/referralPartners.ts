@@ -10,10 +10,7 @@ export const remarksSchema = z
     `Remarks must be ${REMARKS_MAX_LENGTH} characters or fewer.`,
   );
 
-/**
- * Values of the referral-partner create/edit form. Shared by the add modal and
- * the inline row.
- */
+/** Referral-partner create/edit form, used by the add modal and inline row. */
 export const partnerFormSchema = z.object({
   name: z
     .string()
@@ -62,7 +59,5 @@ export const toPartnerUpdatePayload = (
   values: EditFormFields,
 ): AddFormFields & { id: string } => ({
   id: values.id,
-  name: values.name,
-  remarks: values.remarks,
-  isActive: values.isActive,
+  ...toPartnerPayload(values),
 });

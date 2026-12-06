@@ -50,8 +50,7 @@ export default function Login() {
       setError(null);
 
       try {
-        // Keep the auth SDK out of the login page's first-load bundle; it is
-        // only needed once the user submits.
+        // Imported on submit to keep Supabase out of the first-load bundle.
         const { supabase } = await import("@/lib/supabaseClient");
         const { error } = await supabase.auth.signInWithPassword(value);
 
@@ -71,8 +70,7 @@ export default function Login() {
     },
   });
 
-  // The button must never stay in its busy state, even if sign-in throws.
-  // TanStack Form clears `isSubmitting` when the submit promise settles.
+  // Cleared when the submit promise settles, even if sign-in throws.
   const loading = useSelector(form.store, (state) => state.isSubmitting);
 
   return (
@@ -92,7 +90,6 @@ export default function Login() {
 
       <div className="relative z-10 w-full max-w-md px-4">
         <div className="rounded-2xl bg-white px-8 py-10 shadow-2xl">
-          {/* Header */}
           <div className="mb-4 text-center">
             <Image
               src="/sabaiLogo.png"
@@ -105,7 +102,6 @@ export default function Login() {
             <p className="mt-2 text-sm text-slate-500">Log in to Sabai.</p>
           </div>
 
-          {/* Form */}
           <form
             className="space-y-4"
             onSubmit={(e) => {
@@ -153,6 +149,4 @@ export default function Login() {
   );
 }
 
-Login.getLayout = function getLayout(page: React.ReactElement) {
-  return page;
-};
+Login.getLayout = (page: React.ReactElement) => page;
