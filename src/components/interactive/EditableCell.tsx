@@ -1,5 +1,6 @@
 import { RHFInput } from "./RHF/RHFInput";
 import { RHFTextArea } from "./RHF/RHFTextArea";
+import TruncatedText from "./TruncatedText";
 import { RegisterOptions } from "react-hook-form";
 
 interface EditableCellProps {
@@ -16,6 +17,11 @@ interface EditableCellProps {
    */
   multiline?: boolean;
   maxLength?: number;
+  /**
+   * When viewing, show the value on one line, cut off with an ellipsis, and
+   * let the user click it to see the full text. For fixed-width tables.
+   */
+  truncate?: boolean;
 }
 
 // Shared default so the prop reference stays stable across renders.
@@ -30,6 +36,7 @@ export default function EditableCell({
   registerOptions = DEFAULT_REGISTER_OPTIONS,
   multiline = false,
   maxLength,
+  truncate = false,
 }: EditableCellProps) {
   if (isEditing) {
     return multiline ? (
@@ -49,6 +56,10 @@ export default function EditableCell({
         maxLength={maxLength}
       />
     );
+  }
+
+  if (truncate) {
+    return <TruncatedText text={String(value ?? "")} />;
   }
 
   return <>{value}</>;
