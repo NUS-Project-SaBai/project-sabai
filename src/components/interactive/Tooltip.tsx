@@ -56,7 +56,7 @@ export function Tooltip({
             event.preventDefault();
           }
         }}
-        className="rounded-md bg-slate-800 px-3 py-2 text-xs font-normal text-white shadow-lg data-[state=closed]:sr-only [&>svg]:hidden"
+        className="bg-chrome px-2.5 py-1.5 text-xs font-normal text-white shadow-lg data-[state=closed]:sr-only [&>svg]:hidden"
       >
         {content}
       </TooltipContent>

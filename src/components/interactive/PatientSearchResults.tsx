@@ -10,10 +10,12 @@ interface PatientSearchResultsProps {
   onSelect: () => void;
   getPatientLink?: (patientId: number) => string;
   onRetry?: () => void;
+  /** The result Enter would open. */
+  activeIndex?: number;
 }
 
 /** Cap the search dropdown render so typing can't block on a huge roster. */
-const MAX_VISIBLE_RESULTS = 25;
+export const MAX_VISIBLE_RESULTS = 25;
 
 export default function PatientSearchResults({
   searchText,
@@ -23,6 +25,7 @@ export default function PatientSearchResults({
   onSelect,
   getPatientLink,
   onRetry,
+  activeIndex = -1,
 }: PatientSearchResultsProps) {
   if (searchText.trim() === "") {
     return null;
@@ -32,7 +35,10 @@ export default function PatientSearchResults({
   const hiddenCount = filteredPatients.length - visiblePatients.length;
 
   return (
-    <div className="absolute top-full left-0 right-0 px-2 py-1 bg-neutral-50 border border-neutral-100 rounded-md shadow-lg">
+    <div
+      id="patient-search-results"
+      className="absolute top-full right-0 left-0 z-40 mt-1 border border-border bg-popover text-popover-foreground shadow-lg max-sm:fixed max-sm:top-[var(--app-header-h)] max-sm:mt-0"
+    >
       <QueryStateView
         isLoading={isLoading && filteredPatients.length === 0}
         isError={isError && filteredPatients.length === 0}
@@ -41,22 +47,24 @@ export default function PatientSearchResults({
         loadingMessage="Loading patients…"
         onRetry={onRetry}
       >
-        <div className="flex flex-col gap-1 max-h-[77vh] overflow-y-auto">
-          {visiblePatients.map((patient) => (
-            <PatientSearchResultItem
-              key={patient.id}
-              patient={patient}
-              onSelect={onSelect}
-              linkPath={getPatientLink?.(patient.id)}
-            />
+        <ul className="max-h-[70dvh] divide-y divide-border overflow-y-auto">
+          {visiblePatients.map((patient, index) => (
+            <li key={patient.id}>
+              <PatientSearchResultItem
+                patient={patient}
+                onSelect={onSelect}
+                linkPath={getPatientLink?.(patient.id)}
+                active={index === activeIndex}
+              />
+            </li>
           ))}
-          {hiddenCount > 0 && (
-            <p className="px-2 py-1 text-xs text-neutral-500">
-              {hiddenCount} more match{hiddenCount === 1 ? "" : "es"} — keep
-              typing to narrow the results.
-            </p>
-          )}
-        </div>
+        </ul>
+        {hiddenCount > 0 && (
+          <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">
+            {hiddenCount} more match{hiddenCount === 1 ? "" : "es"}. Keep typing
+            to narrow the results.
+          </p>
+        )}
       </QueryStateView>
     </div>
   );

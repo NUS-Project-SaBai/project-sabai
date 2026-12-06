@@ -12,12 +12,12 @@ export default function LoadingSpinner({
     <div
       role="status"
       aria-live="polite"
-      className={clsx("text-center text-slate-500", className)}
+      className={clsx("text-center text-sm text-muted-foreground", className)}
       data-testid="loading-spinner"
     >
       <Spinner
         aria-hidden="true"
-        className="mx-auto mb-4 size-8 text-slate-400 motion-reduce:animate-none"
+        className="mx-auto mb-2 size-6 text-muted-foreground motion-reduce:animate-none"
       />
       {message}
     </div>
