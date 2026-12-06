@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";
-import { Button } from "@/components/interactive/Button/Button";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
 import { useFormMutation } from "@/hooks/useFormMutation";
 import {
@@ -48,6 +49,7 @@ export default function AddPartnerModal() {
         <Modal title="Add New Referral Partner" onClose={closeModal}>
           <ModalToast />
           <form
+            className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();
               void form.handleSubmit();
@@ -65,32 +67,24 @@ export default function AddPartnerModal() {
               )}
             </form.AppField>
             <form.AppField name="isActive">
-              {(field) => <field.CheckboxField label="Is Active?" />}
+              {(field) => <field.CheckboxField label="Active" />}
             </form.AppField>
-            <div className="flex flex-row gap-2">
-              <Button
-                colour="emerald"
-                type="submit"
-                className="w-full"
-                title={createMutation.isPending ? "Saving..." : "Save"}
-                disabled={createMutation.isPending}
-              />
-              <Button
-                colour="white"
-                title="Cancel"
-                className="w-full"
-                onClick={closeModal}
-              />
+            <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={closeModal}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={createMutation.isPending}>
+                {createMutation.isPending ? "Saving..." : "Save"}
+              </Button>
             </div>
           </form>
         </Modal>
       )}
 
-      <Button
-        colour="indigo"
-        onClick={() => setModalIsOpen(true)}
-        title="Add Referral Partner"
-      />
+      <Button onClick={() => setModalIsOpen(true)}>
+        <Plus aria-hidden />
+        Add Referral Partner
+      </Button>
     </>
   );
 }

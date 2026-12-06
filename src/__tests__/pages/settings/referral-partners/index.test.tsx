@@ -134,30 +134,55 @@ describe("ReferralPartnersPage", () => {
     render(<ReferralPartnersPage />);
 
     assertTableContents(screen.getByRole("table"), [
-      ["Name", "Remarks", "Active", "Actions"],
-      ["Angkor Hospital", "Paediatrics only", "", "EditDelete"],
-      ["Battambang Clinic", "", "", "EditDelete"],
+      ["Name", "Remarks", "Status", "Actions"],
+      ["Angkor Hospital", "Paediatrics only", "Active", "EditDelete"],
+      ["Battambang Clinic", "–", "Inactive", "EditDelete"],
     ]);
   });
 
-  it("shows is_active as a read-only checkbox", async () => {
-    const user = userEvent.setup();
+  it("shows whether each partner is active as a status, not a control", () => {
     render(<ReferralPartnersPage />);
 
-    const activeBox = screen.getByRole("checkbox", {
-      name: "Angkor Hospital is active",
-    });
-    const inactiveBox = screen.getByRole("checkbox", {
-      name: "Battambang Clinic is active",
-    });
+    const [activeRow, inactiveRow] = within(screen.getByRole("table"))
+      .getAllByRole("row")
+      .slice(1);
+    expect(within(activeRow).getByText("Active")).toBeInTheDocument();
+    expect(within(inactiveRow).getByText("Inactive")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
 
-    expect(activeBox).toBeChecked();
-    expect(activeBox).toBeDisabled();
-    expect(inactiveBox).not.toBeChecked();
-    expect(inactiveBox).toBeDisabled();
+  it("shows a phone card per partner that can be edited in place", async () => {
+    const user = userEvent.setup();
+    const mutate = mockMutationCalling("update", "onSuccess");
+    renderPage();
 
-    await user.click(activeBox);
-    expect(activeBox).toBeChecked();
+    const [firstCard] = within(
+      screen.getByRole("list", { name: "Referral partners" }),
+    ).getAllByRole("listitem");
+    expect(within(firstCard).getByText("Angkor Hospital")).toBeInTheDocument();
+    expect(within(firstCard).getByText("Paediatrics only")).toBeInTheDocument();
+    expect(within(firstCard).getByText("Active")).toBeInTheDocument();
+
+    await user.click(within(firstCard).getByRole("button", { name: "Edit" }));
+    const [editingCard] = within(
+      screen.getByRole("list", { name: "Referral partners" }),
+    ).getAllByRole("listitem");
+    const name = within(editingCard).getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Angkor Children's Hospital");
+    await user.click(
+      within(editingCard).getByRole("checkbox", {
+        name: "Angkor Hospital is active",
+      }),
+    );
+    await user.click(within(editingCard).getByRole("button", { name: "Save" }));
+
+    expect(mutate).toHaveBeenCalledWith({
+      id: ACTIVE_PARTNER.id,
+      name: "Angkor Children's Hospital",
+      remarks: "Paediatrics only",
+      isActive: false,
+    });
   });
 
   it("switches only the selected row to edit mode, and back on cancel", async () => {
