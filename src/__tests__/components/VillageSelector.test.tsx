@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
       { id: 2, name: "Ta Kev", code: "TK", colorHex: "#00ff00" },
     ] as { id: number; name: string; code: string; colorHex: string }[] | null,
     isLoading: false,
+    isError: false,
+    error: undefined as unknown,
+    refetch: vi.fn(),
   },
 }));
 
@@ -26,6 +29,7 @@ describe("VillageSelector", () => {
       { id: 2, name: "Ta Kev", code: "TK", colorHex: "#00ff00" },
     ];
     mocks.state.setSelectedVillageCodeId.mockReset();
+    mocks.state.isError = false;
   });
 
   it("shows the village name, or just its code when compact", () => {
@@ -63,5 +67,24 @@ describe("VillageSelector", () => {
     expect(
       screen.getByRole("link", { name: "No villages available" }),
     ).toHaveAttribute("href", "/settings/village-codes");
+  });
+
+  it("offers a retry, not 'no villages', when the list fails to load", async () => {
+    mocks.state.villageCodes = null;
+    mocks.state.isError = true;
+    render(<VillageSelector />);
+    expect(screen.queryByText("No villages available")).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Villages could not be loaded. Retry",
+      }),
+    );
+    expect(mocks.state.refetch).toHaveBeenCalled();
+  });
+
+  it("keeps the villages when a refresh fails", () => {
+    mocks.state.isError = true;
+    render(<VillageSelector />);
+    expect(screen.getByText("Phnom Chi")).toBeInTheDocument();
   });
 });

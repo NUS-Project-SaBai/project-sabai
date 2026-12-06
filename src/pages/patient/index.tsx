@@ -6,7 +6,8 @@ import { AppPanel } from "@/components/app/AppPanel";
 import QueryStateView from "@/components/interactive/QueryStateView";
 import PatientRosterList from "@/components/patient/PatientRosterList";
 import { Button } from "@/components/ui/button";
-import { isRecentVisit } from "@/lib/utils/visit";
+import { useNow } from "@/lib/hooks/useNow";
+import { isRecentVisit, RECENT_VISIT_HOURS } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
 
@@ -14,14 +15,11 @@ const getRowHref = (patient: { id: number }) => paths.patientDetail(patient.id);
 
 /** Every patient, latest visit first; a row opens the patient record. */
 function PatientsBasePage() {
-  const {
-    data: patients = [],
-    isLoading,
-    isError,
-    refetch,
-  } = trpc.patientsRouter.listWithLatestVisit.useQuery();
-  const recentCount = patients.filter((patient) =>
-    isRecentVisit(patient.lastVisitDate),
+  const query = trpc.patientsRouter.listWithLatestVisit.useQuery();
+  const patients = query.data;
+  const now = useNow();
+  const recentCount = patients?.filter((patient) =>
+    isRecentVisit(patient.lastVisitDate, now),
   ).length;
 
   return (
@@ -46,25 +44,32 @@ function PatientsBasePage() {
       <AppPanel
         title="All patients"
         description={
-          isLoading
-            ? undefined
-            : `${patients.length} patients, ${recentCount} seen in the last 12 h. Latest visit first.`
+          // Only for a loaded list: a failed load is not "0 patients".
+          patients
+            ? `${patients.length} patients, ${recentCount} seen in the last ${RECENT_VISIT_HOURS} h. Latest visit first.`
+            : undefined
         }
         flush
       >
         <QueryStateView
-          isLoading={isLoading}
-          isError={isError}
-          isEmpty={patients.length === 0}
+          query={{
+            data: patients,
+            isError: Boolean(query.isError),
+            error: query.error,
+          }}
           emptyMessage="No patients yet. Register the first one from Scan face."
-          onRetry={refetch}
+          loadingMessage="Loading patients…"
+          errorMessage="Patients could not be loaded. Check the connection and try again."
+          onRetry={() => void query.refetch()}
         >
-          <PatientRosterList
-            patients={patients}
-            emptyMessage="No patients yet."
-            getRowHref={getRowHref}
-            rowLinkLabel="Open record:"
-          />
+          {(rows) => (
+            <PatientRosterList
+              patients={rows}
+              emptyMessage="No patients yet."
+              getRowHref={getRowHref}
+              rowLinkLabel="Open record:"
+            />
+          )}
         </QueryStateView>
       </AppPanel>
     </div>

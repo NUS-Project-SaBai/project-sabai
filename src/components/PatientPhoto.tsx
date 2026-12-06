@@ -39,12 +39,15 @@ export function PatientPhoto({
   className?: string;
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const showPhoto = pictureUrl != null && pictureUrl !== failedUrl;
+  // "" (no photo stored) is not a photo URL.
+  const showPhoto = Boolean(pictureUrl?.trim()) && pictureUrl !== failedUrl;
 
   return (
     <Image
       src={
-        showPhoto ? withCloudinaryThumbnail(pictureUrl, size) : DEFAULT_PHOTO
+        showPhoto && pictureUrl
+          ? withCloudinaryThumbnail(pictureUrl, size)
+          : DEFAULT_PHOTO
       }
       unoptimized
       alt={alt}

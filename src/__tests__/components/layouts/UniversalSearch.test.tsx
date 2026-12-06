@@ -92,6 +92,11 @@ function renderSearch(onOpenChange = vi.fn()) {
   return onOpenChange;
 }
 
+const highlightedOption = () =>
+  screen
+    .getAllByRole("option")
+    .find((option) => option.getAttribute("aria-selected") === "true");
+
 describe("UniversalSearch", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -234,5 +239,77 @@ describe("UniversalSearch", () => {
     renderSearch();
     searchFor("Somchai");
     expect(patientIds()).toHaveLength(25);
+  });
+
+  describe("acts on what is typed, not on stale results", () => {
+    it("opens the typed patient when Enter beats the debounce", () => {
+      // An empty box lists the recent patient first.
+      rememberPatient(1);
+      renderSearch();
+      fireEvent.change(input(), { target: { value: "Nok" } });
+      // No timers advanced: the list on screen is still the recent patients.
+      fireEvent.keyDown(input(), { key: "Enter" });
+      expect(mocks.push).toHaveBeenCalledTimes(1);
+      expect(mocks.push).toHaveBeenCalledWith("/patient/2");
+    });
+
+    it("moves through the typed query's results before the debounce", () => {
+      renderSearch();
+      searchFor("Somchai");
+      fireEvent.change(input(), { target: { value: "PC0002" } });
+      fireEvent.keyDown(input(), { key: "ArrowDown" });
+      // "PC0002" lists Nok then Somchai; down from the first is Somchai.
+      expect(patientIds()).toEqual([2, 1]);
+      expect(highlightedOption()).toHaveAttribute("data-patient-id", "1");
+    });
+
+    it("keeps the highlighted patient when a refetch reorders the rows", () => {
+      const somchaiTwo = { ...patient, id: 3, name: "Somchai Tw" };
+      mockPatients({ data: [patient, somchaiTwo] });
+      const onOpenChange = vi.fn();
+      const { rerender } = render(
+        <UniversalSearch open onOpenChange={onOpenChange} />,
+      );
+      searchFor("Somchai");
+      const [first, second] = patientIds();
+      fireEvent.keyDown(input(), { key: "ArrowDown" });
+      expect(highlightedOption()).toHaveAttribute(
+        "data-patient-id",
+        String(second),
+      );
+
+      // A background refetch brings a new match that sorts first.
+      const newcomer = { ...patient, id: 4, name: "Somchai" };
+      mockPatients({ data: [newcomer, patient, somchaiTwo] });
+      rerender(<UniversalSearch open onOpenChange={onOpenChange} />);
+      expect(patientIds()).not.toEqual([first, second]);
+
+      fireEvent.keyDown(input(), { key: "Enter" });
+      expect(mocks.push).toHaveBeenCalledWith(`/patient/${second}`);
+    });
+
+    it("does not open a section while the recent patients are loading", () => {
+      rememberPatient(1);
+      mockPatients({ data: undefined, isLoading: true });
+      renderSearch();
+      expect(screen.getByText("Loading recent patients…")).toBeInTheDocument();
+      expect(highlightedOption()).toBeUndefined();
+      fireEvent.keyDown(input(), { key: "Enter" });
+      expect(mocks.push).not.toHaveBeenCalled();
+      // The arrows still reach the sections.
+      fireEvent.keyDown(input(), { key: "ArrowDown" });
+      expect(highlightedOption()).toBe(screen.getAllByRole("option")[0]);
+    });
+
+    it("keeps the last results with a notice when a refresh fails", () => {
+      mockPatients({ isError: true });
+      renderSearch();
+      searchFor("Nok");
+      expect(patientIds()).toEqual([2]);
+      expect(screen.getByText(/Couldn.t refresh/)).toBeInTheDocument();
+      expect(
+        screen.queryByText("Patients could not be loaded."),
+      ).not.toBeInTheDocument();
+    });
   });
 });

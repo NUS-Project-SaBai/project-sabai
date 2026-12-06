@@ -7,7 +7,8 @@ import { trpc } from "@/utils/trpc";
 /**
  * Toasts each live broadcast and writes it into the cached history, since the
  * payload is already a complete list row. With no cached history, invalidate
- * so the next visit fetches it.
+ * so the next visit fetches it. Each (re)subscription invalidates the history
+ * too, so broadcasts sent while the channel was down are backfilled.
  */
 export default function BroadcastListener() {
   const { session } = useSession();
@@ -15,6 +16,7 @@ export default function BroadcastListener() {
 
   useBroadcastListener({
     accessToken: session?.access_token ?? null,
+    onSubscribed: () => void utils.broadcastsRouter.list.invalidate(),
     onBroadcast: (broadcast) => {
       showBroadcastToast(broadcast);
 

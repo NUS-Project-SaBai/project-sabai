@@ -1,7 +1,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect } from "react";
 import { LogOut, Menu, ScanFace, Search } from "lucide-react";
 import { cn } from "cn";
 import { paths } from "@/utils/paths";
@@ -14,7 +14,9 @@ import {
 import SabaiLogo from "@/components/SabaiLogo";
 import VillageSelector from "@/components/VillageSelector";
 import { usePatientSearchLink } from "@/hooks/usePatientSearchLink";
-import { useSignOut } from "@/hooks/useSignOut";
+import { useSignOut, useSigningOut } from "@/hooks/useSignOut";
+import { useMachine } from "@/lib/machines/machine";
+import { shellOverlayMachine } from "@/lib/machines/shellOverlay";
 import {
   Sheet,
   SheetContent,
@@ -47,6 +49,15 @@ function isTypingTarget(target: EventTarget | null) {
   );
 }
 
+/** A dialog, sheet or alert is open (ours or a page's). */
+function isDialogOpen() {
+  return (
+    document.querySelector(
+      '[role="dialog"], [role="alertdialog"], dialog[open]',
+    ) !== null
+  );
+}
+
 function Brand() {
   return (
     <Link
@@ -65,8 +76,10 @@ function Brand() {
  * phones and tablets.
  */
 export default function SidebarLayout({ children }: { children: ReactNode }) {
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  // One overlay at a time: the phone navigation sheet or the search.
+  const [overlay, send] = useMachine(shellOverlayMachine);
+  const mobileSidebarOpen = overlay.kind === "nav";
+  const openSearch = () => send({ type: "openSearch" });
   const { placeholder } = usePatientSearchLink();
   const { pathname } = useRouter();
 
@@ -75,14 +88,16 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
       const isShortcut =
         (event.key === "k" && (event.metaKey || event.ctrlKey)) ||
         (event.key === "/" && !isTypingTarget(event.target));
-      if (isShortcut) {
+      // Never open the search over another dialog (a form, a confirmation,
+      // the navigation sheet): it would steal focus from it.
+      if (isShortcut && !isDialogOpen()) {
         event.preventDefault();
-        setSearchOpen(true);
+        send({ type: "openSearch" });
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [send]);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)]">
@@ -98,7 +113,14 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
       </aside>
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-[var(--app-header-h)] items-center gap-2 bg-chrome px-2 text-chrome-foreground shadow-sm sm:px-3">
-          <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+          <Sheet
+            open={mobileSidebarOpen}
+            onOpenChange={(open) =>
+              send(
+                open ? { type: "openNav" } : { type: "closed", overlay: "nav" },
+              )
+            }
+          >
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -121,7 +143,9 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
                 Main navigation
               </SheetDescription>
               <Brand />
-              <SidebarNav onNavigate={() => setMobileSidebarOpen(false)} />
+              <SidebarNav
+                onNavigate={() => send({ type: "closed", overlay: "nav" })}
+              />
             </SheetContent>
           </Sheet>
           {/* Phones: the section name stands in for the search box. */}
@@ -133,7 +157,7 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
           </p>
           <button
             type="button"
-            onClick={() => setSearchOpen(true)}
+            onClick={openSearch}
             // Start downloading the dialog before the click lands.
             onPointerEnter={() => void loadSearch()}
             onFocus={() => void loadSearch()}
@@ -155,8 +179,14 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
               </kbd>
             </span>
           </button>
-          {searchOpen ? (
-            <UniversalSearch open onOpenChange={setSearchOpen} />
+          {/* Mounted only while open, so every search starts fresh. */}
+          {overlay.kind === "search" ? (
+            <UniversalSearch
+              open
+              onOpenChange={(open) => {
+                if (!open) send({ type: "closed", overlay: "search" });
+              }}
+            />
           ) : null}
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             <div className="md:hidden">
@@ -164,7 +194,7 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
             </div>
             <button
               type="button"
-              onClick={() => setSearchOpen(true)}
+              onClick={openSearch}
               onPointerEnter={() => void loadSearch()}
               aria-haspopup="dialog"
               aria-label={placeholder}
@@ -202,6 +232,7 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const router = useRouter();
   const handleSignOut = useSignOut();
+  const signingOut = useSigningOut();
 
   return (
     <nav
@@ -249,11 +280,13 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <button
         type="button"
-        className="mt-3 flex h-9 items-center gap-2.5 border-t border-border px-3 pt-1 text-sm text-muted-foreground hover:bg-accent hover:text-foreground touch:h-11"
+        className="mt-3 flex h-9 items-center gap-2.5 border-t border-border px-3 pt-1 text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60 touch:h-11"
         onClick={handleSignOut}
+        disabled={signingOut}
+        aria-busy={signingOut}
       >
         <LogOut aria-hidden className="size-4 shrink-0" />
-        Sign out
+        {signingOut ? "Signing out…" : "Sign out"}
       </button>
     </nav>
   );

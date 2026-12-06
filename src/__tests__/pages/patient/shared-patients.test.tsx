@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TRPCClientError, type TRPCLink } from "@trpc/client";
 import { createTRPCReact, getQueryKey } from "@trpc/react-query";
 import { observable } from "@trpc/server/observable";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   fireEvent,
   render,
@@ -15,6 +15,12 @@ import UniversalSearch from "@/components/layouts/UniversalSearch";
 import EditPatientForm from "@/components/patient/EditPatientForm";
 import RegistrationPage from "@/components/scanFace/RegistrationPage";
 import MatchingPatients from "@/components/scanFace/MatchingPatients";
+import { useStartVisit } from "@/components/scanFace/useStartVisit";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  scanFaceFlowMachine,
+  type ScanFaceState,
+} from "@/lib/machines/scanFaceFlow";
 import PatientsBasePage from "@/pages/patient";
 import type { AppRouter } from "@/server/routers/_app";
 import type {
@@ -25,6 +31,7 @@ import type {
 vi.mock("next/router", () => ({
   useRouter: () => ({ pathname: "/patient", push: vi.fn() }),
 }));
+vi.mock("@/hooks/useSignOut", () => ({ useSignOut: () => vi.fn() }));
 vi.mock("@/lib/context/VillageCodeContext", () => ({
   useVillageCode: () => ({ selectedVillageCodeId: 2 }),
 }));
@@ -128,6 +135,39 @@ function SearchHarness() {
       </button>
       <UniversalSearch open={open} onOpenChange={setOpen} />
     </>
+  );
+}
+
+const PHOTO = "data:image/jpeg;base64,test";
+
+/** The registration form as the Scan Face flow shows it. */
+function RegistrationHarness() {
+  const [state, send] = useMachine(scanFaceFlowMachine, (): ScanFaceState => ({
+    kind: "registering",
+    photo: PHOTO,
+    busy: false,
+    lastCreated: null,
+  }));
+  return state.kind === "registering" ? (
+    <RegistrationPage state={state} send={send} />
+  ) : null;
+}
+
+/** Face matches for a captured photo, with the page's visit starter. */
+function MatchesHarness() {
+  const faceSearch =
+    testTrpc.patientsRouter.searchPatientsByPicture.useMutation();
+  const visit = useStartVisit();
+  const { mutate } = faceSearch;
+  // The page searches when the photo is captured.
+  useEffect(() => mutate({ picture: PHOTO }), [mutate]);
+  return (
+    <MatchingPatients
+      faceSearch={faceSearch}
+      visit={visit}
+      onLink={vi.fn()}
+      onRegister={vi.fn()}
+    />
   );
 }
 
@@ -238,7 +278,11 @@ describe("shared patient query", () => {
     searchFor("PC1");
     await waitFor(() => {
       // The page's error state and the search's own.
-      expect(screen.getByText("An error has occurred!")).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Patients could not be loaded. Check the connection and try again.",
+        ),
+      ).toBeInTheDocument();
       expect(
         screen.getByText("Patients could not be loaded."),
       ).toBeInTheDocument();
@@ -358,11 +402,7 @@ describe("shared patient query", () => {
         }
         return patients;
       },
-      <RegistrationPage
-        imgDetails="data:image/jpeg;base64,test"
-        setImgDetails={vi.fn()}
-        setMode={vi.fn()}
-      />,
+      <RegistrationHarness />,
     );
     await screen.findByRole("table");
     searchFor("PC");
@@ -451,10 +491,7 @@ describe("shared patient query", () => {
         }
         return patients;
       },
-      <MatchingPatients
-        imgDetails="data:image/jpeg;base64,test"
-        setMode={vi.fn()}
-      />,
+      <MatchesHarness />,
     );
     await closeSearch();
     await screen.findByRole("button", { name: /^Start Visit for/ });
