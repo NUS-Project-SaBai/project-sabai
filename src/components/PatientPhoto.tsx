@@ -33,13 +33,13 @@ export function PatientPhoto({
   alt = "",
   className,
 }: {
-  pictureUrl: string | null;
+  pictureUrl: string | null | undefined;
   size?: number;
   alt?: string;
   className?: string;
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const showPhoto = pictureUrl !== null && pictureUrl !== failedUrl;
+  const showPhoto = pictureUrl != null && pictureUrl !== failedUrl;
 
   return (
     <Image
@@ -50,7 +50,7 @@ export function PatientPhoto({
       alt={alt}
       width={size}
       height={size}
-      onError={() => setFailedUrl(pictureUrl)}
+      onError={() => setFailedUrl(pictureUrl ?? null)}
       style={{ width: size, height: size }}
       className={cn(
         "shrink-0 rounded-md border border-border bg-muted object-cover",
