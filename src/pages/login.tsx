@@ -29,7 +29,7 @@ function useLogin() {
         return;
       }
 
-      router.push(paths.patient());
+      await router.push(paths.patient());
     } catch (err) {
       setError(
         err instanceof Error
