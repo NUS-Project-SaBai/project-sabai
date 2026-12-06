@@ -51,8 +51,9 @@ export default function TakePhotoModal({
   return (
     <Modal
       title="Take Photo"
-      // Closing mid-upload would hide any failure message.
-      onClose={() => !isUploading && onClose()}
+      onClose={onClose}
+      // Closing mid-upload would hide its outcome (and the failed files).
+      canClose={!isUploading}
       maxWidthClassName="max-w-lg"
     >
       <ModalToast />
@@ -62,6 +63,7 @@ export default function TakePhotoModal({
           setImageDetails={setPhoto}
           size={480}
           required={false}
+          locked={isUploading}
         />
 
         {photo && (

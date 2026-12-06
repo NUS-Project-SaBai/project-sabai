@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";
@@ -6,6 +5,12 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
 import { useFormMutation } from "@/hooks/useFormMutation";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  canCloseDialog,
+  canSubmitDialog,
+  saveDialogMachine,
+} from "@/lib/machines/saveDialog";
 import {
   PARTNER_DEFAULT_VALUES,
   REMARKS_MAX_LENGTH,
@@ -14,13 +19,17 @@ import {
   type AddFormFields,
 } from "@/lib/validation/referralPartners";
 
+/** "Add Referral Partner" and its dialog. States: `saveDialog` machine. */
 export default function AddPartnerModal() {
-  const [modalIsOpen, setModalIsOpen] = useState(false);
+  const [dialog, send] = useMachine(saveDialogMachine);
+  const canClose = canCloseDialog(dialog);
 
   const form = useAppForm({
     defaultValues: PARTNER_DEFAULT_VALUES,
     validators: { onChange: partnerFormSchema },
     onSubmit: ({ value }) => {
+      if (!canSubmitDialog(dialog)) return;
+      send({ type: "submit" });
       createMutation.mutate(toPartnerPayload(partnerFormSchema.parse(value)));
     },
   });
@@ -28,8 +37,9 @@ export default function AddPartnerModal() {
   const utils = trpc.useUtils();
 
   const closeModal = () => {
+    if (!canClose) return;
     form.reset();
-    setModalIsOpen(false);
+    send({ type: "close" });
   };
 
   const createMutation = useFormMutation<AddFormFields>(
@@ -39,14 +49,22 @@ export default function AddPartnerModal() {
       errorMessage: "An error has occurred.",
       errorToast: { toasterId: "modal" },
       invalidate: () => utils.referralPartnersRouter.list.invalidate(),
-      onSuccess: closeModal,
+      onSuccess: () => {
+        form.reset();
+        send({ type: "succeeded" });
+      },
+      onError: () => send({ type: "failed" }),
     },
   );
 
   return (
     <>
-      {modalIsOpen && (
-        <Modal title="Add New Referral Partner" onClose={closeModal}>
+      {dialog.kind !== "closed" && (
+        <Modal
+          title="Add New Referral Partner"
+          onClose={closeModal}
+          canClose={canClose}
+        >
           <ModalToast />
           <form
             className="flex flex-col gap-3"
@@ -70,18 +88,23 @@ export default function AddPartnerModal() {
               {(field) => <field.CheckboxField label="Active" />}
             </form.AppField>
             <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
-              <Button type="button" variant="outline" onClick={closeModal}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!canClose}
+                onClick={closeModal}
+              >
                 Cancel
               </Button>
-              <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending ? "Saving..." : "Save"}
+              <Button type="submit" disabled={!canSubmitDialog(dialog)}>
+                {dialog.kind === "saving" ? "Saving..." : "Save"}
               </Button>
             </div>
           </form>
         </Modal>
       )}
 
-      <Button onClick={() => setModalIsOpen(true)}>
+      <Button onClick={() => send({ type: "open" })}>
         <Plus aria-hidden />
         Add Referral Partner
       </Button>

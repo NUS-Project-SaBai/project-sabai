@@ -1,9 +1,11 @@
-import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Modal from "@/components/interactive/Modal";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import QueryStateView from "@/components/interactive/QueryStateView";
+import { useMachine } from "@/lib/machines/machine";
+import { canCloseDialog, saveDialogMachine } from "@/lib/machines/saveDialog";
 import { trpc, type RouterOutput } from "@/utils/trpc";
 
 // Loaded on open so read-only pages don't ship the form and webcam code.
@@ -26,36 +28,33 @@ type EditPatientDetailsButtonProps = {
   | { patientId: number; patient?: never }
 );
 
+/**
+ * "Edit Patient Details" and its dialog (`saveDialog` machine): the dialog
+ * cannot be closed while the save runs, so its toast and `onSaved` land.
+ * A fetched patient shows loading, a load error (with retry) and "not
+ * found" as separate states.
+ */
 export function EditPatientDetailsButton({
   patient: givenPatient,
   patientId,
   onSaved,
 }: EditPatientDetailsButtonProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const shouldFetch = patientId !== undefined;
-  const { data: fetchedPatient, isLoading } =
-    trpc.patientsRouter.getById.useQuery(
-      { id: patientId ?? 0 },
-      { enabled: isEditing && shouldFetch },
-    );
-  const patient = givenPatient ?? fetchedPatient;
+  const [dialog, send] = useMachine(saveDialogMachine);
+  const isOpen = dialog.kind !== "closed";
+  const canClose = canCloseDialog(dialog);
+  const patientQuery = trpc.patientsRouter.getById.useQuery(
+    { id: patientId ?? 0 },
+    { enabled: isOpen && patientId !== undefined },
+  );
 
-  function renderForm() {
-    if (shouldFetch && isLoading) {
-      return <LoadingSpinner message="Loading patient..." className="p-8" />;
-    }
-    if (!patient) {
-      return (
-        <p className="p-8 text-center font-semibold text-destructive">
-          Patient not found
-        </p>
-      );
-    }
+  function renderForm(patient: Patient) {
     return (
       <EditPatientForm
         patient={patient}
+        onSaving={() => send({ type: "submit" })}
+        onFailed={() => send({ type: "failed" })}
         onSuccess={() => {
-          setIsEditing(false);
+          send({ type: "succeeded" });
           onSaved?.();
         }}
       />
@@ -64,17 +63,30 @@ export function EditPatientDetailsButton({
 
   return (
     <>
-      <Button variant="outline" onClick={() => setIsEditing(true)}>
+      <Button variant="outline" onClick={() => send({ type: "open" })}>
         <Pencil aria-hidden />
         Edit Patient Details
       </Button>
-      {isEditing && (
+      {isOpen && (
         <Modal
           title="Edit Patient Details"
-          onClose={() => setIsEditing(false)}
+          onClose={() => send({ type: "close" })}
+          canClose={canClose}
           maxWidthClassName="max-w-3xl"
         >
-          {renderForm()}
+          {givenPatient ? (
+            renderForm(givenPatient)
+          ) : (
+            <QueryStateView
+              query={patientQuery}
+              loadingMessage="Loading patient..."
+              errorMessage="Couldn't load this patient. Check the connection and try again."
+              emptyMessage="Patient not found"
+              onRetry={() => void patientQuery.refetch()}
+            >
+              {(patient) => (patient ? renderForm(patient) : null)}
+            </QueryStateView>
+          )}
         </Modal>
       )}
     </>

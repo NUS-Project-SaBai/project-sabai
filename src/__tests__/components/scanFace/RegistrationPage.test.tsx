@@ -2,7 +2,11 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import RegistrationPage from "@/components/scanFace/RegistrationPage";
-import { Mode } from "@/types/scan";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  scanFaceFlowMachine,
+  type ScanFaceState,
+} from "@/lib/machines/scanFaceFlow";
 
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -35,8 +39,6 @@ vi.mock("@/lib/context/VillageCodeContext", () => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
 
-const noop = vi.fn();
-
 // Radix Select observes layout and captures pointers; jsdom lacks the APIs.
 beforeAll(() => {
   Object.defineProperty(window, "ResizeObserver", {
@@ -59,14 +61,33 @@ const MENARCHE = /^Menarche/;
 const THELARCHE = /^Thelarche/;
 const PUBERTY_LABELS = [VOICE_CHANGE, PUBARCHE, MENARCHE, THELARCHE];
 
-function renderPage(imgDetails: string | null = "data:image/jpeg;base64,x") {
-  return render(
-    <RegistrationPage
-      imgDetails={imgDetails}
-      setImgDetails={noop}
-      setMode={noop as unknown as React.Dispatch<React.SetStateAction<Mode>>}
-    />,
+/** The form inside the Scan Face flow's `registering` state. */
+function Harness({ photo }: { photo: string | null }) {
+  const [state, send] = useMachine(scanFaceFlowMachine, (): ScanFaceState => ({
+    kind: "registering",
+    photo,
+    busy: false,
+    lastCreated: null,
+  }));
+  return state.kind === "registering" ? (
+    <>
+      <RegistrationPage state={state} send={send} />
+      <button
+        type="button"
+        onClick={() =>
+          send({ type: "captured", photo: "data:image/jpeg;base64,y" })
+        }
+      >
+        Take test photo
+      </button>
+    </>
+  ) : (
+    <p>Left registration</p>
   );
+}
+
+function renderPage(photo: string | null = "data:image/jpeg;base64,x") {
+  return render(<Harness photo={photo} />);
 }
 
 /** Returns a YYYY-MM-DD string for a patient who turns `years` old today. */
@@ -472,16 +493,16 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
 
   it("shows the registered patient with a link to their record", async () => {
     // Given: creating the patient succeeds and returns the new record
-    const mutate = vi.fn(
-      (
-        _input: unknown,
-        options: { onSuccess: (created: { id: number; name: string }) => void },
-      ) => options.onSuccess({ id: 42, name: "Ada Lovelace" }),
+    let onSuccess:
+      | ((created: { id: number; name: string }) => void)
+      | undefined;
+    const mutate = vi.fn(() => onSuccess?.({ id: 42, name: "Ada Lovelace" }));
+    mockTrpc.patientsRouter.create.useMutation.mockImplementation(
+      (options: { onSuccess: typeof onSuccess }) => {
+        onSuccess = options.onSuccess;
+        return { mutate, isPending: false };
+      },
     );
-    mockTrpc.patientsRouter.create.useMutation.mockReturnValue({
-      mutate,
-      isPending: false,
-    });
     const user = userEvent.setup();
     const { container } = renderPage();
     for (const [name, value] of [
@@ -507,5 +528,92 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
       "href",
       "/patient/42",
     );
+  });
+});
+
+describe("RegistrationPage — while creating", () => {
+  async function fillAdult(
+    user: ReturnType<typeof userEvent.setup>,
+    container: HTMLElement,
+  ) {
+    for (const [name, value] of [
+      ["name", "Ada Lovelace"],
+      ["identificationNumber", "ID42"],
+      ["contactNo", "12345678"],
+      ["drugAllergy", "None"],
+      ["dateOfBirth", "1990-01-01"],
+    ]) {
+      await user.type(container.querySelector(`input[name="${name}"]`)!, value);
+    }
+    await selectGender(user, "female");
+  }
+
+  it("blocks Match Instead and a second submit until the request settles (regression)", async () => {
+    // Given: the create request never answers
+    const mutate = vi.fn();
+    mockTrpc.patientsRouter.create.useMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+    const user = userEvent.setup();
+    const { container } = renderPage();
+    await fillAdult(user, container);
+
+    // When: the form is submitted twice
+    const submit = screen.getByRole("button", { name: "Create New Patient" });
+    await user.click(submit);
+    await user.click(submit);
+
+    // Then: one request, and the mode cannot be left while it runs
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(
+      screen.getByRole("button", { name: "Creating new patient..." }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Match Instead" }),
+    ).toBeDisabled();
+  });
+
+  it("clears the last registered banner when the next attempt starts (regression)", async () => {
+    // Given: one patient was registered, and the next request will fail
+    let options: {
+      onSuccess: (created: { id: number; name: string }) => void;
+      onError: (error: unknown) => void;
+    };
+    let fail = false;
+    const mutate = vi.fn(() =>
+      fail
+        ? options.onError(new Error("boom"))
+        : options.onSuccess({ id: 42, name: "Ada Lovelace" }),
+    );
+    mockTrpc.patientsRouter.create.useMutation.mockImplementation(
+      (o: typeof options) => {
+        options = o;
+        return { mutate, isPending: false };
+      },
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = userEvent.setup();
+    const { container } = renderPage();
+    await fillAdult(user, container);
+    await user.click(
+      screen.getByRole("button", { name: "Create New Patient" }),
+    );
+    expect(await screen.findByText("0042")).toBeInTheDocument();
+
+    // When: a new photo is taken and the next registration fails
+    fail = true;
+    await user.click(screen.getByRole("button", { name: "Take test photo" }));
+    await fillAdult(user, container);
+    await user.click(
+      screen.getByRole("button", { name: "Create New Patient" }),
+    );
+
+    // Then: the old banner is gone, so it cannot be read as this attempt's result
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("0042")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Create New Patient" }),
+    ).toBeEnabled();
   });
 });

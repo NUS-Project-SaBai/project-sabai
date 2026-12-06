@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSelector } from "@tanstack/react-form";
 import { trpc } from "@/utils/trpc";
 import toast from "react-hot-toast";
@@ -7,8 +7,16 @@ import Modal from "@/components/interactive/Modal";
 import type { NewVillageCode, VillageCode } from "@/db/schema/villageCodes";
 import { DEFAULT_FORM, FormFields } from "@/types/village-codes";
 import { villageCodeFormSchema } from "@/lib/validation/villageCodes";
-import { useSaveOnWrite } from "@/hooks/useSaveOnWrite";
 import { useFormMutation } from "@/hooks/useFormMutation";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  canCloseDialog,
+  canSubmitDialog,
+  hasChanges,
+  NOTHING_CHANGED_MESSAGE,
+  OPEN_DIALOG,
+  saveDialogMachine,
+} from "@/lib/machines/saveDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ModalToast from "@/components/interactive/ModalToast";
@@ -17,78 +25,101 @@ type ChangeModalProps =
   | { onClose: () => void; mode: "new"; code?: never }
   | { onClose: () => void; mode: "edit"; code: VillageCode };
 
+/** Where an unsaved new code is kept, so closing the dialog loses nothing. */
+const DRAFT_KEY = "village-codes-form";
+
+function readDraft(): NewVillageCode {
+  try {
+    const stored = window.localStorage.getItem(DRAFT_KEY);
+    return stored ? { ...DEFAULT_FORM, ...JSON.parse(stored) } : DEFAULT_FORM;
+  } catch {
+    return DEFAULT_FORM;
+  }
+}
+
+// Written on every change (not debounced), so a draft closed a moment after
+// typing still has the last keystroke.
+function writeDraft(values: NewVillageCode) {
+  try {
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(values));
+  } catch {
+    // Storage full or blocked: the draft is a convenience only.
+  }
+}
+
+function clearDraft() {
+  try {
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/**
+ * Create or edit a village code. Open while mounted; closing is blocked while
+ * saving (`saveDialog` machine), and a new code resumes its saved draft.
+ */
 export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
   const utils = trpc.useUtils();
-  const [formData, setFormData, clearFormData] = useSaveOnWrite<NewVillageCode>(
-    "village-codes-form",
-    DEFAULT_FORM,
-    [],
-  );
-
+  const [dialog, send] = useMachine(saveDialogMachine, OPEN_DIALOG);
+  const canClose = canCloseDialog(dialog);
   const isEditing = mode === "edit";
 
-  // A new code resumes the saved draft.
-  const currentValues = isEditing
-    ? {
+  // Read once: the form owns the values after that.
+  const [initialValues] = useState<FormFields>(() => {
+    if (isEditing) {
+      return {
         code: code.code,
         name: code.name,
         colorHex: code.colorHex,
         isVisible: code.isVisible,
-      }
-    : {
-        name: formData.name,
-        code: formData.code,
-        colorHex: formData.colorHex,
-        isVisible: formData.isVisible ?? true,
       };
-
-  // Snapshot once: feeding the persisted draft back in while typing would
-  // reset the form.
-  const [initialValues] = useState(currentValues);
+    }
+    const draft = readDraft();
+    return {
+      name: draft.name,
+      code: draft.code,
+      colorHex: draft.colorHex ?? DEFAULT_FORM.colorHex!,
+      isVisible: draft.isVisible ?? true,
+    };
+  });
 
   const form = useAppForm({
     defaultValues: initialValues,
     validators: { onChange: villageCodeFormSchema },
+    listeners: {
+      // Persist the new-code draft as it is typed; editing never overwrites it.
+      onChange: ({ formApi }) => {
+        if (isEditing) return;
+        const values = formApi.state.values;
+        writeDraft({
+          name: values.name ?? DEFAULT_FORM.name,
+          code: values.code ?? DEFAULT_FORM.code,
+          colorHex: values.colorHex ?? DEFAULT_FORM.colorHex,
+          isVisible: values.isVisible ?? DEFAULT_FORM.isVisible,
+        });
+      },
+    },
     onSubmit: ({ value }) => {
+      if (!canSubmitDialog(dialog)) return;
+      if (isEditing && !hasChanges(value, initialValues)) {
+        toast.error(NOTHING_CHANGED_MESSAGE, { toasterId: "modal" });
+        return;
+      }
       const data = villageCodeFormSchema.parse(value);
+      send({ type: "submit" });
       if (mode === "edit") {
-        if (isDirty) {
-          updateMutation.mutate({ ...data, id: code.id });
-        } else {
-          toast.error("Fields not changed!", { toasterId: "modal" });
-        }
+        updateMutation.mutate({ ...data, id: code.id });
       } else {
         createMutation.mutate(data);
       }
     },
   });
 
-  const isDirty = useSelector(form.store, (state) => state.isDirty);
   const watchedColor = useSelector(
     form.store,
     (state) => state.values.colorHex,
   );
-
-  // Persist the new-code draft as it is typed; editing never overwrites it.
-  useEffect(() => {
-    if (isEditing) return;
-
-    let previousValues = form.state.values;
-    const subscription = form.store.subscribe(() => {
-      const values = form.state.values;
-      if (values === previousValues) return;
-      previousValues = values;
-
-      setFormData({
-        name: values.name ?? DEFAULT_FORM.name,
-        code: values.code ?? DEFAULT_FORM.code,
-        colorHex: values.colorHex ?? DEFAULT_FORM.colorHex,
-        isVisible: values.isVisible ?? DEFAULT_FORM.isVisible,
-      });
-    });
-
-    return () => subscription.unsubscribe();
-  }, [form, isEditing, setFormData]);
 
   const createMutation = useFormMutation<FormFields>(
     trpc.villageCodesRouter.create.useMutation,
@@ -98,10 +129,11 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
       errorToast: { toasterId: "modal" },
       invalidate: () => utils.villageCodesRouter.list.invalidate(),
       onSuccess: () => {
-        form.reset();
-        clearFormData();
+        clearDraft();
+        send({ type: "succeeded" });
         onClose();
       },
+      onError: () => send({ type: "failed" }),
     },
   );
 
@@ -113,16 +145,22 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
       errorToast: { toasterId: "modal" },
       invalidate: () => utils.villageCodesRouter.list.invalidate(),
       onSuccess: () => {
-        form.reset();
+        send({ type: "succeeded" });
         onClose();
       },
+      onError: () => send({ type: "failed" }),
     },
   );
+
+  const requestClose = () => {
+    if (canClose) onClose();
+  };
 
   return (
     <Modal
       title={isEditing ? "Edit Village Code" : "New Village Code"}
-      onClose={onClose}
+      onClose={requestClose}
+      canClose={canClose}
     >
       <ModalToast />
       <form
@@ -168,10 +206,17 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
           {(field) => <field.CheckboxField label="Visible for new visits" />}
         </form.AppField>
         <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!canClose}
+            onClick={requestClose}
+          >
             Cancel
           </Button>
-          <Button type="submit">Save</Button>
+          <Button type="submit" disabled={!canSubmitDialog(dialog)}>
+            {dialog.kind === "saving" ? "Saving..." : "Save"}
+          </Button>
         </div>
       </form>
     </Modal>

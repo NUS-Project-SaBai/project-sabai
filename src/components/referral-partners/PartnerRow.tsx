@@ -83,7 +83,11 @@ function usePartnerEditor(partner: ReferralPartner) {
           <Button disabled={editor.isUpdatePending} onClick={editor.save}>
             {editor.isUpdatePending ? "Saving..." : "Save"}
           </Button>
-          <Button variant="outline" onClick={editor.cancelEdit}>
+          <Button
+            variant="outline"
+            disabled={!editor.canCancel}
+            onClick={editor.cancelEdit}
+          >
             Cancel
           </Button>
         </>

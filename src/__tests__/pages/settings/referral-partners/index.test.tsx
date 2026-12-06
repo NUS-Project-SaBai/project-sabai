@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ReferralPartnersPage from "@/pages/settings/referral-partners";
 import { trpc } from "@/utils/trpc";
@@ -363,5 +363,90 @@ describe("ReferralPartnersPage", () => {
       await within(dialog).findByText("Please input a name."),
     ).toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
+  });
+
+  // --- Regressions: one request per action, nothing lost mid-request ---
+
+  function mockPendingMutation(hook: "create" | "update" | "delete") {
+    const mutate = vi.fn();
+    let options: { onSuccess?: () => void; onError?: (err: Error) => void };
+    mockTrpc.referralPartnersRouter[hook].useMutation.mockImplementation(
+      (opts: typeof options) => {
+        options = opts;
+        return { mutate, isPending: false };
+      },
+    );
+    return {
+      mutate,
+      fail: () => options.onError?.(new Error("db error")),
+    };
+  }
+
+  it("sends one update for a double-clicked Save and keeps Cancel off while saving", async () => {
+    const user = userEvent.setup();
+    const update = mockPendingMutation("update");
+    const { container } = renderPage();
+    const [firstRow] = screen.getAllByRole("row").slice(1);
+    await user.click(within(firstRow).getByRole("button", { name: "Edit" }));
+    const name = container.querySelector(
+      'input[name="name"]',
+    ) as HTMLInputElement;
+    await user.clear(name);
+    await user.type(name, "Angkor Children's Hospital");
+
+    await user.dblClick(within(firstRow).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
+    expect(
+      within(firstRow).getByRole("button", { name: "Saving..." }),
+    ).toBeDisabled();
+    expect(
+      within(firstRow).getByRole("button", { name: "Cancel" }),
+    ).toBeDisabled();
+
+    // A failed save keeps the edits for a retry.
+    act(() => update.fail());
+    expect(
+      await within(firstRow).findByRole("button", { name: "Save" }),
+    ).toBeEnabled();
+    expect(name).toHaveValue("Angkor Children's Hospital");
+  });
+
+  it("keeps the delete confirmation open, and Cancel off, while deleting", async () => {
+    const user = userEvent.setup();
+    const remove = mockPendingMutation("delete");
+    renderPage();
+    const [firstRow] = screen.getAllByRole("row").slice(1);
+    await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Partner" }),
+    );
+
+    expect(remove.mutate).toHaveBeenCalledTimes(1);
+    expect(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    ).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("cannot close the add dialog while the partner is being created", async () => {
+    const user = userEvent.setup();
+    const create = mockPendingMutation("create");
+    const { container } = renderPage();
+    await user.click(
+      screen.getByRole("button", { name: "Add Referral Partner" }),
+    );
+    await user.type(
+      container.ownerDocument.querySelector('input[name="name"]')!,
+      "Siem Reap Clinic",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
