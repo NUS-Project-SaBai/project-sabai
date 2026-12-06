@@ -7,6 +7,7 @@ import {
   visits,
   patients,
   villageCodes,
+  referralRuns,
   referralStateEnum,
   type NewReferral,
   referralPartners,
@@ -16,6 +17,7 @@ import {
 import { eq, desc, asc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { PG_INTEGER_MAX } from "@/lib/constants/postgres";
+import { getPgErrorCode, PG_FOREIGN_KEY_VIOLATION } from "@/db/pgErrors";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
 import { insertReferral } from "@/server/utils/createReferral";
 import { calculateAge } from "@/lib/utils/patient";
@@ -44,8 +46,9 @@ async function updateReferralFields(id: number, data: Partial<NewReferral>) {
   return result;
 }
 
-// Referral joined to its consult, visit, patient, and the village code of the
-// visit the referral was made at (not the patient's latest visit).
+// Referral joined to its consult, visit, patient, the village code of the
+// visit the referral was made at (not the patient's latest visit), the partner
+// it is referred to, and the bus run it is scheduled on, if any.
 const enrichedReferralQuery = () =>
   db
     .select({
@@ -58,6 +61,8 @@ const enrichedReferralQuery = () =>
       updatedAt: referrals.updatedAt,
       // Referral booth section
       referredToId: referrals.referredToId,
+      // Null when the referral has not been sent anywhere yet.
+      referredToName: referralPartners.name,
       memberInChargeId: referrals.memberInChargeId,
       guardiansContacted: referrals.guardiansContacted,
       classOfService: referrals.classOfService,
@@ -87,12 +92,17 @@ const enrichedReferralQuery = () =>
       villageCodeId: visits.villageCodeId,
       villageCode: villageCodes.code,
       villageColorHex: villageCodes.colorHex,
+      referralRunId: referrals.referralRunId,
+      runDate: referralRuns.date,
+      runTime: referralRuns.time,
     })
     .from(referrals)
     .innerJoin(consults, eq(referrals.consultId, consults.id))
     .innerJoin(visits, eq(consults.visitId, visits.id))
     .innerJoin(patients, eq(visits.patientId, patients.id))
     .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
+    .leftJoin(referralPartners, eq(referrals.referredToId, referralPartners.id))
+    .leftJoin(referralRuns, eq(referrals.referralRunId, referralRuns.id))
     .$dynamic();
 
 /**
@@ -325,5 +335,31 @@ export const referralRouter = router({
         });
       }
       return result;
+    }),
+
+  // Schedule a referral on a bus run, or unschedule it with null. Only the run
+  // changes, so this never overwrites other fields edited since the caller
+  // loaded the referral
+  updateRun: protectedProcedure
+    .input(
+      z.object({
+        id: z.number().int(),
+        referralRunId: z.number().int().nullable(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      try {
+        return await updateReferralFields(input.id, {
+          referralRunId: input.referralRunId,
+        });
+      } catch (error) {
+        if (getPgErrorCode(error) === PG_FOREIGN_KEY_VIOLATION) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Referral run not found",
+          });
+        }
+        throw error;
+      }
     }),
 });

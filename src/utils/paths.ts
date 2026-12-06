@@ -24,4 +24,5 @@ export const paths = {
   settings: () => "/settings",
   settingsVillageCodes: () => "/settings/village-codes",
   settingsReferralPartners: () => "/settings/referral-partners",
+  settingsReferralRuns: () => "/settings/referral-runs",
 };

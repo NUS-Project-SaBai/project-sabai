@@ -90,3 +90,8 @@ export function isFutureDate(iso: string) {
   // Zero-padded yyyy-MM-dd strings sort chronologically.
   return iso > todayIso();
 }
+
+/** True when a yyyy-MM-dd day (e.g. from parseDateInput) is before today, local time. */
+export function isPastDate(iso: string) {
+  return iso < todayIso();
+}

@@ -19,7 +19,14 @@ type RHFInputProps = {
   >["className"];
   registerOptions?: RegisterOptions;
   type:
-    "text" | "email" | "password" | "number" | "date" | "color" | "checkbox";
+    | "text"
+    | "email"
+    | "password"
+    | "number"
+    | "date"
+    | "time"
+    | "color"
+    | "checkbox";
 } & DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>;
 
 /**
@@ -36,7 +43,7 @@ type RHFInputProps = {
  * @param {boolean} [isRequired=false] - Whether the field is required for form submission
  * @param {string} [className=""] - Additional CSS classes to apply to the wrapper div
  * @param {RegisterOptions} [registerOptions={}] - Additional React Hook Form register options
- * @param {"text" | "email" | "password" | "number" | "date" | "checkbox" | "color"} type - The HTML input type, use RHFRadio for radio input, and Button type="submit" for submit buttons
+ * @param {"text" | "email" | "password" | "number" | "date" | "time" | "checkbox" | "color"} type - The HTML input type, use RHFRadio for radio input, and Button type="submit" for submit buttons
  * @param {HTMLInputElement} [props] - Additional HTML input element attributes
  *
  * @example
