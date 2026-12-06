@@ -67,7 +67,8 @@ function MedicationStockBasePage() {
               />
             )}
             {/* Halved cell padding leaves room for remarks. Qty, Expiry, State
-                and Actions fit their content; Remarks takes what is left. */}
+                and Actions (Save + Cancel side by side) fit their content;
+                Remarks takes what is left. */}
             <table className="w-full table-fixed divide-y divide-slate-200 [&_td]:px-3 [&_th]:px-3">
               <colgroup>
                 <col className="w-[12%]" />
@@ -77,7 +78,7 @@ function MedicationStockBasePage() {
                 <col className="w-28" />
                 <col className="w-23" />
                 <col />
-                <col className="w-27" />
+                <col className="w-39" />
               </colgroup>
               <TableHeader
                 headers={[

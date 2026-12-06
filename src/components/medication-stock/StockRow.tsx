@@ -135,7 +135,9 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
             />
           </span>
         </TableCell>
-        <TableCell>
+        {/* Small buttons and tight padding keep editable rows as short as
+            the rest. */}
+        <TableCell className="py-2!">
           {isStockLocked(item.stockStatus) ? (
             item.stockStatus === "reserved" ? (
               <span className="text-sm font-medium text-slate-900">
@@ -143,7 +145,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
               </span>
             ) : null
           ) : (
-            <span className="text-sm font-medium text-slate-900 flex flex-row flex-wrap gap-2">
+            <span className="text-sm font-medium text-slate-900 flex flex-row gap-2">
               {isEditing ? (
                 <Button
                   onClick={() => {
@@ -151,13 +153,17 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
                   }}
                   colour="emerald"
                   title="Save"
-                  loading={updateMutation.isPending}
+                  size="small"
+                  // Disabled rather than `loading`: the spinner widens the
+                  // button past the fixed Actions column.
+                  disabled={updateMutation.isPending}
                 />
               ) : (
                 <Button
                   onClick={() => setIsEditing(true)}
                   colour="emerald"
                   title="Edit"
+                  size="small"
                 />
               )}
               {isEditing ? (
@@ -168,12 +174,14 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
                   }}
                   colour="red"
                   title="Cancel"
+                  size="small"
                 />
               ) : (
                 <Button
                   onClick={() => setSplittingStock(item)}
                   colour="indigo"
                   title="Split"
+                  size="small"
                 />
               )}
             </span>
