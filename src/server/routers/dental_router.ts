@@ -25,14 +25,17 @@ function dentalNotFound(id: number) {
   });
 }
 
-/** The visit a dental record belongs to (`null` if it has none). */
-async function fetchDentalVisitId(id: number) {
+/** The visit a dental record belongs to and the mouth photo it links (each `null` if none). */
+async function fetchDentalLinks(id: number) {
   const [record] = await db
-    .select({ visitId: dental.visitId })
+    .select({
+      visitId: dental.visitId,
+      mouthPhotoFileId: dental.mouthPhotoFileId,
+    })
     .from(dental)
     .where(eq(dental.id, id));
   if (!record) throw dentalNotFound(id);
-  return record.visitId;
+  return record;
 }
 
 /**
@@ -137,9 +140,16 @@ export const dentalRouter = router({
     .mutation(async ({ input }) => {
       const { id, ...updateData } = input;
 
+      // Only a newly linked photo is checked: the form resends the saved one on every
+      // save, and that must keep working after its file is deleted from the documents.
       if (updateData.mouthPhotoFileId != null) {
-        const visitId = await fetchDentalVisitId(id);
-        await assertPhotoBelongsToVisit(visitId, updateData.mouthPhotoFileId);
+        const current = await fetchDentalLinks(id);
+        if (updateData.mouthPhotoFileId !== current.mouthPhotoFileId) {
+          await assertPhotoBelongsToVisit(
+            current.visitId,
+            updateData.mouthPhotoFileId,
+          );
+        }
       }
 
       const [updatedDental] = await db

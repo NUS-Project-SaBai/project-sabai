@@ -294,6 +294,47 @@ describe("dentalRouter (integration)", () => {
       }
     });
 
+    it("saves a record whose linked photo was deleted, resending the same photo", async () => {
+      const created = await caller.dentalRouter.create({
+        visitId,
+        mouthPhotoFileId: photoId,
+      });
+      await db
+        .update(files)
+        .set({ isDeleted: true })
+        .where(eq(files.id, photoId));
+
+      try {
+        const updated = await caller.dentalRouter.update({
+          id: created.id,
+          mouthPhotoFileId: photoId,
+          toothache: true,
+        });
+        expect(updated).toMatchObject({
+          mouthPhotoFileId: photoId,
+          toothache: true,
+        });
+      } finally {
+        await db
+          .update(files)
+          .set({ isDeleted: false })
+          .where(eq(files.id, photoId));
+      }
+    });
+
+    it("rejects switching to a deleted file on update", async () => {
+      const created = await caller.dentalRouter.create({
+        visitId,
+        mouthPhotoFileId: photoId,
+      });
+      await expect(
+        caller.dentalRouter.update({
+          id: created.id,
+          mouthPhotoFileId: deletedPhotoId,
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
     it("can clear the photo on update", async () => {
       const created = await caller.dentalRouter.create({
         visitId,
