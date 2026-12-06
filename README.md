@@ -14,7 +14,8 @@ Before you begin, ensure you have the following installed:
     npm install -g pnpm
     ```
 3.  **Docker Desktop**: Required for running the local Supabase instance. [Download Link](https://www.docker.com/products/docker-desktop/)
-4.  **Supabase CLI**: Required to manage the local database.
+4.  **mise**: Installs [hk](https://hk.jdx.dev), which runs the git hooks (oxlint and oxfmt on commit). [Install guide](https://mise.jdx.dev/getting-started.html)
+5.  **Supabase CLI**: Required to manage the local database.
     ```bash
     brew install supabase/tap/supabase  # macOS
     ```
@@ -34,7 +35,10 @@ Clone the repository and install the Node modules.
 git clone <repository_url>
 cd project-sabai
 pnpm i
+mise trust && mise install   # installs hk and pkl, then the git hooks
 ```
+
+Without mise, install [hk](https://hk.jdx.dev/getting_started.html) yourself and run `hk install`.
 
 ### 2. Start Local Supabase
 Ensure Docker is running, then start the local Supabase stack. This spins up a full Postgres database, Auth server, and API gateway on your machine.

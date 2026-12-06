@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  // Prettier's width; oxfmt defaults to 100.
+  "printWidth": 80,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    // Vendored agent skills and editor settings.
+    ".agents/**",
+    ".claude/**",
+    ".codex/**",
+    ".cursor/**",
+    ".grok/**",
+    ".junie/**",
+    ".opencode/**",
+    ".qoder/**",
+    ".vscode/**",
+    ".github/**",
+    "docs/**",
+    "supabase/**",
+    "**/*.md",
+    "pnpm-lock.yaml"
+  ]
+}
