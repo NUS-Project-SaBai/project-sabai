@@ -1,4 +1,10 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import {
+  useState,
+  type ComponentProps,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
+import Link from "next/link";
 import { useSelector } from "@tanstack/react-form";
 import { z } from "zod";
 import toast from "react-hot-toast";
@@ -16,6 +22,12 @@ import {
 } from "@/types/medication-stock";
 import { isStockLocked } from "@/lib/constants/medicationStock";
 import { formatDate } from "@/lib/utils/date";
+import { paths } from "@/utils/paths";
+import { Badge } from "@/components/ui/badge";
+import {
+  ExpiredBadge,
+  isExpired,
+} from "@/components/medication-stock/ExpiryStatus";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
 // Only location, status and remarks are editable.
@@ -84,19 +96,15 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
   };
 
   return (
-    <TableRow className={item.isLowStock ? "bg-red-50 hover:!bg-red-100" : ""}>
+    <TableRow>
       <TableCell>
         <span className="text-sm font-medium text-slate-900">
           {item.medicationActiveIngredientName}
         </span>
       </TableCell>
+      <TableCell>{item.medicationBrandName}</TableCell>
       <TableCell>
-        <span className="text-sm font-medium text-slate-900">
-          {item.medicationBrandName}
-        </span>
-      </TableCell>
-      <TableCell>
-        <span className="text-sm font-medium text-slate-900">
+        <span>
           <form.AppField name="location">
             {(field) => (
               <EditableCell
@@ -111,17 +119,21 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
         </span>
       </TableCell>
       <TableCell>
-        <span className="text-sm font-medium text-slate-900">
-          {item.quantity}
-        </span>
+        {item.quantity}
+        {item.isLowStock && (
+          <Badge variant="warning" className="ml-2">
+            Low
+          </Badge>
+        )}
       </TableCell>
       <TableCell>
-        <span className="text-sm font-medium text-slate-900">
-          {formatDate(item.expiry)}
-        </span>
+        {formatDate(item.expiry)}
+        {item.stockStatus !== "dispensed" && isExpired(item.expiry) && (
+          <ExpiredBadge />
+        )}
       </TableCell>
       <TableCell>
-        <span className="text-sm font-medium text-slate-900">
+        <span>
           {isEditing ? (
             <form.AppField name="stockStatus">
               {(field) => (
@@ -132,12 +144,12 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
               )}
             </form.AppField>
           ) : (
-            item.stockStatus
+            <StockStatusBadge status={item.stockStatus} />
           )}
         </span>
       </TableCell>
       <TableCell className="!whitespace-normal max-w-xs break-words">
-        <span className="text-sm font-medium text-slate-900">
+        <span>
           <form.AppField name="remarks">
             {(field) => (
               <EditableCell
@@ -155,16 +167,20 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
       <TableCell>
         {isStockLocked(item.stockStatus) ? (
           item.stockStatus === "reserved" ? (
-            <span className="text-sm font-medium text-slate-900">
-              Manage in Orders page
-            </span>
+            <Link
+              href={paths.orders()}
+              className="text-sm text-primary underline-offset-4 hover:underline"
+            >
+              Manage in Orders
+            </Link>
           ) : null
         ) : (
-          <span className="text-sm font-medium text-slate-900 flex flex-row gap-2">
+          <span className="flex flex-row gap-2">
             {isEditing ? (
               <Button
                 onClick={handleSave}
                 colour="emerald"
+                size="small"
                 title="Save"
                 loading={updateMutation.isPending}
               />
@@ -172,6 +188,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
               <Button
                 onClick={() => setIsEditing(true)}
                 colour="emerald"
+                size="small"
                 title="Edit"
               />
             )}
@@ -181,13 +198,16 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
                   setIsEditing(false);
                   form.reset();
                 }}
-                colour="red"
+                colour="white"
+                size="small"
                 title="Cancel"
               />
             ) : (
               <Button
                 onClick={() => setSplittingStock(item)}
                 colour="indigo"
+                variant="outline"
+                size="small"
                 title="Split"
               />
             )}
@@ -195,5 +215,23 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
         )}
       </TableCell>
     </TableRow>
+  );
+}
+
+type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
+
+const STATUS_VARIANTS: Record<string, BadgeVariant> = {
+  active: "success",
+  reserved: "info",
+};
+
+function StockStatusBadge({ status }: { status: string }) {
+  return (
+    <Badge
+      variant={STATUS_VARIANTS[status] ?? "secondary"}
+      className="capitalize"
+    >
+      {status}
+    </Badge>
   );
 }

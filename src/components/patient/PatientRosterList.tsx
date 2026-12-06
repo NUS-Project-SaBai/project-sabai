@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { PatientCard } from "@/components/PatientCard";
 import { PatientCode } from "@/components/PatientCode";
-import { PatientPhoto } from "@/components/PatientPhoto";
+import { PatientIdentity } from "@/components/PatientIdentity";
 import DataTable from "@/components/data-table/DataTable";
 import QueryStateView from "@/components/interactive/QueryStateView";
 import { trpc } from "@/utils/trpc";
@@ -30,17 +30,15 @@ export interface PatientRosterListProps {
   renderCardExtras?: (patient: Patient) => ReactNode;
   /** Inserted before the Actions column. */
   extraColumns?: PatientRosterColumn[];
-  /** Replaces the ID and Photo columns. */
-  identityColumn?: PatientRosterColumn;
 }
 
+/** The patient roster as phone cards and a desktop table, with its query states. */
 export default function PatientRosterList({
   emptyMessage,
   action,
   transform,
   renderCardExtras,
   extraColumns = [],
-  identityColumn,
 }: PatientRosterListProps) {
   const { data, isLoading, isError, refetch } =
     trpc.patientsRouter.listWithLatestVisit.useQuery();
@@ -50,48 +48,12 @@ export default function PatientRosterList({
     [data, transform],
   );
 
-  const columns = useMemo(() => {
-    const identityColumns = identityColumn
-      ? [
-          columnHelper.accessor((patient) => patient.id, {
-            id: "identity",
-            header: identityColumn.header,
-            cell: ({ row }) => identityColumn.renderCell(row.original),
-          }),
-        ]
-      : [
-          columnHelper.accessor((patient) => patient.id, {
-            id: "patientCode",
-            header: "ID",
-            cell: ({ row }) => (
-              <PatientCode
-                villageCode={row.original.villageCode}
-                villageColorHex={row.original.villageColorHex}
-                id={row.original.id}
-                className="text-sm font-medium text-slate-900 tabular-nums"
-              />
-            ),
-          }),
-          columnHelper.display({
-            id: "photo",
-            header: "Photo",
-            enableSorting: false,
-            cell: ({ row }) => (
-              <PatientPhoto pictureUrl={row.original.patientImageUrl} />
-            ),
-          }),
-        ];
-
-    return [
-      ...identityColumns,
+  const columns = useMemo(
+    () => [
       columnHelper.accessor((patient) => patient.name, {
-        id: "name",
-        header: "Name",
-        cell: ({ row }) => (
-          <span className="text-sm font-medium text-slate-900">
-            {row.original.name}
-          </span>
-        ),
+        id: "patient",
+        header: "Patient",
+        cell: ({ row }) => <PatientIdentity patient={row.original} />,
       }),
       ...extraColumns.map((column, index) =>
         columnHelper.display({
@@ -107,8 +69,9 @@ export default function PatientRosterList({
         enableSorting: false,
         cell: ({ row }) => action(row.original),
       }),
-    ];
-  }, [action, extraColumns, identityColumn]);
+    ],
+    [action, extraColumns],
+  );
 
   return (
     <QueryStateView

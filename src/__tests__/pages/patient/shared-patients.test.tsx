@@ -130,11 +130,15 @@ function searchResultIds() {
   });
 }
 
+// The Patient cell shows the name in a <p> above the patient code.
 function tableNames() {
   return within(screen.getByRole("table"))
     .getAllByRole("row")
     .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[1].textContent);
+    .map(
+      (row) =>
+        within(row).getAllByRole("cell")[0].querySelector("p")?.textContent,
+    );
 }
 
 function PatientDetailName() {

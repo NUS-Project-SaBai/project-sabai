@@ -6,12 +6,16 @@ import PatientDetailSkeleton from "@/components/PatientDetailSkeleton";
 import PageTitle from "@/components/PageTitle";
 import { trpc } from "@/utils/trpc";
 import { useRouter } from "next/router";
+import { cn } from "cn";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { paths } from "@/utils/paths";
 import { calculateAge, formatPatientId } from "@/lib/utils/patient";
 import { genderDropdown } from "@/types/patient";
 import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
+
+/** Free-text entries that mean "no known drug allergy". */
+const NO_ALLERGY = /^(-|nil|none|no|nka|nkda|n\/?a)?$/i;
 
 function parsePatientId(id: string | string[] | undefined) {
   if (typeof id !== "string") {
@@ -58,11 +62,11 @@ export default function PatientPage() {
               { label: "Not found" },
             ]}
           />
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-            <h1 className="text-2xl font-semibold text-slate-900 mb-2">
+          <div className="rounded-lg border bg-card p-6">
+            <h1 className="mb-2 text-xl font-semibold text-foreground">
               Patient not found
             </h1>
-            <p className="text-slate-600">
+            <p className="text-sm text-muted-foreground">
               No patient exists for ID: {patientId}
             </p>
           </div>
@@ -73,124 +77,114 @@ export default function PatientPage() {
 
   const details = [
     { label: "ID", value: formatPatientId(patient.id) },
-    { label: "Name", value: patient.name },
-    {
-      label: "Identification Number",
-      value: patient.identificationNumber || "-",
-    },
-    { label: "Contact Number", value: patient.contactNo || "-" },
     {
       label: "Gender",
       value:
         genderDropdown.find((g) => g.value === patient.gender)?.label ??
         patient.gender,
     },
-    {
-      label: "Date of Birth",
-      value: formatDate(patient.dateOfBirth),
-    },
+    { label: "Date of Birth", value: formatDate(patient.dateOfBirth) },
     { label: "Age", value: `${calculateAge(patient.dateOfBirth)} years` },
-    { label: "Drug Allergy", value: patient.drugAllergy },
+    {
+      label: "Identification Number",
+      value: patient.identificationNumber || "-",
+    },
+    { label: "Contact Number", value: patient.contactNo || "-" },
     { label: "POOR", value: patient.hasPoorCard ? "Yes" : "No" },
     { label: "BS2", value: patient.hasBS2Card ? "Yes" : "No" },
     { label: "Sabai Card", value: patient.hasSabaiCard ? "Yes" : "No" },
   ];
+  const hasDrugAllergy = !NO_ALLERGY.test(patient.drugAllergy.trim());
 
   return (
     <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
       <PageTitle title="Patient" />
-      <div className="w-full mx-auto">
-        <Breadcrumbs
-          items={[
-            { label: "Home", href: paths.home() },
-            { label: "Patients", href: paths.patient() },
-            { label: patient.name },
-          ]}
-        />
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-          <div className="flex items-center gap-4 mb-6">
-            <PatientPhoto
-              pictureUrl={patient.patientImageUrl}
-              height={64}
-              width={64}
-              className="h-16 w-16 rounded-lg object-cover border border-slate-200"
-            />
-            <div className="flex-1">
-              <h1 className="text-2xl font-semibold text-slate-900">
-                {patient.name}
-              </h1>
-              <p className="text-slate-600">Simple patient profile details</p>
-            </div>
-            <EditPatientDetailsButton patient={patient} />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {details.map((detail) => (
-              <div
-                key={detail.label}
-                className="rounded-lg border border-slate-200 p-3"
-              >
-                <p className="text-xs font-medium text-slate-500 mb-1">
-                  {detail.label}
-                </p>
-                <p className="text-sm text-slate-900 wrap-break-word">
-                  {detail.value}
-                </p>
-              </div>
-            ))}
-          </div>
+      <Breadcrumbs
+        items={[
+          { label: "Home", href: paths.home() },
+          { label: "Patients", href: paths.patient() },
+          { label: patient.name },
+        ]}
+      />
+      <section className="rounded-lg border bg-card p-4 sm:p-6">
+        <div className="flex items-center gap-4">
+          <PatientPhoto pictureUrl={patient.patientImageUrl} size={64} />
+          <h1 className="min-w-0 flex-1 text-xl font-semibold text-foreground sm:text-2xl">
+            {patient.name}
+          </h1>
+          <EditPatientDetailsButton patient={patient} />
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mt-2">
-          <h2 className="text-xl font-semibold text-slate-900 mb-2">
-            Visit History
-          </h2>
-
-          {visitsLoading ? (
-            <div className="text-center py-4">
-              <p className="text-slate-500">Loading visits...</p>
-            </div>
-          ) : !visits || visits.length === 0 ? (
-            <p className="text-slate-500 py-4">
-              No visits recorded for this patient.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {visits.map((visit, index) => (
-                <div
-                  key={visit.id}
-                  className="flex items-center justify-between p-4 border border-slate-200 rounded-lg hover:bg-slate-50"
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-3 h-3 rounded-full"
-                      style={{ backgroundColor: visit.villageCodeColor }}
-                      title={`Village: ${visit.villageCodeName}`}
-                    />
-                    <div>
-                      <p className="font-medium text-slate-900">
-                        Visit #{visits.length - index}
-                      </p>
-                      <p className="text-sm text-slate-600">
-                        {visit.villageCodeName}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="text-right">
-                    <p className="text-sm font-medium text-slate-900">
-                      {formatDate(visit.date, { timeZone: null })}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {formatVisitTime(visit.date)}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
+        <p
+          className={cn(
+            "mt-4 rounded-md border px-3 py-2 text-sm",
+            hasDrugAllergy
+              ? "border-destructive/30 bg-destructive/5 text-destructive"
+              : "text-muted-foreground",
           )}
-        </div>
-      </div>
+        >
+          <span className="font-medium">Drug allergy: </span>
+          {patient.drugAllergy}
+        </p>
+
+        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+          {details.map((detail) => (
+            <div key={detail.label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{detail.label}</dt>
+              <dd className="text-sm font-medium wrap-break-word text-foreground tabular-nums">
+                {detail.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="mt-4 rounded-lg border bg-card">
+        <h2 className="border-b px-4 py-3 text-base font-semibold text-foreground sm:px-6">
+          Visit History
+        </h2>
+
+        {visitsLoading ? (
+          <p className="px-4 py-4 text-sm text-muted-foreground sm:px-6">
+            Loading visits...
+          </p>
+        ) : !visits || visits.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted-foreground sm:px-6">
+            No visits recorded for this patient.
+          </p>
+        ) : (
+          <ol className="divide-y">
+            {visits.map((visit, index) => (
+              <li
+                key={visit.id}
+                className="flex items-center justify-between gap-4 px-4 py-2.5 sm:px-6"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: visit.villageCodeColor }}
+                  />
+                  <p className="text-sm font-medium text-foreground">
+                    Visit #{visits.length - index}
+                  </p>
+                  <p className="truncate text-sm text-muted-foreground">
+                    {visit.villageCodeName}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2 text-sm tabular-nums">
+                  <p className="text-foreground">
+                    {formatDate(visit.date, { timeZone: null })}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {formatVisitTime(visit.date)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   );
 }

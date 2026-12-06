@@ -130,7 +130,7 @@ describe("ReferralsPage", () => {
     const first = within(rows[0]);
     expect(first.getByText("SB0012")).toBeInTheDocument();
     expect(first.getByText("Alice Tan")).toBeInTheDocument();
-    expect(first.getByText("Referred for: Chronic")).toBeInTheDocument();
+    expect(first.getByText("Chronic")).toBeInTheDocument();
     expect(
       first.getByRole("link", { name: "Referral Details" }),
     ).toHaveAttribute("href", "/referrals/11");

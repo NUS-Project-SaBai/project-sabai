@@ -134,12 +134,7 @@ export default function LinkExistingPatient({
             className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <PatientPhoto
-                pictureUrl={patient.patientImageUrl}
-                height={48}
-                width={48}
-                className="rounded-lg border border-slate-200"
-              />
+              <PatientPhoto pictureUrl={patient.patientImageUrl} size={48} />
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-slate-900">
                   {patient.name}

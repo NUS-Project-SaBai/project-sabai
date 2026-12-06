@@ -45,10 +45,7 @@ export function ReferralOverviewSection({
   return (
     <>
       <div className="flex items-center gap-4 border-b border-slate-100 py-6">
-        <PatientPhoto
-          pictureUrl={referral.patientImageUrl}
-          className="h-20 w-20 rounded-lg border border-slate-200 object-cover"
-        />
+        <PatientPhoto pictureUrl={referral.patientImageUrl} size={64} />
         <div>
           <p className="text-lg font-semibold text-slate-900">
             {referral.patientName}

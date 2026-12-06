@@ -197,10 +197,12 @@ describe("MedicationStockPage", () => {
     expect(
       screen.queryByRole("button", { name: "Split" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("Manage in Orders page")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Manage in Orders" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows management text instead of Edit and Split buttons for reserved stock", () => {
+  it("links to Orders instead of showing Edit and Split for reserved stock", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
         data: [{ ...MOCK_STOCK[0], stockStatus: "reserved" }],
@@ -210,7 +212,9 @@ describe("MedicationStockPage", () => {
 
     renderPage();
 
-    expect(screen.getByText("Manage in Orders page")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Manage in Orders" }),
+    ).toHaveAttribute("href", "/orders");
     expect(
       screen.queryByRole("button", { name: "Edit" }),
     ).not.toBeInTheDocument();
@@ -234,12 +238,12 @@ describe("MedicationStockPage", () => {
       expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Split" })).toBeInTheDocument();
       expect(
-        screen.queryByText("Manage in Orders page"),
+        screen.queryByRole("link", { name: "Manage in Orders" }),
       ).not.toBeInTheDocument();
     },
   );
 
-  it("highlights low stock rows in red", () => {
+  it("flags low stock with a Low badge", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
         data: [{ ...MOCK_STOCK[0], isLowStock: true }],
@@ -248,11 +252,11 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    const row = screen.getByRole("cell", { name: "Shelf 1" }).closest("tr");
-    expect(row).toHaveClass("bg-red-50", "hover:!bg-red-100");
+    const row = screen.getByRole("cell", { name: "Shelf 1" }).closest("tr")!;
+    expect(within(row).getByText("Low")).toBeInTheDocument();
   });
 
-  it("does not highlight rows without a low-stock flag", () => {
+  it("does not flag rows without a low-stock flag", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
         data: [{ ...MOCK_STOCK[0], isLowStock: false }],
@@ -261,12 +265,11 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    const row = screen.getByRole("cell", { name: "Shelf 1" }).closest("tr");
-    expect(row).not.toHaveClass("bg-red-50");
-    expect(row).not.toHaveClass("hover:!bg-red-100");
+    const row = screen.getByRole("cell", { name: "Shelf 1" }).closest("tr")!;
+    expect(within(row).queryByText("Low")).not.toBeInTheDocument();
   });
 
-  it("highlights only flagged rows when displaying mixed stock", () => {
+  it("flags only low-stock rows when displaying mixed stock", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
         data: [
@@ -291,14 +294,13 @@ describe("MedicationStockPage", () => {
 
     const lowStockRow = screen
       .getByRole("cell", { name: "Low stock shelf" })
-      .closest("tr");
+      .closest("tr")!;
     const normalStockRow = screen
       .getByRole("cell", { name: "Normal stock shelf" })
-      .closest("tr");
+      .closest("tr")!;
 
-    expect(lowStockRow).toHaveClass("bg-red-50", "hover:!bg-red-100");
-    expect(normalStockRow).not.toHaveClass("bg-red-50");
-    expect(normalStockRow).not.toHaveClass("hover:!bg-red-100");
+    expect(within(lowStockRow).getByText("Low")).toBeInTheDocument();
+    expect(within(normalStockRow).queryByText("Low")).not.toBeInTheDocument();
   });
 
   it("opens a modal to add new stock when the Add Stock button is clicked", async () => {

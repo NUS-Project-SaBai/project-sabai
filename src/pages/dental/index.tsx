@@ -3,13 +3,11 @@ import PageTitle from "@/components/PageTitle";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PatientRosterList from "@/components/patient/PatientRosterList";
-import { Button } from "@/components/interactive/Button/Button";
-import { useRouter } from "next/router";
+import { ButtonLink } from "@/components/interactive/Button/ButtonLink";
 import { HiOutlinePencilSquare } from "react-icons/hi2";
 import { paths } from "@/utils/paths";
 
 export default function DentalPage() {
-  const router = useRouter();
 
   return (
     <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
@@ -26,12 +24,10 @@ export default function DentalPage() {
         <PatientRosterList
           emptyMessage="No patients found."
           action={(patient) => (
-            <Button
-              title="Open Dental"
-              icon={<HiOutlinePencilSquare className="h-5 w-5" />}
-              colour="emerald"
-              onClick={() => router.push(paths.dentalDetail(patient.id))}
-            />
+            <ButtonLink href={paths.dentalDetail(patient.id)}>
+              <HiOutlinePencilSquare aria-hidden />
+              Open Dental
+            </ButtonLink>
           )}
         />
       </div>
