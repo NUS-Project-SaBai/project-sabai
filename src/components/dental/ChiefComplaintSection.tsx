@@ -1,4 +1,5 @@
-import FormSection from "@/components/interactive/inputs/FormSection";
+import { AppPanel } from "@/components/app/AppPanel";
+import { dentalSection } from "@/components/dental/sections";
 import type { DentalConsultationFormApi } from "@/components/dental/DentalConsultationForm";
 import {
   chiefComplaintSchema,
@@ -14,19 +15,21 @@ export function ChiefComplaintSection({
   form: DentalConsultationFormApi;
 }) {
   return (
-    <FormSection
-      title="Chief Complaint"
-      description="The patient's main reason for visiting the dental station."
+    <AppPanel
+      id="chief-complaint"
+      title={dentalSection("chief-complaint").title}
     >
       <form.AppField name="chiefComplaint">
         {(field) => (
           <field.TextareaField
             label="Chief complaint"
+            labelClassName="sr-only"
+            rows={2}
             placeholder="What brings the patient to the dental station?"
             maxLength={DENTAL_TEXT_MAX}
           />
         )}
       </form.AppField>
-    </FormSection>
+    </AppPanel>
   );
 }
