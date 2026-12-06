@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { ScanFace } from "lucide-react";
 import { AppPanel } from "@/components/app/AppPanel";
 import { Button } from "@/components/ui/button";

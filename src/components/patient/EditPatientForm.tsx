@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { WebcamInput } from "@/components/interactive/inputs/WebcamInput";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { trpc, RouterOutput } from "@/utils/trpc";
 import { Button } from "@/components/ui/button";
 import { toDateInputValue } from "@/lib/utils/date";

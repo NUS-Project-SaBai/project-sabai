@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { trpc } from "@/utils/trpc";
 import { useGuardedVisit } from "./useRecentVisitGuard";
 import { useRequiredVillageCode } from "./useRequiredVillageCode";

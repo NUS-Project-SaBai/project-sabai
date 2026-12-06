@@ -1,7 +1,8 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/router";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import type { DentalWithDiagnoses } from "@/db/schema/dental";
 import type { UploadedPhoto } from "@/components/patient-documents/TakePhotoModal";
 import PatientDentalPage from "@/pages/dental/[id]";
@@ -115,7 +116,7 @@ type MutationOptions = {
 let createOptions: MutationOptions;
 
 beforeEach(() => {
-  toast.remove();
+  toast.dismiss();
   savedRecords = {};
   vi.mocked(trpc.useUtils).mockReturnValue({
     dentalRouter: { getByVisitId: { setData, invalidate } },

@@ -1,6 +1,7 @@
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
 import userEvent from "@testing-library/user-event";
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { Toaster } from "@/components/ui/sonner";
 import { ReferralRunDropdown } from "@/components/referrals/ReferralRunDropdown";
 
 // Hoisted so the mock factory and the tests share one typed object.
@@ -83,7 +84,7 @@ const optionLabels = () =>
 describe("ReferralRunDropdown", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    toast.remove();
+    toast.dismiss();
     mutate = vi.fn();
     mockMutation();
     mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({ data: RUNS });

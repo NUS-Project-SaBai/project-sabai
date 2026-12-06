@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { Plus, X } from "lucide-react";
 import { cn } from "cn";
 import Modal from "@/components/interactive/Modal";

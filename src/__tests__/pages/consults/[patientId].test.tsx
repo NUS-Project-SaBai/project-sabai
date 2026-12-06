@@ -1,7 +1,8 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/router";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import ConsultsPage from "@/pages/consults/[patientId]";
 import { trpc } from "@/utils/trpc";
 
@@ -65,7 +66,7 @@ let createMutate: ReturnType<typeof vi.fn>;
 let confirm: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
-  toast.remove();
+  toast.dismiss();
   localStorage.clear();
   vi.mocked(useRouter).mockReturnValue({
     query: { patientId: "1" },
