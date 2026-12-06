@@ -9,6 +9,7 @@ import TableCell from "@/components/TableCell";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
 import { ReferralRunDropdown } from "@/components/referrals/ReferralRunDropdown";
 import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
+import { ReferredToBadge } from "@/components/referrals/ReferredToBadge";
 import { formatVisitDate } from "@/lib/utils/visit";
 import type { RouterOutput } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
@@ -77,6 +78,10 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
             <div className="space-y-1 text-sm">
               <ReferralSummary referral={referral} />
             </div>
+            <ReferredToBadge
+              partnerId={referral.referredToId}
+              partnerName={referral.referredToName}
+            />
             <div className="w-full space-y-2">
               <ReferralStateDropdown
                 referralId={referral.id}
@@ -97,10 +102,11 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
         {/* The bus run view renders one table per run, so the columns get
             fixed widths to line up across them; the summary takes the rest.
             Widths include the cells' padding. */}
-        <table className="w-full min-w-[70rem] table-fixed divide-y divide-slate-200">
+        <table className="w-full min-w-[82rem] table-fixed divide-y divide-slate-200">
           <colgroup>
             <col className="w-44" />
             <col />
+            <col className="w-48" />
             <col className="w-52" />
             {/* Fits the longest run label, "Wed 30 Dec 2026 · 12:00 PM
                 (inactive)", without cutting it off */}
@@ -111,6 +117,7 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
             headers={[
               "Photo",
               "Referral Summary",
+              "Referred To",
               "Referral Status",
               "Bus Run",
               "Actions",
@@ -134,6 +141,12 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
                     <p className="text-slate-900">{referral.patientName}</p>
                     <ReferralSummary referral={referral} />
                   </div>
+                </TableCell>
+                <TableCell>
+                  <ReferredToBadge
+                    partnerId={referral.referredToId}
+                    partnerName={referral.referredToName}
+                  />
                 </TableCell>
                 <TableCell>
                   <ReferralStateDropdown

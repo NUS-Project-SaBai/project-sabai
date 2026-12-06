@@ -27,6 +27,9 @@ const mockTrpc = vi.hoisted(() => ({
   referralRunsRouter: {
     list: { useQuery: vi.fn() },
   },
+  referralPartnersRouter: {
+    list: { useQuery: vi.fn() },
+  },
 }));
 
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
@@ -39,6 +42,8 @@ const BASE_REFERRAL = {
   villageCodeId: 1,
   villageCode: "SB",
   villageColorHex: "#C0392B",
+  referredToId: null,
+  referredToName: null,
   referralRunId: null,
   runDate: null,
   runTime: null,
@@ -49,6 +54,8 @@ const ALICE = {
   id: 11,
   referredFor: "Chronic",
   referralNotes: "Follow up",
+  referredToId: "partner-calmette",
+  referredToName: "Calmette Hospital",
   consultId: 5,
   createdAt: new Date("2026-10-12T09:00:00"),
   consultDate: new Date("2026-10-12T08:30:00"),
@@ -143,6 +150,9 @@ describe("ReferralsPage", () => {
       });
     }
     mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({ data: [] });
+    mockTrpc.referralPartnersRouter.list.useQuery.mockReturnValue({
+      data: [{ id: "partner-calmette", createdAt: new Date("2026-01-01") }],
+    });
     mockList({ data: MOCK_REFERRALS });
   });
 
@@ -187,7 +197,7 @@ describe("ReferralsPage", () => {
   it("lists each referral with its patient summary and actions", () => {
     // Given - two referrals exist
     render(<ReferralsPage />);
-    // Then - each gets a row with patient code, name, referral reason, links, status and bus run
+    // Then - each gets a row with patient code, name, referral reason, partner, links, status and bus run
     const rows = getBodyRows();
     expect(rows).toHaveLength(2);
 
@@ -195,6 +205,10 @@ describe("ReferralsPage", () => {
     expect(first.getByText("SB0012")).toBeInTheDocument();
     expect(first.getByText("Alice Tan")).toBeInTheDocument();
     expect(first.getByText("Referred for: Chronic")).toBeInTheDocument();
+    // The first partner created gets the first hue, red
+    expect(first.getByText("Calmette Hospital")).toHaveStyle({
+      backgroundColor: "hsl(0, 80%, 93%)",
+    });
     expect(
       first.getByRole("link", { name: "Referral Details" }),
     ).toHaveAttribute("href", "/referrals/11");
@@ -208,6 +222,9 @@ describe("ReferralsPage", () => {
       first.getByRole("combobox", { name: "Referral status" }),
     ).toHaveValue("New");
     expect(first.getByRole("combobox", { name: "Bus run" })).toHaveValue("");
+
+    // And - a referral not sent anywhere yet says so
+    expect(within(rows[1]).getByText("Not chosen yet")).toBeInTheDocument();
   });
 
   describe("view toggle", () => {
