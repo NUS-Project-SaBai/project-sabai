@@ -126,6 +126,7 @@ export function ReferralMoneySection({
             {(field) => (
               <field.SelectField
                 label="PN member who paid"
+                searchPlaceholder="Search PN members…"
                 dropdownOptions={pnMemberOptions}
                 placeholder="Select a PN member"
               />

@@ -7,13 +7,7 @@ import { cn } from "cn";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/interactive/Combobox";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useFieldContext } from "./form-context";
 import { choiceChipClassName, choiceGroupClassName } from "./choice-styles";
@@ -392,22 +386,19 @@ export function SelectField<T extends DropdownValue = string>({
   hint,
   className,
   placeholder = "Select an option",
+  searchPlaceholder,
+  searchable,
 }: LabelProps & {
   dropdownOptions: readonly DropdownOption<T>[];
   className?: string;
   placeholder?: string;
+  /** e.g. "Search medicines…"; defaults to "Search…". */
+  searchPlaceholder?: string;
+  /** Show a search box. Default: lists longer than 7 options. */
+  searchable?: boolean;
 }) {
   const { field, errors, id, messageId, hasError, describedBy } =
     useBoundField<T>(hint);
-
-  // Radix reports the chosen item as a string; map it back to the option's
-  // typed value.
-  const handleChange = (itemValue: string) => {
-    const option = dropdownOptions.find(
-      (candidate) => String(candidate.value) === itemValue,
-    );
-    field.handleChange((option?.value ?? "") as T);
-  };
 
   return (
     <FieldShell
@@ -417,32 +408,18 @@ export function SelectField<T extends DropdownValue = string>({
       labelClassName={labelClassName}
       className={className}
     >
-      <Select
-        name={field.name}
-        value={String(field.state.value ?? "")}
-        onValueChange={handleChange}
-      >
-        <SelectTrigger
-          id={id}
-          onBlur={field.handleBlur}
-          aria-invalid={hasError}
-          aria-describedby={describedBy}
-          className="w-full bg-card"
-        >
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {dropdownOptions.map((option) => (
-            <SelectItem
-              key={String(option.value)}
-              value={String(option.value)}
-              disabled={option.disabled}
-            >
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <Combobox
+        id={id}
+        options={dropdownOptions}
+        value={field.state.value}
+        onChange={(value) => field.handleChange(value)}
+        onBlur={field.handleBlur}
+        invalid={hasError}
+        aria-describedby={describedBy}
+        placeholder={placeholder}
+        searchPlaceholder={searchPlaceholder}
+        searchable={searchable}
+      />
       <FieldMessage id={messageId} errors={errors} hint={hint} />
     </FieldShell>
   );

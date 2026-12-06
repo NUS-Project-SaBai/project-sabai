@@ -8,13 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StaleDataNotice } from "@/components/interactive/QueryStateView";
 import { queryView } from "@/lib/machines/queryView";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/interactive/Combobox";
 import { PatientBanner } from "@/components/patient/PatientBanner";
 import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
 import { formatVisitDate } from "@/lib/utils/visit";
@@ -226,31 +220,28 @@ function VisitScopedPatientPageContent({
           >
             Visit
           </label>
-          <Select value={selectedVisitValue} onValueChange={chooseVisit}>
-            <SelectTrigger
-              id="visit-select"
-              aria-label="Choose visit"
-              className="h-8 min-w-0 flex-1 sm:max-w-sm"
-            >
-              <SelectValue placeholder="Select a visit" />
-            </SelectTrigger>
-            <SelectContent>
-              {visits.map((visit, index) => (
-                <SelectItem key={visit.id} value={visit.id.toString()}>
-                  <span
-                    aria-hidden
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: visit.villageCodeColor }}
-                  />
-                  {formatVisitDate(visit.date)}
-                  <span className="text-muted-foreground">
-                    {visit.villageCodeName}
-                    {index === 0 ? " · latest" : ""}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            id="visit-select"
+            aria-label="Choose visit"
+            className="h-8 min-w-0 flex-1 sm:max-w-sm"
+            placeholder="Select a visit"
+            searchPlaceholder="Search visits by date or village…"
+            value={selectedVisitValue}
+            onChange={chooseVisit}
+            options={visits.map((visit, index) => ({
+              value: visit.id.toString(),
+              label: formatVisitDate(visit.date),
+              keywords: [visit.villageCodeName],
+              leading: (
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: visit.villageCodeColor }}
+                />
+              ),
+              detail: `${visit.villageCodeName}${index === 0 ? " · latest" : ""}`,
+            }))}
+          />
           {visits.length > 1 ? (
             <span className="shrink-0 text-xs text-muted-foreground touch:text-sm">
               {visits.length} visits

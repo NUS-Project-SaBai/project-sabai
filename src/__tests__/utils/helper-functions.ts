@@ -58,3 +58,20 @@ export function assertTableContents(
     }
   }
 }
+
+type UserEventInstance = {
+  click: (element: Element) => Promise<void>;
+};
+
+/**
+ * Picks an option in a `Combobox` (or form `SelectField`): opens it, then
+ * clicks the option with this accessible name.
+ */
+export async function pickOption(
+  user: UserEventInstance,
+  combobox: HTMLElement,
+  option: string | RegExp,
+) {
+  await user.click(combobox);
+  await user.click(await screen.findByRole("option", { name: option }));
+}
