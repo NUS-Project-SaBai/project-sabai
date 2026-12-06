@@ -47,7 +47,8 @@ const stockStatusDisplayRank = sql`CASE ${medicationStock.stockStatus} ${sql.joi
 )} END`;
 
 // Active stock is listed in the order orders allocate it (soonest expiry, then
-// oldest batch), so the top active row of an ingredient is the next one taken.
+// oldest batch). Orders skip expired stock, which sorts to the top here, so the
+// first unexpired active row of an ingredient is the next one taken.
 // The CASE leaves other statuses NULL here, so they fall through to newest first.
 const isActiveStock = sql`${medicationStock.stockStatus} = 'active'`;
 const stockListOrder = [
