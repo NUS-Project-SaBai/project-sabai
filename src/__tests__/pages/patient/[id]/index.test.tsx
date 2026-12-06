@@ -18,6 +18,12 @@ vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+vi.mock("@/components/PageTitle", () => ({
+  default: ({ title }: { title: string }) => (
+    <div data-testid="page-title">{title}</div>
+  ),
+}));
+
 // The real skeleton has no text to query, so swap in a marker we can look for.
 vi.mock("@/components/PatientDetailSkeleton", () => ({
   default: () => <div data-testid="patient-detail-skeleton" />,
@@ -121,7 +127,10 @@ describe("PatientPage", () => {
 
     render(<PatientPage />);
 
-    expect(screen.getByText("Patient not found")).toBeInTheDocument();
+    // The page title repeats the text, so look for the heading.
+    expect(
+      screen.getByRole("heading", { name: "Patient not found" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("No patient exists for ID: 1")).toBeInTheDocument();
   });
 
@@ -169,13 +178,23 @@ describe("PatientPage", () => {
   });
 
   describe("patient details", () => {
+    test("does not include the patient's name in the document title", () => {
+      render(<PatientPage />);
+
+      expect(screen.getByTestId("page-title")).toHaveTextContent(/^Patient$/);
+    });
+
     test("shows the patient's name and photo", () => {
       render(<PatientPage />);
 
       expect(
         screen.getByRole("heading", { name: "John Doe" }),
       ).toBeInTheDocument();
-      expect(screen.getByAltText("Patient Photo")).toBeInTheDocument();
+      expect(
+        document.querySelector(
+          'img[src="https://example.com/patient-photo.jpg"]',
+        ),
+      ).toBeInTheDocument();
     });
 
     test("zero-pads the patient ID to 4 digits", () => {

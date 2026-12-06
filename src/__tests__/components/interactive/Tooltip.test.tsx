@@ -24,12 +24,16 @@ describe("Tooltip", () => {
   }
 
   const getControl = () => screen.getByRole("checkbox", { name: "Option" });
+  const getTooltip = () => screen.getByRole("tooltip");
+  const expectShown = () => expect(getTooltip()).not.toHaveClass("sr-only");
+  const expectCollapsed = () => expect(getTooltip()).toHaveClass("sr-only");
 
-  it("is hidden until interacted with", () => {
+  it("keeps the tooltip in the accessibility tree while collapsed", () => {
     // Given - a control with a tooltip
     renderTooltip();
-    // Then - the tooltip is not shown
-    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    // Then - the tooltip is present but visually hidden
+    expectCollapsed();
+    expect(getControl()).toHaveAccessibleDescription("Not applicable");
   });
 
   describe("mouse", () => {
@@ -40,11 +44,12 @@ describe("Tooltip", () => {
       // When - the control is hovered
       await user.hover(getControl());
       // Then - the tooltip shows
-      expect(screen.getByRole("tooltip")).toHaveTextContent("Not applicable");
+      expectShown();
+      expect(getTooltip()).toHaveTextContent("Not applicable");
       // When - the pointer leaves
       await user.unhover(getControl());
       // Then - it hides again
-      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      expectCollapsed();
     });
 
     it("shows on hover over a disabled control", async () => {
@@ -54,7 +59,7 @@ describe("Tooltip", () => {
       // When - the control is hovered
       await user.hover(getControl());
       // Then - the tooltip shows
-      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      expectShown();
     });
 
     it("stays up while hovered, even after a click", () => {
@@ -67,10 +72,10 @@ describe("Tooltip", () => {
       fireEvent.pointerEnter(getControl(), pointer);
       fireEvent.pointerDown(getControl(), pointer);
       fireEvent.pointerUp(getControl(), pointer);
-      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      expectShown();
       act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS));
       // Then - the tooltip is still up; the tap display time does not apply
-      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      expectShown();
     });
   });
 
@@ -95,13 +100,13 @@ describe("Tooltip", () => {
       // When - the control is tapped
       tap(getControl());
       // Then - the tooltip shows and is still up just before the timeout
-      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      expectShown();
       act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS - 1));
-      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      expectShown();
       // When - the display time runs out
       act(() => vi.advanceTimersByTime(1));
       // Then - it hides
-      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      expectCollapsed();
     });
 
     it("treats a pen tap the same as a finger tap", () => {
@@ -110,9 +115,9 @@ describe("Tooltip", () => {
       // When - the control is tapped with a pen
       tap(getControl(), "pen");
       // Then - the tooltip shows, then hides when the display time runs out
-      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      expectShown();
       act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS));
-      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      expectCollapsed();
     });
 
     it("restarts the display time when tapped again", () => {
@@ -124,7 +129,7 @@ describe("Tooltip", () => {
       tap(getControl());
       act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS - 1));
       // Then - it is still up, timed from the second tap
-      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      expectShown();
     });
 
     it("still hides on time when the tap also focuses the control", () => {
@@ -135,7 +140,7 @@ describe("Tooltip", () => {
       act(() => getControl().focus());
       // Then - focus does not cancel the tap's display time
       act(() => vi.advanceTimersByTime(TOUCH_DISPLAY_MS));
-      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      expectCollapsed();
     });
 
     it("hides when the user taps elsewhere", () => {
@@ -145,7 +150,7 @@ describe("Tooltip", () => {
       // When - the user taps somewhere else
       tap(screen.getByText("Elsewhere"));
       // Then - it hides straight away
-      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      expectCollapsed();
     });
   });
 
@@ -157,11 +162,11 @@ describe("Tooltip", () => {
       // When - the control is tabbed to
       await user.tab();
       // Then - the tooltip shows
-      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      expectShown();
       // When - focus moves away
       await user.tab();
       // Then - it hides
-      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      expectCollapsed();
     });
   });
 

@@ -145,10 +145,11 @@ describe("ReferralDetailsPage", () => {
     render(<ReferralDetailsPage />);
     // Then - the overview shows the patient's identity
     const overview = getOverview();
-    expect(overview.getByAltText("Patient Photo")).toHaveAttribute(
-      "src",
-      "https://img/p/alice",
-    );
+    expect(
+      screen
+        .getByRole("region", { name: "Patient Details" })
+        .querySelector('img[src="https://img/p/alice"]'),
+    ).toBeInTheDocument();
     expect(overview.getByText("Alice Tan")).toBeInTheDocument();
     expect(overview.getByText("SB0012")).toBeInTheDocument();
   });

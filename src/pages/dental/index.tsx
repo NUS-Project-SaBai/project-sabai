@@ -1,4 +1,5 @@
 import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PatientRosterList from "@/components/patient/PatientRosterList";
@@ -12,6 +13,7 @@ export default function DentalPage() {
 
   return (
     <div className="min-h-screen flex-1 p-8">
+      <PageTitle title="Dental" />
       <PageHeader
         breadcrumbs={[
           { label: "Home", href: paths.home() },

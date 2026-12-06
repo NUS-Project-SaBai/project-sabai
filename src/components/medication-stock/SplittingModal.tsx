@@ -5,7 +5,7 @@ import {
   SplitChild,
 } from "@/types/medication-stock";
 import { Button } from "@/components/interactive/Button/Button";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { trpc } from "@/utils/trpc";
 import toast from "react-hot-toast";
 import { validateSplits } from "@/lib/utils/medication-stock";
@@ -18,6 +18,10 @@ import {
 } from "@/lib/constants/medicationStock";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
+// A stable key per editable row: the parent stock id is shared by every split,
+// so it cannot identify a row on its own.
+type SplitRow = SplitChild & { rowKey: number };
+
 export default function SplittingModal({
   onClose,
   stock,
@@ -25,7 +29,8 @@ export default function SplittingModal({
   onClose: () => void;
   stock: MedicationStockWithBrandAndActiveIngredient;
 }) {
-  const [splits, setSplits] = useState<SplitChild[]>([]);
+  const [splits, setSplits] = useState<SplitRow[]>([]);
+  const nextRowKey = useRef(0);
 
   function removeSplit(remove: number) {
     setSplits(splits.filter((item, index) => index !== remove));
@@ -117,11 +122,7 @@ export default function SplittingModal({
         </tbody>
       </table>
       <h3 className="text-l font-bold mb-4 mt-4">Child stock details</h3>
-      <p
-        className="mb-4 text-sm text-gray-600"
-        role="counter"
-        aria-atomic="true"
-      >
+      <p className="mb-4 text-sm text-gray-600">
         {splits.length}/{MAX_SPLITS} splits added (min. {MIN_SPLITS} splits
         required!)
       </p>
@@ -140,7 +141,7 @@ export default function SplittingModal({
           </thead>
           <tbody>
             {splits.map((split, index) => (
-              <tr key={`${split.id}-${index}`}>
+              <tr key={split.rowKey}>
                 <td>{index + 1}</td>
                 <td>
                   <input
@@ -149,7 +150,7 @@ export default function SplittingModal({
                     onChange={(e) =>
                       updateSplit(index, { location: e.target.value })
                     }
-                    className="text-right"
+                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-right field-focus"
                   ></input>
                 </td>
                 <td>
@@ -161,6 +162,7 @@ export default function SplittingModal({
                           .value as SplitPayload["stockStatus"],
                       });
                     }}
+                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 field-focus"
                   >
                     {stockPageStatusValues.map((status) => (
                       <option key={status}>{status}</option>
@@ -172,10 +174,15 @@ export default function SplittingModal({
                     type="number"
                     value={split.quantity}
                     min="1"
-                    onChange={(e) =>
-                      updateSplit(index, { quantity: parseInt(e.target.value) })
-                    }
-                    className="text-right"
+                    onChange={(e) => {
+                      const quantity = Number.parseInt(e.target.value, 10);
+                      // An empty input parses to NaN; keep the state numeric
+                      // and let validation reject the incomplete row.
+                      updateSplit(index, {
+                        quantity: Number.isNaN(quantity) ? 0 : quantity,
+                      });
+                    }}
+                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-right field-focus"
                   />
                 </td>
                 <td>
@@ -185,6 +192,7 @@ export default function SplittingModal({
                     onChange={(e) => {
                       updateSplit(index, { remarks: e.target.value });
                     }}
+                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 field-focus"
                   />
                 </td>
                 <td className="pl-2">
@@ -204,9 +212,11 @@ export default function SplittingModal({
             if (isStockLocked(status)) {
               return;
             }
+            const rowKey = nextRowKey.current;
+            nextRowKey.current += 1;
             setSplits((previous) => [
               ...previous,
-              { ...stock, stockStatus: status },
+              { ...stock, stockStatus: status, rowKey },
             ]);
           }}
           disabled={hasReachedMaxSplits}

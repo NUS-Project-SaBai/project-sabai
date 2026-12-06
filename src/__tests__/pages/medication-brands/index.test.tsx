@@ -401,7 +401,9 @@ describe("MedicationBrandsBasePage", () => {
 
     const dialog = await screen.findByRole("dialog");
 
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Brand" }),
+    );
 
     expect(mutate).toHaveBeenCalledWith({ id: 1 });
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -432,7 +434,9 @@ describe("MedicationBrandsBasePage", () => {
 
     const dialog = await screen.findByRole("dialog");
 
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Brand" }),
+    );
 
     expect(mutate).toHaveBeenCalledWith({ id: 1 });
     expect(await screen.findByRole("status")).toHaveTextContent(

@@ -98,6 +98,10 @@ export function RHFRadio<T extends RadioValue>({
   const { control, formState } = useFormContext();
   const fieldError = formState?.errors[name];
   const labelId = useId();
+  // Radio buttons are grouped by their `name` attribute, so each instance needs
+  // its own even when the form field name is reused (e.g. repeated rows).
+  const groupName = useId();
+  const errorId = `${labelId}-error`;
   return (
     <div className={className}>
       <label id={labelId}>
@@ -107,6 +111,7 @@ export function RHFRadio<T extends RadioValue>({
       <div
         role="radiogroup"
         aria-labelledby={labelId}
+        aria-describedby={fieldError ? errorId : undefined}
         className={clsx([
           "gap-2 p-1",
           inline ? "flex flex-wrap" : "grid",
@@ -134,35 +139,48 @@ export function RHFRadio<T extends RadioValue>({
               ? (selected) => selected != null || `Missing ${label}!`
               : undefined,
           }}
-          render={({ field: { value, onChange } }) => (
+          render={({ field: { value, onChange, onBlur, ref } }) => (
             <>
-              {radioOptions.map((option) => (
-                <button
-                  key={String(option.value)}
-                  type="button"
-                  role="radio"
-                  aria-checked={value === option.value}
-                  className={clsx([
-                    "flex items-center gap-2 px-4 py-2 border border-gray-300 w-fit rounded hover:cursor-pointer hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400",
-                    value === option.value
-                      ? "border-blue-500 bg-blue-100 font-semibold"
-                      : "bg-gray-50 text-gray-500",
-                  ])}
-                  onClick={() => onChange(option.value)}
-                >
-                  {value === option.value ? (
-                    <FaCheck className="w-3 h-3" aria-hidden="true" />
-                  ) : (
-                    <span className="w-3 h-3" aria-hidden="true" />
-                  )}
-                  <span>{option.label}</span>
-                </button>
-              ))}
+              {radioOptions.map((option, index) => {
+                const isSelected = value === option.value;
+                return (
+                  // A native radio (visually hidden) inside a styled label gives
+                  // correct radio semantics and Tab/arrow-key navigation for free.
+                  <label
+                    key={String(option.value)}
+                    className={clsx([
+                      "flex items-center gap-2 px-4 py-2 border border-gray-300 w-fit rounded hover:cursor-pointer hover:shadow has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-400",
+                      isSelected
+                        ? "border-blue-500 bg-blue-100 font-semibold"
+                        : "bg-gray-50 text-gray-500",
+                    ])}
+                  >
+                    <input
+                      // RHF focuses this ref when validation fails; any radio in
+                      // the group reaches the others with the arrow keys.
+                      ref={index === 0 ? ref : undefined}
+                      type="radio"
+                      name={groupName}
+                      value={String(option.value)}
+                      checked={isSelected}
+                      onChange={() => onChange(option.value)}
+                      onBlur={onBlur}
+                      className="sr-only"
+                    />
+                    {isSelected ? (
+                      <FaCheck className="w-3 h-3" aria-hidden="true" />
+                    ) : (
+                      <span className="w-3 h-3" aria-hidden="true" />
+                    )}
+                    <span>{option.label}</span>
+                  </label>
+                );
+              })}
             </>
           )}
         />
       </div>
-      <p className="min-h-6 text-red-400">
+      <p id={errorId} className="min-h-6 text-red-700">
         {fieldError ? fieldError.message?.toString() : ""}
       </p>
     </div>

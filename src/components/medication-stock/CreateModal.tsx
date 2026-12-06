@@ -30,6 +30,7 @@ export default function CreateModal({
     data: brandWithActiveIngredientData,
     isLoading: brandWithActiveIngredientIsLoading,
     isError: brandWithActiveIngredientIsError,
+    refetch: refetchBrandsWithActiveIngredient,
   } = trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
 
   const createMutation = useFormMutation<CreateFormFields>(
@@ -89,6 +90,7 @@ export default function CreateModal({
             isEmpty={false}
             emptyMessage=""
             loadingMessage="Loading brands with active ingredients..."
+            onRetry={refetchBrandsWithActiveIngredient}
           >
             <RHFDropdown
               name="medicationBrandId"

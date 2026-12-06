@@ -84,6 +84,7 @@ export function RHFDropdown<T extends DropdownValue = string>({
 
   const { control, formState } = formContext;
   const fieldError = formState?.errors[name];
+  const errorId = `${id}-error`;
 
   return (
     <div className={clsx("flex flex-col gap-2", className)}>
@@ -117,11 +118,12 @@ export function RHFDropdown<T extends DropdownValue = string>({
                 }}
                 onBlur={onBlur}
                 aria-invalid={!!fieldError}
+                aria-describedby={fieldError ? errorId : undefined}
                 className={clsx([
-                  "w-full cursor-pointer appearance-none truncate rounded border bg-white py-2 pl-4 pr-10 transition focus:outline-none focus:ring-2",
+                  "w-full cursor-pointer appearance-none truncate rounded border bg-white py-2 pl-4 pr-10 transition field-focus",
                   fieldError
-                    ? "border-red-400 focus:border-red-400 focus:ring-red-300"
-                    : "border-gray-300 hover:border-gray-400 focus:border-blue-400 focus:ring-blue-400",
+                    ? "border-red-400"
+                    : "border-gray-300 hover:border-gray-400",
                   !hasValue && "text-gray-500",
                 ])}
               >
@@ -151,7 +153,9 @@ export function RHFDropdown<T extends DropdownValue = string>({
         />
       </div>
       {fieldError && (
-        <p className="min-h-6 text-red-400">{fieldError.message?.toString()}</p>
+        <p id={errorId} className="min-h-6 text-red-700">
+          {fieldError.message?.toString()}
+        </p>
       )}
     </div>
   );

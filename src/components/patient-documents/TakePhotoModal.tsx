@@ -79,7 +79,7 @@ export default function TakePhotoModal({
           <input
             type="text"
             aria-label="Photo description"
-            placeholder="Add description..."
+            placeholder="Add description…"
             value={description}
             disabled={isUploading}
             onChange={(e) => setDescription(e.target.value)}
@@ -89,7 +89,7 @@ export default function TakePhotoModal({
 
         <Button
           colour="emerald"
-          title={isUploading ? "Uploading..." : "Upload"}
+          title={isUploading ? "Uploading…" : "Upload"}
           loading={isUploading}
           disabled={!photo}
           onClick={handleUpload}

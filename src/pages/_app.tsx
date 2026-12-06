@@ -13,7 +13,7 @@ import { trpc } from "@/utils/trpc";
 import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import { Toaster } from "react-hot-toast";
-import { Noto_Sans_Khmer } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Noto_Sans_Khmer } from "next/font/google";
 import { initializeNewRelicBrowser } from "@/lib/newRelicBrowser";
 
 // Dev-only, and lazily loaded so the devtools code never blocks first paint
@@ -53,9 +53,22 @@ function useDeferredNewRelicInit() {
 }
 
 /**
- * Arial has no Khmer glyphs, so without this Khmer text falls back to
- * whatever font the device has (or tofu boxes if none). Only the Khmer
- * subset is loaded; Latin text keeps rendering in Arial.
+ * Atkinson Hyperlegible Next is the app's primary typeface. Its letterforms
+ * are drawn to stay distinguishable at small sizes and at a glance (IDs,
+ * dosages, low-vision readers). Only the four weights the UI actually uses
+ * ship: 400 body, 500 medium, 600 semibold labels/buttons, 700 headings.
+ * Latin + Latin-ext only — Khmer falls through to Noto Sans Khmer below.
+ */
+const atkinsonHyperlegibleNext = Atkinson_Hyperlegible_Next({
+  weight: ["400", "500", "600", "700"],
+  subsets: ["latin", "latin-ext"],
+  display: "swap",
+});
+
+/**
+ * Atkinson has no Khmer glyphs, so Khmer text falls through to this
+ * self-hosted face (or the system Khmer faces in the font stack). Only the
+ * Khmer subset is loaded; Latin text keeps rendering in Atkinson.
  */
 const notoSansKhmer = Noto_Sans_Khmer({
   subsets: ["khmer"],
@@ -150,6 +163,7 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
           <style jsx global>{`
             :root {
               --font-khmer: ${notoSansKhmer.style.fontFamily};
+              --font-atkinson: ${atkinsonHyperlegibleNext.style.fontFamily};
             }
           `}</style>
           <Component

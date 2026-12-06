@@ -188,7 +188,7 @@ describe("NotificationsPage", () => {
     it("shows a loading state", () => {
       renderNotifications({ list: () => new Promise(() => {}) });
 
-      assertLoadingSpinner("Loading broadcasts...");
+      assertLoadingSpinner("Loading broadcasts…");
     });
 
     it("shows an empty state", async () => {
@@ -289,7 +289,7 @@ describe("NotificationsPage", () => {
       await user.click(screen.getByRole("button", { name: "Send broadcast" }));
 
       expect(
-        await screen.findByRole("button", { name: "Sending..." }),
+        await screen.findByRole("button", { name: "Sending…" }),
       ).toBeDisabled();
     });
 

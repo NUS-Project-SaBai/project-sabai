@@ -236,7 +236,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
       expect(queryYesNo(PUBARCHE)).toBeInTheDocument();
     });
     for (const radio of within(queryYesNo(PUBARCHE)!).getAllByRole("radio")) {
-      expect(radio).toHaveAttribute("aria-checked", "false");
+      expect(radio).not.toBeChecked();
     }
   });
 
