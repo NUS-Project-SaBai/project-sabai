@@ -59,20 +59,32 @@ function MedicationStockBasePage() {
         onRetry={refetch}
       >
         {stock ? (
-          <div className="overflow-x-auto">
+          <>
             {splittingStock && (
               <SplittingModal
                 onClose={() => setSplittingStock(null)}
                 stock={splittingStock}
               />
             )}
-            <table className="min-w-full divide-y divide-slate-200">
+            {/* Halved cell padding leaves room for remarks. Qty, Expiry, State
+                and Actions fit their content; Remarks takes what is left. */}
+            <table className="w-full table-fixed divide-y divide-slate-200 [&_td]:px-3 [&_th]:px-3">
+              <colgroup>
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                <col className="w-18" />
+                <col className="w-28" />
+                <col className="w-23" />
+                <col />
+                <col className="w-27" />
+              </colgroup>
               <TableHeader
                 headers={[
                   "Active Ingredient",
                   "Brand",
                   "Location",
-                  "Quantity",
+                  "Qty",
                   "Expiry",
                   "State",
                   "Remarks",
@@ -89,7 +101,7 @@ function MedicationStockBasePage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </>
         ) : null}
       </QueryStateView>
     );

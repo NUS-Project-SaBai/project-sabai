@@ -156,7 +156,7 @@ describe("MedicationStockPage", () => {
         "Active Ingredient",
         "Brand",
         "Location",
-        "Quantity",
+        "Qty",
         "Expiry",
         "State",
         "Remarks",

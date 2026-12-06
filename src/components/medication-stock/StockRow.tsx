@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import EditableCell from "@/components/interactive/EditableCell";
+import TruncatedText from "@/components/interactive/TruncatedText";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { Button } from "@/components/interactive/Button/Button";
 import { trpc } from "@/utils/trpc";
@@ -75,12 +76,12 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
       <FormProvider {...form}>
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            {item.medicationActiveIngredientName}
+            <TruncatedText text={item.medicationActiveIngredientName} />
           </span>
         </TableCell>
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            {item.medicationBrandName}
+            <TruncatedText text={item.medicationBrandName} />
           </span>
         </TableCell>
         <TableCell>
@@ -94,17 +95,18 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
               registerOptions={{
                 required: true,
               }}
+              truncate
             />
           </span>
         </TableCell>
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            {item.quantity}
+            <TruncatedText text={String(item.quantity)} />
           </span>
         </TableCell>
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            {formatDate(item.expiry)}
+            <TruncatedText text={formatDate(item.expiry)} />
           </span>
         </TableCell>
         <TableCell>
@@ -116,11 +118,11 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
                 dropdownOptions={stockStatusDropdown}
               />
             ) : (
-              form.getValues().stockStatus
+              <TruncatedText text={form.getValues().stockStatus} />
             )}
           </span>
         </TableCell>
-        <TableCell className="whitespace-normal! wrap-anywhere min-w-64">
+        <TableCell>
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
               isEditing={isEditing}
@@ -129,6 +131,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
               value={form.getValues().remarks}
               label=""
               multiline
+              truncate
             />
           </span>
         </TableCell>
@@ -136,11 +139,11 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
           {isStockLocked(item.stockStatus) ? (
             item.stockStatus === "reserved" ? (
               <span className="text-sm font-medium text-slate-900">
-                Manage in Orders page
+                <TruncatedText text="Manage in Orders page" />
               </span>
             ) : null
           ) : (
-            <span className="text-sm font-medium text-slate-900 flex flex-row gap-2">
+            <span className="text-sm font-medium text-slate-900 flex flex-row flex-wrap gap-2">
               {isEditing ? (
                 <Button
                   onClick={() => {
