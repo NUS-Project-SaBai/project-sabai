@@ -24,7 +24,11 @@ export const createStockFormSchema = z.object({
   quantity: z.coerce.number().pipe(positiveQuantity),
   expiry: z.coerce.date(),
   location: z.string().min(1, "Missing Location!"),
-  stockStatus: z.enum(stockPageStatusValues),
+  // The select starts unanswered (""), so the form value is honest about it;
+  // the pipe rejects "" and narrows the output to a real status.
+  stockStatus: z
+    .union([z.literal(""), z.enum(stockPageStatusValues)])
+    .pipe(z.enum(stockPageStatusValues, { message: "Missing Status!" })),
   remarks: z.string().optional(),
 });
 
@@ -53,6 +57,7 @@ export type SplitChild = Omit<
   stockStatus: SplitPayload["stockStatus"];
 };
 
+/** A status staff may set (see `STAFF_SETTABLE_STOCK_STATUSES`). */
 export const StockStatusSchema = z
   .enum(MEDICATION_STATUS_VALUES)
   .refine((status) => !isStockLocked(status), {

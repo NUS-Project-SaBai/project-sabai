@@ -489,6 +489,37 @@ describe("ordersRouter listPending / resolve (integration)", () => {
     });
   });
 
+  describe("create() stock allocation", () => {
+    function utcDay(offsetDays: number) {
+      const now = new Date();
+      return new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) +
+          offsetDays * 86_400_000,
+      );
+    }
+
+    it("takes stock on its expiry day (usable through the whole day)", async () => {
+      const seeded = await seedStock(10, "Shelf A", utcDay(0));
+
+      await placeOrder(10);
+
+      const [stock] = await db
+        .select()
+        .from(medicationStock)
+        .where(eq(medicationStock.id, seeded.id));
+      expect(stock.stockStatus).toBe("reserved");
+    });
+
+    it("does not take stock that expired yesterday", async () => {
+      await seedStock(10, "Shelf A", utcDay(-1));
+
+      await expect(placeOrder(10)).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: "Insufficient stock: 0 of 10 available.",
+      });
+    });
+  });
+
   describe("resolve()", () => {
     it("approves the order and dispenses its reserved stock", async () => {
       // Given - an order reserving part of a stock
@@ -582,9 +613,31 @@ describe("ordersRouter listPending / resolve (integration)", () => {
       // When / Then - approving it now is a conflict, and the stock stays active
       await expect(
         caller.ordersRouter.resolve({ orderId: order.id, status: "APPROVED" }),
-      ).rejects.toMatchObject({ code: "CONFLICT" });
+      ).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: "This order has already been rejected.",
+      });
       const stock = await stockForBrand();
       expect(stock.some((row) => row.stockStatus === "dispensed")).toBe(false);
+    });
+
+    it("still dispenses reserved stock that expired after the order was placed", async () => {
+      // Decision kept: dispensing expired stock is allowed; Orders flags it.
+      const seeded = await seedStock(10, "Shelf A");
+      const order = await placeOrder(10);
+      await withUserTransaction(userId, (tx) =>
+        tx
+          .update(medicationStock)
+          .set({ expiry: new Date("2000-01-01") })
+          .where(eq(medicationStock.id, seeded.id)),
+      );
+
+      const result = await caller.ordersRouter.resolve({
+        orderId: order.id,
+        status: "APPROVED",
+      });
+
+      expect(result.status).toBe("APPROVED");
     });
 
     it("rejects an unknown order", async () => {

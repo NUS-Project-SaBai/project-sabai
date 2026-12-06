@@ -439,6 +439,52 @@ describe("medicationStockRouter + stock change trigger (integration)", () => {
       },
     );
 
+    it("rejects editing a row that was split away since the dialog opened", async () => {
+      // Given - the edit dialog opened on a row that has since been split
+      // (as an order taking part of it would)
+      const { stock: parent } = await createStock();
+      await caller.medicationStockRouter.createSplits({
+        parentId: parent.id,
+        splits: [
+          {
+            quantity: 30,
+            location: SEED_STOCK.location,
+            stockStatus: "active",
+          },
+          { quantity: 70, location: "Shelf Z", stockStatus: "active" },
+        ],
+      });
+      const before = await testStockRows();
+
+      // When / Then - saving refuses instead of updating the hidden row
+      await expect(
+        caller.medicationStockRouter.update({
+          id: parent.id,
+          location: "Shelf B",
+          remarks: SEED_STOCK.remarks,
+        }),
+      ).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: expect.stringMatching(/reopen the row/),
+      });
+      expect(await testStockRows()).toEqual(before);
+    });
+
+    it("explains that reserved stock is managed from Orders", async () => {
+      const { stock } = await insertStock("reserved");
+
+      await expect(
+        caller.medicationStockRouter.update({
+          id: stock.id,
+          location: "Shelf B",
+          remarks: SEED_STOCK.remarks,
+        }),
+      ).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: expect.stringMatching(/Manage it from Orders/),
+      });
+    });
+
     it("returns NOT_FOUND when updating a nonexistent stock", async () => {
       const { stock } = await createStock();
 
@@ -769,6 +815,15 @@ describe("medicationStockRouter + stock change trigger (integration)", () => {
   });
 });
 
+/** UTC midnight `days` from today, as the create form stores an expiry. */
+function daysFromToday(days: number) {
+  const today = new Date();
+  return new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()) +
+      days * 86_400_000,
+  );
+}
+
 describe("medicationStockRouter low-stock flags (integration)", () => {
   let caller: ReturnType<typeof callerFor>;
   let userId: string;
@@ -815,6 +870,7 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
     medicationBrandId: number,
     quantity: number,
     stockStatus: StockStatus = "active",
+    expiry: Date = SEED_STOCK.expiry,
   ) {
     return withUserTransaction(userId, async (tx) => {
       const [stock] = await tx
@@ -824,6 +880,7 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
           medicationBrandId,
           quantity,
           stockStatus,
+          expiry,
         })
         .returning();
 
@@ -954,6 +1011,37 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
     const [row] = await fetchBatches([batch.id]);
 
     expect(row.isLowStock).toBe(false);
+  });
+
+  it("flags an ingredient whose only active batch has expired", async () => {
+    // Nothing can be ordered from it, so it is low (out), not healthy.
+    const batch = await createBatch(brandA, 1000, "active", daysFromToday(-1));
+
+    const [row] = await fetchBatches([batch.id]);
+
+    expect(row.isLowStock).toBe(true);
+  });
+
+  it("counts stock expiring today as available (usable through its expiry day)", async () => {
+    const batch = await createBatch(brandA, 1000, "active", daysFromToday(0));
+
+    const [row] = await fetchBatches([batch.id]);
+
+    expect(row.isLowStock).toBe(false);
+  });
+
+  it("groups only available stock by ingredient, using the same expiry rule", async () => {
+    await createBatch(brandA, 40, "active", daysFromToday(0));
+    await createBatch(brandA, 500, "active", daysFromToday(-1));
+    await createBatch(brandB, 7, "active");
+    await createBatch(brandA, 900, "reserved");
+
+    const groups =
+      await caller.medicationStockRouter.listGroupByActiveIngredient();
+
+    expect(
+      Number(groups.find((group) => group.id === ingredientA)?.quantity),
+    ).toBe(47);
   });
 
   it("recalculates the flag after the ingredient threshold changes", async () => {

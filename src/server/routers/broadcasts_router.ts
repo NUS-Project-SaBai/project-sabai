@@ -12,6 +12,7 @@ import {
 import { sendBroadcastSchema } from "@/lib/validation/broadcasts";
 import { protectedProcedure, router } from "@/server/trpc";
 import { publishBroadcast } from "@/server/utils/realtime";
+import type { BroadcastDelivery } from "@/lib/domain/broadcast";
 
 const listInputSchema = z
   .object({
@@ -44,7 +45,12 @@ export const broadcastsRouter = router({
 
   // Transactional outbox: the INSERT is the source of truth and the Realtime
   // push is best-effort. Rows left with published_at = NULL are for a retry
-  // relay to pick up (not built yet).
+  // relay to pick up (not built yet). See src/lib/domain/broadcast.ts.
+  //
+  // Returns the row plus what happened to the push: `delivery` is
+  // "published" or "failed", and `deliveryRecorded` is false when that
+  // outcome could not be saved on the row (so the row may look unsent even
+  // though it was delivered).
   send: protectedProcedure
     .input(sendBroadcastSchema)
     .mutation(async ({ input, ctx }) => {
@@ -57,7 +63,7 @@ export const broadcastsRouter = router({
       // Same shape as list, so clients can render the toast without a lookup.
       const row = { ...inserted, senderName };
 
-      let published = true;
+      let delivery: Exclude<BroadcastDelivery, "pending"> = "published";
       try {
         await publishBroadcast({
           topic: BROADCAST_TOPIC,
@@ -66,7 +72,7 @@ export const broadcastsRouter = router({
         });
       } catch (error) {
         console.error(`Failed to publish broadcast ${row.id}:`, error);
-        published = false;
+        delivery = "failed";
       }
 
       // The row is already saved, so never throw from here: a client retry
@@ -75,19 +81,26 @@ export const broadcastsRouter = router({
         const [updatedRow] = await db
           .update(broadcasts)
           .set(
-            published
+            delivery === "published"
               ? { publishedAt: sql`now()` }
               : { attempts: sql`${broadcasts.attempts} + 1` },
           )
           .where(eq(broadcasts.id, row.id))
           .returning();
-        return { ...updatedRow, senderName };
+        return {
+          ...updatedRow,
+          senderName,
+          delivery,
+          deliveryRecorded: true,
+        };
       } catch (error) {
         console.error(
-          `Failed to record publish result for broadcast ${row.id}:`,
+          delivery === "published"
+            ? `Broadcast ${row.id} was delivered but publishedAt could not be saved; it still looks unsent, and a retry relay would send it again:`
+            : `Broadcast ${row.id} was not delivered and the failed attempt could not be counted:`,
           error,
         );
-        return row;
+        return { ...row, delivery, deliveryRecorded: false };
       }
     }),
 });

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useSelector } from "@tanstack/react-form";
 import toast from "react-hot-toast";
 import { useAppForm } from "@/components/form/app-form";
@@ -38,14 +39,21 @@ export default function BrandFormModal({
     isError,
   } = trpc.medicationActiveIngredientsRouter.list.useQuery();
 
+  // What the dialog opened with. `brand` is the live row and may refresh
+  // while open; "changed" is always measured against these.
+  const [initialValues] = useState(
+    () =>
+      (brand
+        ? toBrandFormValues(brand)
+        : {
+            ...BRAND_DEFAULT_VALUES,
+            // The ingredient must be picked explicitly, so it starts unanswered.
+            activeIngredientId: undefined as unknown as number,
+          }) as AddFormFields,
+  );
+
   const form = useAppForm({
-    defaultValues: (brand
-      ? toBrandFormValues(brand)
-      : {
-          ...BRAND_DEFAULT_VALUES,
-          // The ingredient must be picked explicitly, so it starts unanswered.
-          activeIngredientId: undefined as unknown as number,
-        }) as AddFormFields,
+    defaultValues: initialValues,
     validators: { onChange: brandFormSchema },
     onSubmit: ({ value }) => {
       const values = brandFormSchema.parse(value);
@@ -59,7 +67,14 @@ export default function BrandFormModal({
     },
   });
 
-  const isDirty = useSelector(form.store, (state) => state.isDirty);
+  // Typing a change and then undoing it counts as unchanged.
+  const isChanged = useSelector(
+    form.store,
+    (state) =>
+      state.values.name !== initialValues.name ||
+      state.values.activeIngredientId !== initialValues.activeIngredientId ||
+      (state.values.remarks ?? "") !== (initialValues.remarks ?? ""),
+  );
   const selectedIngredientId = useSelector(
     form.store,
     (state) => state.values.activeIngredientId,
@@ -99,7 +114,7 @@ export default function BrandFormModal({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (brand && !isDirty) {
+          if (brand && !isChanged) {
             toast.error("No form field changed!", { toasterId: "modal" });
             return;
           }

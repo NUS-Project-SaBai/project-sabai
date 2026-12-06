@@ -12,11 +12,12 @@ import { TRPCError } from "@trpc/server";
 import { splitSchema, StockStatusSchema } from "@/types/medication-stock";
 import { throwNotFound } from "@/server/utils/dbErrors";
 import { annotateLowStock, validateSplits } from "@/lib/utils/medication-stock";
+import { MAX_SPLITS, MIN_SPLITS } from "@/lib/constants/medicationStock";
 import {
-  isStockLocked,
-  MAX_SPLITS,
-  MIN_SPLITS,
-} from "@/lib/constants/medicationStock";
+  expiryCutoff,
+  ORDERABLE_STOCK_STATUS,
+  stockTransitionError,
+} from "@/lib/domain/medicationStock";
 import { positiveQuantity } from "@/lib/validation/orders";
 import { blankToNull, blankToOmitted } from "@/lib/validation/text";
 
@@ -63,6 +64,7 @@ export const medicationStockRouter = router({
     return annotateLowStock(result);
   }),
 
+  /** Available stock (see `isAvailableStock`) per active ingredient. */
   listGroupByActiveIngredient: protectedProcedure.query(async () => {
     const result = await db
       .select({
@@ -82,9 +84,9 @@ export const medicationStockRouter = router({
       )
       .where(
         and(
-          eq(medicationStock.stockStatus, "active"),
+          eq(medicationStock.stockStatus, ORDERABLE_STOCK_STATUS),
           gt(medicationStock.quantity, 0),
-          gte(medicationStock.expiry, new Date()),
+          gte(medicationStock.expiry, expiryCutoff()),
         ),
       )
       .groupBy(
@@ -144,11 +146,15 @@ export const medicationStockRouter = router({
           throwNotFound("Stock item not found.");
         }
 
-        if (isStockLocked(prevStock.stockStatus)) {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: "Cannot update a stock with reserved or dispensed status.",
-          });
+        // Also refuses a row split away since the dialog opened (quantity
+        // 0), so the edit never lands on a hidden row.
+        const refused = stockTransitionError(
+          prevStock,
+          "edit",
+          updateData.stockStatus,
+        );
+        if (refused) {
+          throw new TRPCError({ code: "CONFLICT", message: refused });
         }
 
         const [result] = await tx
@@ -183,18 +189,15 @@ export const medicationStockRouter = router({
           throwNotFound("Parent stock item not found.");
         }
 
-        if (parent.quantity === 0) {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: "The parent stock has already split.",
-          });
-        }
-
-        if (isStockLocked(parent.stockStatus)) {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: "Cannot split a stock with reserved or dispensed status.",
-          });
+        const refused =
+          stockTransitionError(parent, "split") ??
+          splits
+            .map((split) =>
+              stockTransitionError(parent, "split", split.stockStatus),
+            )
+            .find(Boolean);
+        if (refused) {
+          throw new TRPCError({ code: "CONFLICT", message: refused });
         }
 
         const { success, message } = validateSplits(splits, parent.quantity);
