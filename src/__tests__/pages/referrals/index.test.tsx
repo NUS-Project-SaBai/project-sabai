@@ -7,6 +7,7 @@ import ReferralsPage from "@/pages/referrals";
 import {
   assertBreadcrumbs,
   assertLoadingSpinner,
+  pickOption,
 } from "@/__tests__/utils/helper-functions";
 
 vi.mock("next/router", () => ({
@@ -279,7 +280,7 @@ describe("ReferralsPage", () => {
     ).toHaveAttribute("href", "/referrals/10");
     expect(
       second.getByRole("combobox", { name: "Referral status for Bob Lim" }),
-    ).toHaveValue("Seen");
+    ).toHaveTextContent("Seen");
     expect(
       second.getByRole("link", { name: "View Referral PDF" }),
     ).toHaveAttribute("href", "/api/referrals/10/pdf");
@@ -351,7 +352,8 @@ describe("ReferralsPage", () => {
     const [row] = getBodyRows();
 
     // When - Alice's referral is marked Seen and the list refreshes
-    await user.selectOptions(
+    await pickOption(
+      user,
       within(row).getByRole("combobox", {
         name: "Referral status for Alice Tan",
       }),

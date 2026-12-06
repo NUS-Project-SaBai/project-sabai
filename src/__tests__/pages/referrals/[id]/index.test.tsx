@@ -215,7 +215,7 @@ describe("ReferralDetailsPage", () => {
     // Then - each shows in the summary rail
     expect(
       getSummary().getByRole("combobox", { name: "Referral status" }),
-    ).toHaveValue("New");
+    ).toHaveTextContent("New");
     expect(getSummaryValue("Referred for")).toHaveTextContent(
       "ChronicNeeds a cardiology review Bring previous scans",
     );

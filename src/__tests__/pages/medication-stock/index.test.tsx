@@ -12,6 +12,7 @@ import MedicationStockBasePage from "@/pages/medication-stock";
 import {
   assertLoadingSpinner,
   assertTableContents,
+  pickOption,
 } from "@/__tests__/utils/helper-functions";
 import {
   MAX_SPLITS,
@@ -590,15 +591,18 @@ describe("MedicationStockPage", () => {
     await user.click(screen.getByRole("button", { name: "Add Stock" }));
 
     const dialog = await screen.findByRole("dialog");
-    const statusSelect = dialog.querySelector('select[name="stockStatus"]');
+    const statusSelect = within(dialog).getByRole("combobox", {
+      name: /Status/,
+    });
 
-    expect(statusSelect).toBeInTheDocument();
+    await user.click(statusSelect);
+    const options = await screen.findAllByRole("option");
 
-    const options = statusSelect!.querySelectorAll("option:not([disabled])");
-
-    expect(
-      Array.from(options, (option) => option.textContent).filter(Boolean),
-    ).toEqual(["active", "discarded", "donated"]);
+    expect(options.map((option) => option.textContent)).toEqual([
+      "active",
+      "discarded",
+      "donated",
+    ]);
   });
 
   it("closes the add new stock modal when the cross button or the cancel button is clicked", async () => {
@@ -673,18 +677,20 @@ describe("MedicationStockPage", () => {
     expect(quantityInput).toBeInTheDocument();
     expect(expiryInput).toBeInTheDocument();
 
-    const brandIdSelect = dialog.querySelector(
-      'select[name="medicationBrandId"]',
-    );
-    const statusSelect = dialog.querySelector('select[name="stockStatus"]');
+    const brandIdSelect = within(dialog).getByRole("combobox", {
+      name: /Brand/,
+    });
+    const statusSelect = within(dialog).getByRole("combobox", {
+      name: /Status/,
+    });
 
     expect(brandIdSelect).toBeInTheDocument();
     expect(statusSelect).toBeInTheDocument();
 
     await user.type(locationInput!, "valid location");
     fireEvent.change(expiryInput!, { target: { value: "2026-12-31" } });
-    await user.selectOptions(brandIdSelect!, "1");
-    await user.selectOptions(statusSelect!, "active");
+    await pickOption(user, brandIdSelect, /^Paracetamol .*\(Panadol\)$/);
+    await pickOption(user, statusSelect, "active");
 
     await user.type(quantityInput!, "-1");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -744,10 +750,12 @@ describe("MedicationStockPage", () => {
     expect(quantityInput).toBeInTheDocument();
     expect(expiryInput).toBeInTheDocument();
 
-    const brandIdSelect = dialog.querySelector(
-      'select[name="medicationBrandId"]',
-    );
-    const statusSelect = dialog.querySelector('select[name="stockStatus"]');
+    const brandIdSelect = within(dialog).getByRole("combobox", {
+      name: /Brand/,
+    });
+    const statusSelect = within(dialog).getByRole("combobox", {
+      name: /Status/,
+    });
 
     expect(brandIdSelect).toBeInTheDocument();
     expect(statusSelect).toBeInTheDocument();
@@ -755,8 +763,8 @@ describe("MedicationStockPage", () => {
     await user.type(locationInput!, "valid location");
     await user.type(quantityInput!, "100");
     fireEvent.change(expiryInput!, { target: { value: "2026-12-31" } });
-    await user.selectOptions(brandIdSelect!, "1");
-    await user.selectOptions(statusSelect!, "active");
+    await pickOption(user, brandIdSelect, /^Paracetamol .*\(Panadol\)$/);
+    await pickOption(user, statusSelect, "active");
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -1241,9 +1249,9 @@ describe("MedicationStockPage", () => {
       const locationInput = within(childSplitsTable).getByDisplayValue(
         MOCK_STOCK[0].location,
       );
-      const statusSelect = within(childSplitsTable).getByDisplayValue(
-        MOCK_STOCK[0].stockStatus,
-      );
+      const statusSelect = within(childSplitsTable).getByRole("combobox", {
+        name: "Status of split 1",
+      });
       const quantityInput = within(childSplitsTable).getByDisplayValue(
         String(MOCK_STOCK[0].quantity),
       );
@@ -1252,7 +1260,9 @@ describe("MedicationStockPage", () => {
       );
 
       expect(locationInput).toBeInTheDocument();
-      expect(statusSelect).toBeInTheDocument();
+      expect(statusSelect).toHaveTextContent(
+        new RegExp(MOCK_STOCK[0].stockStatus, "i"),
+      );
       expect(quantityInput).toBeInTheDocument();
       expect(remarksInput).toBeInTheDocument();
     });
