@@ -14,12 +14,21 @@ import { PatientDemographicsFields } from "@/components/patient/PatientDemograph
 
 type Patient = NonNullable<RouterOutput["patientsRouter"]["getById"]>;
 
+/**
+ * Edits a patient's demographics and (optionally) photo. Reports the save to
+ * its dialog: `onSaving` when the request is sent, then `onSuccess` or
+ * `onFailed`, so the dialog can stay open while saving.
+ */
 export default function EditPatientForm({
   patient,
   onSuccess,
+  onSaving,
+  onFailed,
 }: {
   patient: Patient;
   onSuccess?: () => void;
+  onSaving?: () => void;
+  onFailed?: () => void;
 }) {
   const form = useAppForm({
     defaultValues: {
@@ -42,6 +51,8 @@ export default function EditPatientForm({
   );
 
   const utils = trpc.useUtils();
+  // Outcome handlers on the hook, not the call, so the toast and the
+  // dialog's update run even if the form is gone by the time it answers.
   const updateMutation = trpc.patientsRouter.update.useMutation({
     onSuccess() {
       // Only the roster and this patient's page show edited details.
@@ -49,34 +60,31 @@ export default function EditPatientForm({
         utils.patientsRouter.getById.invalidate({ id: patient.id }),
         utils.patientsRouter.listWithLatestVisit.invalidate(),
       ]);
+      toast.success("Patient details updated successfully!");
+      onSuccess?.();
+    },
+    onError(error) {
+      console.error("Error updating patient:", error);
+      // A CONFLICT (duplicate ID) message is safe to show.
+      toast.error(
+        error.data?.code === "CONFLICT"
+          ? error.message
+          : "Failed to update patient. Please try again.",
+      );
+      onFailed?.();
     },
   });
 
   const handleSubmit = (data: PatientDemographicsValues) => {
+    if (updateMutation.isPending) return;
     // A new capture is a data URL; the prefilled photo is a remote URL.
     const isNewPhoto = imageDetails?.startsWith("data:") ?? false;
 
-    updateMutation.mutate(
-      {
-        ...toPatientUpdateInput(data, patient.id),
-        ...(isNewPhoto ? { patientImage: imageDetails! } : {}),
-      },
-      {
-        onSuccess() {
-          toast.success("Patient details updated successfully!");
-          onSuccess?.();
-        },
-        onError(error) {
-          console.error("Error updating patient:", error);
-          // A CONFLICT (duplicate ID) message is safe to show.
-          toast.error(
-            error.data?.code === "CONFLICT"
-              ? error.message
-              : "Failed to update patient. Please try again.",
-          );
-        },
-      },
-    );
+    onSaving?.();
+    updateMutation.mutate({
+      ...toPatientUpdateInput(data, patient.id),
+      ...(isNewPhoto ? { patientImage: imageDetails! } : {}),
+    });
   };
 
   return (
@@ -95,6 +103,9 @@ export default function EditPatientForm({
             setImageDetails={setImageDetails}
             size={208}
             required={false}
+            // Optional photo: the camera waits for "Take Photo" / "Retake".
+            autoStart={false}
+            locked={updateMutation.isPending}
           />
         </div>
       </div>

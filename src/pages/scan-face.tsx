@@ -1,9 +1,9 @@
-import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { WebcamInput } from "@/components/interactive/inputs/WebcamInput";
 import { AppPanel } from "@/components/app/AppPanel";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
+import DuplicateVisitModal from "@/components/scanFace/DuplicateVisitModal";
 import FindPatient from "@/components/scanFace/FindPatient";
 import LinkExistingPatient from "@/components/scanFace/LinkExistingPatient";
 import MatchingPatients, {
@@ -11,71 +11,100 @@ import MatchingPatients, {
 } from "@/components/scanFace/MatchingPatients";
 import RegistrationPage from "@/components/scanFace/RegistrationPage";
 import { ResultMessage } from "@/components/scanFace/PatientResultList";
+import { useStartVisit } from "@/components/scanFace/useStartVisit";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
-import { Mode } from "@/types/scan";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  isScanFaceBusy,
+  scanFaceFlowMachine,
+} from "@/lib/machines/scanFaceFlow";
+import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
 
 /**
  * Front desk: photograph the patient, then start a visit for a face match,
  * link the photo to a patient the search missed, or register them. "Find
  * patient" starts a visit without the camera.
+ *
+ * Modes and what blocks them: `src/lib/machines/scanFaceFlow.ts`. Starting a
+ * visit (matches and Find patient share one starter) lives here, above the
+ * modes, so its outcome survives a retake or a mode switch.
  */
 function ScanFacePage() {
-  const [imgDetails, setImgDetails] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>(Mode.MATCHING);
+  const [flow, send] = useMachine(scanFaceFlowMachine);
+  const visit = useStartVisit();
+  const faceSearch = trpc.patientsRouter.searchPatientsByPicture.useMutation();
   const { selectedVillageCodeId, isLoading: villagesLoading } =
     useVillageCode();
+  const busy = isScanFaceBusy(flow);
 
-  // Linking needs a photo; retaking goes back to matching.
-  const handleImage: React.Dispatch<React.SetStateAction<string | null>> = (
-    next,
-  ) => {
-    const value = typeof next === "function" ? next(imgDetails) : next;
-    setImgDetails(value);
-    if (value === null && mode === Mode.MANUAL) setMode(Mode.MATCHING);
-  };
+  // The search runs on the event that produced the photo, so the matches
+  // panel never renders a new photo with an idle search.
+  function searchFaces(photo: string) {
+    if (faceSearch.variables?.picture === photo && !faceSearch.isError) return;
+    faceSearch.mutate({ picture: photo });
+  }
+
+  function handlePhoto(photo: string | null) {
+    if (photo === null) {
+      send({ type: "retake" });
+      return;
+    }
+    send({ type: "captured", photo });
+    if (flow.kind === "matching") searchFaces(photo);
+  }
+
+  function matchInstead() {
+    send({ type: "matchInstead" });
+    if (!busy && flow.photo !== null) searchFaces(flow.photo);
+  }
 
   function renderWork() {
-    if (mode === Mode.REGISTERING) {
-      return (
-        <RegistrationPage
-          imgDetails={imgDetails}
-          setImgDetails={handleImage}
-          setMode={setMode}
-        />
-      );
-    }
-
-    if (mode === Mode.MANUAL && imgDetails) {
-      return (
-        <LinkExistingPatient
-          imgDetails={imgDetails}
-          setImgDetails={handleImage}
-          setMode={setMode}
-        />
-      );
-    }
-
-    return (
-      <>
-        {imgDetails ? (
-          <MatchingPatients
-            key={imgDetails}
-            imgDetails={imgDetails}
-            setMode={setMode}
+    switch (flow.kind) {
+      case "registering":
+        return (
+          <RegistrationPage
+            state={flow}
+            send={(event) =>
+              event.type === "matchInstead" ? matchInstead() : send(event)
+            }
           />
-        ) : (
-          <AppPanel
-            title="Face matches"
-            actions={<RegisterPatientButton setMode={setMode} />}
-            flush
-          >
-            <ResultMessage>Capture a photo to find matches.</ResultMessage>
-          </AppPanel>
-        )}
-        <FindPatient />
-      </>
-    );
+        );
+      case "linking":
+        return (
+          <LinkExistingPatient
+            photo={flow.photo}
+            busy={flow.busy}
+            send={send}
+          />
+        );
+      case "matching":
+        return (
+          <>
+            {flow.photo ? (
+              <MatchingPatients
+                faceSearch={faceSearch}
+                visit={visit}
+                onLink={() => send({ type: "link" })}
+                onRegister={() => send({ type: "register" })}
+              />
+            ) : (
+              <AppPanel
+                title="Face matches"
+                actions={
+                  <RegisterPatientButton
+                    onClick={() => send({ type: "register" })}
+                  />
+                }
+                flush
+              >
+                <ResultMessage>Capture a photo to find matches.</ResultMessage>
+              </AppPanel>
+            )}
+            <FindPatient visit={visit} />
+          </>
+        );
+    }
   }
 
   return (
@@ -101,15 +130,26 @@ function ScanFacePage() {
           {/* Square preview; on phones it leaves room for the results below. */}
           <div className="mx-auto w-full max-w-[min(100%,24rem,55dvh)]">
             <WebcamInput
-              imageDetails={imgDetails}
-              setImageDetails={handleImage}
+              imageDetails={flow.photo}
+              setImageDetails={handlePhoto}
               size={400}
               label={null}
+              locked={busy}
             />
           </div>
         </AppPanel>
         <div className="flex min-w-0 flex-col gap-3">{renderWork()}</div>
       </div>
+      <DuplicateVisitModal
+        confirmation={visit.confirmation}
+        patientName={visit.confirmationName}
+        prompt="Start another visit anyway?"
+        onCancel={visit.cancel}
+        onConfirm={visit.confirm}
+        confirmLabel={visit.isCreating ? "Starting…" : undefined}
+        confirmDisabled={visit.isCreating}
+        cancelDisabled={!visit.canCancel}
+      />
     </div>
   );
 }

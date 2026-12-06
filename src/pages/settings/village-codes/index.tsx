@@ -78,12 +78,7 @@ function VillageCodesTable({
   openEdit: (code: VillageCode) => void;
   openDelete: (code: VillageCode) => void;
 }) {
-  const {
-    data: codes,
-    isLoading,
-    isError,
-    refetch,
-  } = trpc.villageCodesRouter.list.useQuery(
+  const codesQuery = trpc.villageCodesRouter.list.useQuery(
     { includeHidden: showHidden },
     // Keep the table visible while toggling "Show hidden".
     { placeholderData: keepPreviousData },
@@ -138,35 +133,45 @@ function VillageCodesTable({
 
   return (
     <QueryStateView
-      isLoading={isLoading}
-      isError={isError && !codes}
-      isEmpty={false}
+      query={codesQuery}
+      // The table has its own empty message.
+      isEmpty={() => false}
       loadingMessage="Loading Village Codes..."
+      errorMessage="Village codes could not be loaded."
       emptyMessage=""
-      onRetry={refetch}
+      onRetry={() => void codesQuery.refetch()}
     >
-      <DataTable
-        columns={columns}
-        data={codes ?? []}
-        getRowId={(code) => (code.id != null ? String(code.id) : code.code)}
-        emptyMessage="No village codes found."
-        mobileListLabel="Village codes"
-        mobileTitle={(code) => (
-          <span className="flex min-w-0 items-center gap-2">
-            <Swatch colorHex={code.colorHex} />
-            <span className="shrink-0 font-mono">{code.code}</span>
-            <span className="truncate font-normal text-muted-foreground">
-              {code.name}
+      {(codes) => (
+        <DataTable
+          columns={columns}
+          data={codes}
+          getRowId={(code) => (code.id != null ? String(code.id) : code.code)}
+          emptyMessage="No village codes found."
+          mobileListLabel="Village codes"
+          mobileTitle={(code) => (
+            <span className="flex min-w-0 items-center gap-2">
+              <Swatch colorHex={code.colorHex} />
+              <span className="shrink-0 font-mono">{code.code}</span>
+              <span className="truncate font-normal text-muted-foreground">
+                {code.name}
+              </span>
             </span>
-          </span>
-        )}
-        mobileFields={(code) => [
-          { label: "Status", value: <StatusPill isVisible={code.isVisible} /> },
-        ]}
-        mobileActions={(code) => (
-          <RowActions code={code} openEdit={openEdit} openDelete={openDelete} />
-        )}
-      />
+          )}
+          mobileFields={(code) => [
+            {
+              label: "Status",
+              value: <StatusPill isVisible={code.isVisible} />,
+            },
+          ]}
+          mobileActions={(code) => (
+            <RowActions
+              code={code}
+              openEdit={openEdit}
+              openDelete={openDelete}
+            />
+          )}
+        />
+      )}
     </QueryStateView>
   );
 }

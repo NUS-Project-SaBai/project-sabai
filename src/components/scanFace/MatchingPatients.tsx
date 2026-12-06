@@ -1,67 +1,65 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { ScanFace, UserPlus, Link2 } from "lucide-react";
-import { trpc } from "@/utils/trpc";
+import { trpc, type RouterOutput } from "@/utils/trpc";
 import { AppPanel } from "@/components/app/AppPanel";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
-import { Mode } from "@/types/scan";
-import DuplicateVisitModal from "./DuplicateVisitModal";
 import {
   PatientResultRow,
   ResultMessage,
   StartVisitButton,
 } from "./PatientResultList";
-import { useStartVisit } from "./useStartVisit";
+import type { StartVisit } from "./useStartVisit";
 
-type SetMode = React.Dispatch<React.SetStateAction<Mode>>;
+type FaceMatch =
+  RouterOutput["patientsRouter"]["searchPatientsByPicture"][number];
+
+/** The face search request for the current photo, as the page holds it. */
+export interface FaceSearch {
+  data?: FaceMatch[];
+  isIdle?: boolean;
+  isPending: boolean;
+  isError: boolean;
+}
 
 /** "Register New Patient", the way out when the face is not on file. */
 export function RegisterPatientButton({
-  setMode,
+  onClick,
   variant = "outline",
 }: {
-  setMode: SetMode;
+  onClick: () => void;
   variant?: "outline" | "default";
 }) {
   return (
-    <Button variant={variant} onClick={() => setMode(Mode.REGISTERING)}>
+    <Button variant={variant} onClick={onClick}>
       <UserPlus aria-hidden />
       Register New Patient
     </Button>
   );
 }
 
-function LinkExistingPatientButton({ setMode }: { setMode: SetMode }) {
-  return (
-    <Button variant="outline" onClick={() => setMode(Mode.MANUAL)}>
-      <Link2 aria-hidden />
-      Link Existing Patient
-    </Button>
-  );
-}
-
 /**
  * Patients whose faceprint matches the photo, one row each with a single
- * "Start Visit" action.
+ * "Start Visit" action. The search runs when the photo is captured (on the
+ * page), so this panel never shows a stale or idle search for a new photo.
  */
 export default function MatchingPatients({
-  imgDetails,
-  setMode,
+  faceSearch,
+  visit,
+  onLink,
+  onRegister,
 }: {
-  imgDetails: string;
-  setMode: SetMode;
+  faceSearch: FaceSearch;
+  visit: StartVisit;
+  onLink: () => void;
+  onRegister: () => void;
 }) {
-  const visit = useStartVisit();
-  const faceSearch = trpc.patientsRouter.searchPatientsByPicture.useMutation();
   // The roster adds the village and last visit the face search lacks; it is
   // usually cached already by the app bar search.
   const { data: roster } = trpc.patientsRouter.listWithLatestVisit.useQuery();
-
-  // Search only when the image changes.
-  useEffect(() => {
-    faceSearch.mutate({ picture: imgDetails });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imgDetails]);
+  // Captured and sent in the same click; until the request reports pending
+  // it is idle, which still means "searching".
+  const isSearching = faceSearch.isPending || faceSearch.isIdle === true;
 
   const matches = useMemo(() => {
     const byId = new Map(
@@ -80,11 +78,14 @@ export default function MatchingPatients({
 
   const actions = (
     <>
-      <LinkExistingPatientButton setMode={setMode} />
+      <Button variant="outline" onClick={onLink}>
+        <Link2 aria-hidden />
+        Link Existing Patient
+      </Button>
       <RegisterPatientButton
-        setMode={setMode}
+        onClick={onRegister}
         variant={
-          !faceSearch.isPending && !faceSearch.isError && matches.length === 0
+          !isSearching && !faceSearch.isError && matches.length === 0
             ? "default"
             : "outline"
         }
@@ -102,11 +103,7 @@ export default function MatchingPatients({
       );
     }
 
-    if (faceSearch.isIdle) {
-      return <ResultMessage>Capture a photo to find matches.</ResultMessage>;
-    }
-
-    if (faceSearch.isPending) {
+    if (isSearching) {
       return (
         <LoadingSpinner message="Finding face matches..." className="p-8" />
       );
@@ -139,7 +136,7 @@ export default function MatchingPatients({
                 onStart={() => visit.start(patient)}
                 disabled={visit.busy}
                 starting={visit.startingId === patient.id}
-                started={visit.startedIds.has(patient.id)}
+                started={visit.isStarted(patient.id)}
               />
             }
           />
@@ -148,15 +145,11 @@ export default function MatchingPatients({
     );
   }
 
-  const confirmationName = matches.find(
-    (patient) => patient.id === visit.confirmation?.patientId,
-  )?.name;
-
   return (
     <AppPanel
       title="Face matches"
       description={
-        !faceSearch.isPending && matches.length > 0
+        !isSearching && matches.length > 0
           ? `${matches.length} found`
           : undefined
       }
@@ -164,15 +157,6 @@ export default function MatchingPatients({
       flush
     >
       {renderBody()}
-      <DuplicateVisitModal
-        confirmation={visit.confirmation}
-        patientName={confirmationName}
-        prompt="Start another visit anyway?"
-        onCancel={visit.dismiss}
-        onConfirm={visit.confirm}
-        confirmLabel={visit.isCreating ? "Starting…" : undefined}
-        confirmDisabled={visit.isCreating}
-      />
     </AppPanel>
   );
 }

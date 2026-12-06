@@ -1,65 +1,96 @@
-import { useCallback, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { trpc } from "@/utils/trpc";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  activeVisitPatientId,
+  canCancelVisitStart,
+  isCreatingVisit,
+  isVisitStartBusy,
+  visitConfirmation,
+  visitStartMachine,
+  type VisitConfirmation,
+} from "@/lib/machines/visitStart";
 
-export interface DuplicateVisitConfirmation {
-  patientId: number;
-  existingVisitDate: Date | null;
-}
-
-interface PendingConfirmation extends DuplicateVisitConfirmation {
-  onProceed: () => void;
-}
+export type DuplicateVisitConfirmation = VisitConfirmation;
 
 /**
  * Runs a visit-creating action, holding it for confirmation when the patient
- * already has a recent visit.
+ * already has a recent visit. States: `src/lib/machines/visitStart.ts`.
+ *
+ * `perform(patientId)` sends the request with the values of the latest
+ * render (village, photo), not those from when the check started; it returns
+ * false when it could not send (e.g. no village), which ends the attempt.
+ * The caller reports the request's outcome with `succeeded` / `failed` from
+ * its `useMutation({ onSuccess, onError })`, so it lands even after an
+ * unmount. `onStopped` runs when an attempt ends without a request (the user
+ * cancelled, or `perform` returned false).
  */
-export function useRecentVisitGuard() {
+export function useGuardedVisit({
+  perform,
+  onStopped,
+}: {
+  perform: (patientId: number) => boolean;
+  onStopped?: () => void;
+}) {
   const utils = trpc.useUtils();
-  const [pending, setPending] = useState<PendingConfirmation | null>(null);
-  const [checkingPatientId, setCheckingPatientId] = useState<number | null>(
-    null,
-  );
+  const [state, send] = useMachine(visitStartMachine);
+  const latest = useRef({ perform, onStopped });
+  useLayoutEffect(() => {
+    latest.current = { perform, onStopped };
+  });
 
-  const requestConfirmation = useCallback(
-    async (patientId: number, onProceed: () => void) => {
-      setCheckingPatientId(patientId);
-      try {
-        const { hasRecentVisit, existingVisitDate } =
-          await utils.visitsRouter.hasRecentVisit.fetch({ patientId });
-        if (hasRecentVisit) {
-          setPending({ patientId, existingVisitDate, onProceed });
-          return;
-        }
-      } catch {
-        // A guard, not a gate: a failed lookup must not block registration.
-      } finally {
-        setCheckingPatientId(null);
-      }
+  function run(patientId: number) {
+    if (latest.current.perform(patientId)) return;
+    send({ type: "failed" });
+    latest.current.onStopped?.();
+  }
 
-      onProceed();
-    },
-    [utils],
-  );
+  async function check(patientId: number) {
+    let result: { hasRecentVisit: boolean; existingVisitDate: Date | null } = {
+      hasRecentVisit: false,
+      existingVisitDate: null,
+    };
+    try {
+      result = await utils.visitsRouter.hasRecentVisit.fetch({ patientId });
+    } catch {
+      // A guard, not a gate: a failed lookup must not block the visit.
+    }
+    send({ type: "checked", ...result });
+    if (!result.hasRecentVisit) run(patientId);
+  }
 
-  const confirm = useCallback(() => {
-    pending?.onProceed();
-  }, [pending]);
+  /** Starts an attempt; false (and nothing happens) unless idle. */
+  function start(patientId: number): boolean {
+    if (isVisitStartBusy(state)) return false;
+    send({ type: "start", patientId });
+    void check(patientId);
+    return true;
+  }
 
-  const dismiss = useCallback(() => setPending(null), []);
+  function confirm() {
+    if (state.phase.kind !== "confirming") return;
+    send({ type: "confirm" });
+    run(state.phase.patientId);
+  }
+
+  function cancel() {
+    if (!canCancelVisitStart(state)) return;
+    send({ type: "cancel" });
+    latest.current.onStopped?.();
+  }
 
   return {
-    duplicateVisitConfirmation: pending
-      ? {
-          patientId: pending.patientId,
-          existingVisitDate: pending.existingVisitDate,
-        }
-      : null,
-    isCheckingDuplicate: checkingPatientId !== null,
-    /** The patient whose recent visits are being looked up, if any. */
-    checkingPatientId,
-    requestConfirmation,
+    state,
+    busy: isVisitStartBusy(state),
+    isCreating: isCreatingVisit(state),
+    /** The patient being checked, confirmed or created, if any. */
+    activePatientId: activeVisitPatientId(state),
+    confirmation: visitConfirmation(state),
+    canCancel: canCancelVisitStart(state),
+    start,
     confirm,
-    dismiss,
+    cancel,
+    succeeded: () => send({ type: "succeeded" }),
+    failed: () => send({ type: "failed" }),
   };
 }

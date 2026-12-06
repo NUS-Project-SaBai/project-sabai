@@ -31,7 +31,12 @@ export default function FileDropzone({
         e.preventDefault();
         if (!disabled) setIsDragging(true);
       }}
-      onDragLeave={() => setIsDragging(false)}
+      onDragLeave={(e) => {
+        // Moving over the zone's own text fires dragleave on the zone; only
+        // leaving the zone itself ends the drag.
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        setIsDragging(false);
+      }}
       onDrop={(e) => {
         e.preventDefault();
         setIsDragging(false);

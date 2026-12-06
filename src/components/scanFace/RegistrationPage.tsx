@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSelector } from "@tanstack/react-form";
 import toast from "react-hot-toast";
@@ -11,7 +10,8 @@ import {
 } from "@/components/form/typed-radio-field";
 import { AppPanel } from "@/components/app/AppPanel";
 import { Button } from "@/components/ui/button";
-import { Mode } from "@/types/scan";
+import type { AnyFormApi } from "@tanstack/react-form";
+import type { ScanFaceEvent, ScanFaceState } from "@/lib/machines/scanFaceFlow";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
 import { calculateAge, formatPatientId } from "@/lib/utils/patient";
 import {
@@ -52,15 +52,48 @@ function FormSection({
   );
 }
 
+const PUBERTY_FLAGS = new Set<string>(
+  ALL_PUBERTY_ITEMS.map((item) => item.flag),
+);
+
+/**
+ * Clears puberty answers that no longer apply, in the same change that made
+ * them stale (a new gender, or a milestone answered "No"), so the form never
+ * renders or submits an answer for a hidden question.
+ */
+function clearInapplicablePuberty(form: AnyFormApi) {
+  const gender = form.getFieldValue("gender") as
+    | keyof typeof PUBERTY_ITEMS_BY_GENDER
+    | ""
+    | undefined;
+  const activeItems = gender ? PUBERTY_ITEMS_BY_GENDER[gender] : [];
+  for (const item of ALL_PUBERTY_ITEMS) {
+    const isActive = activeItems.includes(item);
+    if (!isActive && form.getFieldValue(item.flag) != null) {
+      form.setFieldValue(item.flag, undefined);
+    }
+    if (
+      (!isActive || form.getFieldValue(item.flag) !== true) &&
+      form.getFieldValue(item.age) !== undefined
+    ) {
+      form.setFieldValue(item.age, undefined);
+    }
+  }
+}
+
+/**
+ * The registration form of the Scan Face flow. `state` is the flow's
+ * `registering` state (`src/lib/machines/scanFaceFlow.ts`): while it is busy
+ * the form cannot be submitted again and "Match Instead" is disabled.
+ */
 export default function RegistrationPage({
-  imgDetails,
-  setImgDetails,
-  setMode,
+  state,
+  send,
 }: {
-  imgDetails: string | null;
-  setImgDetails: React.Dispatch<React.SetStateAction<string | null>>;
-  setMode: React.Dispatch<React.SetStateAction<Mode>>;
+  state: Extract<ScanFaceState, { kind: "registering" }>;
+  send: (event: ScanFaceEvent) => void;
 }) {
+  const { photo, busy, lastCreated } = state;
   // Gender and the child vitals start unanswered; the schema rejects missing
   // required answers on submit.
   const defaultValues = {
@@ -80,46 +113,46 @@ export default function RegistrationPage({
   const form = useAppForm({
     defaultValues,
     validators: { onChange: patientRegistrationSchema },
+    listeners: {
+      onChange: ({ fieldApi, formApi }) => {
+        if (fieldApi.name === "gender" || PUBERTY_FLAGS.has(fieldApi.name)) {
+          clearInapplicablePuberty(formApi);
+        }
+      },
+    },
     onSubmit: ({ value }) => handleSubmit(value),
   });
 
   const utils = trpc.useUtils();
+  // Outcome handlers on the hook, not the call, so they run even if the form
+  // is gone by the time the server answers.
   const createMutation = trpc.patientsRouter.create.useMutation({
-    onSuccess() {
+    onSuccess(created) {
       void utils.patientsRouter.invalidate();
+      toast.success("Patient created successfully!");
+      form.reset();
+      send({
+        type: "registered",
+        patient: created ? { id: created.id, name: created.name } : null,
+      });
+    },
+    onError(error) {
+      console.error("Error creating patient:", error);
+      toast.error("Failed to create patient. Please try again.");
+      send({ type: "requestEnded" });
     },
   });
 
   const { selectedVillageCodeId } = useVillageCode();
-  const [lastCreated, setLastCreated] = useState<{
-    id: number;
-    name: string;
-  } | null>(null);
 
-  const dobValue = useSelector(form.store, (state) => state.values.dateOfBirth);
-  const genderValue = useSelector(form.store, (state) => state.values.gender);
-  const pubertyValues = useSelector(form.store, (state) =>
-    ALL_PUBERTY_ITEMS.map((item) => state.values[item.flag]),
-  );
-  const pubertyKey = pubertyValues.join("|");
-
-  // Clear puberty answers that no longer apply after the gender or a milestone
-  // answer changes.
-  useEffect(() => {
-    const activeItems = genderValue ? PUBERTY_ITEMS_BY_GENDER[genderValue] : [];
-    for (const item of ALL_PUBERTY_ITEMS) {
-      const isActive = activeItems.includes(item);
-      if (!isActive && form.getFieldValue(item.flag) != null) {
-        form.setFieldValue(item.flag, undefined);
-      }
-      if (
-        (!isActive || form.getFieldValue(item.flag) !== true) &&
-        form.getFieldValue(item.age) !== undefined
-      ) {
-        form.setFieldValue(item.age, undefined);
-      }
-    }
-  }, [genderValue, pubertyKey, form]);
+  const dobValue = useSelector(form.store, (s) => s.values.dateOfBirth);
+  const genderValue = useSelector(form.store, (s) => s.values.gender);
+  // Milestones answered "Yes", which show their age field.
+  const answeredYes = useSelector(form.store, (s) =>
+    ALL_PUBERTY_ITEMS.filter((item) => s.values[item.flag] === true)
+      .map((item) => item.flag)
+      .join(" "),
+  ).split(" ");
 
   // "T00:00:00" parses as local time; a bare "YYYY-MM-DD" is UTC midnight,
   // which is off by a day west of UTC.
@@ -132,8 +165,12 @@ export default function RegistrationPage({
 
   const pubertyItems = genderValue ? PUBERTY_ITEMS_BY_GENDER[genderValue] : [];
 
+  const isSubmitting = busy || createMutation.isPending === true;
+
   const handleSubmit = (data: PatientRegistrationValues) => {
-    if (!imgDetails) {
+    if (isSubmitting) return;
+
+    if (!photo) {
       toast.error("Please capture a face image before submitting.");
       return;
     }
@@ -143,26 +180,13 @@ export default function RegistrationPage({
       return;
     }
 
+    send({ type: "requestStarted" });
     createMutation.mutate(
       toPatientCreateInput(data, {
-        patientImage: imgDetails,
+        patientImage: photo,
         villageCodeId: selectedVillageCodeId,
         pediatric: isPediatric,
       }),
-      {
-        onSuccess(created) {
-          toast.success("Patient created successfully!");
-          setLastCreated(
-            created ? { id: created.id, name: created.name } : null,
-          );
-          setImgDetails(null);
-          form.reset();
-        },
-        onError(error) {
-          console.error("Error creating patient:", error);
-          toast.error("Failed to create patient. Please try again.");
-        },
-      },
     );
   };
 
@@ -170,7 +194,11 @@ export default function RegistrationPage({
     <AppPanel
       title="Register new patient"
       actions={
-        <Button variant="outline" onClick={() => setMode(Mode.MATCHING)}>
+        <Button
+          variant="outline"
+          disabled={isSubmitting}
+          onClick={() => send({ type: "matchInstead" })}
+        >
           <ScanSearch aria-hidden />
           Match Instead
         </Button>
@@ -244,7 +272,7 @@ export default function RegistrationPage({
                       />
                     )}
                   </form.AppField>
-                  {form.state.values[flag] === true && (
+                  {answeredYes.includes(flag) && (
                     <form.AppField name={age}>
                       {(field) => (
                         <field.TextField
@@ -266,13 +294,11 @@ export default function RegistrationPage({
         <div className="flex justify-end border-t border-border pt-3">
           <Button
             type="submit"
-            disabled={createMutation.isPending}
+            disabled={isSubmitting}
             className="max-sm:w-full"
           >
             <UserPlus aria-hidden />
-            {createMutation.isPending
-              ? "Creating new patient..."
-              : "Create New Patient"}
+            {isSubmitting ? "Creating new patient..." : "Create New Patient"}
           </Button>
         </div>
       </form>

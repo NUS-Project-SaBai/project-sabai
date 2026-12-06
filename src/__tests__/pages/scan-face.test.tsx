@@ -82,6 +82,12 @@ beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
   window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
   window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+  // jsdom has no camera API, which the webcam reports as an error; a camera
+  // that never answers keeps it live.
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: { getUserMedia: () => new Promise(() => {}) },
+  });
 });
 
 async function selectMaleGender(user: ReturnType<typeof userEvent.setup>) {
@@ -92,6 +98,29 @@ async function selectMaleGender(user: ReturnType<typeof userEvent.setup>) {
 // jsdom has no live video feed, so stub the captured image.
 Webcam.prototype.getScreenshot = () =>
   "data:image/jpeg;base64,mock-string-data";
+
+type MutationOptions = {
+  onSuccess?: (data?: unknown, variables?: unknown) => void;
+  onError?: (error: unknown) => void;
+};
+
+/**
+ * Mocks a tRPC mutation hook. Outcomes go through the options given to the
+ * hook (`useMutation({ onSuccess })`), as the screens rely on them.
+ */
+function mockMutation(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  hook: any,
+  answer?: (input: unknown, options: MutationOptions) => void,
+  extra: Record<string, unknown> = {},
+) {
+  const mutate = vi.fn();
+  hook.mockImplementation((options: MutationOptions = {}) => {
+    mutate.mockImplementation((input: unknown) => answer?.(input, options));
+    return { mutate, isPending: false, ...extra };
+  });
+  return mutate;
+}
 
 describe("ScanFacePage", () => {
   beforeEach(() => {
@@ -512,6 +541,8 @@ describe("ScanFacePage", () => {
 
   it("disables the registration button and displays a loading message while registering patients", async () => {
     const user = userEvent.setup();
+    // A village is selected, so the submit reaches the request.
+    selectVillage(1);
 
     // Given: the registration form is fully filled and submitted
     mockTrpc.villageCodesRouter.list.useQuery.mockReturnValue({
@@ -766,10 +797,7 @@ describe("ScanFacePage", () => {
     expect(mutate).not.toHaveBeenCalled();
 
     await user.click(confirmButton);
-    expect(mutate).toHaveBeenCalledWith(
-      { patientId: 1, villageCodeId: 1 },
-      expect.any(Object),
-    );
+    expect(mutate).toHaveBeenCalledWith({ patientId: 1, villageCodeId: 1 });
   });
 
   it("offers 'Register New Patient' when matches are found", async () => {
@@ -846,15 +874,15 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
 
     let capturedOnSuccess: (() => void) | undefined;
-    const mockMutate = vi.fn((_data, callbacks) => {
-      capturedOnSuccess = callbacks?.onSuccess;
-    });
 
     // Given: the registration form is fully filled and submitted successfully
-    mockTrpc.patientsRouter.create.useMutation.mockReturnValue({
-      mutate: mockMutate,
-      isPending: false,
-    });
+    mockMutation(
+      mockTrpc.patientsRouter.create.useMutation,
+      (_input, options) => {
+        capturedOnSuccess = () =>
+          options.onSuccess?.({ id: 7, name: "John Doe" });
+      },
+    );
 
     mockUseVillageCode.mockReturnValue({
       selectedVillageCodeId: 1,
@@ -918,15 +946,14 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
 
     let capturedOnError: ((error: unknown) => void) | undefined;
-    const mockMutate = vi.fn((_data, callbacks) => {
-      capturedOnError = callbacks?.onError;
-    });
 
     // Given: the registration form is fully filled and submitted
-    mockTrpc.patientsRouter.create.useMutation.mockReturnValue({
-      mutate: mockMutate,
-      isPending: false,
-    });
+    mockMutation(
+      mockTrpc.patientsRouter.create.useMutation,
+      (_input, options) => {
+        capturedOnError = options.onError;
+      },
+    );
 
     mockUseVillageCode.mockReturnValue({
       selectedVillageCodeId: 1,
@@ -1135,15 +1162,10 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
     selectVillage(1);
     mockPatientSearch();
-    const mutate = vi.fn(
-      (_input: unknown, options: { onSuccess: () => void }) => {
-        options.onSuccess();
-      },
+    const mutate = mockMutation(
+      mockTrpc.patientsRouter.updateFace.useMutation,
+      (_input, options) => options.onSuccess?.(),
     );
-    mockTrpc.patientsRouter.updateFace.useMutation.mockReturnValue({
-      mutate,
-      isPending: false,
-    });
 
     render(
       <VillageCodeProvider>
@@ -1158,14 +1180,11 @@ describe("ScanFacePage", () => {
       await screen.findByRole("button", { name: /^Update Face for/ }),
     );
 
-    expect(mutate).toHaveBeenCalledWith(
-      {
-        id: 12,
-        patientImage: capturedImage,
-        villageCodeId: 1,
-      },
-      expect.any(Object),
-    );
+    expect(mutate).toHaveBeenCalledWith({
+      id: 12,
+      patientImage: capturedImage,
+      villageCodeId: 1,
+    });
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Face updated and visit created successfully!",
     );
@@ -1178,17 +1197,14 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
     selectVillage(1);
     mockPatientSearch();
-    mockTrpc.patientsRouter.updateFace.useMutation.mockReturnValue({
-      mutate: vi.fn(
-        (_input: unknown, options: { onError: (error: unknown) => void }) => {
-          options.onError({
-            message: "boom",
-            data: { code: "INTERNAL_SERVER_ERROR" },
-          });
-        },
-      ),
-      isPending: false,
-    });
+    mockMutation(
+      mockTrpc.patientsRouter.updateFace.useMutation,
+      (_input, options) =>
+        options.onError?.({
+          message: "boom",
+          data: { code: "INTERNAL_SERVER_ERROR" },
+        }),
+    );
 
     render(
       <VillageCodeProvider>
@@ -1215,17 +1231,14 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
     selectVillage(1);
     mockPatientSearch();
-    mockTrpc.patientsRouter.updateFace.useMutation.mockReturnValue({
-      mutate: vi.fn(
-        (_input: unknown, options: { onError: (error: unknown) => void }) => {
-          options.onError({
-            message: "No face detected. Please retake the photo.",
-            data: { code: "UNPROCESSABLE_CONTENT" },
-          });
-        },
-      ),
-      isPending: false,
-    });
+    mockMutation(
+      mockTrpc.patientsRouter.updateFace.useMutation,
+      (_input, options) =>
+        options.onError?.({
+          message: "No face detected. Please retake the photo.",
+          data: { code: "UNPROCESSABLE_CONTENT" },
+        }),
+    );
 
     render(
       <VillageCodeProvider>
@@ -1342,14 +1355,11 @@ describe("ScanFacePage", () => {
     expect(mutate).not.toHaveBeenCalled();
 
     await user.click(confirmButton);
-    expect(mutate).toHaveBeenCalledWith(
-      {
-        id: 12,
-        patientImage: capturedImage,
-        villageCodeId: 1,
-      },
-      expect.any(Object),
-    );
+    expect(mutate).toHaveBeenCalledWith({
+      id: 12,
+      patientImage: capturedImage,
+      villageCodeId: 1,
+    });
   });
 
   // --- Find patient: start a visit without the camera ---
@@ -1358,15 +1368,10 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
     selectVillage(1);
     mockPatientSearch();
-    const mutate = vi.fn(
-      (_input: unknown, options: { onSuccess: () => void }) => {
-        options.onSuccess();
-      },
+    const mutate = mockMutation(
+      mockTrpc.visitsRouter.create.useMutation,
+      (input, options) => options.onSuccess?.({}, input),
     );
-    mockTrpc.visitsRouter.create.useMutation.mockReturnValue({
-      mutate,
-      isPending: false,
-    });
 
     render(
       <>
@@ -1387,10 +1392,7 @@ describe("ScanFacePage", () => {
       }),
     );
 
-    expect(mutate).toHaveBeenCalledWith(
-      { patientId: 44, villageCodeId: 1 },
-      expect.any(Object),
-    );
+    expect(mutate).toHaveBeenCalledWith({ patientId: 44, villageCodeId: 1 });
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Visit started for Grace Hopper.",
     );
@@ -1439,5 +1441,171 @@ describe("ScanFacePage", () => {
     expect(
       screen.queryByPlaceholderText("Search by name or ID"),
     ).not.toBeInTheDocument();
+  });
+
+  // --- Regressions: requests in flight keep their outcome ---
+
+  function mockMatches(data: { id: number; name: string }[]) {
+    mockTrpc.patientsRouter.searchPatientsByPicture.useMutation.mockReturnValue(
+      {
+        mutate: vi.fn(),
+        isIdle: false,
+        isPending: false,
+        isError: false,
+        data: data.map((patient) => ({ ...patient, patientImageUrl: null })),
+      },
+    );
+  }
+
+  function mockRecentVisit() {
+    mockTrpc.useUtils.mockImplementation(() => ({
+      patientsRouter: { invalidate: vi.fn() },
+      visitsRouter: {
+        invalidate: vi.fn(),
+        hasRecentVisit: {
+          fetch: vi.fn().mockResolvedValue({
+            hasRecentVisit: true,
+            existingVisitDate: new Date("2026-10-24T08:30:00"),
+          }),
+        },
+      },
+    }));
+  }
+
+  it("shows matching, not 'capture a photo', on the first render after a capture", async () => {
+    const user = userEvent.setup();
+    // The request was sent in the capture click but has not reported pending.
+    mockTrpc.patientsRouter.searchPatientsByPicture.useMutation.mockReturnValue(
+      { mutate: vi.fn(), isIdle: true, isPending: false, isError: false },
+    );
+    render(<ScanFacePage />);
+
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+
+    expect(
+      screen.queryByText("Capture a photo to find matches."),
+    ).not.toBeInTheDocument();
+    assertLoadingSpinner("Finding face matches...");
+  });
+
+  it("blocks retaking and Match Instead while a face is being linked, and still lands the result", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockPatientSearch();
+    let answer: (() => void) | undefined;
+    mockMutation(
+      mockTrpc.patientsRouter.updateFace.useMutation,
+      (_input, options) => {
+        answer = () => options.onSuccess?.();
+      },
+    );
+    render(
+      <>
+        <ScanFacePage />
+        <Toaster />
+      </>,
+    );
+    await openLinkExistingPatient(user);
+    await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
+    await user.click(
+      await screen.findByRole("button", { name: /^Update Face for/ }),
+    );
+
+    // While the request is in flight, the photo and mode are locked.
+    await waitFor(() => expect(answer).toBeDefined());
+    expect(screen.getByRole("button", { name: "Retake Photo" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Match Instead" }),
+    ).toBeDisabled();
+
+    act(() => answer?.());
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Face updated and visit created successfully!",
+    );
+    expect(screen.getByRole("button", { name: "Capture" })).toBeEnabled();
+  });
+
+  it("keeps a visit's toast and mark when the match panel is left before the server answers", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockMatches([{ id: 1, name: "John Doe" }]);
+    let answer: (() => void) | undefined;
+    mockMutation(mockTrpc.visitsRouter.create.useMutation, (input, options) => {
+      answer = () => options.onSuccess?.({}, input);
+    });
+    render(
+      <>
+        <ScanFacePage />
+        <Toaster />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Start Visit for John Doe" }),
+    );
+    await waitFor(() => expect(answer).toBeDefined());
+
+    // When: the photo is retaken and the visit is created meanwhile
+    await user.click(screen.getByRole("button", { name: "Retake Photo" }));
+    act(() => answer?.());
+
+    // Then: the toast shows, and the next capture still marks the visit
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Visit started for John Doe.",
+    );
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    expect(await screen.findByText("Visit started")).toBeInTheDocument();
+  });
+
+  it("cannot cancel the duplicate-visit prompt once the visit is being created", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockMatches([{ id: 1, name: "John Doe" }]);
+    mockRecentVisit();
+    const mutate = mockMutation(mockTrpc.visitsRouter.create.useMutation);
+    render(<ScanFacePage />);
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Start Visit for John Doe" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Start Another Visit" }),
+    );
+    expect(mutate).toHaveBeenCalledTimes(1);
+
+    // While creating: Cancel is disabled and Escape does not close the prompt.
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Starting…" })).toBeDisabled();
+  });
+
+  it("starts one visit at a time across the matches and Find patient", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockPatientSearch();
+    mockMatches([{ id: 12, name: "Ada Lovelace" }]);
+    const mutate = mockMutation(mockTrpc.visitsRouter.create.useMutation);
+    render(<ScanFacePage />);
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Start Visit for Ada Lovelace",
+      }),
+    );
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+
+    await user.type(
+      screen.getByRole("searchbox", {
+        name: "Search patients to start a visit",
+      }),
+      "Grace",
+    );
+    expect(
+      await screen.findByRole("button", {
+        name: "Start Visit for Grace Hopper",
+      }),
+    ).toBeDisabled();
   });
 });
