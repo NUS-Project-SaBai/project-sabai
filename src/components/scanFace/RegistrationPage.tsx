@@ -1,15 +1,19 @@
-import { useEffect, useId } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useSelector } from "@tanstack/react-form";
 import toast from "react-hot-toast";
+import { CircleCheck, ScanSearch, UserPlus } from "lucide-react";
 import { trpc } from "@/utils/trpc";
 import { useAppForm } from "@/components/form/app-form";
-import { useFieldContext } from "@/components/form/form-context";
-import { IsRequiredStar } from "@/components/IsRequiredStar";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  TypedRadioField,
+  yesNoRadioOptions,
+} from "@/components/form/typed-radio-field";
+import { AppPanel } from "@/components/app/AppPanel";
+import { Button } from "@/components/ui/button";
 import { Mode } from "@/types/scan";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
-import { Button } from "@/components/interactive/Button/Button";
-import { calculateAge } from "@/lib/utils/patient";
+import { calculateAge, formatPatientId } from "@/lib/utils/patient";
 import {
   patientRegistrationSchema,
   blankPatientDemographics,
@@ -23,64 +27,28 @@ import {
   PUBERTY_ITEMS_BY_GENDER,
 } from "@/lib/constants/puberty";
 import type { DropdownOption } from "@/components/form/app-form";
+import { paths } from "@/utils/paths";
 
 const SCOLIOSIS_OPTIONS: DropdownOption[] = [
   { label: "Normal", value: "normal" },
   { label: "Abnormal", value: "abnormal" },
 ];
 
-const YES_NO_OPTIONS = [
-  { label: "Yes", value: true },
-  { label: "No", value: false },
-] as const;
-
-// The shared `RadioGroupField` only holds strings; these answers are booleans.
-function YesNoRadioField({ label }: { label: string }) {
-  const field = useFieldContext<boolean | null>();
-  const errors = useSelector(field.store, (state) => state.meta.errors);
-  const id = useId();
-  const errorId = `${id}-error`;
-  const hasError = errors.length > 0;
-  const messages = errors
-    .map((error) =>
-      typeof error === "string"
-        ? error
-        : (error as { message?: string } | undefined)?.message,
-    )
-    .filter(Boolean) as string[];
-
+/** A titled block inside the registration panel. */
+function FormSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-2">
-      <label id={`${id}-label`}>
-        {label}
-        <IsRequiredStar isRequired={false} />
-      </label>
-      <RadioGroup
-        id={id}
-        aria-labelledby={`${id}-label`}
-        aria-invalid={hasError}
-        aria-describedby={hasError ? errorId : undefined}
-        value={field.state.value == null ? "" : String(field.state.value)}
-        onValueChange={(value) => field.handleChange(value === "true")}
-        onBlur={field.handleBlur}
-        className="flex flex-col gap-2"
-      >
-        {YES_NO_OPTIONS.map((option) => (
-          <label
-            key={option.label}
-            className="flex min-h-11 cursor-pointer items-center gap-3 text-base"
-          >
-            <RadioGroupItem value={String(option.value)} />
-            {option.label}
-          </label>
-        ))}
-      </RadioGroup>
-      {messages.length > 0 && (
-        <p id={errorId} className="mt-1 text-sm text-red-700">
-          {messages.join(", ")}
-        </p>
-      )}
-    </div>
+    <section className="border border-border">
+      <h3 className="border-b border-border bg-muted px-3 py-1 text-xs font-bold touch:text-sm">
+        {title}
+      </h3>
+      <div className="p-3">{children}</div>
+    </section>
   );
 }
 
@@ -123,6 +91,10 @@ export default function RegistrationPage({
   });
 
   const { selectedVillageCodeId } = useVillageCode();
+  const [lastCreated, setLastCreated] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
 
   const dobValue = useSelector(form.store, (state) => state.values.dateOfBirth);
   const genderValue = useSelector(form.store, (state) => state.values.gender);
@@ -178,8 +150,11 @@ export default function RegistrationPage({
         pediatric: isPediatric,
       }),
       {
-        onSuccess() {
+        onSuccess(created) {
           toast.success("Patient created successfully!");
+          setLastCreated(
+            created ? { id: created.id, name: created.name } : null,
+          );
           setImgDetails(null);
           form.reset();
         },
@@ -192,40 +167,82 @@ export default function RegistrationPage({
   };
 
   return (
-    <>
+    <AppPanel
+      title="Register new patient"
+      actions={
+        <Button variant="outline" onClick={() => setMode(Mode.MATCHING)}>
+          <ScanSearch aria-hidden />
+          Match Instead
+        </Button>
+      }
+    >
+      {lastCreated ? (
+        <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 border border-success/40 bg-success-subtle px-3 py-2 text-xs text-success touch:text-sm">
+          <CircleCheck aria-hidden className="size-4 shrink-0" />
+          <span>
+            Registered <span className="font-semibold">{lastCreated.name}</span>{" "}
+            (
+            <span className="font-mono">{formatPatientId(lastCreated.id)}</span>
+            ) and started a visit.
+          </span>
+          <Link
+            href={paths.patientDetail(lastCreated.id)}
+            className="font-semibold text-primary underline-offset-2 hover:underline"
+          >
+            Open record
+          </Link>
+        </p>
+      ) : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           form.handleSubmit();
         }}
-        className="space-y-4"
+        className="flex flex-col gap-3"
       >
         <PatientDemographicsFields form={form} />
         {isPediatric && (
-          <div className="rounded-lg border border-gray-500 p-4 space-y-4">
-            <p className="text-sm font-semibold">Child Vitals</p>
-            <form.AppField name="scoliosis">
-              {(field) => (
-                <field.SelectField
-                  label="Scoliosis"
-                  dropdownOptions={SCOLIOSIS_OPTIONS}
-                />
-              )}
-            </form.AppField>
-            <form.AppField name="pallor">
-              {() => <YesNoRadioField label="Pallor" />}
-            </form.AppField>
-            <div className="space-y-4">
-              <p className="text-sm font-semibold">Puberty</p>
-              {pubertyItems.length === 0 && (
-                <p className="text-sm text-gray-500">
-                  Select a gender to screen for puberty.
-                </p>
-              )}
+          <FormSection
+            title={`Child vitals (under ${PEDIATRIC_AGE_THRESHOLD})`}
+          >
+            <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+              <form.AppField name="scoliosis">
+                {(field) => (
+                  <field.SelectField
+                    label="Scoliosis"
+                    dropdownOptions={SCOLIOSIS_OPTIONS}
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="pallor">
+                {(field) => (
+                  <TypedRadioField
+                    field={field}
+                    label="Pallor"
+                    options={yesNoRadioOptions}
+                  />
+                )}
+              </form.AppField>
+            </div>
+            <h4 className="mt-3 mb-2 border-t border-border pt-3 text-xs font-bold touch:text-sm">
+              Puberty
+            </h4>
+            {pubertyItems.length === 0 && (
+              <p className="text-xs text-muted-foreground touch:text-sm">
+                Select a gender to screen for puberty.
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
               {pubertyItems.map(({ flag, age, label, ageLabel }) => (
-                <div key={flag} className="space-y-4">
+                <div key={flag} className="flex flex-col gap-2">
                   <form.AppField name={flag}>
-                    {() => <YesNoRadioField label={label} />}
+                    {(field) => (
+                      <TypedRadioField
+                        field={field}
+                        label={label}
+                        options={yesNoRadioOptions}
+                      />
+                    )}
                   </form.AppField>
                   {form.state.values[flag] === true && (
                     <form.AppField name={age}>
@@ -233,7 +250,9 @@ export default function RegistrationPage({
                         <field.TextField
                           label={ageLabel}
                           type="number"
+                          inputMode="numeric"
                           min={1}
+                          className="max-w-40"
                         />
                       )}
                     </form.AppField>
@@ -241,29 +260,22 @@ export default function RegistrationPage({
                 </div>
               ))}
             </div>
-          </div>
+          </FormSection>
         )}
 
-        <div className="flex gap-3 mt-6 justify-center">
+        <div className="flex justify-end border-t border-border pt-3">
           <Button
             type="submit"
             disabled={createMutation.isPending}
-            colour="emerald"
-            title={
-              createMutation.isPending
-                ? "Creating new patient..."
-                : "Create New Patient"
-            }
-          />
+            className="max-sm:w-full"
+          >
+            <UserPlus aria-hidden />
+            {createMutation.isPending
+              ? "Creating new patient..."
+              : "Create New Patient"}
+          </Button>
         </div>
       </form>
-      <div className="flex gap-3 mt-6 justify-center">
-        <Button
-          onClick={() => setMode(Mode.MATCHING)}
-          colour="indigo"
-          title="Match Instead"
-        />
-      </div>
-    </>
+    </AppPanel>
   );
 }

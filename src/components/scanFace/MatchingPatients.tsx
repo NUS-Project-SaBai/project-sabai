@@ -1,72 +1,61 @@
+import { useEffect, useMemo } from "react";
+import { ScanFace, UserPlus, Link2 } from "lucide-react";
 import { trpc } from "@/utils/trpc";
-import { useEffect } from "react";
-import TableHeader from "@/components/TableHeader";
-import TableRow from "@/components/TableRow";
-import TableCell from "@/components/TableCell";
-import { PatientPhoto } from "@/components/PatientPhoto";
+import { AppPanel } from "@/components/app/AppPanel";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import { Button } from "@/components/ui/button";
 import { Mode } from "@/types/scan";
-import { Button } from "@/components/interactive/Button/Button";
-import { MdPersonSearch } from "react-icons/md";
-import { formatPatientId } from "@/lib/utils/patient";
-import toast from "react-hot-toast";
-import { useRecentVisitGuard } from "./useRecentVisitGuard";
 import DuplicateVisitModal from "./DuplicateVisitModal";
-import { useRequiredVillageCode } from "./useRequiredVillageCode";
+import {
+  PatientResultRow,
+  ResultMessage,
+  StartVisitButton,
+} from "./PatientResultList";
+import { useStartVisit } from "./useStartVisit";
 
+type SetMode = React.Dispatch<React.SetStateAction<Mode>>;
+
+/** "Register New Patient", the way out when the face is not on file. */
+export function RegisterPatientButton({
+  setMode,
+  variant = "outline",
+}: {
+  setMode: SetMode;
+  variant?: "outline" | "default";
+}) {
+  return (
+    <Button variant={variant} onClick={() => setMode(Mode.REGISTERING)}>
+      <UserPlus aria-hidden />
+      Register New Patient
+    </Button>
+  );
+}
+
+function LinkExistingPatientButton({ setMode }: { setMode: SetMode }) {
+  return (
+    <Button variant="outline" onClick={() => setMode(Mode.MANUAL)}>
+      <Link2 aria-hidden />
+      Link Existing Patient
+    </Button>
+  );
+}
+
+/**
+ * Patients whose faceprint matches the photo, one row each with a single
+ * "Start Visit" action.
+ */
 export default function MatchingPatients({
   imgDetails,
   setMode,
 }: {
   imgDetails: string;
-  setMode: React.Dispatch<React.SetStateAction<Mode>>;
+  setMode: SetMode;
 }) {
-  const { selectedVillageCodeId, ensureVillageCode } = useRequiredVillageCode();
-  const {
-    duplicateVisitConfirmation,
-    isCheckingDuplicate,
-    requestConfirmation,
-    confirm,
-    dismiss,
-  } = useRecentVisitGuard();
-  const utils = trpc.useUtils();
+  const visit = useStartVisit();
   const faceSearch = trpc.patientsRouter.searchPatientsByPicture.useMutation();
-  const createVisitMutation = trpc.visitsRouter.create.useMutation({
-    onSuccess() {
-      void utils.patientsRouter.invalidate();
-      void utils.visitsRouter.invalidate();
-    },
-  });
-
-  const isBusy = isCheckingDuplicate || createVisitMutation.isPending;
-
-  function handleCreateVisit(patientId: number) {
-    if (!ensureVillageCode()) {
-      return;
-    }
-
-    void requestConfirmation(patientId, () => submitCreateVisit(patientId));
-  }
-
-  function submitCreateVisit(patientId: number) {
-    if (!ensureVillageCode() || selectedVillageCodeId === null) {
-      return;
-    }
-
-    createVisitMutation.mutate(
-      { patientId, villageCodeId: selectedVillageCodeId },
-      {
-        onSuccess() {
-          toast.success("Visit created successfully!");
-          dismiss();
-        },
-        onError(error) {
-          console.error("Error creating visit:", error);
-          toast.error("Failed to create visit. Please try again.");
-        },
-      },
-    );
-  }
+  // The roster adds the village and last visit the face search lacks; it is
+  // usually cached already by the app bar search.
+  const { data: roster } = trpc.patientsRouter.listWithLatestVisit.useQuery();
 
   // Search only when the image changes.
   useEffect(() => {
@@ -74,120 +63,116 @@ export default function MatchingPatients({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imgDetails]);
 
-  if (faceSearch.isError) {
-    return (
-      <div className="flex flex-col items-center gap-4">
-        <h2 className="text-xl font-bold mb-4 text-center py-10">
-          The server encountered an error while trying to find matches. Please
-          try again later.
-        </h2>
-        <LinkExistingPatientButton setMode={setMode} />
-      </div>
+  const matches = useMemo(() => {
+    const byId = new Map(
+      (roster ?? []).map((patient) => [patient.id, patient]),
     );
-  }
+    return (faceSearch.data ?? []).map((patient) => {
+      const listed = byId.get(patient.id);
+      return {
+        ...patient,
+        villageCode: listed?.villageCode ?? null,
+        villageColorHex: listed?.villageColorHex ?? null,
+        lastVisitDate: listed?.lastVisitDate ?? null,
+      };
+    });
+  }, [faceSearch.data, roster]);
 
-  if (faceSearch.isIdle) {
-    return (
-      <div className="flex-col">
-        <h2 className="text-xl font-bold mb-4 text-center py-10">
-          Enter a face image to find matching patients.
-        </h2>
-      </div>
-    );
-  }
-
-  if (faceSearch.isPending) {
-    return (
-      <LoadingSpinner message="Finding face matches..." className="p-12" />
-    );
-  }
-
-  if (faceSearch.data.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <MdPersonSearch className="text-gray-300" size={64} />
-        <h2 className="text-lg font-semibold text-gray-700">
-          No matches found
-        </h2>
-        <p className="text-sm text-gray-400">
-          We couldn&apos;t find a patient matching this face.
-        </p>
-        <div className="flex gap-3 mt-4">
-          <LinkExistingPatientButton setMode={setMode} />
-          <Button
-            onClick={() => setMode(Mode.REGISTERING)}
-            colour="indigo"
-            title="Register New Patient"
-          />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <h2 className="text-xl font-bold mb-4">Found matches:</h2>
-      <table className="min-w-full divide-y divide-slate-200">
-        <TableHeader headers={["ID", "Photo", "Full Name", "Actions"]} />
-        <tbody className="bg-white divide-y divide-slate-200">
-          {faceSearch.data.map((patient) => (
-            <TableRow key={patient.id}>
-              <TableCell>
-                <div className="text-sm font-medium text-slate-900">
-                  {formatPatientId(patient.id)}
-                </div>
-              </TableCell>
-              <TableCell>
-                <PatientPhoto pictureUrl={patient.patientImageUrl} size={96} />
-              </TableCell>
-              <TableCell>
-                <div className="text-sm font-medium text-slate-900">
-                  {patient.name}
-                </div>
-              </TableCell>
-              <TableCell>
-                <Button
-                  colour="emerald"
-                  title={isBusy ? "Creating..." : "Create Visit"}
-                  disabled={isBusy}
-                  onClick={() => handleCreateVisit(patient.id)}
-                />
-              </TableCell>
-            </TableRow>
-          ))}
-        </tbody>
-      </table>
-      <div className="flex gap-3 mt-6 justify-center">
-        <LinkExistingPatientButton setMode={setMode} />
-        <Button
-          colour="indigo"
-          onClick={() => setMode(Mode.REGISTERING)}
-          title="Register New Patient Instead"
-        />
-      </div>
-      <DuplicateVisitModal
-        confirmation={duplicateVisitConfirmation}
-        prompt="Are you sure you want to create another?"
-        onCancel={dismiss}
-        onConfirm={confirm}
-        confirmLabel={createVisitMutation.isPending ? "Creating..." : undefined}
-        confirmDisabled={createVisitMutation.isPending}
+  const actions = (
+    <>
+      <LinkExistingPatientButton setMode={setMode} />
+      <RegisterPatientButton
+        setMode={setMode}
+        variant={
+          !faceSearch.isPending && !faceSearch.isError && matches.length === 0
+            ? "default"
+            : "outline"
+        }
       />
-    </div>
+    </>
   );
-}
 
-function LinkExistingPatientButton({
-  setMode,
-}: {
-  setMode: React.Dispatch<React.SetStateAction<Mode>>;
-}) {
+  function renderBody() {
+    if (faceSearch.isError) {
+      return (
+        <ResultMessage tone="error">
+          The server encountered an error while searching for matches. Retake
+          the photo, find the patient by name, or register them.
+        </ResultMessage>
+      );
+    }
+
+    if (faceSearch.isIdle) {
+      return <ResultMessage>Capture a photo to find matches.</ResultMessage>;
+    }
+
+    if (faceSearch.isPending) {
+      return (
+        <LoadingSpinner message="Finding face matches..." className="p-8" />
+      );
+    }
+
+    if (matches.length === 0) {
+      return (
+        <div className="flex flex-col items-center gap-1 px-3 py-6 text-center">
+          <ScanFace
+            aria-hidden
+            className="mb-1 size-10 text-muted-foreground"
+          />
+          <p className="text-sm font-semibold">No matches found</p>
+          <p className="text-xs text-muted-foreground touch:text-sm">
+            Link this photo to an existing patient, or register a new one.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <ul aria-label="Matching patients" className="divide-y divide-border">
+        {matches.map((patient) => (
+          <PatientResultRow
+            key={patient.id}
+            patient={patient}
+            action={
+              <StartVisitButton
+                patient={patient}
+                onStart={() => visit.start(patient)}
+                disabled={visit.busy}
+                starting={visit.startingId === patient.id}
+                started={visit.startedIds.has(patient.id)}
+              />
+            }
+          />
+        ))}
+      </ul>
+    );
+  }
+
+  const confirmationName = matches.find(
+    (patient) => patient.id === visit.confirmation?.patientId,
+  )?.name;
+
   return (
-    <Button
-      colour="white"
-      variant="outline"
-      title="Link Existing Patient"
-      onClick={() => setMode(Mode.MANUAL)}
-    />
+    <AppPanel
+      title="Face matches"
+      description={
+        !faceSearch.isPending && matches.length > 0
+          ? `${matches.length} found`
+          : undefined
+      }
+      actions={actions}
+      flush
+    >
+      {renderBody()}
+      <DuplicateVisitModal
+        confirmation={visit.confirmation}
+        patientName={confirmationName}
+        prompt="Start another visit anyway?"
+        onCancel={visit.dismiss}
+        onConfirm={visit.confirm}
+        confirmLabel={visit.isCreating ? "Starting…" : undefined}
+        confirmDisabled={visit.isCreating}
+      />
+    </AppPanel>
   );
 }
