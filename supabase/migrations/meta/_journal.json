@@ -260,6 +260,20 @@
       "when": 1796454824082,
       "tag": "0036_dental_visit_id_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796462618415,
+      "tag": "0037_tough_exiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796462625863,
+      "tag": "0038_revoke_definer_function_execute",
+      "breakpoints": true
     }
   ]
 }

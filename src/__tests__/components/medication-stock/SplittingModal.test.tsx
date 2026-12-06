@@ -461,53 +461,69 @@ describe("SplittingModal", () => {
     );
   });
 
-  it("shows an error toast and keeps the modal open when the mutation fails", async () => {
-    // Given two valid distinct splits and a mutation configured to fail
-    const user = userEvent.setup();
-    const mockError = new Error("Split failed");
-
-    mockTrpc.medicationStockRouter.createSplits.useMutation.mockImplementation(
-      ({ onError }: { onError: (err: Error) => void }) => {
-        createSplitsMutate.mockImplementation(() => onError?.(mockError));
-        return { mutate: createSplitsMutate, isPending: false };
+  it.each([
+    {
+      label: "an uncoded failure",
+      error: new Error("Split failed"),
+      expected: "An error occurred while splitting stock.",
+    },
+    {
+      label: "a CONFLICT failure",
+      error: {
+        message: "Stock was changed by someone else.",
+        data: { code: "CONFLICT" },
       },
-    );
+      expected: "Stock was changed by someone else.",
+    },
+  ])(
+    "shows the right error toast and keeps the modal open for $label",
+    async ({ error, expected }) => {
+      // Given two valid distinct splits and a mutation configured to fail
+      const user = userEvent.setup();
 
-    renderModal();
+      mockTrpc.medicationStockRouter.createSplits.useMutation.mockImplementation(
+        ({ onError }: { onError: (err: unknown) => void }) => {
+          createSplitsMutate.mockImplementation(() => onError?.(error));
+          return { mutate: createSplitsMutate, isPending: false };
+        },
+      );
 
-    await user.click(await screen.findByRole("button", { name: "Add Split" }));
-    await user.click(screen.getByRole("button", { name: "Add Split" }));
+      renderModal();
 
-    const dialog = screen.getByRole("dialog");
-    const childTable = within(dialog).getAllByRole("table")[1];
+      await user.click(
+        await screen.findByRole("button", { name: "Add Split" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Add Split" }));
 
-    const locationInputs = within(childTable).getAllByDisplayValue(
-      MOCK_STOCK.location,
-    );
-    const quantityInputs = within(childTable).getAllByDisplayValue(
-      String(MOCK_STOCK.quantity),
-    );
+      const dialog = screen.getByRole("dialog");
+      const childTable = within(dialog).getAllByRole("table")[1];
 
-    const half = Math.floor(MOCK_STOCK.quantity / 2);
-    const rest = MOCK_STOCK.quantity - half;
+      const locationInputs = within(childTable).getAllByDisplayValue(
+        MOCK_STOCK.location,
+      );
+      const quantityInputs = within(childTable).getAllByDisplayValue(
+        String(MOCK_STOCK.quantity),
+      );
 
-    await user.clear(locationInputs[0]);
-    await user.type(locationInputs[0], "Location A");
-    await user.clear(quantityInputs[0]);
-    await user.type(quantityInputs[0], String(half));
+      const half = Math.floor(MOCK_STOCK.quantity / 2);
+      const rest = MOCK_STOCK.quantity - half;
 
-    await user.clear(locationInputs[1]);
-    await user.type(locationInputs[1], "Location B");
-    await user.clear(quantityInputs[1]);
-    await user.type(quantityInputs[1], String(rest));
+      await user.clear(locationInputs[0]);
+      await user.type(locationInputs[0], "Location A");
+      await user.clear(quantityInputs[0]);
+      await user.type(quantityInputs[0], String(half));
 
-    // When the user clicks Confirm and the mutation fails
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
+      await user.clear(locationInputs[1]);
+      await user.type(locationInputs[1], "Location B");
+      await user.clear(quantityInputs[1]);
+      await user.type(quantityInputs[1], String(rest));
 
-    // Then an error toast is shown and the modal remains open
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      mockError.message,
-    );
-    expect(onClose).not.toHaveBeenCalled();
-  });
+      // When the user clicks Confirm and the mutation fails
+      await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+      // Then the mapped error toast is shown and the modal remains open
+      expect(await screen.findByRole("status")).toHaveTextContent(expected);
+      expect(onClose).not.toHaveBeenCalled();
+    },
+  );
 });

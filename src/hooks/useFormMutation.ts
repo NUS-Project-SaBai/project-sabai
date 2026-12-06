@@ -1,4 +1,5 @@
 import toast, { type ToastOptions } from "react-hot-toast";
+import { mapTRPCErrorToUserMessage } from "@/lib/utils/trpc-errors";
 
 /** Where a toast should render, e.g. `{ toasterId: "modal" }` inside a modal. */
 export type ToastTarget = Pick<ToastOptions, "toasterId">;
@@ -23,7 +24,11 @@ export type FormMutationHook<TVariables> = (options: {
 export type FormMutationOptions = {
   /** Toast shown after a successful request. */
   successMessage: string;
-  /** Toast shown when the request fails. */
+  /**
+   * Fallback toast shown when the request fails. Server-authored messages for
+   * actionable codes (e.g. CONFLICT) take precedence; see
+   * `mapTRPCErrorToUserMessage`.
+   */
   errorMessage: string;
   /** Query cache refresh run on success, e.g. a tRPC `invalidate()` call. */
   invalidate?: () => void | Promise<unknown>;
@@ -66,8 +71,13 @@ export function useFormMutation<TVariables>(
       options.onSuccess?.(variables);
     },
     onError: (error) => {
+      // The one guaranteed non-development log; loggerLink only prints in
+      // development, and callers should not duplicate this.
       console.error(error);
-      toast.error(options.errorMessage, options.errorToast);
+      toast.error(
+        mapTRPCErrorToUserMessage(error, { fallback: options.errorMessage }),
+        options.errorToast,
+      );
       options.onError?.(error);
     },
     onSettled: (_data, error) => {

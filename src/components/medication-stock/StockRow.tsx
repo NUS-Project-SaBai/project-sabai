@@ -13,6 +13,7 @@ import {
   stockStatusDropdown,
 } from "@/types/medication-stock";
 import { isStockLocked } from "@/lib/constants/medicationStock";
+import { useFormMutation } from "@/hooks/useFormMutation";
 
 // Only able to edit location, stockStatus and remarks.
 // All other fields are locked from editing.
@@ -45,20 +46,20 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
 
   const utils = trpc.useUtils();
 
-  const updateMutation = trpc.medicationStockRouter.update.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully updated!");
-      utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate();
-      form.reset();
-      setIsEditing(false);
-    },
-    onError: (err) => {
-      console.error(err);
-      toast.error(
+  const updateMutation = useFormMutation<EditFormFields>(
+    trpc.medicationStockRouter.update.useMutation,
+    {
+      successMessage: "Successfully updated!",
+      errorMessage:
         "An error has occurred while updating the stock. Refresh and try again.",
-      );
+      invalidate: () =>
+        utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
+      onSuccess: () => {
+        form.reset();
+        setIsEditing(false);
+      },
     },
-  });
+  );
 
   const handleSubmit: SubmitHandler<EditFormFields> = async (data) => {
     if (isDirty) {

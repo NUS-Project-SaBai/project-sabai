@@ -1,9 +1,9 @@
 import { trpc } from "@/utils/trpc";
-import toast from "react-hot-toast";
 import Modal from "@/components/interactive/Modal";
 import type { VillageCode } from "@/db/schema/villageCodes";
 import { Button } from "@/components/interactive/Button/Button";
 import ModalToast from "@/components/interactive/ModalToast";
+import { useFormMutation } from "@/hooks/useFormMutation";
 
 export default function DeleteModal({
   code,
@@ -13,20 +13,17 @@ export default function DeleteModal({
   code: VillageCode;
 }) {
   const utils = trpc.useUtils();
-  const deleteMutation = trpc.villageCodesRouter.delete.useMutation({
-    onSuccess: () => {
-      utils.villageCodesRouter.list.invalidate();
-      toast.success("Village code deleted!");
-      onClose();
-    },
-    onError: (err) => {
-      console.error(err);
-      toast.error(
+  const deleteMutation = useFormMutation<{ id: number }>(
+    trpc.villageCodesRouter.delete.useMutation,
+    {
+      successMessage: "Village code deleted!",
+      errorMessage:
         "Unable to delete village code. Check that there are no visits with this village code before deleting.",
-        { toasterId: "modal" },
-      );
+      errorToast: { toasterId: "modal" },
+      invalidate: () => utils.villageCodesRouter.list.invalidate(),
+      onSuccess: onClose,
     },
-  });
+  );
 
   return (
     <Modal title="Confirm Deletion" onClose={onClose}>

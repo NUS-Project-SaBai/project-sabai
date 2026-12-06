@@ -24,6 +24,19 @@ const {
   SUPABASE_SECRET_KEY: supabaseSecretKey,
 } = parsedEnv.data;
 
+// This script creates accounts with well-known passwords, so it must never run
+// against a remote project by accident.
+const seedHost = new URL(supabaseUrl).hostname;
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+if (!LOCAL_HOSTS.has(seedHost) && process.env.SEED_ALLOW_REMOTE !== "1") {
+  console.error(
+    `Refusing to seed known-password accounts against a non-local Supabase URL (${seedHost}).\n` +
+      "Set SEED_ALLOW_REMOTE=1 only if you really intend to seed a remote project.",
+  );
+  process.exit(1);
+}
+
 const supabase = createClient(supabaseUrl, supabaseSecretKey, {
   auth: {
     autoRefreshToken: false,

@@ -1,12 +1,11 @@
 import { z } from "zod";
-import { TRPCError } from "@trpc/server";
 import { asc, eq, getTableColumns } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { dental, dentalDiagnosis } from "@/db/schema";
 import type { Dental, DentalWithDiagnoses } from "@/db/schema";
 import { dentalSchema } from "@/lib/validation/dental";
-import { isUniqueViolation } from "@/server/utils/dbErrors";
+import { mapDrizzleError, throwNotFound } from "@/server/utils/dbErrors";
 
 /** Every dental field is optional; `null` explicitly clears it on update. */
 const dentalFields = dentalSchema.partial();
@@ -55,13 +54,9 @@ const withDiagnoses = async (
 
 /** A visit has at most one dental record, enforced by `dental_visit_id_unique`. */
 function handleDuplicateDentalRecordError(error: unknown): never {
-  if (isUniqueViolation(error)) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "A dental record already exists for this visit.",
-    });
-  }
-  throw error;
+  mapDrizzleError(error, {
+    uniqueMessage: "A dental record already exists for this visit.",
+  });
 }
 
 export const dentalRouter = router({
@@ -127,10 +122,7 @@ export const dentalRouter = router({
             : await tx.select().from(dental).where(eq(dental.id, id));
 
         if (!updatedDental) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: `Dental record ${id} not found`,
-          });
+          throwNotFound(`Dental record ${id} not found`);
         }
 
         if (diagnoses) {
