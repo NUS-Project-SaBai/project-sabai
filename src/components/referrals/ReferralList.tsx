@@ -42,6 +42,22 @@ function ReferralLinks({ referral }: { referral: ReferralListItem }) {
   );
 }
 
+/** Status above bus run: one column in the table, one block on a card. */
+function ReferralDropdowns({ referral }: { referral: ReferralListItem }) {
+  return (
+    <div className="w-full space-y-2">
+      <ReferralStateDropdown
+        referralId={referral.id}
+        referralState={referral.referralState}
+      />
+      <ReferralRunDropdown
+        referralId={referral.id}
+        referralRunId={referral.referralRunId}
+      />
+    </div>
+  );
+}
+
 function ReferralSummary({ referral }: { referral: ReferralListItem }) {
   return (
     <>
@@ -82,16 +98,7 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
               partnerId={referral.referredToId}
               partnerName={referral.referredToName}
             />
-            <div className="w-full space-y-2">
-              <ReferralStateDropdown
-                referralId={referral.id}
-                referralState={referral.referralState}
-              />
-              <ReferralRunDropdown
-                referralId={referral.id}
-                referralRunId={referral.referralRunId}
-              />
-            </div>
+            <ReferralDropdowns referral={referral} />
             <ReferralLinks referral={referral} />
           </PatientCard>
         ))}
@@ -102,12 +109,11 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
         {/* The bus run view renders one table per run, so the columns get
             fixed widths to line up across them; the summary takes the rest.
             Widths include the cells' padding. */}
-        <table className="w-full min-w-[82rem] table-fixed divide-y divide-slate-200">
+        <table className="w-full min-w-[69rem] table-fixed divide-y divide-slate-200">
           <colgroup>
             <col className="w-44" />
             <col />
             <col className="w-48" />
-            <col className="w-52" />
             {/* Fits the longest run label, "Wed 30 Dec 2026 · 12:00 PM
                 (inactive)", without cutting it off */}
             <col className="w-88" />
@@ -118,8 +124,7 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
               "Photo",
               "Referral Summary",
               "Referred To",
-              "Referral Status",
-              "Bus Run",
+              "Status / Bus Run",
               "Actions",
             ]}
           />
@@ -149,16 +154,7 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
                   />
                 </TableCell>
                 <TableCell>
-                  <ReferralStateDropdown
-                    referralId={referral.id}
-                    referralState={referral.referralState}
-                  />
-                </TableCell>
-                <TableCell>
-                  <ReferralRunDropdown
-                    referralId={referral.id}
-                    referralRunId={referral.referralRunId}
-                  />
+                  <ReferralDropdowns referral={referral} />
                 </TableCell>
                 <TableCell>
                   <ReferralLinks referral={referral} />
