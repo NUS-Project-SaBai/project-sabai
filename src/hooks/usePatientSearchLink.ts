@@ -13,7 +13,8 @@ export const patientDestinations = [
 ] as const;
 
 export type PatientDestinationKey =
-  (typeof patientDestinations)[number]["key"] | "referral";
+  | (typeof patientDestinations)[number]["key"]
+  | "referral";
 
 const stationPrefixes: Record<string, PatientDestinationKey> = {
   "/vitals": "vitals",
