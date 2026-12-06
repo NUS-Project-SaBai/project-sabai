@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/router";
 import { Toaster, toast } from "react-hot-toast";
 import type { DentalWithDiagnoses } from "@/db/schema/dental";
+import type { UploadedPhoto } from "@/components/patient-documents/TakePhotoModal";
 import PatientDentalPage from "@/pages/dental/[id]";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
@@ -13,6 +14,27 @@ vi.mock("@/components/layouts/withDefaultLayout", () => ({
 }));
 vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+// Stands in for the camera: "uploads" a photo as file 77 as soon as it opens.
+const CAPTURED = "data:image/jpeg;base64,aGVsbG8=";
+vi.mock("@/components/patient-documents/TakePhotoModal", () => ({
+  default: ({
+    onUploaded,
+    onClose,
+  }: {
+    onUploaded: (photo: UploadedPhoto) => void;
+    onClose: () => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onUploaded({ fileId: 77, dataUrl: CAPTURED });
+        onClose();
+      }}
+    >
+      Fake capture
+    </button>
+  ),
 }));
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -36,9 +58,11 @@ const updateMutation = vi.mocked(trpc.dentalRouter.update.useMutation);
 const latest = { id: 20, date: new Date("2025-06-15T10:30:00") };
 const older = { id: 10, date: new Date("2024-06-15T10:30:00") };
 
+type DentalRecord = DentalWithDiagnoses & { mouthPhotoUrl: string | null };
+
 /** A saved dental row; columns the form doesn't read are left out. */
-const dentalRecord = (fields: Partial<DentalWithDiagnoses>) =>
-  ({ diagnoses: [], ...fields }) as DentalWithDiagnoses;
+const dentalRecord = (fields: Partial<DentalRecord>) =>
+  ({ diagnoses: [], ...fields }) as DentalRecord;
 /** Saved diagnosis rows for a dental record, in entry order. */
 const diagnosisRows = (dentalId: number, descriptions: string[]) =>
   descriptions.map((description, index) => ({
@@ -48,13 +72,13 @@ const diagnosisRows = (dentalId: number, descriptions: string[]) =>
   }));
 
 // Saved records per visit id; a missing entry means no record yet.
-let savedRecords: Record<number, DentalWithDiagnoses> = {};
+let savedRecords: Record<number, DentalRecord> = {};
 const createMutate = vi.fn();
 const updateMutate = vi.fn();
 const setData = vi.fn();
 const invalidate = vi.fn();
 type MutationOptions = {
-  onSuccess: (saved: DentalWithDiagnoses) => void;
+  onSuccess: (saved: DentalRecord) => void;
   onError: (error: { data?: { code?: string } }) => void;
 };
 let createOptions: MutationOptions;
@@ -549,6 +573,7 @@ test("creates a record for a visit without one, sending unanswered fields as nul
     scalingOperator: null,
     scalingToothNumber: null,
     remarks: "Anxious patient",
+    mouthPhotoFileId: null,
   });
   expect(updateMutate).not.toHaveBeenCalled();
 
@@ -726,4 +751,102 @@ test("shows loading and error states for the visit's dental record", () => {
   expect(
     screen.queryByRole("button", { name: "Save Dental Consultation" }),
   ).not.toBeInTheDocument();
+});
+
+test("shows the saved mouth photo", () => {
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: 3,
+      mouthPhotoUrl: "https://bucket.s3.example.com/mouth.jpg",
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    "https://bucket.s3.example.com/mouth.jpg",
+  );
+  expect(
+    screen.getByRole("button", { name: "Retake Photo" }),
+  ).toBeInTheDocument();
+});
+
+test("says so when the saved photo's file was deleted", () => {
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: 3,
+      mouthPhotoUrl: null,
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  expect(
+    screen.getByText(/This photo is no longer available/),
+  ).toBeInTheDocument();
+});
+
+test("a taken photo previews straight away and is linked on save", async () => {
+  const user = userEvent.setup();
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: null,
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  expect(screen.getByText("No photo taken yet.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Take Photo" }));
+  await user.click(screen.getByRole("button", { name: "Fake capture" }));
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    CAPTURED,
+  );
+  expect(
+    screen.getByText("Save the dental consultation to attach this photo."),
+  ).toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(updateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 7, mouthPhotoFileId: 77 }),
+  );
+});
+
+test("retaking a saved photo shows the new one and links it on save", async () => {
+  const user = userEvent.setup();
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: 3,
+      mouthPhotoUrl: "https://bucket.s3.example.com/mouth.jpg",
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  await user.click(screen.getByRole("button", { name: "Retake Photo" }));
+  await user.click(screen.getByRole("button", { name: "Fake capture" }));
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    CAPTURED,
+  );
+  expect(
+    screen.getByText("Save the dental consultation to attach this photo."),
+  ).toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(updateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 7, mouthPhotoFileId: 77 }),
+  );
 });

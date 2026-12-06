@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { files, patients } from "@/db/schema";
@@ -76,7 +76,7 @@ export const filesRouter = router({
       return fileStorage.createUploadPost(input.patientId, input.contentType);
     }),
 
-  // Step 2 of an upload: records the file once the browser has uploaded it.
+  // Step 2 of an upload: records the file once the browser has uploaded it. Returns its id.
   confirmUpload: protectedProcedure
     .input(
       z
@@ -111,7 +111,7 @@ export const filesRouter = router({
       }
 
       try {
-        await db
+        const [recorded] = await db
           .insert(files)
           .values({
             patientId: input.patientId,
@@ -121,8 +121,14 @@ export const filesRouter = router({
             fileName: input.fileName,
             description: input.description,
           })
-          // A retried confirm leaves the existing row as it is.
-          .onConflictDoNothing({ target: files.s3Key });
+          // A retried confirm keeps the first attempt's row and returns it: setting the key to
+          // itself changes nothing but, unlike DO NOTHING, makes RETURNING give the existing row.
+          .onConflictDoUpdate({
+            target: files.s3Key,
+            set: { s3Key: sql`excluded.s3_key` },
+          })
+          .returning({ id: files.id });
+        return recorded;
       } catch (error) {
         // The object is already in S3 but nothing points at it, so remove it
         // instead of leaving an orphan. Deleting is best-effort: the insert

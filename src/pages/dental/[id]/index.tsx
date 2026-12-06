@@ -36,12 +36,13 @@ export default function PatientDentalPage() {
         </>
       )}
     >
-      {(_patient, selectedVisit) =>
+      {(patient, selectedVisit) =>
         selectedVisit ? (
           <div className="p-6">
             <DentalConsultationForm
               key={selectedVisit.id}
               visitId={selectedVisit.id}
+              patientId={patient.id}
             />
           </div>
         ) : null

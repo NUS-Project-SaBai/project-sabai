@@ -67,7 +67,7 @@ describe("UploadDocumentsModal", () => {
       fields: { "Content-Type": "application/pdf", Policy: "p" },
     }));
     fetchMock.mockResolvedValue({ ok: true, status: 204 });
-    confirmUpload.mockResolvedValue(undefined);
+    confirmUpload.mockResolvedValue({ id: 1 });
   });
 
   afterEach(() => {

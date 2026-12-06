@@ -1,6 +1,5 @@
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
-import type { DentalWithDiagnoses } from "@/db/schema/dental";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/interactive/Button/Button";
 import {
@@ -17,6 +16,7 @@ import {
   DentalHistorySection,
   dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
+import { MouthPhotoSection } from "@/components/dental/MouthPhotoSection";
 import {
   type DentalDiagnosisFormValues,
   toDentalConsultationFormValues,
@@ -32,18 +32,23 @@ import {
 } from "@/components/dental/TreatmentProvidedSection";
 import type {
   ChiefComplaint,
+  DentalFields,
   DentalHistory,
   DentalTreatment,
   Remarks,
 } from "@/lib/validation/dental";
-import { trpc } from "@/utils/trpc";
+import { trpc, type RouterOutput } from "@/utils/trpc";
+
+/** A saved record as the router returns it: with its diagnoses and mouth photo link. */
+type DentalRecord = NonNullable<RouterOutput["dentalRouter"]["getByVisitId"]>;
 
 // Extend with each new section's values as the remaining sections are built.
 type DentalColumnValues = DentalHistory &
   ChiefComplaint &
   ClinicalExaminationFormValues &
   DentalTreatment &
-  Remarks;
+  Remarks &
+  Pick<DentalFields, "mouthPhotoFileId">;
 
 type DentalConsultationFormValues = DentalColumnValues &
   DentalDiagnosisFormValues;
@@ -54,10 +59,11 @@ const columnDefaults: DentalColumnValues = {
   ...clinicalExaminationDefaultValues,
   ...treatmentProvidedDefaultValues,
   ...remarksDefaultValues,
+  mouthPhotoFileId: null,
 };
 
 const toFormValues = (
-  record: DentalWithDiagnoses | null,
+  record: DentalRecord | null,
 ): DentalConsultationFormValues =>
   toDentalConsultationFormValues(record, columnDefaults);
 
@@ -66,7 +72,13 @@ const toFormValues = (
  * `key={visitId}` so switching visits remounts it with that visit's record
  * instead of carrying over the previous visit's form state.
  */
-export function DentalConsultationForm({ visitId }: { visitId: number }) {
+export function DentalConsultationForm({
+  visitId,
+  patientId,
+}: {
+  visitId: number;
+  patientId: number;
+}) {
   const dentalQuery = trpc.dentalRouter.getByVisitId.useQuery({ visitId });
 
   if (dentalQuery.isLoading) {
@@ -85,6 +97,7 @@ export function DentalConsultationForm({ visitId }: { visitId: number }) {
   return (
     <DentalConsultationFormBody
       visitId={visitId}
+      patientId={patientId}
       record={dentalQuery.data ?? null}
     />
   );
@@ -92,10 +105,12 @@ export function DentalConsultationForm({ visitId }: { visitId: number }) {
 
 function DentalConsultationFormBody({
   visitId,
+  patientId,
   record,
 }: {
   visitId: number;
-  record: DentalWithDiagnoses | null;
+  patientId: number;
+  record: DentalRecord | null;
 }) {
   const methods = useForm<DentalConsultationFormValues>({
     defaultValues: toFormValues(record),
@@ -105,7 +120,7 @@ function DentalConsultationFormBody({
   const utils = trpc.useUtils();
 
   const mutationOptions = {
-    onSuccess: (saved: DentalWithDiagnoses) => {
+    onSuccess: (saved: DentalRecord) => {
       // Write the saved row straight into the cache so a second save updates
       // this record instead of creating a duplicate while a refetch is pending.
       utils.dentalRouter.getByVisitId.setData({ visitId }, saved);
@@ -151,6 +166,7 @@ function DentalConsultationFormBody({
       <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-6">
         <DentalHistorySection />
         <ChiefComplaintSection />
+        <MouthPhotoSection patientId={patientId} saved={record} />
         <ClinicalExaminationSection />
         <DentalDiagnosisSection />
         <TreatmentProvidedSection />

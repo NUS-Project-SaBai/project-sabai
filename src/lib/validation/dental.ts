@@ -94,7 +94,10 @@ export const dentalSchema = dentalHistorySchema
   .extend(intraoralExamSchema.shape)
   .extend(dentalTreatmentSchema.shape)
   .extend(remarksSchema.shape)
-  .extend({ image: z.string().nullable() });
+  .extend({
+    image: z.string().nullable(),
+    mouthPhotoFileId: z.number().int().positive().nullable(),
+  });
 
 export type DentalHistory = z.infer<typeof dentalHistorySchema>;
 export type ChiefComplaint = z.infer<typeof chiefComplaintSchema>;

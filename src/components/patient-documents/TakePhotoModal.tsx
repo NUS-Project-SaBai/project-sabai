@@ -15,16 +15,28 @@ function photoFileName(date = new Date()) {
   return `photo-${day}-${time}.jpg`;
 }
 
-/** Takes a photo with the device camera and uploads it as a patient document. */
+/** A photo that finished uploading: its new file id and the captured image. */
+export type UploadedPhoto = { fileId: number; dataUrl: string };
+
+/**
+ * Takes a photo with the device camera and uploads it as a patient document. `onUploaded`
+ * gets the new file's id and the captured image, for callers that link the photo to a record.
+ */
 export default function TakePhotoModal({
   patientId,
   onClose,
+  onUploaded,
+  title = "Take Photo",
+  defaultDescription = "",
 }: {
   patientId: number;
   onClose: () => void;
+  onUploaded?: (photo: UploadedPhoto) => void;
+  title?: string;
+  defaultDescription?: string;
 }) {
   const [photo, setPhoto] = useState<string | null>(null);
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(defaultDescription);
   const upload = useUploadPatientFiles(patientId);
   const isUploading = upload.isPending;
 
@@ -39,8 +51,9 @@ export default function TakePhotoModal({
 
     upload.mutate([{ file, description }], {
       onError: (error) => toast.error(error.message, { toasterId: "modal" }),
-      onSuccess: () => {
+      onSuccess: ([uploaded]) => {
         toast.success("Uploaded photo");
+        onUploaded?.({ fileId: uploaded.fileId, dataUrl: photo });
         onClose();
       },
     });
@@ -48,7 +61,7 @@ export default function TakePhotoModal({
 
   return (
     <Modal
-      title="Take Photo"
+      title={title}
       // Closing mid-upload would hide any failure message.
       onClose={() => !isUploading && onClose()}
       maxWidthClassName="max-w-lg"
