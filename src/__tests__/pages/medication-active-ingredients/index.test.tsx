@@ -1,9 +1,14 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MedicationActiveIngredientsBasePage from "@/pages/medication-active-ingredients";
 import { trpc } from "@/utils/trpc";
 import {
-  assertBreadcrumbs,
   assertLoadingSpinner,
   assertTableContents,
 } from "@/__tests__/utils/helper-functions";
@@ -44,8 +49,53 @@ vi.mock("@/utils/trpc", () => ({
         useMutation: vi.fn(),
       },
     },
+    medicationStockRouter: {
+      listWithBrandAndActiveIngredient: {
+        useQuery: vi.fn(),
+      },
+    },
+    medicationBrandRouter: {
+      listWithActiveIngredientName: {
+        useQuery: vi.fn(),
+      },
+    },
   },
 }));
+
+// 2500 mg of Paracetamol is active (at or below its 3000 mg level, so low);
+// reserved stock does not count.
+const mockStock = [
+  {
+    id: 1,
+    medicationBrandId: 1,
+    medicationActiveIngredientId: 1,
+    quantity: 2500,
+    stockStatus: "active",
+  },
+  {
+    id: 2,
+    medicationBrandId: 1,
+    medicationActiveIngredientId: 1,
+    quantity: 900,
+    stockStatus: "reserved",
+  },
+];
+
+const mockBrands = [
+  {
+    id: 1,
+    name: "Panadol",
+    activeIngredientId: 1,
+    activeIngredientName: "Paracetamol",
+    unitOfMeasurement: "mg",
+    remarks: null,
+  },
+];
+
+/** The desktop table; phone cards repeat each row's actions. */
+function inTable() {
+  return within(screen.getByRole("table"));
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
@@ -76,20 +126,35 @@ describe("MedicationActiveIngredientsPage", () => {
         isLoading: false,
       }),
     );
+
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      { data: mockStock, isLoading: false },
+    );
+    mockTrpc.medicationBrandRouter.listWithActiveIngredientName.useQuery.mockReturnValue(
+      { data: mockBrands, isLoading: false },
+    );
   });
 
   it("renders page title and breadcrumbs", () => {
     render(<MedicationActiveIngredientsBasePage />);
 
     expect(
-      screen.getByRole("heading", { name: "Medication Active Ingredient" }),
+      screen.getByRole("heading", { name: "Medication Stock" }),
     ).toBeInTheDocument();
 
-    assertBreadcrumbs([
-      "Home",
-      "Medication Stock",
-      "Medication Active Ingredients",
-    ]);
+    const crumbs = within(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    );
+    expect(
+      crumbs.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual(["Home", "Medication Stock", "Active ingredients"]);
+
+    const tabs = within(
+      screen.getByRole("navigation", { name: "Stock sections" }),
+    );
+    expect(
+      tabs.getByRole("link", { name: /Active ingredients/ }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   it("displays loading state", () => {
@@ -130,18 +195,33 @@ describe("MedicationActiveIngredientsPage", () => {
     expect(table).toBeInTheDocument();
     assertTableContents(table, [
       [
-        "Active Ingredient ID",
-        "Active Ingredient Name",
-        "Unit of Measurement",
-        "Fall Below",
+        "Active Ingredient",
+        "Unit",
+        "Low at",
+        "Active stock",
+        "Brands",
         "Remarks",
         "Actions",
       ],
-      ["1", "Paracetamol", "mg", "3000", "test", "EditDelete"],
+      ["Paracetamol", "mg", "3000 mg", "2500 mg", "1", "test", "EditDelete"],
     ]);
+    expect(
+      within(screen.getByRole("cell", { name: /2500 mg/ })).getByText("Low"),
+    ).toBeInTheDocument();
   });
 
-  it("changes EditableCell to edit state for the correct ingredient when the Edit button is clicked", async () => {
+  it("flags an ingredient with no active stock as out", () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      { data: [], isLoading: false },
+    );
+
+    render(<MedicationActiveIngredientsBasePage />);
+
+    const cell = inTable().getByRole("cell", { name: /^0 mg/ });
+    expect(within(cell).getByText("Out")).toBeInTheDocument();
+  });
+
+  it("opens the ingredient in an edit dialog when the Edit button is clicked", async () => {
     const user = userEvent.setup();
 
     mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
@@ -149,45 +229,46 @@ describe("MedicationActiveIngredientsPage", () => {
       isLoading: false,
     });
 
-    const { container } = render(<MedicationActiveIngredientsBasePage />);
+    render(<MedicationActiveIngredientsBasePage />);
+
+    expect(inTable().getByText("Paracetamol")).toBeInTheDocument();
+    expect(
+      document.querySelector('input[name="name"]'),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('input[name="unitOfMeasurement"]'),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('input[name="fallBelow"]'),
+    ).not.toBeInTheDocument();
 
     expect(
-      within(screen.getByRole("table")).getByText("Paracetamol"),
-    ).toContainHTML(
-      '<span class="text-sm font-medium text-slate-900">Paracetamol</span>',
+      inTable().getByRole("button", { name: "Delete" }),
+    ).toBeInTheDocument();
+
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("heading", { name: "Edit Active Ingredient" }),
+    ).toBeInTheDocument();
+    expect(dialog.querySelector('input[name="name"]')).toHaveValue(
+      "Paracetamol",
     );
-    let nameInput = container.querySelector('input[name="name"]');
-    let unitInput = container.querySelector('input[name="unitOfMeasurement"]');
-    let fallBelowInput = container.querySelector('input[name="fallBelow"]');
+    expect(dialog.querySelector('input[name="unitOfMeasurement"]')).toHaveValue(
+      "mg",
+    );
+    expect(dialog.querySelector('input[name="fallBelow"]')).toHaveValue(3000);
 
-    expect(unitInput).not.toBeInTheDocument();
-    expect(fallBelowInput).not.toBeInTheDocument();
-    expect(nameInput).not.toBeInTheDocument();
-
-    const editButton = screen.getByRole("button", { name: "Edit" });
-    const deleteButton = screen.getByRole("button", { name: "Delete" });
-
-    expect(editButton).toBeInTheDocument();
-    expect(deleteButton).toBeInTheDocument();
-
-    await user.click(editButton);
-
-    nameInput = container.querySelector('input[name="name"]');
-    unitInput = container.querySelector('input[name="unitOfMeasurement"]');
-    fallBelowInput = container.querySelector('input[name="fallBelow"]');
-
-    expect(nameInput).toBeInTheDocument();
-    expect(unitInput).toBeInTheDocument();
-    expect(fallBelowInput).toBeInTheDocument();
-
-    const saveButton = screen.getByRole("button", { name: "Save" });
-    const cancelButton = screen.getByRole("button", { name: "Cancel" });
-
-    expect(saveButton).toBeInTheDocument();
-    expect(cancelButton).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Save" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    ).toBeInTheDocument();
   });
 
-  it("changes back the EditableCell to normal state when the cancel button is clicked after being in edit state", async () => {
+  it("changes back the edit form to normal state when the cancel button is clicked after being in edit state", async () => {
     const user = userEvent.setup();
 
     mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
@@ -201,12 +282,13 @@ describe("MedicationActiveIngredientsPage", () => {
       within(screen.getByRole("table")).getByText("Paracetamol"),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(
-      within(screen.getByRole("table")).getByText("Paracetamol"),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(inTable().getByText("Paracetamol")).toBeInTheDocument();
     expect(screen.queryAllByRole("textbox", { name: "" }).length).toBe(0);
   });
 
@@ -229,12 +311,11 @@ describe("MedicationActiveIngredientsPage", () => {
       within(screen.getByRole("table")).getByText("Paracetamol"),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toast = screen.getByRole("status");
+    const toast = await screen.findByRole("status");
 
-    expect(toast).toBeInTheDocument();
     expect(toast.textContent).toBe("No form field changed!");
   });
 
@@ -257,25 +338,23 @@ describe("MedicationActiveIngredientsPage", () => {
       isLoading: false,
     });
 
-    const { container } = render(
+    render(
       <>
         <MedicationActiveIngredientsBasePage />
         <Toaster toastOptions={{ duration: 100 }} />
       </>,
     );
 
-    expect(
-      within(screen.getByRole("table")).getByText("3000"),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(inTable().getByText("3000 mg")).toBeInTheDocument();
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     expect(screen.getByRole("spinbutton")).toBeInTheDocument();
 
     const fallBelowInput = screen.getByRole("spinbutton");
-    const nameInput = container.querySelector(
+    const nameInput = document.querySelector(
       'input[name="name"]',
     ) as HTMLInputElement;
-    const unitInput = container.querySelector(
+    const unitInput = document.querySelector(
       'input[name="unitOfMeasurement"]',
     ) as HTMLInputElement;
 
@@ -299,7 +378,7 @@ describe("MedicationActiveIngredientsPage", () => {
     );
   });
 
-  it("shows an error message for negative integers and zero in the fallBelow EditableCell when a save is attempted", async () => {
+  it("shows an error message for negative integers and zero in the fallBelow edit form when a save is attempted", async () => {
     const user = userEvent.setup();
 
     mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
@@ -309,7 +388,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
     render(<MedicationActiveIngredientsBasePage />);
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const fallBelowInput = screen.getByRole("spinbutton");
 
@@ -320,7 +399,7 @@ describe("MedicationActiveIngredientsPage", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(
-      screen.getByText("Please input only positive values."),
+      await screen.findByText("Please input only positive values."),
     ).toBeInTheDocument();
   });
 
@@ -334,7 +413,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
     render(<MedicationActiveIngredientsBasePage />);
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("alertdialog");
 
     const fallBelowText = await within(dialog).findByText(
@@ -363,7 +442,7 @@ describe("MedicationActiveIngredientsPage", () => {
     render(<MedicationActiveIngredientsBasePage />);
 
     // test cancel button
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("alertdialog");
 
     const cancelButton = await within(dialog).findByRole("button", {
@@ -373,7 +452,7 @@ describe("MedicationActiveIngredientsPage", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
     // test Escape key
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
     await screen.findByRole("alertdialog");
 
     await user.keyboard("{Escape}");
@@ -410,7 +489,7 @@ describe("MedicationActiveIngredientsPage", () => {
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
 
     const dialog = await screen.findByRole("alertdialog");
     const confirmButton = within(dialog).getByRole("button", {
@@ -451,7 +530,7 @@ describe("MedicationActiveIngredientsPage", () => {
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
 
     const dialog = await screen.findByRole("alertdialog");
     const confirmButton = within(dialog).getByRole("button", {
