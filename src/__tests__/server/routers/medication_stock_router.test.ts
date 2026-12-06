@@ -1109,6 +1109,20 @@ describe("medicationStockRouter list ordering (integration)", () => {
     ).toEqual([soonerOlder.id, soonerNewer.id, laterExpiry.id]);
   });
 
+  it("lists expired active stock first, so it is not missed", async () => {
+    const unexpired = await createBatch("active");
+    const reserved = await createBatch("reserved");
+    // Created after `unexpired`, so only its expiry can put it first: active
+    // stock with equal expiries is listed oldest batch first.
+    const expired = await createBatch("active", new Date("2000-01-01"));
+
+    expect(await listedOrderOf([unexpired, reserved, expired])).toEqual([
+      expired.id,
+      unexpired.id,
+      reserved.id,
+    ]);
+  });
+
   it.each(["reserved", "discarded", "donated", "dispensed"] as const)(
     "lists %s stock newest first regardless of expiry",
     async (status) => {
