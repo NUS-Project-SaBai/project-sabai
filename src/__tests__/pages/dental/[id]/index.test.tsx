@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/router";
 import { Toaster, toast } from "react-hot-toast";
 import type { DentalWithDiagnoses } from "@/db/schema/dental";
+import type { UploadedPhoto } from "@/components/patient-documents/TakePhotoModal";
 import PatientDentalPage from "@/pages/dental/[id]";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
@@ -13,6 +14,27 @@ vi.mock("@/components/layouts/withDefaultLayout", () => ({
 }));
 vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+// Stands in for the camera: "uploads" a photo as file 77 as soon as it opens.
+const CAPTURED = "data:image/jpeg;base64,aGVsbG8=";
+vi.mock("@/components/patient-documents/TakePhotoModal", () => ({
+  default: ({
+    onUploaded,
+    onClose,
+  }: {
+    onUploaded: (photo: UploadedPhoto) => void;
+    onClose: () => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onUploaded({ fileId: 77, dataUrl: CAPTURED });
+        onClose();
+      }}
+    >
+      Fake capture
+    </button>
+  ),
 }));
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -36,9 +58,11 @@ const updateMutation = vi.mocked(trpc.dentalRouter.update.useMutation);
 const latest = { id: 20, date: new Date("2025-06-15T10:30:00") };
 const older = { id: 10, date: new Date("2024-06-15T10:30:00") };
 
+type DentalRecord = DentalWithDiagnoses & { mouthPhotoUrl: string | null };
+
 /** A saved dental row; columns the form doesn't read are left out. */
-const dentalRecord = (fields: Partial<DentalWithDiagnoses>) =>
-  ({ diagnoses: [], ...fields }) as DentalWithDiagnoses;
+const dentalRecord = (fields: Partial<DentalRecord>) =>
+  ({ diagnoses: [], ...fields }) as DentalRecord;
 /** Saved diagnosis rows for a dental record, in entry order. */
 const diagnosisRows = (dentalId: number, descriptions: string[]) =>
   descriptions.map((description, index) => ({
@@ -48,19 +72,18 @@ const diagnosisRows = (dentalId: number, descriptions: string[]) =>
   }));
 
 // Saved records per visit id; a missing entry means no record yet.
-let savedRecords: Record<number, DentalWithDiagnoses> = {};
+let savedRecords: Record<number, DentalRecord> = {};
 const createMutate = vi.fn();
 const updateMutate = vi.fn();
 const setData = vi.fn();
 const invalidate = vi.fn();
 type MutationOptions = {
-  onSuccess: (saved: DentalWithDiagnoses) => void;
+  onSuccess: (saved: DentalRecord) => void;
   onError: (error: { data?: { code?: string } }) => void;
 };
 let createOptions: MutationOptions;
 
 beforeEach(() => {
-  vi.clearAllMocks();
   toast.remove();
   savedRecords = {};
   vi.mocked(trpc.useUtils).mockReturnValue({
@@ -220,10 +243,10 @@ test("renders every dental history question with its options", () => {
   for (const [question, options] of Object.entries(expected)) {
     const group = screen.getByRole("radiogroup", { name: question });
     const radios = within(group).getAllByRole("radio");
-    expect(radios.map((radio) => radio.textContent)).toEqual(options);
-    radios.forEach((radio) =>
-      expect(radio).toHaveAttribute("aria-checked", "false"),
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual(
+      options,
     );
+    radios.forEach((radio) => expect(radio).not.toBeChecked());
   }
   expect(
     screen.getByLabelText("Other dental history (optional)"),
@@ -260,10 +283,10 @@ test("renders every clinical examination question with its options", () => {
   for (const [question, options] of Object.entries(expected)) {
     const group = screen.getByRole("radiogroup", { name: question });
     const radios = within(group).getAllByRole("radio");
-    expect(radios.map((radio) => radio.textContent)).toEqual(options);
-    radios.forEach((radio) =>
-      expect(radio).toHaveAttribute("aria-checked", "false"),
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual(
+      options,
     );
+    radios.forEach((radio) => expect(radio).not.toBeChecked());
   }
   // The visit picker is the only dropdown; every question above is a radio group.
   expect(screen.getAllByRole("combobox")).toEqual([
@@ -300,13 +323,11 @@ test("renders a treatment row with status, operator and tooth number for each tr
     const radios = within(
       screen.getByRole("radiogroup", { name: treatment }),
     ).getAllByRole("radio");
-    expect(radios.map((radio) => radio.textContent)).toEqual([
+    expect(radios.map((radio) => radio.closest("label")?.textContent)).toEqual([
       "Done",
       "Not done",
     ]);
-    radios.forEach((radio) =>
-      expect(radio).toHaveAttribute("aria-checked", "false"),
-    );
+    radios.forEach((radio) => expect(radio).not.toBeChecked());
 
     const operator = screen.getByLabelText(`${treatment} operator`);
     expect(operator).toHaveAttribute("type", "text");
@@ -352,23 +373,16 @@ test("selecting a dental history option checks only that option within its quest
   });
 
   await user.click(within(toothache).getByRole("radio", { name: "Yes" }));
-  expect(within(toothache).getByRole("radio", { name: "Yes" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  expect(within(toothache).getByRole("radio", { name: "Yes" })).toBeChecked();
   expect(
     within(currentToothache).getByRole("radio", { name: "Yes" }),
-  ).toHaveAttribute("aria-checked", "false");
+  ).not.toBeChecked();
 
   await user.click(within(toothache).getByRole("radio", { name: "No" }));
-  expect(within(toothache).getByRole("radio", { name: "Yes" })).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
-  expect(within(toothache).getByRole("radio", { name: "No" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  expect(
+    within(toothache).getByRole("radio", { name: "Yes" }),
+  ).not.toBeChecked();
+  expect(within(toothache).getByRole("radio", { name: "No" })).toBeChecked();
 });
 
 test("passes the numeric URL ID to both queries", () => {
@@ -426,21 +440,16 @@ test("loads each visit's saved record when switching visits and discards unsaved
   const latestDate = formatVisitDate(latest.date);
   const olderDate = formatVisitDate(older.date);
 
-  await waitFor(() =>
-    expect(radio("Toothache", "Yes")).toHaveAttribute("aria-checked", "true"),
-  );
-  expect(radio("Brushing frequency", "Twice")).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  await waitFor(() => expect(radio("Toothache", "Yes")).toBeChecked());
+  expect(radio("Brushing frequency", "Twice")).toBeChecked();
   expect(otherHistoryInput()).toHaveValue("Braces");
   expect(chiefComplaintInput()).toHaveValue("Pain in lower left molar");
-  expect(radio("Calculus", "Present")).toHaveAttribute("aria-checked", "true");
-  expect(radio("Plaque", "Heavy")).toHaveAttribute("aria-checked", "true");
+  expect(radio("Calculus", "Present")).toBeChecked();
+  expect(radio("Plaque", "Heavy")).toBeChecked();
   expect(diagnosisInput(1)).toHaveValue("Caries on 36");
   expect(diagnosisInput(2)).toHaveValue("Gingivitis");
   expect(remarksInput()).toHaveValue("Review in 6 months");
-  expect(radio("SDF", "Done")).toHaveAttribute("aria-checked", "true");
+  expect(radio("SDF", "Done")).toBeChecked();
   expect(screen.getByLabelText("SDF operator")).toHaveValue("Dr Tan");
   expect(screen.getByLabelText("SDF tooth no.")).toHaveValue("36, 46");
   await user.click(radio("Bleeding gums", "Yes"));
@@ -450,32 +459,23 @@ test("loads each visit's saved record when switching visits and discards unsaved
     olderDate,
   );
   expect(dentalQuery).toHaveBeenLastCalledWith({ visitId: older.id });
-  expect(radio("Toothache", "No")).toHaveAttribute("aria-checked", "true");
-  expect(radio("Brushing frequency", "Twice")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
-  expect(radio("Bleeding gums", "Yes")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  expect(radio("Toothache", "No")).toBeChecked();
+  expect(radio("Brushing frequency", "Twice")).not.toBeChecked();
+  expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
   expect(otherHistoryInput()).toHaveValue("");
   expect(chiefComplaintInput()).toHaveValue("");
-  expect(radio("Calculus", "Present")).toHaveAttribute("aria-checked", "false");
+  expect(radio("Calculus", "Present")).not.toBeChecked();
   expect(screen.queryByLabelText("Diagnosis 1")).not.toBeInTheDocument();
   expect(remarksInput()).toHaveValue("");
-  expect(radio("SDF", "Done")).toHaveAttribute("aria-checked", "false");
+  expect(radio("SDF", "Done")).not.toBeChecked();
   expect(screen.getByLabelText("SDF operator")).toHaveValue("");
 
   await user.selectOptions(
     screen.getByRole("combobox", { name: /Choose visit/ }),
     latestDate,
   );
-  expect(radio("Toothache", "Yes")).toHaveAttribute("aria-checked", "true");
-  expect(radio("Bleeding gums", "Yes")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  expect(radio("Toothache", "Yes")).toBeChecked();
+  expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
 });
 
 test("creates a record for a visit without one, sending unanswered fields as null", async () => {
@@ -550,6 +550,7 @@ test("creates a record for a visit without one, sending unanswered fields as nul
     scalingOperator: null,
     scalingToothNumber: null,
     remarks: "Anxious patient",
+    mouthPhotoFileId: null,
   });
   expect(updateMutate).not.toHaveBeenCalled();
 
@@ -696,12 +697,12 @@ test("Reset Form restores the last saved values", async () => {
   await user.type(screen.getByLabelText("Scaling operator"), "Dr Lim");
   await user.click(screen.getByRole("button", { name: "Reset Form" }));
 
-  expect(radio("Toothache", "Yes")).toHaveAttribute("aria-checked", "true");
+  expect(radio("Toothache", "Yes")).toBeChecked();
   expect(otherHistoryInput()).toHaveValue("");
   expect(chiefComplaintInput()).toHaveValue("");
   expect(screen.queryByLabelText("Diagnosis 1")).not.toBeInTheDocument();
   expect(remarksInput()).toHaveValue("");
-  expect(radio("Scaling", "Done")).toHaveAttribute("aria-checked", "false");
+  expect(radio("Scaling", "Done")).not.toBeChecked();
   expect(screen.getByLabelText("Scaling operator")).toHaveValue("");
 });
 
@@ -727,4 +728,102 @@ test("shows loading and error states for the visit's dental record", () => {
   expect(
     screen.queryByRole("button", { name: "Save Dental Consultation" }),
   ).not.toBeInTheDocument();
+});
+
+test("shows the saved mouth photo", () => {
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: 3,
+      mouthPhotoUrl: "https://bucket.s3.example.com/mouth.jpg",
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    "https://bucket.s3.example.com/mouth.jpg",
+  );
+  expect(
+    screen.getByRole("button", { name: "Retake Photo" }),
+  ).toBeInTheDocument();
+});
+
+test("says so when the saved photo's file was deleted", () => {
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: 3,
+      mouthPhotoUrl: null,
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  expect(
+    screen.getByText(/This photo is no longer available/),
+  ).toBeInTheDocument();
+});
+
+test("a taken photo previews straight away and is linked on save", async () => {
+  const user = userEvent.setup();
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: null,
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  expect(screen.getByText("No photo taken yet.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Take Photo" }));
+  await user.click(screen.getByRole("button", { name: "Fake capture" }));
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    CAPTURED,
+  );
+  expect(
+    screen.getByText("Save the dental consultation to attach this photo."),
+  ).toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(updateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 7, mouthPhotoFileId: 77 }),
+  );
+});
+
+test("retaking a saved photo shows the new one and links it on save", async () => {
+  const user = userEvent.setup();
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: 3,
+      mouthPhotoUrl: "https://bucket.s3.example.com/mouth.jpg",
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  await user.click(screen.getByRole("button", { name: "Retake Photo" }));
+  await user.click(screen.getByRole("button", { name: "Fake capture" }));
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    CAPTURED,
+  );
+  expect(
+    screen.getByText("Save the dental consultation to attach this photo."),
+  ).toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(updateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 7, mouthPhotoFileId: 77 }),
+  );
 });

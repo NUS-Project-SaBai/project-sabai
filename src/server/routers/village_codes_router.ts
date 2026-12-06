@@ -1,19 +1,15 @@
 import { z } from "zod";
-import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc } from "drizzle-orm";
-import { isUniqueViolation } from "@/server/utils/dbErrors";
+import { mapDrizzleError, throwNotFound } from "@/server/utils/dbErrors";
+import { villageCodeFormSchema } from "@/lib/validation/villageCodes";
 
 function handleVillageCodeError(error: unknown): never {
-  if (isUniqueViolation(error)) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "Another village already has this code.",
-    });
-  }
-  throw error;
+  mapDrizzleError(error, {
+    uniqueMessage: "Another village already has this code.",
+  });
 }
 
 export const villageCodesRouter = router({
@@ -43,12 +39,7 @@ export const villageCodesRouter = router({
   // 3. Create
   create: protectedProcedure
     .input(
-      z.object({
-        code: z.string().min(1),
-        name: z.string().min(1),
-        colorHex: z
-          .string()
-          .regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/, "Invalid Hex"),
+      villageCodeFormSchema.extend({
         isVisible: z.boolean().default(true),
       }),
     )
@@ -68,16 +59,8 @@ export const villageCodesRouter = router({
   // 4. Update
   update: protectedProcedure
     .input(
-      z.object({
+      villageCodeFormSchema.partial().extend({
         id: z.number(),
-        // Partial updates
-        name: z.string().optional(),
-        code: z.string().optional(),
-        colorHex: z
-          .string()
-          .regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/)
-          .optional(),
-        isVisible: z.boolean().optional(),
       }),
     )
     .mutation(async ({ input }) => {
@@ -95,10 +78,7 @@ export const villageCodesRouter = router({
       }
 
       if (!updated) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Village code not found",
-        });
+        throwNotFound("Village code not found");
       }
 
       return updated;
@@ -108,16 +88,21 @@ export const villageCodesRouter = router({
   delete: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
-      const [deleted] = await db
-        .delete(villageCodes)
-        .where(eq(villageCodes.id, input.id))
-        .returning();
+      let deleted;
+      try {
+        [deleted] = await db
+          .delete(villageCodes)
+          .where(eq(villageCodes.id, input.id))
+          .returning();
+      } catch (error) {
+        mapDrizzleError(error, {
+          fkMessage:
+            "This village code is still referenced by visits and cannot be deleted.",
+        });
+      }
 
       if (!deleted) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Village code not found",
-        });
+        throwNotFound("Village code not found");
       }
 
       return deleted;

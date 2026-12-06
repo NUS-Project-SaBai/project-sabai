@@ -1,9 +1,12 @@
 import { z } from "zod";
-import { zfd } from "zod-form-data";
 import { db } from "@/db/drizzle";
 import { router, protectedProcedure } from "@/server/trpc";
 import { medicationActiveIngredients } from "@/db/schema/pharmacy";
 import { eq } from "drizzle-orm";
+import {
+  createActiveIngredientInput,
+  updateActiveIngredientInput,
+} from "@/server/schemas/medicationActiveIngredients";
 
 export const medicationActiveIngredientsRouter = router({
   list: protectedProcedure.query(async () => {
@@ -21,14 +24,7 @@ export const medicationActiveIngredientsRouter = router({
   }),
 
   create: protectedProcedure
-    .input(
-      zfd.formData({
-        name: zfd.text().nonoptional(),
-        unitOfMeasurement: zfd.text().nonoptional(),
-        fallBelow: zfd.numeric(z.number().int().positive()).nonoptional(),
-        remarks: zfd.text(z.string().optional()),
-      }),
-    )
+    .input(createActiveIngredientInput)
     .mutation(async ({ input }) => {
       const [newActiveIngredient] = await db
         .insert(medicationActiveIngredients)
@@ -38,15 +34,7 @@ export const medicationActiveIngredientsRouter = router({
     }),
 
   update: protectedProcedure
-    .input(
-      zfd.formData({
-        id: zfd.numeric(z.number().int()),
-        name: zfd.text().nonoptional(),
-        unitOfMeasurement: zfd.text().nonoptional(),
-        fallBelow: zfd.numeric(z.number().int().positive()).nonoptional(),
-        remarks: zfd.text(z.string().optional()),
-      }),
-    )
+    .input(updateActiveIngredientInput)
     .mutation(async ({ input }) => {
       const { id, ...updateData } = input;
       const [result] = await db
@@ -59,8 +47,8 @@ export const medicationActiveIngredientsRouter = router({
 
   delete: protectedProcedure
     .input(
-      zfd.formData({
-        id: zfd.numeric(z.number().int()),
+      z.object({
+        id: z.number().int(),
       }),
     )
     .mutation(async ({ input }) => {

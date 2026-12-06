@@ -4,7 +4,6 @@ import { createTRPCReact, getQueryKey } from "@trpc/react-query";
 import { observable } from "@trpc/server/observable";
 import { useState } from "react";
 import {
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -100,7 +99,7 @@ function renderSharedPage(
 }
 
 function searchFor(query: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search patients..."), {
+  fireEvent.change(screen.getByPlaceholderText("Search patients…"), {
     target: { value: query },
   });
 }
@@ -138,7 +137,6 @@ function DismissibleEditForm() {
 }
 
 afterEach(() => {
-  cleanup();
   clients.splice(0).forEach((client) => client.clear());
 });
 
@@ -158,10 +156,10 @@ describe("shared patient query", () => {
       },
     );
     const { requests, queryClient } = renderSharedPage(() => pending);
-    expect(screen.getByText("Loading patients...")).toBeInTheDocument();
+    expect(screen.getByText("Loading patients…")).toBeInTheDocument();
     searchFor("PC1");
     await waitFor(() =>
-      expect(screen.getAllByText("Loading patients...")).toHaveLength(2),
+      expect(screen.getAllByText("Loading patients…")).toHaveLength(2),
     );
     resolvePatients(source);
     await waitFor(() => expect(searchResultIds()[0]).toBe(1));
@@ -181,12 +179,9 @@ describe("shared patient query", () => {
       throw new Error("Test query failed");
     });
     searchFor("PC1");
-    expect(
-      await screen.findByText("An error has occurred!"),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText("Unable to load patients. Please try again."),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByText("An error has occurred!")).toHaveLength(2);
+    });
     expect(
       screen.queryByText("No matching patients found."),
     ).not.toBeInTheDocument();

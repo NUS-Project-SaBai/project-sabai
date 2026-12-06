@@ -21,6 +21,7 @@ import {
   RESOLVED_ORDER_STATUSES,
   RESOLVED_STOCK_STATUS,
 } from "@/lib/constants/order";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 /**
  * Input for resolving a pending order from the orders page.
@@ -234,10 +235,7 @@ export const ordersRouter = router({
           .for("update"); // lock so two pharmacists can't resolve it twice
 
         if (!order) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Order not found",
-          });
+          throwNotFound("Order not found");
         }
 
         if (order.status !== "PENDING") {
@@ -279,7 +277,7 @@ export const ordersRouter = router({
    * Allocation walks the active, unexpired stock of the specified active ingredient
    *  - stock fully consumed by the order is toggled active -> reserved
    *  - the final stock, if only partly consumed, is split the same way
-   *    `medicationStockRouter.createSplits` (parent set to 0, qty of child stocks = qty of parent stock)
+   *    `splitStockForReservation` does (parent set to 0, qty of child stocks = qty of parent stock)
    *
    * Each reserved stock is recorded in `order_items`. Reserved stock is not
    * editable, so its quantity is the amount it contributed to the order.

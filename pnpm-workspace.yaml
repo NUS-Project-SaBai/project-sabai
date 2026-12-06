@@ -1,7 +1,9 @@
 packages:
   - .
 allowBuilds:
+  '@newrelic/fn-inspect': false
   esbuild: true
+  protobufjs: false
   sharp: true
   unrs-resolver: true
 overrides:

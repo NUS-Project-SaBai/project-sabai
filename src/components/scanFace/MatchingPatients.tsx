@@ -1,5 +1,5 @@
 import { trpc } from "@/utils/trpc";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import TableHeader from "@/components/TableHeader";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
@@ -7,10 +7,12 @@ import { PatientPhoto } from "@/components/PatientPhoto";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Mode } from "@/types/scan";
 import { Button } from "@/components/interactive/Button/Button";
-import Modal from "@/components/interactive/Modal";
 import { MdPersonSearch } from "react-icons/md";
-import { useVillageCode } from "@/lib/context/VillageCodeContext";
+import { formatPatientId } from "@/lib/utils/patient";
 import toast from "react-hot-toast";
+import { useRecentVisitGuard } from "./useRecentVisitGuard";
+import DuplicateVisitModal from "./DuplicateVisitModal";
+import { useRequiredVillageCode } from "./useRequiredVillageCode";
 
 export default function MatchingPatients({
   imgDetails,
@@ -19,12 +21,14 @@ export default function MatchingPatients({
   imgDetails: string;
   setMode: React.Dispatch<React.SetStateAction<Mode>>;
 }) {
-  const { selectedVillageCodeId } = useVillageCode();
-  const [duplicateVisitConfirmation, setDuplicateVisitConfirmation] = useState<{
-    patientId: number;
-    existingVisitDate: Date | null;
-  } | null>(null);
-  const [isCheckingDuplicate, setIsCheckingDuplicate] = useState(false);
+  const { selectedVillageCodeId, ensureVillageCode } = useRequiredVillageCode();
+  const {
+    duplicateVisitConfirmation,
+    isCheckingDuplicate,
+    requestConfirmation,
+    confirm,
+    dismiss,
+  } = useRecentVisitGuard();
   const utils = trpc.useUtils();
   const searchPatientsByPictureQuery =
     trpc.patientsRouter.searchPatientsByPicture.useMutation();
@@ -35,30 +39,25 @@ export default function MatchingPatients({
     },
   });
 
-  async function handleCreateVisit(patientId: number) {
-    setIsCheckingDuplicate(true);
-    try {
-      const { hasRecentVisit, existingVisitDate } =
-        await utils.visitsRouter.hasRecentVisit.fetch({ patientId });
-      if (hasRecentVisit) {
-        setDuplicateVisitConfirmation({ patientId, existingVisitDate });
-      } else {
-        submitCreateVisit(patientId);
-      }
-    } catch {
-      submitCreateVisit(patientId);
-    } finally {
-      setIsCheckingDuplicate(false);
+  function handleCreateVisit(patientId: number) {
+    if (!ensureVillageCode()) {
+      return;
     }
+
+    void requestConfirmation(patientId, () => submitCreateVisit(patientId));
   }
 
   function submitCreateVisit(patientId: number) {
+    if (!ensureVillageCode() || selectedVillageCodeId === null) {
+      return;
+    }
+
     createVisitMutation.mutate(
-      { patientId, villageCodeId: selectedVillageCodeId! },
+      { patientId, villageCodeId: selectedVillageCodeId },
       {
         onSuccess() {
           toast.success("Visit created successfully!");
-          setDuplicateVisitConfirmation(null);
+          dismiss();
         },
         onError(error) {
           console.error("Error creating visit:", error);
@@ -133,7 +132,7 @@ export default function MatchingPatients({
             <TableRow key={patient.id}>
               <TableCell>
                 <div className="text-sm font-medium text-slate-900">
-                  {patient.id.toString().padStart(4, "0")}
+                  {formatPatientId(patient.id)}
                 </div>
               </TableCell>
               <TableCell>
@@ -170,39 +169,14 @@ export default function MatchingPatients({
           title="Register New Patient Instead"
         />
       </div>
-      {duplicateVisitConfirmation !== null && (
-        <Modal
-          title="Duplicate Visit"
-          onClose={() => setDuplicateVisitConfirmation(null)}
-        >
-          <p className="text-slate-700 mb-6">
-            A visit already exists for this patient
-            {duplicateVisitConfirmation.existingVisitDate && (
-              <>
-                {" "}
-                at{" "}
-                {duplicateVisitConfirmation.existingVisitDate.toLocaleTimeString()}
-              </>
-            )}
-            . Are you sure you want to create another?
-          </p>
-          <div className="flex gap-3 justify-end">
-            <Button
-              colour="red"
-              title="Cancel"
-              onClick={() => setDuplicateVisitConfirmation(null)}
-            />
-            <Button
-              colour="emerald"
-              title={createVisitMutation.isPending ? "Creating..." : "Confirm"}
-              disabled={createVisitMutation.isPending}
-              onClick={() =>
-                submitCreateVisit(duplicateVisitConfirmation.patientId)
-              }
-            />
-          </div>
-        </Modal>
-      )}
+      <DuplicateVisitModal
+        confirmation={duplicateVisitConfirmation}
+        prompt="Are you sure you want to create another?"
+        onCancel={dismiss}
+        onConfirm={confirm}
+        confirmLabel={createVisitMutation.isPending ? "Creating..." : undefined}
+        confirmDisabled={createVisitMutation.isPending}
+      />
     </div>
   );
 }

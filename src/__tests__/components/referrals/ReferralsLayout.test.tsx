@@ -1,9 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
 
 const mockTrpc = vi.hoisted(() => ({
   referralRouter: {
-    list: { useQuery: vi.fn() },
+    latestByPatient: { useQuery: vi.fn() },
   },
 }));
 
@@ -30,20 +30,13 @@ vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
 
 describe("ReferralsLayout", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     captured.getPatientLink = undefined;
-    // Newest first, as referralRouter.list returns them.
-    mockTrpc.referralRouter.list.useQuery.mockReturnValue({
+    mockTrpc.referralRouter.latestByPatient.useQuery.mockReturnValue({
       data: [
-        { id: 30, patientId: 12 },
-        { id: 20, patientId: 34 },
-        { id: 10, patientId: 12 },
+        { referralId: 30, patientId: 12 },
+        { referralId: 20, patientId: 34 },
       ],
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders the page inside the search bar layout", () => {
@@ -58,9 +51,9 @@ describe("ReferralsLayout", () => {
   });
 
   it("links a searched patient to their latest referral", () => {
-    // Given - patient 12 has two referrals
+    // Given - patient 12 has a latest referral
     render(<ReferralsLayout>{null}</ReferralsLayout>);
-    // Then - the search result links to the newest one
+    // Then - the search result links to it
     expect(captured.getPatientLink!(12)).toBe("/referrals/30");
   });
 

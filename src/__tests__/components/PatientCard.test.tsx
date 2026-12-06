@@ -1,11 +1,7 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { PatientCard, PatientCardList } from "@/components/PatientCard";
 
 describe("PatientCard", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
   it("shows the patient's photo, code, name and actions in a list item", () => {
     // Given - a patient card with an action inside a card list
     render(
@@ -21,7 +17,7 @@ describe("PatientCard", () => {
     );
     // Then - the card is a list item with the photo, code, name and action
     const card = within(screen.getByRole("listitem"));
-    expect(card.getByAltText("Patient Photo")).toHaveAttribute(
+    expect(screen.getByRole("listitem").querySelector("img")).toHaveAttribute(
       "src",
       "https://img/p/alice",
     );
@@ -40,9 +36,9 @@ describe("PatientCard", () => {
       </PatientCardList>,
     );
     // Then - the default profile image shows
-    expect(screen.getByAltText("Patient Photo")).toHaveAttribute(
+    expect(screen.getByRole("listitem").querySelector("img")).toHaveAttribute(
       "src",
-      "/default-profile.webp",
+      "/default-profile.svg",
     );
   });
 

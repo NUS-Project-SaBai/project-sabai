@@ -6,6 +6,34 @@ function hasInvalidIsoDay(value: Date | string) {
   );
 }
 
+// Intl formatters are expensive to construct and list pages call this once
+// per row, so cache one per explicit time zone. The local-time path uses Date
+// getters instead: Intl captures the process time zone when it is constructed,
+// and tests (and long-running processes) can change TZ later.
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getDateFormatter(timeZone: string) {
+  let formatter = dateFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      timeZone,
+    });
+    dateFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+/** Local-time fallback that follows TZ changes without rebuilding a formatter. */
+function formatLocalDate(date: Date) {
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = String(date.getFullYear()).padStart(4, "0");
+  return `${day}/${month}/${year}`;
+}
+
 /** DOB values use their UTC calendar day; pass timeZone: null for runtime local time. */
 export function formatDate(
   value: Date | string | null | undefined,
@@ -16,13 +44,10 @@ export function formatDate(
   if (hasInvalidIsoDay(value)) return "Invalid date";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Invalid date";
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone:
-      options.timeZone === null ? undefined : (options.timeZone ?? "UTC"),
-  })
+  const timeZone =
+    options.timeZone === null ? undefined : (options.timeZone ?? "UTC");
+  if (!timeZone) return formatLocalDate(date);
+  return getDateFormatter(timeZone)
     .formatToParts(date)
     .map((part) =>
       part.type === "year" ? part.value.padStart(4, "0") : part.value,
@@ -64,4 +89,9 @@ export function todayIso() {
 export function isFutureDate(iso: string) {
   // Zero-padded yyyy-MM-dd strings sort chronologically.
   return iso > todayIso();
+}
+
+/** True when a yyyy-MM-dd day (e.g. from parseDateInput) is before today, local time. */
+export function isPastDate(iso: string) {
+  return iso < todayIso();
 }

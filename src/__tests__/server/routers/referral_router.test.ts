@@ -22,8 +22,9 @@ import {
   referralPartners,
   diagnosis,
   users,
+  referralRuns,
 } from "@/db/schema";
-import { PG_INTEGER_MAX } from "@/db/columnLimits";
+import { PG_INTEGER_MAX } from "@/lib/constants/postgres";
 import { getLinkedTestUser } from "./testUsers";
 
 // Fixture inserted into Postgres for the FK chain (not mocks).
@@ -50,6 +51,11 @@ const LATER_VILLAGE_CODE = {
   name: "SATBL Village",
   colorHex: "#2E86C1",
 };
+
+// Far-future date, so the test run never clashes with runs made by hand in
+// local dev. Before 2099: the referral runs tests delete and list every run
+// from 2099 on, and the two files can run at the same time.
+const RUN_DATE = "2098-02-01";
 
 const EXPECTED_IMAGE_URL = `${serverEnv.CLOUDINARY_URL_PREFIX}/${SEED_PATIENT.patientImagePublicId}`;
 
@@ -110,6 +116,7 @@ describe("referralRouter (integration)", () => {
   // Tear down the seed chain in FK-dependency order.
   afterAll(async () => {
     await db.delete(referrals).where(eq(referrals.consultId, consultId));
+    await db.delete(referralRuns).where(eq(referralRuns.date, RUN_DATE));
     await db.delete(consults).where(eq(consults.id, consultId));
     await db.delete(visits).where(eq(visits.id, visitId));
     await db.delete(patients).where(eq(patients.id, patientId));
@@ -121,11 +128,23 @@ describe("referralRouter (integration)", () => {
     it("defaults state to New and notes to null when omitted", async () => {
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Cardiology",
+        referredFor: "Diagnostic",
       });
       expect(created.referralState).toBe("New");
       expect(created.referralNotes).toBeNull();
       expect(created.consultId).toBe(consultId);
+    });
+
+    // The standalone path must validate against the same category SSOT as the
+    // consult-embedded path, not accept any non-empty string.
+    it("rejects a referredFor outside the category enum", async () => {
+      await expect(
+        caller.referralRouter.create({
+          consultId,
+          // @ts-expect-error invalid category must be rejected by zod
+          referredFor: "Cardiology",
+        }),
+      ).rejects.toThrow();
     });
   });
 
@@ -134,7 +153,7 @@ describe("referralRouter (integration)", () => {
     it("enriches referrals via the patient/consult joins", async () => {
       await caller.referralRouter.create({
         consultId,
-        referredFor: "Dermatology",
+        referredFor: "Acute",
         referralNotes: "urgent",
       });
       const rows = await caller.referralRouter.list();
@@ -148,7 +167,7 @@ describe("referralRouter (integration)", () => {
 
     it("includes patient photo and village code", async () => {
       // Given - a referral for the seed patient, seen at the seed village
-      await caller.referralRouter.create({ consultId, referredFor: "ENT" });
+      await caller.referralRouter.create({ consultId, referredFor: "Others" });
       // When
       const rows = await caller.referralRouter.list();
       // Then - the row carries the photo URL and the village id, code and colour
@@ -165,11 +184,11 @@ describe("referralRouter (integration)", () => {
       // Given - two referrals created one after the other
       const first = await caller.referralRouter.create({
         consultId,
-        referredFor: "First",
+        referredFor: "Acute",
       });
       const second = await caller.referralRouter.create({
         consultId,
-        referredFor: "Second",
+        referredFor: "Chronic",
       });
       // When
       const rows = await caller.referralRouter.list();
@@ -182,7 +201,7 @@ describe("referralRouter (integration)", () => {
 
     it("uses the village code of the referral's visit, not the latest visit", async () => {
       // Given - a referral, then a later visit for the same patient at another village
-      await caller.referralRouter.create({ consultId, referredFor: "ENT" });
+      await caller.referralRouter.create({ consultId, referredFor: "Others" });
       const [{ id: laterVillageCodeId }] = await db
         .insert(villageCodes)
         .values(LATER_VILLAGE_CODE)
@@ -212,7 +231,7 @@ describe("referralRouter (integration)", () => {
     it("returns the enriched referral, or null when missing", async () => {
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Ortho",
+        referredFor: "Chronic",
       });
       const found = await caller.referralRouter.getById({ id: created.id });
       expect(found).not.toBeNull();
@@ -263,7 +282,7 @@ describe("referralRouter (integration)", () => {
       // Given - a referral with booth details, sent to a partner
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Cardiology",
+        referredFor: "Diagnostic",
         referralNotes: "Murmur heard",
       });
       await caller.referralRouter.updateBooth({
@@ -281,7 +300,7 @@ describe("referralRouter (integration)", () => {
       expect(data).toMatchObject({
         referral: {
           id: created.id,
-          referredFor: "Cardiology",
+          referredFor: "Diagnostic",
           referralNotes: "Murmur heard",
           guardiansContacted: "NotApplicable",
           classOfService: "ImagingDiagnostics",
@@ -307,7 +326,7 @@ describe("referralRouter (integration)", () => {
       // Given - a referral with no partner set
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "ENT",
+        referredFor: "Acute",
       });
       // When
       const data = await caller.referralRouter.getPdfData({ id: created.id });
@@ -324,7 +343,7 @@ describe("referralRouter (integration)", () => {
       ]);
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Neuro",
+        referredFor: "Chronic",
       });
       // When
       const data = await caller.referralRouter.getPdfData({ id: created.id });
@@ -356,8 +375,8 @@ describe("referralRouter (integration)", () => {
   describe("getByConsultId()", () => {
     // Create 2 referrals for same consult, then query by consutlId, verify that it returns both and that the consultId matches.
     it("returns every referral for the consult", async () => {
-      await caller.referralRouter.create({ consultId, referredFor: "A" });
-      await caller.referralRouter.create({ consultId, referredFor: "B" });
+      await caller.referralRouter.create({ consultId, referredFor: "Acute" });
+      await caller.referralRouter.create({ consultId, referredFor: "Chronic" });
       const rows = await caller.referralRouter.getByConsultId({ consultId });
       expect(rows).toHaveLength(2);
       expect(rows.every((r) => r.consultId === consultId)).toBe(true);
@@ -368,7 +387,7 @@ describe("referralRouter (integration)", () => {
     it("updates the state", async () => {
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Neurological Disorders",
+        referredFor: "Chronic",
       });
       const updated = await caller.referralRouter.updateState({
         id: created.id,
@@ -382,7 +401,7 @@ describe("referralRouter (integration)", () => {
     it("rejects a state outside the enum", async () => {
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "X",
+        referredFor: "Others",
       });
       await expect(
         caller.referralRouter.updateState({
@@ -421,11 +440,42 @@ describe("referralRouter (integration)", () => {
         .where(eq(referralPartners.id, partnerId));
     });
 
-    it("saves the booth fields without touching other sections", async () => {
-      // Given - a referral with a status and outcome already set
+    // A referral for a patient of the given age, plus a cleanup that removes
+    // the whole patient/visit/consult chain it created.
+    async function createReferralForDob(dateOfBirth: Date, name: string) {
+      const [{ id: patientId }] = await db
+        .insert(patients)
+        .values({ ...SEED_PATIENT, name, dateOfBirth })
+        .returning({ id: patients.id });
+      const [{ id: visitId }] = await db
+        .insert(visits)
+        .values({ patientId, villageCodeId })
+        .returning({ id: visits.id });
+      const [{ id: consultId }] = await db
+        .insert(consults)
+        .values({ doctorId: userId, visitId })
+        .returning({ id: consults.id });
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Ortho",
+        referredFor: "Chronic",
+      });
+
+      return {
+        id: created.id,
+        async cleanup() {
+          await db.delete(referrals).where(eq(referrals.id, created.id));
+          await db.delete(consults).where(eq(consults.id, consultId));
+          await db.delete(visits).where(eq(visits.id, visitId));
+          await db.delete(patients).where(eq(patients.id, patientId));
+        },
+      };
+    }
+
+    it("saves the booth fields without touching other sections", async () => {
+      // Given - an adult referral with a status and outcome already set
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Chronic",
       });
       await caller.referralRouter.updateState({
         id: created.id,
@@ -444,7 +494,7 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         referredToId: partnerId,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "ImagingDiagnostics",
         descriptionOfService: "  X-ray of left arm  ",
         patientSummaryFromScreening: "Fell from a tree",
@@ -454,7 +504,7 @@ describe("referralRouter (integration)", () => {
       expect(updated).toMatchObject({
         referredToId: partnerId,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "ImagingDiagnostics",
         descriptionOfService: "X-ray of left arm",
         patientSummaryFromScreening: "Fell from a tree",
@@ -467,22 +517,48 @@ describe("referralRouter (integration)", () => {
       expect(found).toMatchObject({
         referredToId: partnerId,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "ImagingDiagnostics",
       });
     });
 
+    it("lists the name of the partner a referral is sent to", async () => {
+      // Given - one referral sent to a partner and one not sent anywhere
+      const sent = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Acute",
+      });
+      const unsent = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Chronic",
+      });
+      await caller.referralRouter.updateBooth({
+        id: sent.id,
+        referredToId: partnerId,
+        memberInChargeId: null,
+        guardiansContacted: "NotApplicable",
+        classOfService: null,
+      });
+      // When
+      const rows = await caller.referralRouter.list();
+      // Then - the sent one carries the partner's name, the other null
+      expect(rows.find((r) => r.id === sent.id)?.referredToName).toBe(
+        "Booth Test Hospital",
+      );
+      expect(rows.find((r) => r.id === unsent.id)?.referredToName).toBeNull();
+    });
+
     it("clears fields sent as null or blank text", async () => {
-      // Given - a referral with booth details saved
+      // Given - an adult referral with booth details saved
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Ortho",
+        referredFor: "Chronic",
       });
       await caller.referralRouter.updateBooth({
         id: created.id,
         referredToId: partnerId,
         memberInChargeId: userId,
-        guardiansContacted: "No",
+        guardiansContacted: "NotApplicable",
         classOfService: "ChronicManagement",
         descriptionOfService: "Diabetes follow-up",
         patientSummaryFromScreening: "High glucose",
@@ -493,22 +569,82 @@ describe("referralRouter (integration)", () => {
         id: created.id,
         referredToId: null,
         memberInChargeId: null,
-        guardiansContacted: null,
+        guardiansContacted: "NotApplicable",
         classOfService: null,
         descriptionOfService: "",
         patientSummaryFromScreening: "   ",
         remarksAtBooth: null,
       });
-      // Then - every booth field is null
+      // Then - every booth field is null (guardians stays NotApplicable for an adult)
       expect(updated).toMatchObject({
         referredToId: null,
         memberInChargeId: null,
-        guardiansContacted: null,
+        guardiansContacted: "NotApplicable",
         classOfService: null,
         descriptionOfService: null,
         patientSummaryFromScreening: null,
         remarksAtBooth: null,
       });
+    });
+
+    it.each(["Yes", "No", null] as const)(
+      "rejects guardians contacted %j for an adult",
+      async (guardiansContacted) => {
+        // Given - an adult referral
+        const created = await caller.referralRouter.create({
+          consultId,
+          referredFor: "Chronic",
+        });
+
+        // When - guardians are recorded even though the patient is an adult
+        const update = caller.referralRouter.updateBooth({
+          id: created.id,
+          referredToId: null,
+          memberInChargeId: null,
+          guardiansContacted,
+          classOfService: null,
+        });
+
+        // Then - the save is rejected instead of storing a contradictory value
+        await expect(update).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: "Not applicable as the patient is an adult.",
+        });
+      },
+    );
+
+    it("accepts Yes/No and rejects NotApplicable for a minor", async () => {
+      // Given - a referral for a patient who was 10 on the referral date
+      const minor = await createReferralForDob(
+        new Date("2015-01-01"),
+        "Booth Minor",
+      );
+
+      try {
+        // When - guardians are marked NotApplicable for the minor
+        const invalid = caller.referralRouter.updateBooth({
+          id: minor.id,
+          referredToId: null,
+          memberInChargeId: null,
+          guardiansContacted: "NotApplicable",
+          classOfService: null,
+        });
+
+        // Then - it is rejected
+        await expect(invalid).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+        // And - a real Yes/No answer is accepted
+        const updated = await caller.referralRouter.updateBooth({
+          id: minor.id,
+          referredToId: null,
+          memberInChargeId: null,
+          guardiansContacted: "Yes",
+          classOfService: null,
+        });
+        expect(updated.guardiansContacted).toBe("Yes");
+      } finally {
+        await minor.cleanup();
+      }
     });
 
     it("rejects a referral that does not exist", async () => {
@@ -530,7 +666,7 @@ describe("referralRouter (integration)", () => {
       // When - a referral is created
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Ortho",
+        referredFor: "Chronic",
       });
       // Then - nothing is ticked yet
       expect(created).toMatchObject({
@@ -544,13 +680,13 @@ describe("referralRouter (integration)", () => {
       // Given - a referral with booth details saved
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Ortho",
+        referredFor: "Chronic",
       });
       await caller.referralRouter.updateBooth({
         id: created.id,
         referredToId: null,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "DefinitiveTreatment",
         remarksAtBooth: "Booth remark",
       });
@@ -571,7 +707,7 @@ describe("referralRouter (integration)", () => {
         followUp: true,
         doctorsUpdated: true,
         memberInChargeId: userId,
-        guardiansContacted: "Yes",
+        guardiansContacted: "NotApplicable",
         classOfService: "DefinitiveTreatment",
         remarksAtBooth: "Booth remark",
       });
@@ -590,7 +726,7 @@ describe("referralRouter (integration)", () => {
       // Given - a referral with party details saved
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Ortho",
+        referredFor: "Chronic",
       });
       await caller.referralRouter.updateParty({
         id: created.id,
@@ -638,7 +774,7 @@ describe("referralRouter (integration)", () => {
       // Given - a referral with party details saved
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Ortho",
+        referredFor: "Diagnostic",
       });
       await caller.referralRouter.updateParty({
         id: created.id,
@@ -678,7 +814,7 @@ describe("referralRouter (integration)", () => {
       // Given - a referral
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Ortho",
+        referredFor: "Diagnostic",
       });
       // When - a whole USD amount is saved
       const updated = await caller.referralRouter.updateMoney({
@@ -695,7 +831,7 @@ describe("referralRouter (integration)", () => {
       // Given - a referral with a payment saved
       const created = await caller.referralRouter.create({
         consultId,
-        referredFor: "Ortho",
+        referredFor: "Diagnostic",
       });
       await caller.referralRouter.updateMoney({
         id: created.id,
@@ -747,6 +883,91 @@ describe("referralRouter (integration)", () => {
         amountPaidUsd: null,
         amountPaidRiels: null,
         memberWhoPaidId: null,
+      });
+      // Then - it fails with NOT_FOUND instead of silently succeeding
+      await expect(update).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("updateRun()", () => {
+    let runId: number;
+
+    beforeAll(async () => {
+      [{ id: runId }] = await db
+        .insert(referralRuns)
+        .values({ date: RUN_DATE, time: "09:00" })
+        .returning({ id: referralRuns.id });
+    });
+
+    it("schedules a referral on a run, and the list shows the run", async () => {
+      // Given - an unscheduled referral
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Chronic",
+      });
+      const before = await caller.referralRouter.getById({ id: created.id });
+      expect(before).toMatchObject({
+        referralRunId: null,
+        runDate: null,
+        runTime: null,
+      });
+      // When - it is put on the 9am run
+      const updated = await caller.referralRouter.updateRun({
+        id: created.id,
+        referralRunId: runId,
+      });
+      // Then - the referral and the list both carry the run's date and time
+      expect(updated.referralRunId).toBe(runId);
+      const rows = await caller.referralRouter.list();
+      expect(rows.find((r) => r.id === created.id)).toMatchObject({
+        referralRunId: runId,
+        runDate: RUN_DATE,
+        runTime: "09:00:00",
+      });
+    });
+
+    it("unschedules a referral with null", async () => {
+      // Given - a referral on the 9am run
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Chronic",
+      });
+      await caller.referralRouter.updateRun({
+        id: created.id,
+        referralRunId: runId,
+      });
+      // When - its run is cleared
+      const updated = await caller.referralRouter.updateRun({
+        id: created.id,
+        referralRunId: null,
+      });
+      // Then - it is no longer scheduled
+      expect(updated.referralRunId).toBeNull();
+    });
+
+    it("rejects a run that does not exist", async () => {
+      // Given - a referral
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Chronic",
+      });
+      // When - it is put on a run id that does not exist
+      const update = caller.referralRouter.updateRun({
+        id: created.id,
+        referralRunId: -1,
+      });
+      // Then - it fails with BAD_REQUEST rather than a database error
+      await expect(update).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Referral run not found",
+      });
+    });
+
+    it("rejects a referral that does not exist", async () => {
+      // When - a missing referral is scheduled
+      const update = caller.referralRouter.updateRun({
+        id: -1,
+        referralRunId: runId,
       });
       // Then - it fails with NOT_FOUND instead of silently succeeding
       await expect(update).rejects.toMatchObject({ code: "NOT_FOUND" });

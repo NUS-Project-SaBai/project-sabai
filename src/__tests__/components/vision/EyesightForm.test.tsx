@@ -21,7 +21,6 @@ vi.mock("@/utils/trpc", () => ({
 const mockTrpc = trpc as any;
 
 const VISIT_ID = 1;
-const VISIT_SELECT = "2026-01-01";
 
 function Wrapper({ children }: { children: ReactNode }) {
   const methods = useForm();
@@ -32,7 +31,7 @@ function renderForm() {
   return render(
     <Wrapper>
       <Toaster />
-      <EyesightForm visitId={VISIT_ID} visitSelect={VISIT_SELECT} />
+      <EyesightForm visitId={VISIT_ID} />
     </Wrapper>,
   );
 }
@@ -43,7 +42,6 @@ let invalidate: ReturnType<typeof vi.fn>;
 
 describe("EyesightForm", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
 
     invalidate = vi.fn();
@@ -61,7 +59,9 @@ describe("EyesightForm", () => {
     );
 
     mockTrpc.useUtils.mockReturnValue({
-      eyesightRouter: { getByVisitId: { invalidate } },
+      eyesightRouter: {
+        getByVisitId: { invalidate, setData: vi.fn() },
+      },
     });
     mockTrpc.eyesightRouter.create.useMutation.mockReturnValue({
       mutate: createMutate,
@@ -150,7 +150,6 @@ describe("EyesightForm", () => {
 
     expect(createMutate).toHaveBeenCalledWith(
       expect.objectContaining({ visitId: VISIT_ID, leftEyeDegree: "6/6" }),
-      expect.anything(),
     );
     expect(updateMutate).not.toHaveBeenCalled();
   });
@@ -174,7 +173,6 @@ describe("EyesightForm", () => {
     await waitFor(() => expect(updateMutate).toHaveBeenCalledTimes(1));
     expect(updateMutate).toHaveBeenCalledWith(
       expect.objectContaining({ visitId: VISIT_ID, leftEyeDegree: "6/6" }),
-      expect.anything(),
     );
     expect(createMutate).not.toHaveBeenCalled();
   });
@@ -219,7 +217,6 @@ describe("EyesightForm", () => {
     await waitFor(() => expect(createMutate).toHaveBeenCalledTimes(1));
     expect(createMutate).toHaveBeenCalledWith(
       expect.objectContaining({ [field]: "NI" }),
-      expect.anything(),
     );
     expect(screen.queryByText(/must be VA notation/i)).not.toBeInTheDocument();
   });

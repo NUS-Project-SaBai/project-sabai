@@ -22,7 +22,8 @@ export default trpcNext.createNextApiHandler({
    */
   onError({ error }) {
     if (error.code === "INTERNAL_SERVER_ERROR") {
-      // send to bug reporting
+      // The New Relic tracing middleware in src/server/trpc.ts records these
+      // with transaction context; this log is the local fallback.
       console.error("Something went wrong", error);
     }
   },

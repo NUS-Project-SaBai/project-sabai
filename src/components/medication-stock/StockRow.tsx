@@ -1,0 +1,182 @@
+import { useState, type Dispatch, type SetStateAction } from "react";
+import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
+import toast from "react-hot-toast";
+import TableRow from "@/components/TableRow";
+import TableCell from "@/components/TableCell";
+import EditableCell from "@/components/interactive/EditableCell";
+import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
+import { Button } from "@/components/interactive/Button/Button";
+import { trpc } from "@/utils/trpc";
+import {
+  MedicationStockWithBrandAndActiveIngredient,
+  StockStatus,
+  stockStatusDropdown,
+} from "@/types/medication-stock";
+import { isStockLocked } from "@/lib/constants/medicationStock";
+import { formatDate } from "@/lib/utils/date";
+import { useFormMutation } from "@/hooks/useFormMutation";
+
+// Only able to edit location, stockStatus and remarks.
+// All other fields are locked from editing.
+type EditFormFields = {
+  id: number;
+  location: string;
+  stockStatus: StockStatus;
+  remarks: string;
+};
+
+type StockRowProps = {
+  item: MedicationStockWithBrandAndActiveIngredient;
+  setSplittingStock: Dispatch<
+    SetStateAction<MedicationStockWithBrandAndActiveIngredient | null>
+  >;
+};
+
+export default function StockRow({ item, setSplittingStock }: StockRowProps) {
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const form = useForm<EditFormFields>({
+    values: {
+      id: item.id,
+      location: item.location,
+      stockStatus: item.stockStatus,
+      remarks: item.remarks ?? "",
+    },
+  });
+
+  const { isDirty } = form.formState;
+
+  const utils = trpc.useUtils();
+
+  const updateMutation = useFormMutation<EditFormFields>(
+    trpc.medicationStockRouter.update.useMutation,
+    {
+      successMessage: "Successfully updated!",
+      errorMessage:
+        "An error has occurred while updating the stock. Refresh and try again.",
+      invalidate: () =>
+        utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
+      onSuccess: () => {
+        form.reset();
+        setIsEditing(false);
+      },
+    },
+  );
+
+  const handleSubmit: SubmitHandler<EditFormFields> = async (data) => {
+    if (isDirty) {
+      updateMutation.mutate(data);
+    } else {
+      toast.error("No fields changed!");
+    }
+  };
+
+  return (
+    <TableRow className={item.isLowStock ? "bg-red-50 hover:!bg-red-100" : ""}>
+      <FormProvider {...form}>
+        <TableCell>
+          <span className="text-sm font-medium text-slate-900">
+            {item.medicationActiveIngredientName}
+          </span>
+        </TableCell>
+        <TableCell>
+          <span className="text-sm font-medium text-slate-900">
+            {item.medicationBrandName}
+          </span>
+        </TableCell>
+        <TableCell>
+          <span className="text-sm font-medium text-slate-900">
+            <EditableCell
+              isEditing={isEditing}
+              name="location"
+              type="text"
+              value={form.getValues().location}
+              label=""
+              registerOptions={{
+                required: true,
+              }}
+            />
+          </span>
+        </TableCell>
+        <TableCell>
+          <span className="text-sm font-medium text-slate-900">
+            {item.quantity}
+          </span>
+        </TableCell>
+        <TableCell>
+          <span className="text-sm font-medium text-slate-900">
+            {formatDate(item.expiry)}
+          </span>
+        </TableCell>
+        <TableCell>
+          <span className="text-sm font-medium text-slate-900">
+            {isEditing ? (
+              <RHFDropdown
+                name="stockStatus"
+                label=""
+                dropdownOptions={stockStatusDropdown}
+              />
+            ) : (
+              form.getValues().stockStatus
+            )}
+          </span>
+        </TableCell>
+        <TableCell className="!whitespace-normal max-w-xs break-words">
+          <span className="text-sm font-medium text-slate-900">
+            <EditableCell
+              isEditing={isEditing}
+              name="remarks"
+              type="text"
+              value={form.getValues().remarks}
+              label=""
+              multiline
+            />
+          </span>
+        </TableCell>
+        <TableCell>
+          {isStockLocked(item.stockStatus) ? (
+            item.stockStatus === "reserved" ? (
+              <span className="text-sm font-medium text-slate-900">
+                Manage in Orders page
+              </span>
+            ) : null
+          ) : (
+            <span className="text-sm font-medium text-slate-900 flex flex-row gap-2">
+              {isEditing ? (
+                <Button
+                  onClick={() => {
+                    form.handleSubmit(handleSubmit)();
+                  }}
+                  colour="emerald"
+                  title="Save"
+                  loading={updateMutation.isPending}
+                />
+              ) : (
+                <Button
+                  onClick={() => setIsEditing(true)}
+                  colour="emerald"
+                  title="Edit"
+                />
+              )}
+              {isEditing ? (
+                <Button
+                  onClick={() => {
+                    setIsEditing(false);
+                    form.reset();
+                  }}
+                  colour="red"
+                  title="Cancel"
+                />
+              ) : (
+                <Button
+                  onClick={() => setSplittingStock(item)}
+                  colour="indigo"
+                  title="Split"
+                />
+              )}
+            </span>
+          )}
+        </TableCell>
+      </FormProvider>
+    </TableRow>
+  );
+}

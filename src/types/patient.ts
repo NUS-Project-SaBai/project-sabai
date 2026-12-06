@@ -1,11 +1,11 @@
-import { genderValues, type Gender } from "@/db/schema/patients";
+import { GENDER_VALUES, type Gender } from "@/lib/constants/patients";
 import { capitalise } from "@/lib/utils/string";
 
 export type { Gender };
 
-// Generate form options from the schema values instead of maintaining a
+// Generate form options from the shared constant instead of maintaining a
 // second hardcoded list in each patient form.
-export const genderDropdown = genderValues.map((gender) => ({
+export const genderDropdown = GENDER_VALUES.map((gender) => ({
   label: capitalise(gender),
   value: gender,
 }));

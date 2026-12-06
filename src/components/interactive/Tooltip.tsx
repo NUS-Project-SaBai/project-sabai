@@ -1,4 +1,5 @@
 import { PointerEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { clsx } from "clsx";
 
 /** How long a tooltip opened by a tap stays up before hiding on its own. */
 export const TOUCH_DISPLAY_MS = 4000;
@@ -15,8 +16,8 @@ export const TOUCH_DISPLAY_MS = 4000;
  * Pointer events are tracked on a wrapper, so it also works around disabled
  * inputs, which do not fire mouse events themselves.
  *
- * The bubble stays in the DOM (hidden) so the wrapped control can point
- * `aria-describedby` at `id` and screen readers still get the text.
+ * The bubble stays in the DOM (visually hidden) so the wrapped control can
+ * point `aria-describedby` at `id` and screen readers still get the text.
  * @param id - id for the tooltip element, for `aria-describedby` on the control.
  * @param content - Text shown in the tooltip.
  */
@@ -90,8 +91,12 @@ export function Tooltip({
       <span
         id={id}
         role="tooltip"
-        hidden={!isOpen}
-        className="absolute bottom-full left-0 z-10 mb-2 w-max max-w-xs rounded-md bg-slate-800 px-3 py-2 text-xs font-normal text-white shadow-lg"
+        className={clsx(
+          "absolute bottom-full left-0 z-10 mb-2 w-max max-w-xs rounded-md bg-slate-800 px-3 py-2 text-xs font-normal text-white shadow-lg",
+          // Keep the bubble in the accessibility tree while collapsed so a
+          // control's aria-describedby still resolves; just don't show it.
+          !isOpen && "sr-only pointer-events-none",
+        )}
       >
         {content}
       </span>

@@ -22,7 +22,7 @@ vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
       vitalsRouter: {
-        getByVisitId: { invalidate: vi.fn() },
+        getByVisitId: { invalidate: vi.fn(), setData: vi.fn() },
       },
     })),
     patientsRouter: {
@@ -77,7 +77,6 @@ function renderPage() {
 
 describe("VitalsForm", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
 
     mockUseRouter.mockReturnValue({ query: { id: "1" }, isReady: true });

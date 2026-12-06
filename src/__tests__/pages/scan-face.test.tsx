@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import {
@@ -80,7 +80,6 @@ Webcam.prototype.getScreenshot = () =>
 
 describe("ScanFacePage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.dismissAll();
 
     mockTrpc.useUtils.mockImplementation(() => ({
@@ -132,10 +131,6 @@ describe("ScanFacePage", () => {
         data: [],
       },
     );
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders page title", () => {
@@ -626,6 +621,90 @@ describe("ScanFacePage", () => {
       expect(screen.getByText("0001")).toBeInTheDocument();
       expect(screen.getByText("0002")).toBeInTheDocument();
     });
+  });
+
+  it("asks for a village code before creating a visit from a match", async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn();
+    mockTrpc.visitsRouter.create.useMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+    mockTrpc.patientsRouter.searchPatientsByPicture.useMutation.mockReturnValue(
+      {
+        mutate: vi.fn(),
+        isIdle: false,
+        isPending: false,
+        isError: false,
+        data: [{ id: 1, name: "John Doe", patientImageUrl: null }],
+      },
+    );
+
+    render(
+      <>
+        <ScanFacePage />
+        <Toaster />
+      </>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Create Visit" }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Please select a village code before submitting.",
+    );
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("confirms before creating a second visit from a match", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    const mutate = vi.fn();
+    mockTrpc.visitsRouter.create.useMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+    mockTrpc.patientsRouter.searchPatientsByPicture.useMutation.mockReturnValue(
+      {
+        mutate: vi.fn(),
+        isIdle: false,
+        isPending: false,
+        isError: false,
+        data: [{ id: 1, name: "John Doe", patientImageUrl: null }],
+      },
+    );
+    mockTrpc.useUtils.mockImplementation(() => ({
+      patientsRouter: { invalidate: vi.fn() },
+      visitsRouter: {
+        invalidate: vi.fn(),
+        hasRecentVisit: {
+          fetch: vi.fn().mockResolvedValue({
+            hasRecentVisit: true,
+            existingVisitDate: new Date("2026-10-24T08:30:00"),
+          }),
+        },
+      },
+    }));
+
+    render(<ScanFacePage />);
+
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Create Visit" }),
+    );
+
+    const confirmButton = await screen.findByRole("button", {
+      name: "Confirm",
+    });
+    expect(mutate).not.toHaveBeenCalled();
+
+    await user.click(confirmButton);
+    expect(mutate).toHaveBeenCalledWith(
+      { patientId: 1, villageCodeId: 1 },
+      expect.any(Object),
+    );
   });
 
   it("displays a 'Register New Patient Instead' button when matches are found", async () => {

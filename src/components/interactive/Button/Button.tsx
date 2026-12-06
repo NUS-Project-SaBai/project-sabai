@@ -18,6 +18,7 @@ export interface ButtonProps {
   loading?: boolean;
   disabled?: boolean;
   className?: string;
+  "aria-label"?: string;
 }
 
 /**
@@ -32,6 +33,7 @@ export interface ButtonProps {
  * @param {ButtonSize} [size="medium"] - The size of the button
  * @param {boolean} [loading=false] - Whether the button is in loading state; disables the button and shows a spinner
  * @param {string} [className] - The classNames of the component
+ * @param {string} [aria-label] - Accessible name for the button when the visible title is not enough
  */
 export function Button({
   onClick,
@@ -44,24 +46,26 @@ export function Button({
   loading = false,
   disabled = false,
   className = "",
+  "aria-label": ariaLabel,
 }: ButtonProps) {
   return (
     <button
       onClick={onClick}
       type={type}
       title={title}
+      aria-label={ariaLabel}
       disabled={loading || disabled}
       className={clsx(getButtonTwClassName(colour, variant, size), className)}
     >
       {loading ? (
         <>
           <FaSpinner className="animate-spin" />
-          {variant !== "icon" && <p className="ml-2">{title}</p>}
+          <span className="ml-2">{title}</span>
         </>
       ) : (
         <>
           {icon}
-          {variant !== "icon" && <p>{title}</p>}
+          <span>{title}</span>
         </>
       )}
     </button>

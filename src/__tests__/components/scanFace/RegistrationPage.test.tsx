@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import { VillageCodeProvider } from "@/lib/context/VillageCodeContext";
@@ -122,15 +116,10 @@ async function setupPediatric(
 
 describe("RegistrationPage — child vitals conditional visibility", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockTrpc.patientsRouter.create.useMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("does not show child vitals section on initial render", () => {
@@ -247,7 +236,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
       expect(queryYesNo(PUBARCHE)).toBeInTheDocument();
     });
     for (const radio of within(queryYesNo(PUBARCHE)!).getAllByRole("radio")) {
-      expect(radio).toHaveAttribute("aria-checked", "false");
+      expect(radio).not.toBeChecked();
     }
   });
 
@@ -440,6 +429,28 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
     expect(
       await findByText("Date of Birth cannot be in the future"),
     ).toBeInTheDocument();
+    expect(
+      mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("blocks submitting without the required demographics fields", async () => {
+    // Given: the registration form is rendered but left blank
+    const user = userEvent.setup();
+    const { container, findByText } = renderPage();
+
+    // When: the form is submitted
+    await user.click(container.querySelector('button[type="submit"]')!);
+
+    // Then: the same validation messages as the edit form are shown
+    expect(await findByText("Missing Name!")).toBeInTheDocument();
+    expect(
+      await findByText("Missing Identification Number!"),
+    ).toBeInTheDocument();
+    expect(await findByText("Missing Contact Number!")).toBeInTheDocument();
+    expect(await findByText("Missing Gender!")).toBeInTheDocument();
+    expect(await findByText("Missing Drug Allergy!")).toBeInTheDocument();
+    expect(await findByText("Missing Date of Birth!")).toBeInTheDocument();
     expect(
       mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate,
     ).not.toHaveBeenCalled();

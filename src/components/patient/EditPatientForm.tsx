@@ -3,16 +3,15 @@ import { useState } from "react";
 import { WebcamInput } from "@/components/interactive/inputs/WebcamInput";
 import toast from "react-hot-toast";
 import { trpc, RouterOutput } from "@/utils/trpc";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { Button } from "@/components/interactive/Button/Button";
 import { toDateInputValue } from "@/lib/utils/date";
-import { genderDropdown } from "@/types/patient";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  editPatientFormSchema,
-  type EditPatientFormValues,
-} from "@/server/schemas/patients";
+  patientDemographicsSchema,
+  type PatientDemographicsValues,
+} from "@/lib/validation/patients";
+import { toPatientUpdateInput } from "@/lib/mappers/patient.mapper";
+import { PatientDemographicsFields } from "@/components/patient/PatientDemographicsFields";
 
 type Patient = NonNullable<RouterOutput["patientsRouter"]["getById"]>;
 
@@ -29,8 +28,8 @@ export default function EditPatientForm({
   patient: Patient;
   onSuccess?: () => void;
 }) {
-  const form = useForm<EditPatientFormValues>({
-    resolver: zodResolver(editPatientFormSchema),
+  const form = useForm<PatientDemographicsValues>({
+    resolver: zodResolver(patientDemographicsSchema),
     defaultValues: {
       name: patient.name,
       identificationNumber: patient.identificationNumber ?? "",
@@ -51,19 +50,23 @@ export default function EditPatientForm({
   const utils = trpc.useUtils();
   const updateMutation = trpc.patientsRouter.update.useMutation({
     onSuccess() {
-      void utils.patientsRouter.invalidate();
+      // The roster and this patient's detail view are the only consumers of an
+      // edit; refetch them instead of every patientsRouter query.
+      void Promise.all([
+        utils.patientsRouter.getById.invalidate({ id: patient.id }),
+        utils.patientsRouter.listWithLatestVisit.invalidate(),
+      ]);
     },
   });
 
-  const handleSubmit = (data: EditPatientFormValues) => {
+  const handleSubmit = (data: PatientDemographicsValues) => {
     // A freshly captured photo is a base64 data URL; the prefilled value is a
     // remote Cloudinary URL. Only send patientImage when it's a new capture.
     const isNewPhoto = imageDetails?.startsWith("data:") ?? false;
 
     updateMutation.mutate(
       {
-        id: patient.id,
-        ...data,
+        ...toPatientUpdateInput(data, patient.id),
         ...(isNewPhoto ? { patientImage: imageDetails! } : {}),
       },
       {
@@ -94,57 +97,7 @@ export default function EditPatientForm({
         }}
         className="space-y-4"
       >
-        <div className="grid grid-cols-2 gap-x-6 gap-y-6">
-          <RHFInput name="name" label="Name" type="text" isRequired />
-          <RHFInput
-            name="identificationNumber"
-            label="Identification Number"
-            type="text"
-            isRequired
-          />
-          <RHFInput
-            name="contactNo"
-            label="Contact Number"
-            type="text"
-            isRequired
-          />
-          <RHFDropdown
-            name="gender"
-            label="Gender"
-            dropdownOptions={genderDropdown}
-            isRequired
-          />
-          <RHFInput
-            name="drugAllergy"
-            label="Drug Allergy"
-            type="text"
-            isRequired
-          />
-          <RHFInput
-            name="dateOfBirth"
-            label="Date of Birth"
-            type="date"
-            isRequired
-          />
-          <RHFInput
-            name="hasPoorCard"
-            label="Has POOR Card?"
-            type="checkbox"
-            className="flex flex-row-reverse"
-          />
-          <RHFInput
-            name="hasBS2Card"
-            label="Has BS2 Card?"
-            type="checkbox"
-            className="flex flex-row-reverse"
-          />
-          <RHFInput
-            name="hasSabaiCard"
-            label="Has Sabai Card?"
-            type="checkbox"
-            className="flex flex-row-reverse"
-          />
-        </div>
+        <PatientDemographicsFields />
         <WebcamInput
           imageDetails={imageDetails}
           setImageDetails={setImageDetails}

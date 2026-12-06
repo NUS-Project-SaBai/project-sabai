@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { FormProvider, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import {
   DropdownOption,
@@ -10,6 +11,7 @@ import { Button } from "@/components/interactive/Button/Button";
 import { Tooltip } from "@/components/interactive/Tooltip";
 import { FormCheckbox } from "@/components/referrals/FormCheckbox";
 import {
+  LOADING_OPTIONS,
   NOT_SELECTED,
   usePnMemberOptions,
 } from "@/components/referrals/referralFormOptions";
@@ -19,10 +21,14 @@ import {
   REFERRAL_SERVICE_CLASS_LABELS,
   type ReferralServiceClass,
 } from "@/lib/constants/referralServiceClasses";
+import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import { calculateAge } from "@/lib/utils/patient";
 import { trpc } from "@/utils/trpc";
-
-const ADULT_AGE = 18;
+import {
+  boothFormSchema,
+  type BoothFormInput,
+  type BoothFormValues,
+} from "@/server/schemas/referrals";
 
 export const GUARDIANS_NOT_APPLICABLE_TOOLTIP =
   "Not applicable as the patient is an adult.";
@@ -40,16 +46,6 @@ export type ReferralBooth = {
   remarksAtBooth: string | null;
 };
 
-type BoothFormValues = {
-  referredToId: string;
-  classOfService: string;
-  memberInChargeId: string;
-  guardiansContacted: boolean;
-  descriptionOfService: string;
-  patientSummaryFromScreening: string;
-  remarksAtBooth: string;
-};
-
 /**
  * Referral booth section of the referral details accordion: where the patient
  * is referred to and what for, who at the booth is in charge, and notes taken
@@ -65,21 +61,33 @@ export function ReferralBoothSection({
 }) {
   const guardiansTooltipId = useId();
   const isAdult =
-    calculateAge(referral.patientDateOfBirth, referral.createdAt) >= ADULT_AGE;
+    calculateAge(referral.patientDateOfBirth, referral.createdAt) >=
+    PEDIATRIC_AGE_THRESHOLD;
 
-  const { data: partners } = trpc.referralPartnersRouter.list.useQuery();
-  const pnMemberOptions = usePnMemberOptions(referral.memberInChargeId);
+  const {
+    data: partners,
+    isLoading: isLoadingPartners,
+    isError: isPartnersError,
+    refetch: refetchPartners,
+  } = trpc.referralPartnersRouter.list.useQuery();
+  const {
+    options: pnMemberOptions,
+    isError: isPnMembersError,
+    refetch: refetchPnMembers,
+  } = usePnMemberOptions(referral.memberInChargeId);
 
   const utils = trpc.useUtils();
   const updateBooth = trpc.referralRouter.updateBooth.useMutation({
-    onSuccess: async () => {
-      await utils.referralRouter.getById.invalidate({ id: referral.id });
+    onSuccess: () => {
+      // Refresh in the background so the toast is not delayed by a refetch.
+      void utils.referralRouter.getById.invalidate({ id: referral.id });
       toast.success("Referral booth details saved");
     },
     onError: () => toast.error("Failed to save referral booth details"),
   });
 
-  const methods = useForm<BoothFormValues>({
+  const methods = useForm<BoothFormInput, unknown, BoothFormValues>({
+    resolver: zodResolver(boothFormSchema),
     defaultValues: {
       referredToId: referral.referredToId ?? "",
       classOfService: referral.classOfService ?? "",
@@ -95,6 +103,7 @@ export function ReferralBoothSection({
   // referral so it still shows if it has since been deactivated.
   const partnerOptions: DropdownOption[] = [
     NOT_SELECTED,
+    ...(isLoadingPartners ? [LOADING_OPTIONS] : []),
     ...(partners ?? [])
       .filter((p) => p.isActive || p.id === referral.referredToId)
       .map((p) => ({
@@ -120,13 +129,8 @@ export function ReferralBoothSection({
 
     updateBooth.mutate({
       id: referral.id,
-      referredToId: data.referredToId || null,
-      memberInChargeId: data.memberInChargeId || null,
+      ...data,
       guardiansContacted,
-      classOfService: (data.classOfService as ReferralServiceClass) || null,
-      descriptionOfService: data.descriptionOfService,
-      patientSummaryFromScreening: data.patientSummaryFromScreening,
-      remarksAtBooth: data.remarksAtBooth,
     });
   };
 
@@ -147,24 +151,52 @@ export function ReferralBoothSection({
         noValidate
       >
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-          <RHFDropdown
-            name="referredToId"
-            label="Clinic referred to"
-            dropdownOptions={partnerOptions}
-            placeholder="Select a clinic"
-          />
+          <div>
+            <RHFDropdown
+              name="referredToId"
+              label="Clinic referred to"
+              dropdownOptions={partnerOptions}
+              placeholder="Select a clinic"
+            />
+            {isPartnersError && (
+              <p className="mt-1 text-sm text-red-500">
+                Failed to load clinics.{" "}
+                <button
+                  type="button"
+                  onClick={() => refetchPartners()}
+                  className="font-medium underline hover:no-underline"
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+          </div>
           <RHFDropdown
             name="classOfService"
             label="Class of service"
             dropdownOptions={serviceClassOptions}
             placeholder="Select a class of service"
           />
-          <RHFDropdown
-            name="memberInChargeId"
-            label="PN member in charge"
-            dropdownOptions={pnMemberOptions}
-            placeholder="Select a PN member"
-          />
+          <div>
+            <RHFDropdown
+              name="memberInChargeId"
+              label="PN member in charge"
+              dropdownOptions={pnMemberOptions}
+              placeholder="Select a PN member"
+            />
+            {isPnMembersError && (
+              <p className="mt-1 text-sm text-red-500">
+                Failed to load PN members.{" "}
+                <button
+                  type="button"
+                  onClick={refetchPnMembers}
+                  className="font-medium underline hover:no-underline"
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+          </div>
           <div className="flex items-end pb-2">
             {isAdult ? (
               <Tooltip

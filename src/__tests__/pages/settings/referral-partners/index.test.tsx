@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ReferralPartnersPage from "@/pages/settings/referral-partners";
 import { trpc } from "@/utils/trpc";
@@ -80,7 +80,6 @@ function renderPage() {
 
 describe("ReferralPartnersPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.dismissAll();
 
     for (const hook of ["create", "update", "delete"] as const) {
@@ -94,10 +93,6 @@ describe("ReferralPartnersPage", () => {
       data: mockPartners,
       isLoading: false,
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders page title and breadcrumbs", () => {
@@ -267,7 +262,9 @@ describe("ReferralPartnersPage", () => {
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Partner" }),
+    );
 
     expect(mutate).toHaveBeenCalledWith({ id: ACTIVE_PARTNER.id });
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -284,7 +281,9 @@ describe("ReferralPartnersPage", () => {
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Partner" }),
+    );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Unable to delete referral partner.",

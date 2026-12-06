@@ -4,7 +4,8 @@ import Link from "next/link";
 import { HiOutlineEye } from "react-icons/hi2";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PageHeader from "@/components/PageHeader";
-import LoadingSpinner from "@/components/LoadingSpinner";
+import PageTitle from "@/components/PageTitle";
+import QueryStateView from "@/components/interactive/QueryStateView";
 import { AccordionSection } from "@/components/interactive/Accordion";
 import { DetailRow } from "@/components/referrals/DetailRow";
 import { ReferralOverviewSection } from "@/components/referrals/ReferralOverviewSection";
@@ -13,6 +14,7 @@ import { ReferralPartySection } from "@/components/referrals/ReferralPartySectio
 import { ReferralMoneySection } from "@/components/referrals/ReferralMoneySection";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
 import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
+import { ReferralRunDropdown } from "@/components/referrals/ReferralRunDropdown";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
 import { formatPatientCode } from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
@@ -28,28 +30,26 @@ function ReferralDetailsPage() {
     data: referral,
     isLoading,
     isError,
+    refetch,
   } = trpc.referralRouter.getById.useQuery(
     { id: referralId },
     { enabled: router.isReady && Number.isInteger(referralId) },
   );
 
-  if (!router.isReady || isLoading) {
-    return <LoadingSpinner message="Loading referral..." className="p-12" />;
-  }
+  const isLoadingReferral = !router.isReady || isLoading;
 
-  if (isError) {
+  if (isLoadingReferral || isError || !referral) {
     return (
-      <div className="p-8 text-center font-semibold text-red-500">
-        An error has occurred!
-      </div>
-    );
-  }
-
-  if (!referral) {
-    return (
-      <div className="p-8 text-center font-semibold text-red-500">
-        Referral not found
-      </div>
+      <QueryStateView
+        isLoading={isLoadingReferral}
+        isError={isError}
+        isEmpty={!isLoadingReferral && !isError && !referral}
+        emptyMessage="Referral not found"
+        loadingMessage="Loading referral..."
+        onRetry={refetch}
+      >
+        {null}
+      </QueryStateView>
     );
   }
 
@@ -60,6 +60,7 @@ function ReferralDetailsPage() {
 
   return (
     <div className="min-h-screen flex-1 p-4 sm:p-6">
+      <PageTitle title="Referral Details" />
       <PageHeader
         breadcrumbs={[
           { label: "Home", href: "/" },
@@ -99,6 +100,14 @@ function ReferralDetailsPage() {
               <ReferralStateDropdown
                 referralId={referral.id}
                 referralState={referral.referralState}
+              />
+            </div>
+          </DetailRow>
+          <DetailRow label="Bus Run">
+            <div className="max-w-xs">
+              <ReferralRunDropdown
+                referralId={referral.id}
+                referralRunId={referral.referralRunId}
               />
             </div>
           </DetailRow>

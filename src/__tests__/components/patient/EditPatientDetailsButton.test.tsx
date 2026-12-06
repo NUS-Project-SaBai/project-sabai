@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
@@ -46,12 +46,7 @@ function mockPatient(result: Record<string, unknown>) {
 
 describe("EditPatientDetailsButton", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockPatient({ data: PATIENT });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("only fetches the patient once the modal is opened", async () => {
@@ -73,7 +68,7 @@ describe("EditPatientDetailsButton", () => {
       { id: 12 },
       { enabled: true },
     );
-    expect(screen.getByText("Editing Alice Tan")).toBeInTheDocument();
+    expect(await screen.findByText("Editing Alice Tan")).toBeInTheDocument();
   });
 
   it("uses the given patient without fetching it", async () => {
@@ -89,7 +84,7 @@ describe("EditPatientDetailsButton", () => {
       screen.getByRole("button", { name: "Edit Patient Details" }),
     );
     // Then - the form opens with the given patient and the query stays disabled
-    expect(screen.getByText("Editing Alice Tan")).toBeInTheDocument();
+    expect(await screen.findByText("Editing Alice Tan")).toBeInTheDocument();
     expect(mockTrpc.patientsRouter.getById.useQuery).not.toHaveBeenCalledWith(
       expect.anything(),
       { enabled: true },
@@ -111,7 +106,7 @@ describe("EditPatientDetailsButton", () => {
     );
     // Then - the form shows straight away
     expect(screen.queryByText("Loading patient...")).not.toBeInTheDocument();
-    expect(screen.getByText("Editing Alice Tan")).toBeInTheDocument();
+    expect(await screen.findByText("Editing Alice Tan")).toBeInTheDocument();
   });
 
   it("shows a spinner while the patient loads", async () => {

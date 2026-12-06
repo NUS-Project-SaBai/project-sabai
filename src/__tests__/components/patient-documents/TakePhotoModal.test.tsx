@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "react-hot-toast";
 import userEvent from "@testing-library/user-event";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import TakePhotoModal from "@/components/patient-documents/TakePhotoModal";
 
 const { mockTrpc, listInvalidate, createUploadUrl, confirmUpload } = vi.hoisted(
@@ -50,22 +50,27 @@ vi.mock("@/components/interactive/inputs/WebcamInput", () => ({
 const PATIENT_ID = 3;
 const fetchMock = vi.fn();
 
-async function renderModal() {
+async function renderModal(defaultDescription?: string) {
   const onClose = vi.fn();
+  const onUploaded = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <TakePhotoModal patientId={PATIENT_ID} onClose={onClose} />
+      <TakePhotoModal
+        patientId={PATIENT_ID}
+        onClose={onClose}
+        onUploaded={onUploaded}
+        defaultDescription={defaultDescription}
+      />
       <Toaster />
     </QueryClientProvider>,
   );
   const user = userEvent.setup();
   await screen.findByRole("button", { name: "Upload" });
-  return { onClose, user };
+  return { onClose, onUploaded, user };
 }
 
 describe("TakePhotoModal", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
     vi.stubGlobal("fetch", fetchMock);
     createUploadUrl.mockImplementation(async ({ fileName }) => ({
@@ -74,11 +79,10 @@ describe("TakePhotoModal", () => {
       fields: { "Content-Type": "image/jpeg", Policy: "p" },
     }));
     fetchMock.mockResolvedValue({ ok: true, status: 204 });
-    confirmUpload.mockResolvedValue(undefined);
+    confirmUpload.mockResolvedValue({ id: 1 });
   });
 
   afterEach(() => {
-    cleanup();
     vi.unstubAllGlobals();
   });
 
@@ -115,15 +119,37 @@ describe("TakePhotoModal", () => {
     expect(listInvalidate).toHaveBeenCalledWith({ patientId: PATIENT_ID });
   });
 
+  it("passes the new file id and captured image to onUploaded", async () => {
+    confirmUpload.mockResolvedValue({ id: 42 });
+    const { onUploaded, user } = await renderModal("Mouth photo");
+
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    expect(
+      screen.getByRole("textbox", { name: "Photo description" }),
+    ).toHaveValue("Mouth photo");
+    await user.click(screen.getByRole("button", { name: "Upload" }));
+
+    await waitFor(() =>
+      expect(onUploaded).toHaveBeenCalledWith({
+        fileId: 42,
+        dataUrl: CAPTURE,
+      }),
+    );
+    expect(confirmUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ description: "Mouth photo" }),
+    );
+  });
+
   it("stays open and shows the error when the upload fails", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 403 });
-    const { onClose, user } = await renderModal();
+    const { onClose, onUploaded, user } = await renderModal();
 
     await user.click(screen.getByRole("button", { name: "Capture" }));
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
     expect(await screen.findByText(/S3 responded 403/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+    expect(onUploaded).not.toHaveBeenCalled();
     expect(confirmUpload).not.toHaveBeenCalled();
   });
 });

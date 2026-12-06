@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { useRouter } from "next/router";
 import ReferralDetailsPage from "@/pages/referrals/[id]";
 
@@ -24,12 +24,16 @@ const mockTrpc = vi.hoisted(() => ({
     updateBooth: { useMutation: vi.fn() },
     updateParty: { useMutation: vi.fn() },
     updateMoney: { useMutation: vi.fn() },
+    updateRun: { useMutation: vi.fn() },
   },
   referralPartnersRouter: {
     list: { useQuery: vi.fn(() => ({ data: [] })) },
   },
   usersRouter: {
     list: { useQuery: vi.fn(() => ({ data: [] })) },
+  },
+  referralRunsRouter: {
+    list: { useQuery: vi.fn() },
   },
 }));
 
@@ -73,6 +77,9 @@ const MOCK_REFERRAL = {
   amountPaidUsd: null,
   amountPaidRiels: null,
   memberWhoPaidId: null,
+  referralRunId: null,
+  runDate: null,
+  runTime: null,
 };
 
 function mockReferral(referral: Record<string, unknown> | null) {
@@ -94,7 +101,6 @@ function getOverviewValue(label: string) {
 
 describe("ReferralDetailsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     vi.mocked(useRouter).mockReturnValue({
       isReady: true,
       query: { id: "11" },
@@ -115,11 +121,12 @@ describe("ReferralDetailsPage", () => {
       mutate: vi.fn(),
       isPending: false,
     });
+    mockTrpc.referralRouter.updateRun.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({ data: [] });
     mockReferral(MOCK_REFERRAL);
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("opens the patient details section by default", () => {
@@ -150,10 +157,11 @@ describe("ReferralDetailsPage", () => {
     render(<ReferralDetailsPage />);
     // Then - the overview shows the patient's identity
     const overview = getOverview();
-    expect(overview.getByAltText("Patient Photo")).toHaveAttribute(
-      "src",
-      "https://img/p/alice",
-    );
+    expect(
+      screen
+        .getByRole("region", { name: "Patient Details" })
+        .querySelector('img[src="https://img/p/alice"]'),
+    ).toBeInTheDocument();
     expect(overview.getByText("Alice Tan")).toBeInTheDocument();
     expect(overview.getByText("SB0012")).toBeInTheDocument();
   });
@@ -233,5 +241,25 @@ describe("ReferralDetailsPage", () => {
     expect(
       screen.queryByRole("region", { name: "Patient Details" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the bus run the referral is scheduled on", () => {
+    // Given - a referral on the 9am run
+    mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({
+      data: [
+        {
+          id: 1,
+          date: "2026-12-08",
+          time: "09:00:00",
+          isAcceptingNewReferrals: true,
+          createdAt: new Date("2026-11-01"),
+          updatedAt: new Date("2026-11-01"),
+        },
+      ],
+    });
+    mockReferral({ ...MOCK_REFERRAL, referralRunId: 1 });
+    render(<ReferralDetailsPage />);
+    // Then - the bus run dropdown shows that run
+    expect(screen.getByRole("combobox", { name: "Bus run" })).toHaveValue("1");
   });
 });

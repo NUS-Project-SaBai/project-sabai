@@ -26,7 +26,7 @@ export const referralPartners = pgTable("referral_partners", {
     .defaultNow()
     .notNull()
     .$onUpdate(() => new Date()),
-});
+}).enableRLS();
 
 export type ReferralPartner = typeof referralPartners.$inferSelect;
 export type NewReferralPartner = typeof referralPartners.$inferInsert;

@@ -10,6 +10,7 @@ function failureMessage(file: File, reason: unknown) {
 }
 
 type UploadFailure = { item: FileToUpload; message: string };
+type UploadedFile = { item: FileToUpload; fileId: number };
 
 /** Thrown when any file fails; carries the failed files so they can be retried. */
 export class UploadFailedError extends Error {
@@ -20,7 +21,8 @@ export class UploadFailedError extends Error {
 
 /**
  * Uploads files for a patient and refreshes the patient's document list. Each file uploads on
- * its own, so one failure doesn't stop the rest; the mutation then errors with every failure.
+ * its own, so one failure doesn't stop the rest. Resolves with the uploaded files and their new
+ * file ids; if any file failed, the mutation instead errors with every failure.
  */
 export function useUploadPatientFiles(patientId: number) {
   const createUploadUrl = trpc.filesRouter.createUploadUrl.useMutation();
@@ -43,29 +45,30 @@ export function useUploadPatientFiles(patientId: number) {
     const response = await fetch(url, { method: "POST", body: form });
     if (!response.ok) throw new Error(`S3 responded ${response.status}`);
 
-    await confirmUpload.mutateAsync({
+    const { id } = await confirmUpload.mutateAsync({
       patientId,
       key,
       fileName: file.name,
       description: description.trim(),
     });
+    return id;
   };
 
-  return useMutation<void, UploadFailedError, FileToUpload[]>({
+  return useMutation<UploadedFile[], UploadFailedError, FileToUpload[]>({
     mutationFn: async (items) => {
-      const results = await Promise.all(
-        items.map(async (item) => {
-          try {
-            await uploadOne(item);
-            return null;
-          } catch (error) {
-            console.error(error);
-            return { item, message: failureMessage(item.file, error) };
-          }
-        }),
-      );
-      const failures = results.filter((result) => result !== null);
+      const settled = await Promise.allSettled(items.map(uploadOne));
+      const results = settled.map((result, i) => {
+        const item = items[i];
+        if (result.status === "rejected") {
+          console.error(result.reason);
+          const message = failureMessage(item.file, result.reason);
+          return { ok: false as const, item, message };
+        }
+        return { ok: true as const, item, fileId: result.value };
+      });
+      const failures = results.filter((result) => !result.ok);
       if (failures.length > 0) throw new UploadFailedError(failures);
+      return results.filter((result) => result.ok);
     },
     // Refresh whenever at least one file made it, even if others failed.
     onSettled: (_data, error, items) => {

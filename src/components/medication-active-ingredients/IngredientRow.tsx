@@ -1,79 +1,48 @@
-import { useState } from "react";
-import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import toast from "react-hot-toast";
+import { FormProvider, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import EditableCell from "@/components/interactive/EditableCell";
 import { Button } from "@/components/interactive/Button/Button";
-import { MedicationActiveIngredient } from "@/db/schema";
+import { ConfirmDialog } from "@/components/interactive/ConfirmDialog";
+import type { MedicationActiveIngredient } from "@/db/schema";
 import { trpc } from "@/utils/trpc";
-import { positiveNumberOptions } from "@/lib/utils/medication";
-import DeleteConfirmModal from "./DeleteConfirmModal";
-import { EditFormFields } from "./types";
+import { useInlineEntityForm } from "@/hooks/useInlineEntityForm";
+import {
+  ingredientFormSchema,
+  toIngredientFormValues,
+  toIngredientUpdatePayload,
+  type IngredientFormValues,
+} from "@/lib/validation/medicationActiveIngredients";
 
 export default function IngredientRow(ingredient: MedicationActiveIngredient) {
-  const [isEditing, setIsEditing] = useState<boolean>(false);
-  const [isDeleting, setIsDeleting] = useState<boolean>(false);
-
-  const form = useForm<EditFormFields>({
-    values: {
-      id: ingredient.id,
-      name: ingredient.name,
-      unitOfMeasurement: ingredient.unitOfMeasurement,
-      fallBelow: ingredient.fallBelow,
-      remarks: ingredient.remarks ?? "",
-    },
+  const form = useForm<IngredientFormValues>({
+    resolver: zodResolver(ingredientFormSchema),
+    values: toIngredientFormValues(ingredient),
   });
 
   const utils = trpc.useUtils();
-  const updateMutation =
-    trpc.medicationActiveIngredientsRouter.update.useMutation({
-      onSuccess: () => {
-        toast.success("Successfully updated!");
-        utils.medicationActiveIngredientsRouter.list.invalidate();
-      },
-      onError: (err) => {
-        toast.error("An error has occurred.");
-        console.error(err);
-        form.reset();
-      },
-    });
 
-  const deleteMutation =
-    trpc.medicationActiveIngredientsRouter.delete.useMutation({
-      onSuccess: () => {
-        toast.success("Successfully deleted.");
-        utils.medicationActiveIngredientsRouter.list.invalidate();
-      },
-      onError: () => {
-        toast.error(
-          "Error! Check that there are no brands that depend on this active ingredient.",
-        );
-        setIsDeleting(false);
-      },
-    });
-
-  const isSubmitting = form.formState.isSubmitting;
-
-  const handleSubmit: SubmitHandler<EditFormFields> = async (data) => {
-    const hasChanged =
-      data.name !== ingredient.name ||
-      data.unitOfMeasurement !== ingredient.unitOfMeasurement ||
-      data.fallBelow !== ingredient.fallBelow ||
-      data.remarks !== ingredient.remarks;
-
-    if (!hasChanged) {
-      toast.error("No form field changed!");
-      return;
-    }
-
-    updateMutation.mutate({
-      ...data,
-      id: ingredient.id,
-    });
-
-    setIsEditing(!isEditing);
-  };
+  const editor = useInlineEntityForm(form, {
+    update: {
+      useMutation: trpc.medicationActiveIngredientsRouter.update.useMutation,
+      toVariables: (values: IngredientFormValues) =>
+        toIngredientUpdatePayload(ingredient.id, values),
+      successMessage: "Successfully updated!",
+      errorMessage: "An error has occurred.",
+      invalidate: () =>
+        utils.medicationActiveIngredientsRouter.list.invalidate(),
+    },
+    delete: {
+      useMutation: trpc.medicationActiveIngredientsRouter.delete.useMutation,
+      toVariables: () => ({ id: ingredient.id }),
+      successMessage: "Successfully deleted.",
+      errorMessage:
+        "Error! Check that there are no brands that depend on this active ingredient.",
+      invalidate: () =>
+        utils.medicationActiveIngredientsRouter.list.invalidate(),
+    },
+  });
 
   return (
     <TableRow>
@@ -86,7 +55,7 @@ export default function IngredientRow(ingredient: MedicationActiveIngredient) {
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
-              isEditing={isEditing}
+              isEditing={editor.isEditing}
               name="name"
               type="text"
               value={form.getValues().name}
@@ -97,7 +66,7 @@ export default function IngredientRow(ingredient: MedicationActiveIngredient) {
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
-              isEditing={isEditing}
+              isEditing={editor.isEditing}
               name="unitOfMeasurement"
               type="text"
               value={form.getValues().unitOfMeasurement}
@@ -108,19 +77,19 @@ export default function IngredientRow(ingredient: MedicationActiveIngredient) {
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
-              isEditing={isEditing}
+              isEditing={editor.isEditing}
               name="fallBelow"
               type="number"
               value={form.getValues().fallBelow}
               label=""
-              registerOptions={positiveNumberOptions}
+              registerOptions={{ valueAsNumber: true }}
             />
           </span>
         </TableCell>
         <TableCell className="!whitespace-normal max-w-xs break-words">
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
-              isEditing={isEditing}
+              isEditing={editor.isEditing}
               name="remarks"
               type="text"
               value={form.getValues().remarks}
@@ -131,45 +100,46 @@ export default function IngredientRow(ingredient: MedicationActiveIngredient) {
         </TableCell>
         <TableCell>
           <div className="flex gap-2">
-            {isEditing ? (
+            {editor.isEditing ? (
               <Button
                 colour="emerald"
-                disabled={isSubmitting}
-                onClick={() => form.handleSubmit(handleSubmit)()}
-                title={isSubmitting ? "Saving..." : "Save"}
+                disabled={editor.isUpdatePending}
+                onClick={editor.save}
+                title={editor.isUpdatePending ? "Saving..." : "Save"}
               />
             ) : (
               <Button
                 colour="emerald"
-                onClick={() => setIsEditing(!isEditing)}
+                onClick={editor.startEdit}
                 title="Edit"
               />
             )}
 
-            {isEditing ? (
-              <Button
-                onClick={() => {
-                  form.reset();
-                  setIsEditing(false);
-                }}
-                colour="red"
-                title="Cancel"
-              />
+            {editor.isEditing ? (
+              <Button onClick={editor.cancelEdit} colour="red" title="Cancel" />
             ) : (
               <Button
-                onClick={() => {
-                  setIsDeleting(true);
-                }}
+                onClick={editor.requestDelete}
                 colour="red"
                 title="Delete"
               />
             )}
 
-            {isDeleting && (
-              <DeleteConfirmModal
-                onCancel={() => setIsDeleting(false)}
-                onConfirm={() => deleteMutation.mutate({ id: ingredient.id })}
-                ingredient={ingredient}
+            {editor.isDeleting && (
+              <ConfirmDialog
+                title="Confirm Deletion?"
+                rows={[
+                  ["Active Ingredient:", ingredient.name],
+                  ["Unit:", ingredient.unitOfMeasurement],
+                  ["Fall Below:", ingredient.fallBelow],
+                  ["Remarks:", ingredient.remarks],
+                ]}
+                isPending={editor.isDeletePending}
+                confirmTitle="Delete Ingredient"
+                pendingTitle="Deleting..."
+                confirmColour="red"
+                onCancel={editor.closeDelete}
+                onConfirm={editor.confirmDelete}
               />
             )}
           </div>

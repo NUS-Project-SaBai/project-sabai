@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   GUARDIANS_NOT_APPLICABLE_TOOLTIP,
@@ -88,7 +88,6 @@ function dropdownOptionLabels(label: string) {
 
 describe("ReferralBoothSection", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockTrpc.referralRouter.updateBooth.useMutation.mockReturnValue({
       mutate: mockMutate,
       isPending: false,
@@ -97,10 +96,6 @@ describe("ReferralBoothSection", () => {
       data: PARTNERS,
     });
     mockTrpc.usersRouter.list.useQuery.mockReturnValue({ data: USERS });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   describe("guardians contacted", () => {

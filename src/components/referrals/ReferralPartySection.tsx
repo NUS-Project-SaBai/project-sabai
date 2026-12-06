@@ -1,11 +1,11 @@
 import { FormProvider, useForm } from "react-hook-form";
-import toast from "react-hot-toast";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import { Button } from "@/components/interactive/Button/Button";
 import { FormCheckbox } from "@/components/referrals/FormCheckbox";
 import { usePnMemberOptions } from "@/components/referrals/referralFormOptions";
 import { trpc } from "@/utils/trpc";
+import { useFormMutation } from "@/hooks/useFormMutation";
 
 export type ReferralParty = {
   id: number;
@@ -34,15 +34,27 @@ export function ReferralPartySection({
 }: {
   referral: ReferralParty;
 }) {
-  const pnMemberOptions = usePnMemberOptions(referral.memberOnRunId);
+  const {
+    options: pnMemberOptions,
+    isError: isPnMembersError,
+    refetch: refetchPnMembers,
+  } = usePnMemberOptions(referral.memberOnRunId);
 
   const utils = trpc.useUtils();
-  const updateParty = trpc.referralRouter.updateParty.useMutation({
-    onSuccess: async () => {
-      await utils.referralRouter.getById.invalidate({ id: referral.id });
-      toast.success("Referral party details saved");
+  const updateParty = useFormMutation<{
+    id: number;
+    memberOnRunId: string | null;
+    presentAtReferralParty: boolean;
+    referralOutcome: string;
+    followUp: boolean;
+    doctorsUpdated: boolean;
+  }>(trpc.referralRouter.updateParty.useMutation, {
+    successMessage: "Referral party details saved",
+    errorMessage: "Failed to save referral party details",
+    // Refresh in the background; the toast must not wait for the refetch.
+    invalidate: () => {
+      void utils.referralRouter.getById.invalidate({ id: referral.id });
     },
-    onError: () => toast.error("Failed to save referral party details"),
   });
 
   const methods = useForm<PartyFormValues>({
@@ -74,12 +86,26 @@ export function ReferralPartySection({
         noValidate
       >
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-          <RHFDropdown
-            name="memberOnRunId"
-            label="PN member on run"
-            dropdownOptions={pnMemberOptions}
-            placeholder="Select a PN member"
-          />
+          <div>
+            <RHFDropdown
+              name="memberOnRunId"
+              label="PN member on run"
+              dropdownOptions={pnMemberOptions}
+              placeholder="Select a PN member"
+            />
+            {isPnMembersError && (
+              <p className="mt-1 text-sm text-red-500">
+                Failed to load PN members.{" "}
+                <button
+                  type="button"
+                  onClick={refetchPnMembers}
+                  className="font-medium underline hover:no-underline"
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+          </div>
           <div className="flex items-end pb-2">
             <FormCheckbox
               name="presentAtReferralParty"

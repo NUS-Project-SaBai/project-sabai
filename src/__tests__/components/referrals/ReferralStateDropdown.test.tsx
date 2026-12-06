@@ -1,6 +1,6 @@
 import { Toaster, toast } from "react-hot-toast";
 import userEvent from "@testing-library/user-event";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
 import { REFERRAL_STATES } from "@/lib/constants/referralStates";
 
@@ -55,14 +55,9 @@ function renderDropdown() {
 
 describe("ReferralStateDropdown", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
     mutate = vi.fn();
     mockMutation();
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("shows every referral state with the current one selected", () => {
