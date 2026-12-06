@@ -4,6 +4,7 @@ import {
   ReactNode,
   useCallback,
   useEffect,
+  useMemo,
 } from "react";
 import { trpc } from "@/utils/trpc";
 import { useSaveOnWrite } from "@/hooks/useSaveOnWrite";
@@ -56,17 +57,27 @@ export function VillageCodeProvider({ children }: { children: ReactNode }) {
     }
   }, [villageCodes, selectedVillageCodeId, setSelectedVillageCodeId]);
 
+  const value = useMemo(
+    () => ({
+      selectedVillageCodeId,
+      setSelectedVillageCodeId,
+      villageCodes,
+      isLoading,
+      isError,
+      error,
+    }),
+    [
+      selectedVillageCodeId,
+      setSelectedVillageCodeId,
+      villageCodes,
+      isLoading,
+      isError,
+      error,
+    ],
+  );
+
   return (
-    <VillageCodeContext.Provider
-      value={{
-        selectedVillageCodeId,
-        setSelectedVillageCodeId,
-        villageCodes,
-        isLoading,
-        isError,
-        error,
-      }}
-    >
+    <VillageCodeContext.Provider value={value}>
       {children}
     </VillageCodeContext.Provider>
   );

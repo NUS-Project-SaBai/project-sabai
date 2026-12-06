@@ -15,19 +15,30 @@ function useLogin() {
     setLoading(true);
     setError(null);
 
-    // Keep the auth SDK out of the login page's first-load bundle; it is only
-    // needed once the user submits.
-    const { supabase } = await import("@/lib/supabaseClient");
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    try {
+      // Keep the auth SDK out of the login page's first-load bundle; it is only
+      // needed once the user submits.
+      const { supabase } = await import("@/lib/supabaseClient");
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-    if (error) {
-      setError(error.message);
+      if (error) {
+        setError(error.message);
+        return;
+      }
+
+      await router.push(paths.patient());
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to sign in. Please try again.",
+      );
+    } finally {
+      // The button must never stay in its busy state, even if sign-in throws.
       setLoading(false);
-    } else {
-      router.push(paths.patient());
     }
   };
 

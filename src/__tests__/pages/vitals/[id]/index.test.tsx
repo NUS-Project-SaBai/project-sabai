@@ -77,7 +77,6 @@ function renderPage() {
 
 describe("VitalsForm", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
 
     mockUseRouter.mockReturnValue({ query: { id: "1" }, isReady: true });

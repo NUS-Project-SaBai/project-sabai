@@ -18,3 +18,17 @@ export function formatVisitDate(date: Date): string {
   if (Number.isNaN(value.getTime())) return "Invalid Date";
   return visitDateFormatter.format(value);
 }
+
+/**
+ * Formats just the time of a visit in the runtime's local time zone, e.g.
+ * "02:30:00 pm". Kept separate from {@link formatVisitDate} for the compact
+ * visit-history rows.
+ *
+ * @param {Date} date - The date whose local time should be shown.
+ * @returns {string} Formatted local time string.
+ */
+export function formatVisitTime(date: Date): string {
+  const value = new Date(date);
+  if (Number.isNaN(value.getTime())) return "Invalid Date";
+  return value.toLocaleTimeString();
+}

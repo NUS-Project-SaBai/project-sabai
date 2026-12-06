@@ -1,4 +1,5 @@
 import { formatDate } from "@/lib/utils/date";
+import { formatVisitTime } from "@/lib/utils/visit";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import PatientDetailSkeleton from "@/components/PatientDetailSkeleton";
@@ -174,7 +175,7 @@ export default function PatientPage() {
                       {formatDate(visit.date, { timeZone: null })}
                     </p>
                     <p className="text-xs text-slate-500">
-                      {new Date(visit.date).toLocaleTimeString()}
+                      {formatVisitTime(visit.date)}
                     </p>
                   </div>
                 </div>

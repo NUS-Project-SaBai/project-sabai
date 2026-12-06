@@ -5,16 +5,12 @@ import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { trpc } from "@/utils/trpc";
 import { getButtonTwClassName } from "@/components/interactive/Button/buttonStyles";
+import { formatDate } from "@/lib/utils/date";
 import RejectConfirmModal from "./RejectConfirmModal";
 
 export type PendingVisit =
   inferRouterOutputs<AppRouter>["ordersRouter"]["listPending"][number];
 export type PendingOrder = PendingVisit["orders"][number];
-
-/** e.g. "31/12/2027". */
-function formatExpiry(expiry: Date) {
-  return new Date(expiry).toLocaleDateString("en-GB");
-}
 
 /**
  * One pending prescription with buttons to approve (dispense its reserved
@@ -36,7 +32,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
       setIsConfirmingReject(false);
       await Promise.all([
         utils.ordersRouter.listPending.invalidate(),
-        utils.medicationStockRouter.invalidate(),
+        utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
       ]);
     },
   });
@@ -57,7 +53,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           <ul className="space-y-0.5">
             {order.items.map((item) => (
               <li key={item.stockId}>
-                <p>Expiry: {formatExpiry(item.expiry)}</p>
+                <p>Expiry: {formatDate(item.expiry)}</p>
                 <p>Location: {item.location}</p>
                 <p>
                   Quantity: {item.quantity}

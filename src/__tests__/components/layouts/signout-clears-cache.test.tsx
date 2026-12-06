@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SidebarLayout from "@/components/layouts/SidebarLayout";
 import { SessionProvider } from "@/lib/context/SessionContext";
@@ -45,7 +45,6 @@ function renderWithQueryClient(queryClient: QueryClient, ui: React.ReactNode) {
 
 describe("sign-out cache clearing", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mocks.push.mockReset();
     mocks.authStateHandler = null;
     mocks.signOut.mockResolvedValue({ error: null });
@@ -56,10 +55,6 @@ describe("sign-out cache clearing", () => {
         return { data: { subscription: { unsubscribe: mocks.unsubscribe } } };
       },
     );
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("clears the react-query cache before redirecting to login", async () => {

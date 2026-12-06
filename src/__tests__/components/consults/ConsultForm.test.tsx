@@ -17,20 +17,6 @@ vi.mock("@/utils/trpc", () => ({
   },
 }));
 
-// jsdom has no <dialog> implementation, and Modal calls showModal() on mount.
-// The stubs must toggle `open`, or the dialog's contents stay hidden from
-// Testing Library's role queries.
-beforeAll(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn(function (
-    this: HTMLDialogElement,
-  ) {
-    this.open = true;
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.open = false;
-  });
-});
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
 
@@ -107,7 +93,6 @@ async function addOrder(
 
 describe("ConsultForm", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
 
     invalidate = vi.fn();

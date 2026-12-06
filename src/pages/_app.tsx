@@ -1,6 +1,7 @@
 import "@/styles/globals.css";
 import type { AppProps } from "next/app";
 import type { NextPage } from "next";
+import dynamic from "next/dynamic";
 import {
   Component,
   useEffect,
@@ -14,6 +15,19 @@ import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import { Toaster } from "react-hot-toast";
 import { Noto_Sans_Khmer } from "next/font/google";
 import { initializeNewRelicBrowser } from "@/lib/newRelicBrowser";
+
+// Dev-only, and lazily loaded so the devtools code never blocks first paint
+// or ships in the first-load bundle.
+const ReactQueryDevtools =
+  process.env.NODE_ENV !== "production"
+    ? dynamic(
+        () =>
+          import("@tanstack/react-query-devtools").then(
+            (mod) => mod.ReactQueryDevtools,
+          ),
+        { ssr: false },
+      )
+    : () => null;
 
 /**
  * New Relic is observability-only, so starting its browser agent must never
@@ -145,6 +159,7 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
           <Toaster />
         </>,
       )}
+      {process.env.NODE_ENV !== "production" && <ReactQueryDevtools />}
     </AppErrorBoundary>
   );
 }

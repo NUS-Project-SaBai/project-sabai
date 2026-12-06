@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { useRouter } from "next/router";
 import ReferralDetailsPage from "@/pages/referrals/[id]";
 
@@ -94,7 +94,6 @@ function getOverviewValue(label: string) {
 
 describe("ReferralDetailsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     vi.mocked(useRouter).mockReturnValue({
       isReady: true,
       query: { id: "11" },
@@ -116,10 +115,6 @@ describe("ReferralDetailsPage", () => {
       isPending: false,
     });
     mockReferral(MOCK_REFERRAL);
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("opens the patient details section by default", () => {

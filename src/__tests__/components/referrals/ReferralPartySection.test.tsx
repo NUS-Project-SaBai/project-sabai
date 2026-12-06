@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   ReferralPartySection,
@@ -68,16 +68,11 @@ const CHECKBOXES = [
 
 describe("ReferralPartySection", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockTrpc.referralRouter.updateParty.useMutation.mockReturnValue({
       mutate: mockMutate,
       isPending: false,
     });
     mockTrpc.usersRouter.list.useQuery.mockReturnValue({ data: USERS });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("shows the checkboxes unticked and the outcome empty for a new referral", () => {

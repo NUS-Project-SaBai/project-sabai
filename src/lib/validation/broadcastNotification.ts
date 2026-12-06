@@ -1,7 +1,9 @@
 import { BROADCAST_SEVERITIES } from "@/lib/constants/broadcasts";
 
 /**
- * The fields of a Realtime `new` broadcast the client uses.
+ * A Realtime `new` broadcast, shaped exactly like a row from
+ * `broadcastsRouter.list` so the listener can write it straight into the
+ * history cache instead of refetching the whole list.
  *
  * This lives outside `broadcasts.ts` because that module imports Zod for the
  * compose form; the realtime listener is mounted app-wide, so it uses this
@@ -12,8 +14,24 @@ export type BroadcastNotification = {
   title: string;
   body: string;
   severity: (typeof BROADCAST_SEVERITIES)[number];
+  createdBy: string | null;
+  createdAt: Date;
+  publishedAt: Date | null;
+  attempts: number;
   senderName: string | null;
 };
+
+/** Realtime payloads carry timestamps as ISO strings; tests may pass Dates. */
+function parseTimestamp(value: unknown): Date | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  if (typeof value !== "string") {
+    return null;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
 
 /**
  * Validates a raw Realtime payload and copies only the known fields, so
@@ -27,7 +45,17 @@ export function parseBroadcastNotification(
   }
 
   const payload = raw as Record<string, unknown>;
-  const { id, title, body, severity, senderName } = payload;
+  const {
+    id,
+    title,
+    body,
+    severity,
+    createdBy,
+    createdAt,
+    publishedAt,
+    attempts,
+    senderName,
+  } = payload;
 
   if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) {
     return null;
@@ -43,9 +71,40 @@ export function parseBroadcastNotification(
   ) {
     return null;
   }
+  if (createdBy !== null && typeof createdBy !== "string") {
+    return null;
+  }
+  const createdAtDate = parseTimestamp(createdAt);
+  if (!createdAtDate) {
+    return null;
+  }
+  // The outbox row is published before it is marked as published, so a null
+  // publishedAt is expected here.
+  const publishedAtDate =
+    publishedAt === null ? null : parseTimestamp(publishedAt);
+  if (publishedAtDate === null && publishedAt !== null) {
+    return null;
+  }
+  if (
+    typeof attempts !== "number" ||
+    !Number.isInteger(attempts) ||
+    attempts < 0
+  ) {
+    return null;
+  }
   if (senderName !== null && typeof senderName !== "string") {
     return null;
   }
 
-  return { id, title, body, severity, senderName } as BroadcastNotification;
+  return {
+    id,
+    title,
+    body,
+    severity: severity as (typeof BROADCAST_SEVERITIES)[number],
+    createdBy,
+    createdAt: createdAtDate,
+    publishedAt: publishedAtDate,
+    attempts,
+    senderName,
+  };
 }
