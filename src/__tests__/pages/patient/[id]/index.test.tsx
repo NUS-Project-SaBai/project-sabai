@@ -114,8 +114,9 @@ describe("PatientPage", () => {
   });
 
   test("shows 'Patient not found' when the query returns no patient", () => {
+    // The router answers null for an id with no patient.
     mockPatientQuery({
-      data: undefined,
+      data: null,
       isLoading: false,
       isRefetching: false,
     });
@@ -127,6 +128,70 @@ describe("PatientPage", () => {
       screen.getByRole("heading", { name: "Patient not found" }),
     ).toBeInTheDocument();
     expect(screen.getByText("No patient exists for ID: 1")).toBeInTheDocument();
+  });
+
+  describe("a URL that is not a patient id", () => {
+    test.each(["abc", "0", "-1", "12abc", "1e3", "1.5"])(
+      "explains /patient/%s instead of loading forever",
+      (id) => {
+        mockUseRouter.mockReturnValue({ query: { id }, isReady: true });
+        mockPatientQuery({ data: undefined, isLoading: true });
+
+        render(<PatientPage />);
+
+        expect(
+          screen.getByRole("heading", { name: "Patient not found" }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText(
+            new RegExp(`“${id.replace(".", "\\.")}” is not a patient ID`),
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("status", { name: "Loading patient" }),
+        ).not.toBeInTheDocument();
+        // No request for some other patient ("12abc" is not patient 12).
+        expect(
+          mockTrpc.patientsRouter.getById.useQuery,
+        ).toHaveBeenLastCalledWith(expect.anything(), { enabled: false });
+      },
+    );
+  });
+
+  test("tells a failed load apart from a missing patient", async () => {
+    const refetch = vi.fn();
+    mockPatientQuery({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: { data: { code: "INTERNAL_SERVER_ERROR" } },
+      refetch,
+    });
+
+    render(<PatientPage />);
+
+    expect(
+      screen.getByRole("heading", { name: "Patient could not be loaded" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No patient exists/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  test("keeps the record on screen when a refresh fails", () => {
+    mockPatientQuery({
+      data: MOCK_PATIENT,
+      isLoading: false,
+      isError: true,
+      error: new Error("offline"),
+    });
+
+    render(<PatientPage />);
+
+    expect(
+      screen.getByRole("heading", { name: "John Doe" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Couldn.t refresh/)).toBeInTheDocument();
   });
 
   test("formats DOB and visit dates", () => {
@@ -331,6 +396,19 @@ describe("PatientPage", () => {
       render(<PatientPage />);
 
       expect(screen.getByText("Loading visits...")).toBeInTheDocument();
+    });
+
+    test("tells a failed visits load apart from no visits", () => {
+      mockVisitsQuery({ data: undefined, isLoading: false, isError: true });
+
+      render(<PatientPage />);
+
+      expect(
+        screen.getByText("Visits could not be loaded."),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("No visits recorded for this patient."),
+      ).not.toBeInTheDocument();
     });
 
     test("shows an empty message when the patient has no visits", () => {

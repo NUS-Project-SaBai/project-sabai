@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import env from "./lib/envVariables";
 import { traceExternalCall } from "./server/newRelicTracing";
+import { safeRedirectPath } from "./lib/machines/authRedirect";
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -58,10 +59,12 @@ export async function proxy(request: NextRequest) {
   }
 
   if (isSignedIn && isLoginRoute) {
-    const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = "/patient";
-    homeUrl.search = "";
-    return NextResponse.redirect(homeUrl);
+    // Already signed in: go where the login would have gone (same-site paths
+    // only), or home.
+    const target = safeRedirectPath(
+      request.nextUrl.searchParams.get("redirectTo"),
+    );
+    return NextResponse.redirect(new URL(target, request.nextUrl.origin));
   }
 
   return supabaseResponse;

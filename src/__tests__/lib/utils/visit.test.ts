@@ -62,6 +62,15 @@ describe("isRecentVisit", () => {
     expect(isRecentVisit(null, now)).toBe(false);
     expect(isRecentVisit(new Date(2026, 11, 6, 3, 0), now)).toBe(false);
   });
+
+  it("counts a visit a few minutes ahead of this device's clock", () => {
+    // The server's clock is ahead, or the ticking clock has not ticked yet.
+    expect(isRecentVisit(new Date(2026, 11, 6, 2, 10), now)).toBe(true);
+    expect(isRecentVisit(new Date(2026, 11, 6, 2, 16), now)).toBe(false);
+    expect(isRecentVisit(new Date(2026, 11, 6, 2, 10), now.getTime())).toBe(
+      true,
+    );
+  });
 });
 
 describe("formatElapsed", () => {

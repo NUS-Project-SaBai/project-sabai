@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { supabase } from "@/lib/supabaseClient";
 import { useBroadcastListener } from "@/lib/hooks/useBroadcastListener";
 import type { BroadcastNotification } from "@/lib/validation/broadcasts";
@@ -231,5 +231,56 @@ describe("useBroadcastListener", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(mockSupabase.channel).not.toHaveBeenCalled();
+  });
+
+  describe("channel status", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("is disabled without a token", () => {
+      const { result } = renderListener({ accessToken: null });
+      expect(result.current.status).toBe("disabled");
+    });
+
+    it("goes live on subscribe and backfills each time", async () => {
+      const onSubscribed = vi.fn();
+      const { result } = renderListener({ onSubscribed });
+      expect(result.current.status).toBe("connecting");
+      await waitFor(() => expect(fakeChannel.statusHandler).toBeDefined());
+
+      act(() => fakeChannel.statusHandler!("SUBSCRIBED"));
+      expect(result.current.status).toBe("live");
+      expect(onSubscribed).toHaveBeenCalledTimes(1);
+
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      act(() => fakeChannel.statusHandler!("TIMED_OUT", new Error("slow")));
+      expect(result.current.status).toBe("error");
+      errorSpy.mockRestore();
+
+      // supabase-js rejoined: anything sent meanwhile is fetched again.
+      act(() => fakeChannel.statusHandler!("SUBSCRIBED"));
+      expect(result.current.status).toBe("live");
+      expect(onSubscribed).toHaveBeenCalledTimes(2);
+    });
+
+    it("retries after setAuth fails", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockSupabase.realtime.setAuth
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(undefined);
+      const { result } = renderListener();
+
+      await waitFor(() => expect(result.current.status).toBe("error"));
+      expect(mockSupabase.channel).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      await waitFor(() =>
+        expect(mockSupabase.channel).toHaveBeenCalledTimes(1),
+      );
+      expect(mockSupabase.realtime.setAuth).toHaveBeenCalledTimes(2);
+      errorSpy.mockRestore();
+    });
   });
 });

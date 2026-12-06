@@ -61,14 +61,28 @@ export function formatShortVisitDate(date: Date | string, now = new Date()) {
 /** Hours a visit counts as "this clinic session"; no midnight cut-off. */
 export const RECENT_VISIT_HOURS = 12;
 
-/** Whether a visit started within the last `RECENT_VISIT_HOURS`. */
+/**
+ * How far in the future a visit may start and still count as recent. Visit
+ * times come from the server clock and `now` from the device (and a ticking
+ * clock lags by up to a tick), so a visit that just started can look a few
+ * minutes ahead; it belongs in the queue, not under "other patients".
+ */
+export const VISIT_CLOCK_SKEW_MINUTES = 15;
+
+/**
+ * Whether a visit started within the last `RECENT_VISIT_HOURS` (or up to
+ * `VISIT_CLOCK_SKEW_MINUTES` ahead of `now`).
+ */
 export function isRecentVisit(
   date: Date | string | null | undefined,
-  now = new Date(),
+  now: Date | number = new Date(),
 ) {
   if (!date) return false;
-  const elapsed = now.getTime() - new Date(date).getTime();
-  return elapsed >= 0 && elapsed < RECENT_VISIT_HOURS * 3_600_000;
+  const elapsed = new Date(now).getTime() - new Date(date).getTime();
+  return (
+    elapsed >= -VISIT_CLOCK_SKEW_MINUTES * 60_000 &&
+    elapsed < RECENT_VISIT_HOURS * 3_600_000
+  );
 }
 
 /** Time since a recent visit started, e.g. "25 min" or "2 h 10 min". */

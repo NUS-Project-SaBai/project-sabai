@@ -37,9 +37,20 @@ function write(ids: number[]) {
   listeners.forEach((listener) => listener());
 }
 
+// Another tab opened a patient or signed out: re-read on the next render.
+function onStorage(event: StorageEvent) {
+  if (event.key !== null && event.key !== KEY) return;
+  cached = null;
+  listeners.forEach((listener) => listener());
+}
+
 function subscribe(listener: () => void) {
+  if (listeners.size === 0) window.addEventListener("storage", onStorage);
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
+  };
 }
 
 /** Puts a patient at the top of the recent list. */

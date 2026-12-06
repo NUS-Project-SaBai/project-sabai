@@ -1,11 +1,9 @@
 import BroadcastListener from "@/components/BroadcastListener";
-import { SessionProvider } from "@/lib/context/SessionContext";
 
-/** Session tracking and the broadcast listener, loaded after hydration. */
+/**
+ * The broadcast listener, loaded after hydration. The session comes from the
+ * app-level `SessionProvider` in `_app`.
+ */
 export default function RealtimeNotifications() {
-  return (
-    <SessionProvider>
-      <BroadcastListener />
-    </SessionProvider>
-  );
+  return <BroadcastListener />;
 }

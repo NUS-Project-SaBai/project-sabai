@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ChevronDown, MapPin, Settings } from "lucide-react";
+import { ChevronDown, MapPin, RefreshCw, Settings } from "lucide-react";
 import { cn } from "cn";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
+import { queryView } from "@/lib/machines/queryView";
 import { paths } from "@/utils/paths";
 import {
   DropdownMenu,
@@ -27,14 +28,17 @@ export default function VillageSelector({
     selectedVillageCodeId,
     setSelectedVillageCodeId,
     villageCodes,
-    isLoading,
+    isError,
+    error,
+    refetch,
   } = useVillageCode();
+  const view = queryView({
+    data: villageCodes ?? undefined,
+    isError: Boolean(isError),
+    error,
+  });
 
-  const selectedVillage = villageCodes?.find(
-    (village) => village.id === selectedVillageCodeId,
-  );
-
-  if (isLoading) {
+  if (view.status === "pending") {
     return (
       <span role="status" className="px-2 text-xs opacity-80 touch:text-sm">
         Loading villages…
@@ -42,7 +46,23 @@ export default function VillageSelector({
     );
   }
 
-  if (!villageCodes || villageCodes.length === 0) {
+  // A failed load is not "no villages": offer a retry instead of settings.
+  if (view.status === "error") {
+    return (
+      <button
+        type="button"
+        onClick={() => refetch?.()}
+        aria-label="Villages could not be loaded. Retry"
+        title="Villages could not be loaded. Retry"
+        className="flex items-center gap-1.5 border border-warning-border bg-warning-subtle px-2 py-1 text-xs text-warning hover:underline touch:text-sm"
+      >
+        <RefreshCw aria-hidden className="size-3.5 shrink-0" />
+        {compact ? "Retry" : "Villages unavailable · Retry"}
+      </button>
+    );
+  }
+
+  if (view.status === "empty") {
     return (
       <Link
         href={paths.settingsVillageCodes()}
@@ -53,6 +73,11 @@ export default function VillageSelector({
       </Link>
     );
   }
+
+  const villages = view.data;
+  const selectedVillage = villages.find(
+    (village) => village.id === selectedVillageCodeId,
+  );
 
   return (
     <DropdownMenu>
@@ -103,7 +128,7 @@ export default function VillageSelector({
           }
           onValueChange={(value) => setSelectedVillageCodeId(Number(value))}
         >
-          {villageCodes.map((village) => (
+          {villages.map((village) => (
             <DropdownMenuRadioItem key={village.id} value={String(village.id)}>
               <span
                 aria-hidden

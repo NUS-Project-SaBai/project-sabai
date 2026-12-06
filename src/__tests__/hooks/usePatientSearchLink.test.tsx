@@ -78,4 +78,31 @@ describe("usePatientSearchLink", () => {
       enabled: true,
     });
   });
+
+  it("says it opens the record while the referrals are loading or failed", () => {
+    mocks.pathname = "/referrals";
+    mocks.latestByPatient.mockReturnValue({ data: undefined, isError: false });
+    const { result, rerender } = renderHook(() => usePatientSearchLink());
+    expect(result.current.getPatientLink(12)).toBe("/patient/12");
+    expect(result.current.target).toBe("record");
+    expect(result.current.openLabel).toBe("patient record (referrals loading)");
+
+    mocks.latestByPatient.mockReturnValue({ data: undefined, isError: true });
+    rerender();
+    expect(result.current.getPatientLink(12)).toBe("/patient/12");
+    expect(result.current.openLabel).toBe(
+      "patient record (referrals unavailable)",
+    );
+  });
+
+  it("keeps linking to referrals when a refresh fails", () => {
+    mocks.pathname = "/referrals";
+    mocks.latestByPatient.mockReturnValue({
+      data: [{ referralId: 30, patientId: 12 }],
+      isError: true,
+    });
+    const { result } = renderHook(() => usePatientSearchLink());
+    expect(result.current.getPatientLink(12)).toBe("/referrals/30");
+    expect(result.current.openLabel).toBe("latest referral");
+  });
 });
