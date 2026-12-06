@@ -127,7 +127,10 @@ describe("PatientPage", () => {
 
     render(<PatientPage />);
 
-    expect(screen.getByText("Patient not found")).toBeInTheDocument();
+    // The page title repeats the text, so look for the heading.
+    expect(
+      screen.getByRole("heading", { name: "Patient not found" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("No patient exists for ID: 1")).toBeInTheDocument();
   });
 
