@@ -175,6 +175,59 @@ describe("ReferralBoothSection", () => {
     });
   });
 
+  describe("guardians contacted, saved as recorded (regression)", () => {
+    it("keeps a minor's stored NotApplicable when saved untouched, and says so", async () => {
+      const user = userEvent.setup();
+      renderBooth({ ...MINOR_REFERRAL, guardiansContacted: "NotApplicable" });
+      expect(
+        screen.getByRole("checkbox", { name: "Guardians contacted" }),
+      ).not.toBeChecked();
+      expect(screen.getByText(/Saved as Not Applicable/)).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
+
+      expect(mockMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ guardiansContacted: "NotApplicable" }),
+      );
+    });
+
+    it("keeps an adult's stored Yes when saved", async () => {
+      const user = userEvent.setup();
+      renderBooth({ ...ADULT_REFERRAL, guardiansContacted: "Yes" });
+      expect(
+        screen.getByRole("checkbox", { name: "Guardians contacted" }),
+      ).toBeChecked();
+
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
+
+      expect(mockMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ guardiansContacted: "Yes" }),
+      );
+    });
+
+    it("records a minor's tick as Yes and an untick as No", async () => {
+      const user = userEvent.setup();
+      renderBooth({ ...MINOR_REFERRAL, guardiansContacted: "NotApplicable" });
+      const checkbox = screen.getByRole("checkbox", {
+        name: "Guardians contacted",
+      });
+      await user.click(checkbox);
+      await user.click(checkbox);
+
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
+
+      expect(mockMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ guardiansContacted: "No" }),
+      );
+    });
+  });
+
   describe("dropdowns", () => {
     it("offers only active clinics, plus the one already saved", async () => {
       // Given - a referral saved against a clinic that was since deactivated

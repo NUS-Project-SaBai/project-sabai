@@ -139,4 +139,25 @@ describe("ConfirmDialog", () => {
     await user.click(confirm);
     expect(onConfirm).not.toHaveBeenCalled();
   });
+
+  it("cannot be dismissed with Cancel or Escape while pending (regression)", async () => {
+    const user = userEvent.setup();
+    const { onCancel } = renderDialog({ isPending: true });
+
+    const cancel = screen.getByRole("button", { name: "Cancel", hidden: true });
+    expect(cancel).toBeDisabled();
+    await user.click(cancel);
+    await user.keyboard("{Escape}");
+
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("is dismissed with Escape when not pending", async () => {
+    const user = userEvent.setup();
+    const { onCancel } = renderDialog();
+
+    await user.keyboard("{Escape}");
+
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
 });

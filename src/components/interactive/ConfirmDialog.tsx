@@ -19,7 +19,11 @@ export type ConfirmDialogProps = {
   rows: ConfirmDialogRow[];
   onConfirm: () => void;
   onCancel: () => void;
-  /** Disables Confirm and swaps its label to `pendingTitle` while true. */
+  /**
+   * The confirmed action is running: Confirm shows `pendingTitle`, and the
+   * dialog cannot be dismissed (Cancel, Esc) until it settles, so the outcome
+   * is never hidden behind a closed dialog.
+   */
   isPending?: boolean;
   confirmTitle?: string;
   pendingTitle?: string;
@@ -27,7 +31,10 @@ export type ConfirmDialogProps = {
   confirmColour?: ButtonColour;
 };
 
-/** An "are you sure" dialog summarising what is about to change. */
+/**
+ * An "are you sure" dialog summarising what is about to change. Open while
+ * mounted; `onCancel` is never called while `isPending`.
+ */
 export function ConfirmDialog({
   title,
   rows,
@@ -44,7 +51,7 @@ export function ConfirmDialog({
     <AlertDialog
       open
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) onCancel();
+        if (!nextOpen && !isPending) onCancel();
       }}
     >
       <AlertDialogContent
@@ -75,6 +82,7 @@ export function ConfirmDialog({
         <AlertDialogFooter className="-mx-4 -mb-4 mt-4 flex shrink-0 flex-col-reverse gap-2 rounded-b-xl border-t bg-transparent p-4 sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end sm:p-6">
           <Button
             onClick={onCancel}
+            disabled={isPending}
             colour="white"
             title="Cancel"
             className="w-full sm:w-auto"

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { trpc } from "@/utils/trpc";
-import { useRecentVisitGuard } from "./useRecentVisitGuard";
+import { useGuardedVisit } from "./useRecentVisitGuard";
 import { useRequiredVillageCode } from "./useRequiredVillageCode";
 
 export interface VisitPatient {
@@ -11,75 +11,72 @@ export interface VisitPatient {
 
 /**
  * Starts a visit for a patient in the selected village, asking first when
- * they already have a recent one. Render `DuplicateVisitModal` with
- * `confirmation`, `confirm` and `dismiss`.
+ * they already have a recent one. One instance per screen (Scan Face shares
+ * it between the face matches and Find patient), so only one visit starts at
+ * a time; render one `DuplicateVisitModal` with `confirmation`, `confirm` and
+ * `cancel`.
+ *
+ * The toast and "Visit started" mark live on the mutation hook, so they land
+ * even if the row that started the visit has gone (a retake, a mode switch).
  */
 export function useStartVisit() {
   const { selectedVillageCodeId, ensureVillageCode } = useRequiredVillageCode();
-  const {
-    duplicateVisitConfirmation,
-    isCheckingDuplicate,
-    checkingPatientId,
-    requestConfirmation,
-    confirm,
-    dismiss,
-  } = useRecentVisitGuard();
   const utils = trpc.useUtils();
-  const createVisit = trpc.visitsRouter.create.useMutation({
-    onSuccess() {
-      void utils.patientsRouter.invalidate();
-      void utils.visitsRouter.invalidate();
-    },
-  });
-  const [startedIds, setStartedIds] = useState<ReadonlySet<number>>(
-    () => new Set(),
+  // Names for the toast (read by the mutation's handlers) and the dialog
+  // (rendered); the request only carries the id.
+  const names = useRef(new Map<number, string>());
+  const [shownNames, setShownNames] = useState<ReadonlyMap<number, string>>(
+    () => new Map(),
   );
 
-  const isCreating = createVisit.isPending;
-  const busy = isCheckingDuplicate || isCreating;
-  const startingId =
-    checkingPatientId ??
-    (isCreating ? (createVisit.variables?.patientId ?? null) : null);
+  const guard = useGuardedVisit({
+    perform: (patientId) => {
+      if (!ensureVillageCode() || selectedVillageCodeId === null) return false;
+      createVisit.mutate({ patientId, villageCodeId: selectedVillageCodeId });
+      return true;
+    },
+  });
 
-  function submit(patient: VisitPatient) {
-    if (!ensureVillageCode() || selectedVillageCodeId === null) {
-      return;
-    }
-
-    createVisit.mutate(
-      { patientId: patient.id, villageCodeId: selectedVillageCodeId },
-      {
-        onSuccess() {
-          toast.success(`Visit started for ${patient.name}.`);
-          setStartedIds((ids) => new Set(ids).add(patient.id));
-          dismiss();
-        },
-        onError(error) {
-          console.error("Error creating visit:", error);
-          toast.error("Failed to start the visit. Please try again.");
-        },
-      },
-    );
-  }
+  const createVisit = trpc.visitsRouter.create.useMutation({
+    onSuccess(_visit, { patientId }) {
+      void utils.patientsRouter.invalidate();
+      void utils.visitsRouter.invalidate();
+      const name = names.current.get(patientId);
+      toast.success(name ? `Visit started for ${name}.` : "Visit started.");
+      guard.succeeded();
+    },
+    onError(error) {
+      console.error("Error creating visit:", error);
+      toast.error("Failed to start the visit. Please try again.");
+      guard.failed();
+    },
+  });
 
   function start(patient: VisitPatient) {
-    if (busy || !ensureVillageCode()) {
-      return;
-    }
-
-    void requestConfirmation(patient.id, () => submit(patient));
+    if (guard.busy || !ensureVillageCode()) return;
+    names.current.set(patient.id, patient.name);
+    setShownNames((current) => new Map(current).set(patient.id, patient.name));
+    guard.start(patient.id);
   }
+
+  const confirmationId = guard.confirmation?.patientId;
 
   return {
     start,
-    busy,
-    isCreating,
+    busy: guard.busy,
+    isCreating: guard.isCreating,
     /** The patient whose visit is being checked or created, if any. */
-    startingId,
-    /** Patients a visit was started for on this screen. */
-    startedIds,
-    confirmation: duplicateVisitConfirmation,
-    confirm,
-    dismiss,
+    startingId: guard.activePatientId,
+    /** Whether a visit was started for this patient on this screen. */
+    isStarted: (patientId: number) =>
+      guard.state.startedIds.includes(patientId),
+    confirmation: guard.confirmation,
+    confirmationName:
+      confirmationId === undefined ? undefined : shownNames.get(confirmationId),
+    canCancel: guard.canCancel,
+    confirm: guard.confirm,
+    cancel: guard.cancel,
   };
 }
+
+export type StartVisit = ReturnType<typeof useStartVisit>;

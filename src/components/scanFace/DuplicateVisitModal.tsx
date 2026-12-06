@@ -22,6 +22,7 @@ export interface DuplicateVisitModalProps {
   onConfirm: () => void;
   confirmLabel?: string;
   confirmDisabled?: boolean;
+  /** While the request is in flight: Cancel, Esc and the close button do nothing. */
   cancelDisabled?: boolean;
 }
 
@@ -49,7 +50,10 @@ export default function DuplicateVisitModal({
         if (!open && !cancelDisabled) onCancel();
       }}
     >
-      <DialogContent className="gap-3 sm:max-w-md">
+      <DialogContent
+        className="gap-3 sm:max-w-md"
+        showCloseButton={!cancelDisabled}
+      >
         <DialogHeader className="pr-10">
           <DialogTitle className="font-bold">Visit already started</DialogTitle>
           <DialogDescription className="text-foreground">

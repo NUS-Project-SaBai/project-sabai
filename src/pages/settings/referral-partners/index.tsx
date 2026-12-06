@@ -37,12 +37,7 @@ const columns = [
 ];
 
 function ReferralPartnersPage() {
-  const {
-    data: partners,
-    isLoading,
-    isError,
-    refetch,
-  } = trpc.referralPartnersRouter.list.useQuery();
+  const partnersQuery = trpc.referralPartnersRouter.list.useQuery();
 
   return (
     <div className="flex max-w-5xl flex-col">
@@ -58,22 +53,23 @@ function ReferralPartnersPage() {
       />
       <AppPanel flush>
         <QueryStateView
-          isLoading={isLoading}
-          isError={isError && !partners}
-          isEmpty={!partners || partners.length === 0}
+          query={partnersQuery}
           loadingMessage="Loading referral partners..."
+          errorMessage="Referral partners could not be loaded."
           emptyMessage={EMPTY_MESSAGE}
-          onRetry={refetch}
+          onRetry={() => void partnersQuery.refetch()}
         >
-          <DataTable
-            columns={columns}
-            data={partners ?? []}
-            getRowId={(partner) => partner.id}
-            emptyMessage={EMPTY_MESSAGE}
-            mobileListLabel="Referral partners"
-            mobileCard={(partner) => <PartnerCard {...partner} />}
-            renderRow={(partner) => <PartnerRow {...partner} />}
-          />
+          {(partners) => (
+            <DataTable
+              columns={columns}
+              data={partners}
+              getRowId={(partner) => partner.id}
+              emptyMessage={EMPTY_MESSAGE}
+              mobileListLabel="Referral partners"
+              mobileCard={(partner) => <PartnerCard {...partner} />}
+              renderRow={(partner) => <PartnerRow {...partner} />}
+            />
+          )}
         </QueryStateView>
       </AppPanel>
     </div>
