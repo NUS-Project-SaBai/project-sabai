@@ -1,6 +1,7 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "react-hot-toast";
 import userEvent from "@testing-library/user-event";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import UploadDocumentsModal from "@/components/patient-documents/UploadDocumentsModal";
 
 const { mockTrpc, listInvalidate, createUploadUrl, confirmUpload } = vi.hoisted(
@@ -43,10 +44,10 @@ function pdf(name: string, contents = "%PDF") {
 async function renderModal() {
   const onClose = vi.fn();
   const view = render(
-    <>
+    <QueryClientProvider client={new QueryClient()}>
       <UploadDocumentsModal patientId={PATIENT_ID} onClose={onClose} />
       <Toaster />
-    </>,
+    </QueryClientProvider>,
   );
   const input =
     view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
@@ -58,7 +59,6 @@ async function renderModal() {
 
 describe("UploadDocumentsModal", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
     vi.stubGlobal("fetch", fetchMock);
     createUploadUrl.mockImplementation(async ({ fileName }) => ({
@@ -67,11 +67,10 @@ describe("UploadDocumentsModal", () => {
       fields: { "Content-Type": "application/pdf", Policy: "p" },
     }));
     fetchMock.mockResolvedValue({ ok: true, status: 204 });
-    confirmUpload.mockResolvedValue(undefined);
+    confirmUpload.mockResolvedValue({ id: 1 });
   });
 
   afterEach(() => {
-    cleanup();
     vi.unstubAllGlobals();
   });
 

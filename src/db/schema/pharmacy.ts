@@ -19,14 +19,12 @@ import { users } from "./users";
 import { consults } from "./consults";
 
 import { ORDER_STATUSES } from "@/lib/constants/order";
+import { MEDICATION_STATUS_VALUES } from "@/lib/constants/medicationStock";
 
-export const medicationStatusEnum = pgEnum("medication_status", [
-  "active",
-  "discarded",
-  "donated",
-  "dispensed",
-  "reserved",
-]);
+export const medicationStatusEnum = pgEnum(
+  "medication_status",
+  MEDICATION_STATUS_VALUES,
+);
 
 export const medicationStatusValues = medicationStatusEnum.enumValues;
 export const orderStatusEnum = pgEnum("order_status", ORDER_STATUSES);
@@ -163,7 +161,13 @@ export const orders = pgTable(
     status: orderStatusEnum("status").notNull().default("PENDING"),
     quantity: integer("quantity").notNull(),
   },
-  (table) => [check("quantity_check", sql`${table.quantity} > 0`)],
+  (table) => [
+    check("quantity_check", sql`${table.quantity} > 0`),
+    // The orders page only ever lists pending orders.
+    index("orders_status_pending_idx")
+      .on(table.id)
+      .where(sql`${table.status} = 'PENDING'`),
+  ],
 ).enableRLS();
 
 export type Order = typeof orders.$inferSelect;

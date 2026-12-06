@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MedicationActiveIngredientsBasePage from "@/pages/medication-active-ingredients";
 import { trpc } from "@/utils/trpc";
@@ -53,7 +53,6 @@ const mockTrpc = trpc as any;
 
 describe("MedicationActiveIngredientsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.dismissAll();
 
     // Mock the mutations with default implementations
@@ -79,10 +78,6 @@ describe("MedicationActiveIngredientsPage", () => {
         isLoading: false,
       }),
     );
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders page title and breadcrumbs", () => {
@@ -270,9 +265,11 @@ describe("MedicationActiveIngredientsPage", () => {
     expect(screen.getByRole("spinbutton")).toBeInTheDocument();
 
     const fallBelowInput = screen.getByRole("spinbutton");
-    const nameInput = container.querySelector("#name") as HTMLInputElement;
+    const nameInput = container.querySelector(
+      'input[name="name"]',
+    ) as HTMLInputElement;
     const unitInput = container.querySelector(
-      "#unitOfMeasurement",
+      'input[name="unitOfMeasurement"]',
     ) as HTMLInputElement;
 
     await user.clear(fallBelowInput);
@@ -411,7 +408,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
     const dialog = await screen.findByRole("dialog");
     const confirmButton = within(dialog).getByRole("button", {
-      name: "Confirm",
+      name: "Delete Ingredient",
     });
     await user.click(confirmButton);
 
@@ -452,7 +449,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
     const dialog = await screen.findByRole("dialog");
     const confirmButton = within(dialog).getByRole("button", {
-      name: "Confirm",
+      name: "Delete Ingredient",
     });
     await user.click(confirmButton);
 

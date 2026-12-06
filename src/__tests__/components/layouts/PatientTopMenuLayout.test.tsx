@@ -1,10 +1,4 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import { trpc } from "@/utils/trpc";
 import type { PatientsRouterListWithLatestVisitItem } from "@/utils/trpc-types";
@@ -32,7 +26,7 @@ const patient: PatientsRouterListWithLatestVisitItem = {
 };
 
 function searchFor(query: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search patients..."), {
+  fireEvent.change(screen.getByPlaceholderText("Search patients…"), {
     target: { value: query },
   });
   act(() => vi.advanceTimersByTime(300));
@@ -59,9 +53,7 @@ describe("PatientTopMenuLayout search", () => {
   });
 
   afterEach(() => {
-    cleanup();
     vi.useRealTimers();
-    vi.clearAllMocks();
   });
 
   it("shows fuzzy results after debouncing and preserves custom result links", () => {
@@ -71,7 +63,7 @@ describe("PatientTopMenuLayout search", () => {
       </PatientTopMenuLayout>,
     );
     expect(screen.queryByText(patient.name)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("Search patients..."), {
+    fireEvent.change(screen.getByPlaceholderText("Search patients…"), {
       target: { value: "Somchaj" },
     });
     act(() => vi.advanceTimersByTime(299));
@@ -82,7 +74,7 @@ describe("PatientTopMenuLayout search", () => {
     ).toHaveAttribute("href", "/vitals/1");
     expect(screen.getByText("PC0001")).toBeInTheDocument();
 
-    fireEvent.keyDown(screen.getByPlaceholderText("Search patients..."), {
+    fireEvent.keyDown(screen.getByPlaceholderText("Search patients…"), {
       key: "Escape",
     });
     act(() => vi.advanceTimersByTime(300));
@@ -100,7 +92,7 @@ describe("PatientTopMenuLayout search", () => {
       <PatientTopMenuLayout>Page content</PatientTopMenuLayout>,
     );
     searchFor("Somchaj");
-    expect(screen.getByText("Loading patients...")).toBeInTheDocument();
+    expect(screen.getByText("Loading patients…")).toBeInTheDocument();
 
     mockPatientsResult({
       data: [patient],
@@ -192,9 +184,7 @@ describe("PatientTopMenuLayout search", () => {
     mockPatientsResult({ data: undefined, isError: true });
     render(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
     searchFor("PC1");
-    expect(
-      screen.getByText("Unable to load patients. Please try again."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("An error has occurred!")).toBeInTheDocument();
     expect(
       screen.queryByText("No matching patients found."),
     ).not.toBeInTheDocument();

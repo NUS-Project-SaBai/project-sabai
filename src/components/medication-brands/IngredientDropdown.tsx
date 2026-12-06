@@ -32,12 +32,12 @@ export default function IngredientDropdown({
   }
 
   return (
-    <RHFDropdown
+    <RHFDropdown<number>
       name="activeIngredientId"
       label={label}
       isRequired={isRequired}
       dropdownOptions={ingredients.map((ingredient) => ({
-        value: String(ingredient.id),
+        value: ingredient.id,
         label: ingredient.name,
       }))}
     />

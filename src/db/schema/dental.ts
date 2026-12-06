@@ -9,6 +9,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
+import { files } from "./files";
 import { visits } from "./patients";
 
 import {
@@ -122,8 +123,14 @@ export const dental = pgTable("dental", {
 
   // Additional fields
   image: text("image"),
+  // Photo of the patient's mouth, uploaded as a patient document.
+  mouthPhotoFileId: integer("mouth_photo_file_id").references(() => files.id, {
+    onDelete: "set null",
+  }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-  visitId: integer("visit_id").references(() => visits.id),
+  visitId: integer("visit_id")
+    .unique()
+    .references(() => visits.id),
 }).enableRLS();
 
 export type Dental = typeof dental.$inferSelect;
@@ -140,3 +147,6 @@ export const dentalDiagnosis = pgTable("dental_diagnosis", {
 
 export type DentalDiagnosis = typeof dentalDiagnosis.$inferSelect;
 export type NewDentalDiagnosis = typeof dentalDiagnosis.$inferInsert;
+
+/** A dental record as the router returns it: with its diagnoses attached. */
+export type DentalWithDiagnoses = Dental & { diagnoses: DentalDiagnosis[] };

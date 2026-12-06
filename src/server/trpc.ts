@@ -9,11 +9,22 @@
  */
 
 import { initTRPC, TRPCError } from "@trpc/server";
+import { ZodError } from "zod";
 import { transformer } from "@/utils/transformer";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { users } from "@/db/schema";
 import type { Context } from "./context";
+import newrelic from "newrelic";
+
+/**
+ * The message every unexpected server failure reaches the client with. Raw
+ * Drizzle/Cloudinary/AWS messages can contain SQL, bucket names or account
+ * details, so they are logged server-side only. Authored TRPCError messages
+ * (CONFLICT/NOT_FOUND/BAD_REQUEST/...) are safe and stay visible.
+ */
+const GENERIC_SERVER_ERROR_MESSAGE =
+  "An unexpected error occurred, please try again later.";
 
 const t = initTRPC.context<Context>().create({
   /**
@@ -23,8 +34,17 @@ const t = initTRPC.context<Context>().create({
   /**
    * @see https://trpc.io/docs/v11/error-formatting
    */
-  errorFormatter({ shape }) {
-    return shape;
+  isDev: process.env.NODE_ENV !== "production",
+  errorFormatter({ shape, error }) {
+    return {
+      ...shape,
+      message:
+        error.code === "INTERNAL_SERVER_ERROR"
+          ? GENERIC_SERVER_ERROR_MESSAGE
+          : shape.message,
+      // Structured field errors for form UIs; null for non-validation errors.
+      zodError: error.cause instanceof ZodError ? error.cause.flatten() : null,
+    };
   },
 });
 
@@ -34,11 +54,46 @@ const t = initTRPC.context<Context>().create({
  */
 export const router = t.router;
 
+const tracingMiddleware = t.middleware(async ({ ctx, path, type, next }) =>
+  newrelic.startSegment(`tRPC/${type}/${path}`, true, async () => {
+    if (ctx.user) {
+      newrelic.addCustomAttribute("enduser.id", ctx.user.id);
+    }
+
+    return next();
+  }),
+);
+
 /**
  * Create an unprotected procedure
  * @see https://trpc.io/docs/v11/procedures
  **/
-export const publicProcedure = t.procedure;
+export const publicProcedure = t.procedure.use(tracingMiddleware);
+
+type AppUser = { id: string; name: string };
+
+/**
+ * The auth lookup below runs in `isAuthed`, which executes once per procedure.
+ * A single batched HTTP request can carry several procedures (patient + visits
+ * + vitals + ...), so without memoisation the same `users` row is queried once
+ * per procedure. Cache the in-flight promise on the shared request context so
+ * all procedures in the batch await one query.
+ */
+const appUserByContext = new WeakMap<object, Promise<AppUser | null>>();
+
+function getAppUser(ctx: Context, authUserId: string): Promise<AppUser | null> {
+  let lookup = appUserByContext.get(ctx);
+  if (!lookup) {
+    lookup = db
+      .select({ id: users.id, name: users.name })
+      .from(users)
+      .where(eq(users.authUserId, authUserId))
+      .limit(1)
+      .then((rows) => rows[0] ?? null);
+    appUserByContext.set(ctx, lookup);
+  }
+  return lookup;
+}
 
 const isAuthed = t.middleware(async ({ ctx, next }) => {
   if (!ctx.user) {
@@ -48,11 +103,7 @@ const isAuthed = t.middleware(async ({ ctx, next }) => {
 
   // Every login must be linked by hand to a public.users row. That row's id
   // (not the auth user id) is what FKs such as consults.doctor_id reference.
-  const [appUser] = await db
-    .select()
-    .from(users)
-    .where(eq(users.authUserId, ctx.user.id))
-    .limit(1);
+  const appUser = await getAppUser(ctx, ctx.user.id);
 
   if (!appUser) {
     throw new TRPCError({
@@ -73,7 +124,9 @@ const isAuthed = t.middleware(async ({ ctx, next }) => {
   });
 });
 
-export const protectedProcedure = t.procedure.use(isAuthed);
+export const protectedProcedure = t.procedure
+  .use(tracingMiddleware)
+  .use(isAuthed);
 
 /**
  * Merge multiple routers together

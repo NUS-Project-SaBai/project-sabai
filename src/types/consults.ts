@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { consultFormSchema } from "@/server/schemas/consults";
+import type { RouterOutput } from "@/utils/trpc";
+import { consultFormSchema } from "@/lib/validation/consults";
 
 export type ConsultFormValues = z.infer<typeof consultFormSchema>;
 
@@ -12,6 +13,10 @@ export const BLANK_CONSULT: ConsultFormValues = {
   remarks: "",
   diagnoses: [{ details: "", category: "" }],
   referredFor: "Not Referred",
+  referralSummary: "",
   referralNotes: "",
   orders: [],
 };
+
+export type ConsultWithDiagnoses =
+  RouterOutput["consultsRouter"]["getByVisitId"][number];

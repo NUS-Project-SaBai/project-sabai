@@ -1,32 +1,13 @@
-import {
-  render,
-  screen,
-  cleanup,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast, Toaster } from "react-hot-toast";
 import NotificationsPage from "@/pages/notifications";
-import { trpc } from "@/utils/trpc";
 import {
   assertLoadingSpinner,
   assertTableContents,
 } from "@/__tests__/utils/helper-functions";
 import { formatVisitDate } from "@/lib/utils/visit";
-
-vi.mock("@/utils/trpc", () => ({
-  trpc: {
-    useUtils: vi.fn(),
-    broadcastsRouter: {
-      list: { useQuery: vi.fn() },
-      send: { useMutation: vi.fn() },
-    },
-  },
-}));
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const mockTrpc = trpc as any;
+import { renderWithTrpc } from "@/__tests__/utils/trpc-harness";
 
 // As returned by broadcasts.list: newest first.
 const MOCK_BROADCASTS = [
@@ -35,56 +16,68 @@ const MOCK_BROADCASTS = [
     title: "Clinic closing",
     body: "Pack up by 5pm",
     severity: "critical",
-    senderName: "Alice",
+    createdBy: null,
     createdAt: new Date("2026-06-22T14:30:00"),
+    publishedAt: new Date("2026-06-22T14:30:01"),
+    attempts: 0,
+    senderName: "Alice",
   },
   {
     id: 2,
     title: "Low stock",
     body: "Paracetamol is running low",
     severity: "warning",
-    senderName: null,
+    createdBy: null,
     createdAt: new Date("2026-06-21T09:05:00"),
+    publishedAt: new Date("2026-06-21T09:05:01"),
+    attempts: 0,
+    senderName: null,
   },
   {
     id: 1,
     title: "Welcome",
     body: "Have a good trip",
     severity: "info",
-    senderName: "Bob",
+    createdBy: null,
     createdAt: new Date("2026-06-20T08:00:00"),
+    publishedAt: new Date("2026-06-20T08:00:01"),
+    attempts: 0,
+    senderName: "Bob",
   },
 ];
 
-function mockList(result: object) {
-  mockTrpc.broadcastsRouter.list.useQuery.mockReturnValue({
-    data: undefined,
-    isLoading: false,
-    isError: false,
-    ...result,
-  });
-}
-
-const mockInvalidateList = vi.fn();
-const mockSend = vi.fn();
+let sent: unknown[] = [];
 
 /**
- * Mocks broadcasts.send. `result` decides which callback a send triggers,
- * run after the submit handler returns like a real network call.
+ * Renders the notifications page against a recording tRPC link. `list` may be
+ * data or a function (throw to fail, return a pending promise to stay loading)
+ * and `sendResult` decides how the send mutation settles.
  */
-function mockSendMutation({
-  isPending = false,
-  result,
-}: { isPending?: boolean; result?: "success" | "error" } = {}) {
-  mockTrpc.broadcastsRouter.send.useMutation.mockImplementation(
-    (options: { onSuccess: () => void; onError: (err: Error) => void }) => {
-      mockSend.mockImplementation(() =>
-        queueMicrotask(() => {
-          if (result === "success") options.onSuccess();
-          if (result === "error") options.onError(new Error("Network error"));
-        }),
-      );
-      return { mutate: mockSend, isPending };
+function renderNotifications({
+  list = MOCK_BROADCASTS,
+  sendResult = "success",
+}: {
+  list?: unknown | (() => unknown);
+  sendResult?: "success" | "error" | "pending";
+} = {}) {
+  return renderWithTrpc(
+    <>
+      <NotificationsPage />
+      <Toaster />
+    </>,
+    {
+      handlers: (path, input) => {
+        if (path === "broadcastsRouter.list") {
+          return typeof list === "function" ? list() : list;
+        }
+        if (path === "broadcastsRouter.send") {
+          sent.push(input);
+          if (sendResult === "error") throw new Error("Network error");
+          if (sendResult === "pending") return new Promise(() => {});
+          return { ...MOCK_BROADCASTS[0], ...(input as object) };
+        }
+        throw new Error(`Unexpected tRPC path: ${path}`);
+      },
     },
   );
 }
@@ -107,22 +100,13 @@ async function fillForm({
 
 describe("NotificationsPage", () => {
   beforeEach(() => {
-    vi.resetAllMocks();
+    sent = [];
     toast.remove();
     vi.spyOn(console, "error").mockImplementation(() => {});
-    mockList({ data: MOCK_BROADCASTS });
-    mockTrpc.useUtils.mockReturnValue({
-      broadcastsRouter: { list: { invalidate: mockInvalidateList } },
-    });
-    mockSendMutation();
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders the page heading", () => {
-    render(<NotificationsPage />);
+    renderNotifications();
 
     expect(
       screen.getByRole("heading", { name: "Notifications" }),
@@ -130,10 +114,10 @@ describe("NotificationsPage", () => {
   });
 
   describe("history", () => {
-    it("renders broadcasts newest first with a label per severity", () => {
-      render(<NotificationsPage />);
+    it("renders broadcasts newest first with a label per severity", async () => {
+      renderNotifications();
 
-      assertTableContents(screen.getByRole("table"), [
+      assertTableContents(await screen.findByRole("table"), [
         ["Severity", "Title", "Body", "Sent by", "Sent at"],
         [
           "Critical",
@@ -159,11 +143,11 @@ describe("NotificationsPage", () => {
       ]);
     });
 
-    it("renders every field of each broadcast as a card for mobile", () => {
-      render(<NotificationsPage />);
+    it("renders every field of each broadcast as a card for mobile", async () => {
+      renderNotifications();
 
       const cards = within(
-        screen.getByRole("list", { name: "Broadcast history" }),
+        await screen.findByRole("list", { name: "Broadcast history" }),
       ).getAllByRole("listitem");
 
       expect(cards.map((card) => card.textContent)).toEqual([
@@ -176,10 +160,13 @@ describe("NotificationsPage", () => {
     it("collapses long bodies behind a show more toggle", async () => {
       const user = userEvent.setup();
       const longBody = "Please dispense conservatively. ".repeat(10);
-      mockList({ data: [{ ...MOCK_BROADCASTS[0], body: longBody }] });
-      render(<NotificationsPage />);
+      renderNotifications({
+        list: [{ ...MOCK_BROADCASTS[0], body: longBody }],
+      });
 
-      const list = screen.getByRole("list", { name: "Broadcast history" });
+      const list = await screen.findByRole("list", {
+        name: "Broadcast history",
+      });
       const toggle = within(list).getByRole("button", { name: "Show more" });
       expect(toggle).toHaveAttribute("aria-expanded", "false");
 
@@ -189,49 +176,46 @@ describe("NotificationsPage", () => {
       expect(toggle).toHaveAttribute("aria-expanded", "true");
     });
 
-    it("does not offer show more for short bodies", () => {
-      render(<NotificationsPage />);
+    it("does not offer show more for short bodies", async () => {
+      renderNotifications();
 
+      await screen.findByRole("table");
       expect(
         screen.queryByRole("button", { name: "Show more" }),
       ).not.toBeInTheDocument();
     });
 
     it("shows a loading state", () => {
-      mockList({ isLoading: true });
-      render(<NotificationsPage />);
+      renderNotifications({ list: () => new Promise(() => {}) });
 
-      assertLoadingSpinner("Loading broadcasts...");
+      assertLoadingSpinner("Loading broadcasts…");
     });
 
-    it("shows an empty state", () => {
-      mockList({ data: [] });
-      render(<NotificationsPage />);
+    it("shows an empty state", async () => {
+      renderNotifications({ list: [] });
 
-      expect(screen.getByText("No broadcasts yet")).toBeInTheDocument();
+      expect(await screen.findByText("No broadcasts yet")).toBeInTheDocument();
       expect(screen.queryByRole("table")).not.toBeInTheDocument();
       expect(screen.queryByRole("list")).not.toBeInTheDocument();
     });
 
-    it("shows an error state", () => {
-      mockList({ isError: true });
-      render(<NotificationsPage />);
+    it("shows an error state", async () => {
+      renderNotifications({
+        list: () => {
+          throw new Error("Test query failed");
+        },
+      });
 
       expect(
-        screen.getByText("Failed to load broadcasts."),
+        await screen.findByText("Failed to load broadcasts."),
       ).toBeInTheDocument();
     });
   });
 
   describe("compose form", () => {
-    beforeEach(() => {
-      // An empty history keeps severity labels unique on the page.
-      mockList({ data: [] });
-    });
-
     it("shows validation errors and does not send when title and body are empty", async () => {
       const user = userEvent.setup();
-      render(<NotificationsPage />);
+      renderNotifications({ list: [] });
 
       await user.click(screen.getByRole("button", { name: "Send broadcast" }));
 
@@ -239,11 +223,11 @@ describe("NotificationsPage", () => {
         await screen.findByText("Please enter a title."),
       ).toBeInTheDocument();
       expect(screen.getByText("Please enter a message.")).toBeInTheDocument();
-      expect(mockSend).not.toHaveBeenCalled();
+      expect(sent).toEqual([]);
     });
 
     it("treats whitespace-only fields as empty", async () => {
-      render(<NotificationsPage />);
+      renderNotifications({ list: [] });
 
       const user = await fillForm({ title: "   ", body: "   " });
       await user.click(screen.getByRole("button", { name: "Send broadcast" }));
@@ -251,17 +235,11 @@ describe("NotificationsPage", () => {
       expect(
         await screen.findByText("Please enter a title."),
       ).toBeInTheDocument();
-      expect(mockSend).not.toHaveBeenCalled();
+      expect(sent).toEqual([]);
     });
 
-    it("sends the trimmed payload, then resets the form, toasts and refreshes history", async () => {
-      mockSendMutation({ result: "success" });
-      render(
-        <>
-          <NotificationsPage />
-          <Toaster />
-        </>,
-      );
+    it("sends the trimmed payload, then resets the form and toasts", async () => {
+      const { requests } = renderNotifications({ list: [] });
 
       const user = await fillForm({
         title: "  Clinic closing ",
@@ -270,13 +248,21 @@ describe("NotificationsPage", () => {
       });
       await user.click(screen.getByRole("button", { name: "Send broadcast" }));
 
-      expect(mockSend).toHaveBeenCalledWith({
-        title: "Clinic closing",
-        body: "Pack up by 5pm",
-        severity: "critical",
-      });
+      await waitFor(() =>
+        expect(sent).toEqual([
+          {
+            title: "Clinic closing",
+            body: "Pack up by 5pm",
+            severity: "critical",
+          },
+        ]),
+      );
       expect(await screen.findByText("Broadcast sent!")).toBeInTheDocument();
-      expect(mockInvalidateList).toHaveBeenCalled();
+      // The realtime listener owns the history refresh, so the form must not
+      // trigger a second list fetch.
+      expect(
+        requests.filter(({ path }) => path === "broadcastsRouter.list"),
+      ).toHaveLength(1);
       await waitFor(() => {
         expect(screen.getByLabelText(/Title/)).toHaveValue("");
       });
@@ -284,33 +270,31 @@ describe("NotificationsPage", () => {
     });
 
     it("defaults severity to info", async () => {
-      render(<NotificationsPage />);
+      renderNotifications({ list: [] });
 
       const user = await fillForm({ title: "Hi", body: "There" });
       await user.click(screen.getByRole("button", { name: "Send broadcast" }));
 
-      expect(mockSend).toHaveBeenCalledWith({
-        title: "Hi",
-        body: "There",
-        severity: "info",
-      });
+      await waitFor(() =>
+        expect(sent).toEqual([
+          { title: "Hi", body: "There", severity: "info" },
+        ]),
+      );
     });
 
-    it("disables submit while sending", () => {
-      mockSendMutation({ isPending: true });
-      render(<NotificationsPage />);
+    it("disables submit while sending", async () => {
+      renderNotifications({ list: [], sendResult: "pending" });
 
-      expect(screen.getByRole("button", { name: "Sending..." })).toBeDisabled();
+      const user = await fillForm({ title: "Hi", body: "There" });
+      await user.click(screen.getByRole("button", { name: "Send broadcast" }));
+
+      expect(
+        await screen.findByRole("button", { name: "Sending…" }),
+      ).toBeDisabled();
     });
 
     it("keeps the form values and shows an error toast when sending fails", async () => {
-      mockSendMutation({ result: "error" });
-      render(
-        <>
-          <NotificationsPage />
-          <Toaster />
-        </>,
-      );
+      renderNotifications({ list: [], sendResult: "error" });
 
       const user = await fillForm({ title: "Clinic closing", body: "5pm" });
       await user.click(screen.getByRole("button", { name: "Send broadcast" }));
@@ -320,7 +304,6 @@ describe("NotificationsPage", () => {
       ).toBeInTheDocument();
       expect(screen.getByLabelText(/Title/)).toHaveValue("Clinic closing");
       expect(screen.getByLabelText(/Message/)).toHaveValue("5pm");
-      expect(mockInvalidateList).not.toHaveBeenCalled();
     });
   });
 });

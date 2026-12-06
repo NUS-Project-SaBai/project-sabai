@@ -1,4 +1,4 @@
-import { render, screen, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import VillageCodesPage from "@/pages/settings/village-codes";
 import { trpc } from "@/utils/trpc";
@@ -98,10 +98,6 @@ describe("VillageCodesPage", () => {
         isLoading: false,
       }),
     );
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders page title and breadcrumbs", () => {
@@ -360,11 +356,17 @@ describe("VillageCodesPage", () => {
 
     const showHiddenCheckbox = screen.getByLabelText("Show Hidden");
 
-    expect(mockQuery).toHaveBeenCalledWith({ includeHidden: false });
+    expect(mockQuery).toHaveBeenCalledWith(
+      { includeHidden: false },
+      expect.objectContaining({ placeholderData: expect.any(Function) }),
+    );
 
     await user.click(showHiddenCheckbox);
 
-    expect(mockQuery).toHaveBeenCalledWith({ includeHidden: true });
+    expect(mockQuery).toHaveBeenCalledWith(
+      { includeHidden: true },
+      expect.objectContaining({ placeholderData: expect.any(Function) }),
+    );
   });
 
   it("calls delete mutation when delete button is clicked and confirmed", async () => {

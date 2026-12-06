@@ -1,13 +1,18 @@
 import { z } from "zod";
 import { eq, desc, inArray } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { consults, diagnosis } from "@/db/schema/consults";
-import { referrals } from "@/db/schema/referrals";
-import { TRPCError } from "@trpc/server";
 import { withUserTransaction } from "@/db/withUserTransaction";
 import { createOrderInTransaction } from "@/server/utils/createOrder";
-import { createConsultInput } from "@/server/schemas/consults";
+import { insertReferral } from "@/server/utils/createReferral";
+import { isWithinConsultEditWindow } from "@/lib/utils/consult";
+import {
+  createConsultInput,
+  updateConsultInput,
+} from "@/server/schemas/consults";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 export const consultsRouter = router({
   /**
@@ -37,11 +42,11 @@ export const consultsRouter = router({
         }
 
         if (referral) {
-          await tx.insert(referrals).values({
+          await insertReferral(tx, {
             consultId: consult.id,
             referredFor: referral.referredFor,
-            referralNotes: referral.referralNotes ?? null,
-            referralState: "New",
+            referralSummary: referral.referralSummary,
+            referralNotes: referral.referralNotes,
           });
         }
 
@@ -66,11 +71,12 @@ export const consultsRouter = router({
     }),
 
   /**
-   * Retrieves all consults for a visit, most recent first.
+   * Retrieves all consults for a visit, most recent first. Each consult
+   * carries `isAuthor` so the UI can block editing by other doctors.
    */
   getByVisitId: protectedProcedure
     .input(z.object({ visitId: z.number().int().positive() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const rows = await db
         .select()
         .from(consults)
@@ -87,9 +93,63 @@ export const consultsRouter = router({
 
       return rows.map((consult) => ({
         ...consult,
+        isAuthor: consult.doctorId === ctx.appUser.id,
         diagnoses: diagnoses.filter((d) => d.consultId === consult.id),
       }));
     }),
-});
 
-export type CreateConsultInput = z.infer<typeof createConsultInput>;
+  /**
+   * Updates an existing consult and replaces all of its diagnoses.
+   * Only the doctor who wrote the consult may edit it, and only within
+   * 24 hours of creation.
+   */
+  update: protectedProcedure
+    .input(updateConsultInput)
+    .mutation(async ({ input, ctx }) => {
+      const { id, diagnoses, ...fields } = input;
+
+      const [existing] = await db
+        .select({ date: consults.date, doctorId: consults.doctorId })
+        .from(consults)
+        .where(eq(consults.id, id));
+
+      if (!existing) {
+        throwNotFound("Consult not found.");
+      }
+
+      if (existing.doctorId !== ctx.appUser.id) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Only the doctor who wrote this consult can edit it.",
+        });
+      }
+
+      if (!isWithinConsultEditWindow(existing.date)) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message:
+            "This consult can no longer be edited (24-hour window has passed).",
+        });
+      }
+
+      return db.transaction(async (tx) => {
+        const [updated] = await tx
+          .update(consults)
+          .set(fields)
+          .where(eq(consults.id, id))
+          .returning();
+
+        await tx.delete(diagnosis).where(eq(diagnosis.consultId, id));
+
+        await tx.insert(diagnosis).values(
+          diagnoses.map((d) => ({
+            details: d.details,
+            category: d.category,
+            consultId: id,
+          })),
+        );
+
+        return updated;
+      });
+    }),
+});

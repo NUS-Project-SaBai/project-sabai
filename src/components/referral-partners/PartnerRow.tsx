@@ -1,80 +1,45 @@
-import { useState } from "react";
-import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import toast from "react-hot-toast";
+import { FormProvider, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import EditableCell from "@/components/interactive/EditableCell";
 import { Button } from "@/components/interactive/Button/Button";
-import { ReferralPartner } from "@/db/schema";
+import { ConfirmDialog } from "@/components/interactive/ConfirmDialog";
+import type { ReferralPartner } from "@/db/schema";
 import { trpc } from "@/utils/trpc";
-import DeleteConfirmModal from "./DeleteConfirmModal";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useInlineEntityForm } from "@/hooks/useInlineEntityForm";
 import {
-  editPartnerFormSchema,
   REMARKS_MAX_LENGTH,
-} from "@/server/schemas/referralPartners";
-import type { EditFormFields } from "./types";
+  editPartnerFormSchema,
+  toPartnerFormValues,
+  toPartnerUpdatePayload,
+  type EditFormFields,
+} from "@/lib/validation/referralPartners";
 
 export default function PartnerRow(partner: ReferralPartner) {
-  const [isEditing, setIsEditing] = useState<boolean>(false);
-  const [isDeleting, setIsDeleting] = useState<boolean>(false);
-
   const form = useForm<EditFormFields>({
     resolver: zodResolver(editPartnerFormSchema),
-    values: {
-      id: partner.id,
-      name: partner.name,
-      remarks: partner.remarks ?? "",
-      isActive: partner.isActive,
-    },
+    values: toPartnerFormValues(partner),
   });
 
   const utils = trpc.useUtils();
-  const updateMutation = trpc.referralPartnersRouter.update.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully updated!");
-      utils.referralPartnersRouter.list.invalidate();
-      setIsEditing(false);
-    },
-    onError: (err) => {
-      toast.error("An error has occurred.");
-      console.error(err);
-    },
-  });
 
-  function cancelEdit() {
-    form.reset();
-    setIsEditing(false);
-  }
-
-  const deleteMutation = trpc.referralPartnersRouter.delete.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully deleted.");
-      utils.referralPartnersRouter.list.invalidate();
-      setIsDeleting(false);
+  const editor = useInlineEntityForm(form, {
+    update: {
+      useMutation: trpc.referralPartnersRouter.update.useMutation,
+      toVariables: (values: EditFormFields) => toPartnerUpdatePayload(values),
+      successMessage: "Successfully updated!",
+      errorMessage: "An error has occurred.",
+      invalidate: () => utils.referralPartnersRouter.list.invalidate(),
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error("Unable to delete referral partner.");
-      setIsDeleting(false);
+    delete: {
+      useMutation: trpc.referralPartnersRouter.delete.useMutation,
+      toVariables: () => ({ id: partner.id }),
+      successMessage: "Successfully deleted.",
+      errorMessage: "Unable to delete referral partner.",
+      invalidate: () => utils.referralPartnersRouter.list.invalidate(),
     },
   });
-
-  const isSaving = updateMutation.isPending;
-
-  const handleSubmit: SubmitHandler<EditFormFields> = async (data) => {
-    const hasChanged =
-      data.name !== partner.name ||
-      data.remarks !== (partner.remarks ?? "") ||
-      data.isActive !== partner.isActive;
-
-    if (!hasChanged) {
-      toast.error("No form field changed!");
-      return;
-    }
-
-    updateMutation.mutate({ ...data, id: partner.id });
-  };
 
   return (
     <TableRow>
@@ -82,7 +47,7 @@ export default function PartnerRow(partner: ReferralPartner) {
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
-              isEditing={isEditing}
+              isEditing={editor.isEditing}
               name="name"
               type="text"
               value={partner.name}
@@ -92,7 +57,7 @@ export default function PartnerRow(partner: ReferralPartner) {
         <TableCell className="whitespace-normal! wrap-anywhere min-w-48">
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
-              isEditing={isEditing}
+              isEditing={editor.isEditing}
               name="remarks"
               type="text"
               value={partner.remarks ?? ""}
@@ -102,7 +67,7 @@ export default function PartnerRow(partner: ReferralPartner) {
           </span>
         </TableCell>
         <TableCell>
-          {isEditing ? (
+          {editor.isEditing ? (
             <input
               type="checkbox"
               aria-label={`${partner.name} is active`}
@@ -123,37 +88,49 @@ export default function PartnerRow(partner: ReferralPartner) {
         </TableCell>
         <TableCell>
           <div className="flex gap-2">
-            {isEditing ? (
+            {editor.isEditing ? (
               <>
                 <Button
                   colour="emerald"
-                  disabled={isSaving}
-                  onClick={() => form.handleSubmit(handleSubmit)()}
-                  title={isSaving ? "Saving..." : "Save"}
+                  disabled={editor.isUpdatePending}
+                  onClick={editor.save}
+                  title={editor.isUpdatePending ? "Saving..." : "Save"}
                 />
-                <Button colour="red" onClick={cancelEdit} title="Cancel" />
+                <Button
+                  colour="red"
+                  onClick={editor.cancelEdit}
+                  title="Cancel"
+                />
               </>
             ) : (
               <>
                 <Button
                   colour="emerald"
-                  onClick={() => setIsEditing(true)}
+                  onClick={editor.startEdit}
                   title="Edit"
                 />
                 <Button
                   colour="red"
-                  onClick={() => setIsDeleting(true)}
+                  onClick={editor.requestDelete}
                   title="Delete"
                 />
               </>
             )}
 
-            {isDeleting && (
-              <DeleteConfirmModal
-                partner={partner}
-                isDeleting={deleteMutation.isPending}
-                onCancel={() => setIsDeleting(false)}
-                onConfirm={() => deleteMutation.mutate({ id: partner.id })}
+            {editor.isDeleting && (
+              <ConfirmDialog
+                title="Confirm Deletion?"
+                rows={[
+                  ["Name:", partner.name],
+                  ["Remarks:", partner.remarks],
+                  ["Active:", partner.isActive ? "Yes" : "No"],
+                ]}
+                isPending={editor.isDeletePending}
+                confirmTitle="Delete Partner"
+                pendingTitle="Deleting..."
+                confirmColour="red"
+                onCancel={editor.closeDelete}
+                onConfirm={editor.confirmDelete}
               />
             )}
           </div>

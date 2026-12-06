@@ -1,6 +1,7 @@
 import "dotenv/config"; // Cloudinary SDK automatically loads CLOUDINARY_URL environment variable from .env file
 import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
 import serverEnv from "@/lib/envVariables";
+import { traceExternalCall } from "@/server/newRelicTracing";
 
 cloudinary.config({
   secure: true,
@@ -10,14 +11,18 @@ export async function uploadToCloudinary(image: File) {
   // Cloudinary's Node.js SDK doesn't support direct file uploads from the browser,
   // so we convert the File to a Buffer and use upload_stream.
   const buffer = Buffer.from(await image.arrayBuffer());
-  const uploaded = await new Promise<UploadApiResponse>((resolve, reject) => {
-    cloudinary.uploader
-      .upload_stream({ resource_type: "image" }, (error, result) => {
-        if (error || !result) return reject(error);
-        resolve(result);
-      })
-      .end(buffer);
-  });
+  const uploaded = await traceExternalCall(
+    "Cloudinary/upload",
+    () =>
+      new Promise<UploadApiResponse>((resolve, reject) => {
+        cloudinary.uploader
+          .upload_stream({ resource_type: "image" }, (error, result) => {
+            if (error || !result) return reject(error);
+            resolve(result);
+          })
+          .end(buffer);
+      }),
+  );
 
   return `image/upload/v${uploaded.version}/${uploaded.public_id}`;
 }
@@ -40,7 +45,9 @@ export function extractCloudinaryPublicId(publicIdPath: string): string {
  */
 export async function deleteFromCloudinary(publicIdPath: string) {
   const publicId = extractCloudinaryPublicId(publicIdPath);
-  await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+  await traceExternalCall("Cloudinary/delete", () =>
+    cloudinary.uploader.destroy(publicId, { resource_type: "image" }),
+  );
 }
 
 const cloudinaryUrlPrefix = serverEnv.CLOUDINARY_URL_PREFIX;

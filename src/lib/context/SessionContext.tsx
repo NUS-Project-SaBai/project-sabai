@@ -2,11 +2,14 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   ReactNode,
 } from "react";
 import { Session } from "@supabase/supabase-js";
+import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabaseClient";
+import { setNewRelicUserId } from "@/lib/newRelicBrowser";
 
 interface SessionContextType {
   session: Session | null;
@@ -33,6 +36,9 @@ const SessionContext = createContext<SessionContextType | undefined>(undefined);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  // Same client as useQueryClient(), but optional: avoids throwing when this
+  // provider is rendered in isolation (e.g. component tests) without one.
+  const queryClient = useContext(QueryClientContext);
 
   useEffect(() => {
     // Get initial session
@@ -44,17 +50,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Listen for changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // Covers forced/remote sign-outs that never go through the sidebar
+      // button: the next user must not see the previous user's cached PHI.
+      if (event === "SIGNED_OUT") {
+        queryClient?.clear();
+      }
       setSession(session);
       setLoading(false);
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (loading) return;
+    setNewRelicUserId(session?.user.id ?? null);
+  }, [loading, session?.user.id]);
+
+  const value = useMemo(() => ({ session, loading }), [session, loading]);
 
   return (
-    <SessionContext.Provider value={{ session, loading }}>
-      {children}
-    </SessionContext.Provider>
+    <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
   );
 }
 

@@ -18,13 +18,16 @@ interface EditableCellProps {
   maxLength?: number;
 }
 
+// Shared default so the prop reference stays stable across renders.
+const DEFAULT_REGISTER_OPTIONS: RegisterOptions = {};
+
 export default function EditableCell({
   value,
   name,
   label = "",
   type,
   isEditing,
-  registerOptions = {},
+  registerOptions = DEFAULT_REGISTER_OPTIONS,
   multiline = false,
   maxLength,
 }: EditableCellProps) {

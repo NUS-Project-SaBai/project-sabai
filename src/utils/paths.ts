@@ -15,6 +15,7 @@ export const paths = {
   consultsDetail: (patientId: number) => `/consults/${patientId}`,
   referrals: () => "/referrals",
   referralsDetail: (referralId: number) => `/referrals/${referralId}`,
+  referralPdf: (referralId: number) => `/api/referrals/${referralId}/pdf`,
   medicationStock: () => "/medication-stock",
   medicationBrands: () => "/medication-brands",
   medicationActiveIngredients: () => "/medication-active-ingredients",
@@ -23,4 +24,5 @@ export const paths = {
   settings: () => "/settings",
   settingsVillageCodes: () => "/settings/village-codes",
   settingsReferralPartners: () => "/settings/referral-partners",
+  settingsReferralRuns: () => "/settings/referral-runs",
 };

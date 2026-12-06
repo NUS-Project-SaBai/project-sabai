@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
 import {
   absentPresentNotAssessedValues,
   brushingFrequencyValues,
@@ -25,8 +26,9 @@ import {
 const enumField = <T extends readonly [string, ...string[]]>(values: T) =>
   z.enum(values).nullable();
 const booleanField = z.boolean().nullable();
-/** Mirrors the `varchar(255)` columns. */
-const textField = z.string().max(255).nullable();
+/** Mirrors the 13 `varchar(255)` dental columns. */
+export const DENTAL_TEXT_MAX = TEXT_MAX_LENGTH;
+const textField = z.string().max(DENTAL_TEXT_MAX).nullable();
 
 export const dentalHistorySchema = z.object({
   previousDentalVisit: enumField(yesNoUnknownValues),
@@ -81,15 +83,20 @@ export const dentalTreatmentSchema = z.object({
   scalingToothNumber: textField,
 });
 
+export const remarksSchema = z.object({
+  remarks: textField,
+});
+
 /** Every editable `dental` column (all but `id`, `visitId` and `createdAt`). */
 export const dentalSchema = dentalHistorySchema
   .extend(chiefComplaintSchema.shape)
   .extend(extraoralExamSchema.shape)
   .extend(intraoralExamSchema.shape)
   .extend(dentalTreatmentSchema.shape)
+  .extend(remarksSchema.shape)
   .extend({
-    remarks: textField,
     image: z.string().nullable(),
+    mouthPhotoFileId: z.number().int().positive().nullable(),
   });
 
 export type DentalHistory = z.infer<typeof dentalHistorySchema>;
@@ -97,6 +104,7 @@ export type ChiefComplaint = z.infer<typeof chiefComplaintSchema>;
 export type ExtraoralExam = z.infer<typeof extraoralExamSchema>;
 export type IntraoralExam = z.infer<typeof intraoralExamSchema>;
 export type DentalTreatment = z.infer<typeof dentalTreatmentSchema>;
+export type Remarks = z.infer<typeof remarksSchema>;
 export type DentalFields = z.infer<typeof dentalSchema>;
 
 /** Form default values for a schema: every field unanswered (`null`). */

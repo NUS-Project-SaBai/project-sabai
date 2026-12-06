@@ -48,18 +48,13 @@ export const broadcastsRouter = router({
   send: protectedProcedure
     .input(sendBroadcastSchema)
     .mutation(async ({ input, ctx }) => {
-      // An auth account may not be linked to a users row yet. Send anyway,
-      // with no sender.
-      const [sender] = await db
-        .select({ id: users.id, name: users.name })
-        .from(users)
-        .where(eq(users.authUserId, ctx.user.id))
-        .limit(1);
-      const senderName = sender?.name ?? null;
+      // `isAuthed` already loaded this user's public.users row.
+      const sender = ctx.appUser;
+      const senderName = sender.name;
 
       const [inserted] = await db
         .insert(broadcasts)
-        .values({ ...input, createdBy: sender?.id ?? null })
+        .values({ ...input, createdBy: sender.id })
         .returning();
       // Same shape as list, so clients can render the toast without a lookup.
       const row = { ...inserted, senderName };

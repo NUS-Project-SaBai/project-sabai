@@ -213,6 +213,26 @@ describe("medicationStockRouter + stock change trigger (integration)", () => {
       expect(fields).toEqual(["quantity", "location", "stock_status"]);
     });
 
+    it("stores blank remarks as null", async () => {
+      const { stock } = await createStock({ remarks: "   " });
+
+      expect(stock.remarks).toBeNull();
+    });
+
+    it.each([0, -1])("rejects a %s quantity", async (quantity) => {
+      await expect(
+        caller.medicationStockRouter.create({
+          medicationBrandId: brandId,
+          ...SEED_STOCK,
+          quantity,
+        }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
+
+      expect(await testStockRows()).toHaveLength(0);
+    });
+
     it("rejects creating reserved stock", async () => {
       await expect(
         caller.medicationStockRouter.create({

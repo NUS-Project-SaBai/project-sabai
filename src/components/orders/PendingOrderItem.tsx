@@ -1,18 +1,16 @@
 import { useState } from "react";
+import clsx from "clsx";
 import toast from "react-hot-toast";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { trpc } from "@/utils/trpc";
+import { getButtonTwClassName } from "@/components/interactive/Button/buttonStyles";
+import { formatDate } from "@/lib/utils/date";
 import RejectConfirmModal from "./RejectConfirmModal";
 
 export type PendingVisit =
   inferRouterOutputs<AppRouter>["ordersRouter"]["listPending"][number];
 export type PendingOrder = PendingVisit["orders"][number];
-
-/** e.g. "31/12/2027". */
-function formatExpiry(expiry: Date) {
-  return new Date(expiry).toLocaleDateString("en-GB");
-}
 
 /**
  * One pending prescription with buttons to approve (dispense its reserved
@@ -34,7 +32,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
       setIsConfirmingReject(false);
       await Promise.all([
         utils.ordersRouter.listPending.invalidate(),
-        utils.medicationStockRouter.invalidate(),
+        utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
       ]);
     },
   });
@@ -55,7 +53,7 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           <ul className="space-y-0.5">
             {order.items.map((item) => (
               <li key={item.stockId}>
-                <p>Expiry: {formatExpiry(item.expiry)}</p>
+                <p>Expiry: {formatDate(item.expiry)}</p>
                 <p>Location: {item.location}</p>
                 <p>
                   Quantity: {item.quantity}
@@ -86,7 +84,10 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           onClick={() =>
             resolve.mutate({ orderId: order.id, status: "APPROVED" })
           }
-          className="rounded-lg bg-emerald-600 p-3 text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-50"
+          className={clsx(
+            getButtonTwClassName("emerald", "filled"),
+            "p-3 disabled:cursor-wait",
+          )}
         >
           Approve
         </button>
@@ -96,7 +97,10 @@ export function PendingOrderItem({ order }: { order: PendingOrder }) {
           title="Reject"
           disabled={resolve.isPending}
           onClick={() => setIsConfirmingReject(true)}
-          className="rounded-lg bg-red-600 p-3 text-white transition hover:bg-red-700 disabled:cursor-wait disabled:opacity-50"
+          className={clsx(
+            getButtonTwClassName("red", "filled"),
+            "p-3 disabled:cursor-wait",
+          )}
         >
           Reject
         </button>

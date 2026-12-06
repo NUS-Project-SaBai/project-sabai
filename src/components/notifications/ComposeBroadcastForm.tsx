@@ -1,8 +1,8 @@
 import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import toast from "react-hot-toast";
 import type { z } from "zod";
 import { trpc } from "@/utils/trpc";
+import { useFormMutation } from "@/hooks/useFormMutation";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import {
@@ -42,20 +42,17 @@ export default function ComposeBroadcastForm() {
     defaultValues: DEFAULT_VALUES,
   });
 
-  const utils = trpc.useUtils();
-
-  const sendMutation = trpc.broadcastsRouter.send.useMutation({
-    onSuccess: () => {
-      toast.success("Broadcast sent!");
-      form.reset();
-      utils.broadcastsRouter.list.invalidate();
+  const sendMutation = useFormMutation<SendBroadcastOutput>(
+    trpc.broadcastsRouter.send.useMutation,
+    {
+      successMessage: "Broadcast sent!",
+      errorMessage: "Failed to send broadcast.",
+      // The Realtime event owns the history refresh: the sender's own
+      // BroadcastListener writes the pushed row into the cached list.
+      // Keep the form values so the sender can retry.
+      onSuccess: () => form.reset(),
     },
-    // Keep the form values so the sender can retry.
-    onError: (err) => {
-      console.error(err);
-      toast.error("Failed to send broadcast.");
-    },
-  });
+  );
 
   const handleSubmit: SubmitHandler<SendBroadcastOutput> = (data) => {
     sendMutation.mutate(data);
@@ -95,7 +92,7 @@ export default function ComposeBroadcastForm() {
           colour="emerald"
           type="submit"
           className="self-end"
-          title={sendMutation.isPending ? "Sending..." : "Send broadcast"}
+          title={sendMutation.isPending ? "Sending…" : "Send broadcast"}
           loading={sendMutation.isPending}
         />
       </form>

@@ -1,18 +1,20 @@
 import type { DropdownOption } from "@/components/interactive/RHF/RHFDropdown";
 
-export const PEDIATRIC_AGE_THRESHOLD = 18;
+// Re-exported so existing scan-face importers keep working while the shared
+// definitions live in `@/lib/constants`.
+export { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
+export {
+  ALL_PUBERTY_ITEMS,
+  PUBERTY_ITEMS_BY_GENDER,
+} from "@/lib/constants/puberty";
+export type {
+  PubertyAgeField,
+  PubertyFlag,
+  PubertyItem,
+  PubertyPayload,
+} from "@/lib/constants/puberty";
 
 export const SCOLIOSIS_OPTIONS: DropdownOption[] = [
   { label: "Normal", value: "normal" },
   { label: "Abnormal", value: "abnormal" },
-];
-
-export const PALLOR_OPTIONS: DropdownOption[] = [
-  { label: "Yes", value: "yes" },
-  { label: "No", value: "no" },
-];
-
-export const PUBARCHE_OPTIONS: DropdownOption[] = [
-  { label: "Yes", value: "yes" },
-  { label: "No", value: "no" },
 ];

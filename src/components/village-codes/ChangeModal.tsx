@@ -1,8 +1,14 @@
 import { trpc } from "@/utils/trpc";
 import toast from "react-hot-toast";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Modal from "@/components/interactive/Modal";
-import { NewVillageCode } from "@/db/schema/villageCodes";
+import type { NewVillageCode, VillageCode } from "@/db/schema/villageCodes";
 import { DEFAULT_FORM, FormFields } from "@/types/village-codes";
+import {
+  villageCodeFormSchema,
+  type VillageCodeFormInput,
+  type VillageCodeFormValues,
+} from "@/lib/validation/villageCodes";
 import {
   FormProvider,
   useForm,
@@ -11,17 +17,16 @@ import {
 } from "react-hook-form";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { useSaveOnWrite } from "@/hooks/useSaveOnWrite";
+import { useFormMutation } from "@/hooks/useFormMutation";
 import { useEffect } from "react";
 import { Button } from "@/components/interactive/Button/Button";
 import ModalToast from "@/components/interactive/ModalToast";
 
-export default function ChangeModal({
-  onClose,
-  activeForm,
-}: {
-  onClose: () => void;
-  activeForm: FormFields | null;
-}) {
+type ChangeModalProps =
+  | { onClose: () => void; mode: "new"; code?: never }
+  | { onClose: () => void; mode: "edit"; code: VillageCode };
+
+export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
   const utils = trpc.useUtils();
   const [formData, setFormData, clearFormData] = useSaveOnWrite<NewVillageCode>(
     "village-codes-form",
@@ -29,20 +34,21 @@ export default function ChangeModal({
     [], // No dependencies
   );
 
-  const isEditing = !!(activeForm && activeForm.id);
+  const isEditing = mode === "edit";
 
   // only use the saved data when creating a village code
   const currentValues = isEditing
-    ? activeForm
+    ? code
     : {
         name: formData.name,
         code: formData.code,
         colorHex: formData.colorHex,
-        isVisible: formData.isVisible,
+        isVisible: formData.isVisible ?? true,
       };
 
-  const form = useForm<FormFields>({
+  const form = useForm<VillageCodeFormInput, unknown, VillageCodeFormValues>({
     values: currentValues,
+    resolver: zodResolver(villageCodeFormSchema),
   });
   const { isDirty } = form.formState;
 
@@ -71,65 +77,50 @@ export default function ChangeModal({
     });
   }, [form, isEditing, setFormData]);
 
-  const createMutation = trpc.villageCodesRouter.create.useMutation({
-    onSuccess: () => {
-      utils.villageCodesRouter.list.invalidate();
-      form.reset();
-      clearFormData();
-      onClose();
-      toast.success("Village code created!");
+  const createMutation = useFormMutation<FormFields>(
+    trpc.villageCodesRouter.create.useMutation,
+    {
+      successMessage: "Village code created!",
+      errorMessage: "Unable to create village code.",
+      errorToast: { toasterId: "modal" },
+      invalidate: () => utils.villageCodesRouter.list.invalidate(),
+      onSuccess: () => {
+        form.reset();
+        clearFormData();
+        onClose();
+      },
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error(
-        err.data?.code === "CONFLICT"
-          ? err.message
-          : "Unable to create village code.",
-        { toasterId: "modal" },
-      );
-    },
-  });
+  );
 
-  const updateMutation = trpc.villageCodesRouter.update.useMutation({
-    onSuccess: () => {
-      utils.villageCodesRouter.list.invalidate();
-      form.reset();
-      onClose();
-      toast.success("Village code updated!");
+  const updateMutation = useFormMutation<FormFields & { id: number }>(
+    trpc.villageCodesRouter.update.useMutation,
+    {
+      successMessage: "Village code updated!",
+      errorMessage: "Unable to update village code.",
+      errorToast: { toasterId: "modal" },
+      invalidate: () => utils.villageCodesRouter.list.invalidate(),
+      onSuccess: () => {
+        form.reset();
+        onClose();
+      },
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error(
-        err.data?.code === "CONFLICT"
-          ? err.message
-          : "Unable to update village code.",
-        { toasterId: "modal" },
-      );
-    },
-  });
+  );
 
-  const handleSubmit: SubmitHandler<FormFields> = async (data) => {
-    if (activeForm && activeForm.id) {
-      handleEdit(data);
+  const handleSubmit: SubmitHandler<VillageCodeFormValues> = async (data) => {
+    if (mode === "edit") {
+      if (isDirty) {
+        updateMutation.mutate({ ...data, id: code.id });
+      } else {
+        toast.error("Fields not changed!", { toasterId: "modal" });
+      }
     } else {
       createMutation.mutate(data);
     }
   };
 
-  const handleEdit = async (data: FormFields) => {
-    if (isDirty) {
-      updateMutation.mutate({
-        ...data,
-        id: activeForm!.id!, // Non-null assertion operator because handleEdit only gets called by handleSubmit which already does the check
-      });
-    } else {
-      toast.error("Fields not changed!", { toasterId: "modal" });
-    }
-  };
-
   return (
     <Modal
-      title={activeForm?.id ? "Edit Village Code" : "New Village Code"}
+      title={mode === "edit" ? "Edit Village Code" : "New Village Code"}
       onClose={onClose}
     >
       <ModalToast />

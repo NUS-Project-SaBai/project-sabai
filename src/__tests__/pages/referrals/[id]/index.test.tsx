@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { useRouter } from "next/router";
 import ReferralDetailsPage from "@/pages/referrals/[id]";
 
@@ -21,14 +21,19 @@ const mockTrpc = vi.hoisted(() => ({
   referralRouter: {
     getById: { useQuery: vi.fn() },
     updateState: { useMutation: vi.fn() },
-    updateOutcome: { useMutation: vi.fn() },
     updateBooth: { useMutation: vi.fn() },
+    updateParty: { useMutation: vi.fn() },
+    updateMoney: { useMutation: vi.fn() },
+    updateRun: { useMutation: vi.fn() },
   },
   referralPartnersRouter: {
     list: { useQuery: vi.fn(() => ({ data: [] })) },
   },
   usersRouter: {
     list: { useQuery: vi.fn(() => ({ data: [] })) },
+  },
+  referralRunsRouter: {
+    list: { useQuery: vi.fn() },
   },
 }));
 
@@ -65,6 +70,16 @@ const MOCK_REFERRAL = {
   descriptionOfService: null,
   patientSummaryFromScreening: null,
   remarksAtBooth: null,
+  memberOnRunId: null,
+  presentAtReferralParty: false,
+  followUp: false,
+  doctorsUpdated: false,
+  amountPaidUsd: null,
+  amountPaidRiels: null,
+  memberWhoPaidId: null,
+  referralRunId: null,
+  runDate: null,
+  runTime: null,
 };
 
 function mockReferral(referral: Record<string, unknown> | null) {
@@ -86,7 +101,6 @@ function getOverviewValue(label: string) {
 
 describe("ReferralDetailsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     vi.mocked(useRouter).mockReturnValue({
       isReady: true,
       query: { id: "11" },
@@ -95,19 +109,24 @@ describe("ReferralDetailsPage", () => {
       mutate: vi.fn(),
       isPending: false,
     });
-    mockTrpc.referralRouter.updateOutcome.useMutation.mockReturnValue({
-      mutate: vi.fn(),
-      isPending: false,
-    });
     mockTrpc.referralRouter.updateBooth.useMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
     });
+    mockTrpc.referralRouter.updateParty.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    mockTrpc.referralRouter.updateMoney.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    mockTrpc.referralRouter.updateRun.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({ data: [] });
     mockReferral(MOCK_REFERRAL);
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("opens the patient details section by default", () => {
@@ -122,15 +141,27 @@ describe("ReferralDetailsPage", () => {
     ).toBeVisible();
   });
 
+  it("links to the referral PDF in a new tab", () => {
+    // Given - a referral is opened
+    render(<ReferralDetailsPage />);
+    // Then - the header links to this referral's PDF
+    const pdfLink = screen.getByRole("link", {
+      name: "View Referral PDF",
+    });
+    expect(pdfLink).toHaveAttribute("href", "/api/referrals/11/pdf");
+    expect(pdfLink).toHaveAttribute("target", "_blank");
+  });
+
   it("shows the patient's photo, name and code", () => {
     // Given - a referral is opened
     render(<ReferralDetailsPage />);
     // Then - the overview shows the patient's identity
     const overview = getOverview();
-    expect(overview.getByAltText("Patient Photo")).toHaveAttribute(
-      "src",
-      "https://img/p/alice",
-    );
+    expect(
+      screen
+        .getByRole("region", { name: "Patient Details" })
+        .querySelector('img[src="https://img/p/alice"]'),
+    ).toBeInTheDocument();
     expect(overview.getByText("Alice Tan")).toBeInTheDocument();
     expect(overview.getByText("SB0012")).toBeInTheDocument();
   });
@@ -182,6 +213,25 @@ describe("ReferralDetailsPage", () => {
     ).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("shows the referral party section collapsed below the booth", () => {
+    // Given - a referral is opened
+    render(<ReferralDetailsPage />);
+    // Then - the party section is there but starts collapsed
+    expect(
+      screen.getByRole("button", { name: "Referral Party" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows the money section collapsed below the referral party", () => {
+    // Given - a referral is opened
+    render(<ReferralDetailsPage />);
+    // Then - the money section is there but starts collapsed
+    expect(screen.getByRole("button", { name: "Money" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
   it("shows a not found message when the referral does not exist", () => {
     // Given - no referral matches the id
     mockReferral(null);
@@ -191,5 +241,25 @@ describe("ReferralDetailsPage", () => {
     expect(
       screen.queryByRole("region", { name: "Patient Details" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the bus run the referral is scheduled on", () => {
+    // Given - a referral on the 9am run
+    mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({
+      data: [
+        {
+          id: 1,
+          date: "2026-12-08",
+          time: "09:00:00",
+          isAcceptingNewReferrals: true,
+          createdAt: new Date("2026-11-01"),
+          updatedAt: new Date("2026-11-01"),
+        },
+      ],
+    });
+    mockReferral({ ...MOCK_REFERRAL, referralRunId: 1 });
+    render(<ReferralDetailsPage />);
+    // Then - the bus run dropdown shows that run
+    expect(screen.getByRole("combobox", { name: "Bus run" })).toHaveValue("1");
   });
 });

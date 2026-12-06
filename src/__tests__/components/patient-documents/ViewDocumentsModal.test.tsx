@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import ViewDocumentsModal from "@/components/patient-documents/ViewDocumentsModal";
 
 const { mockTrpc } = vi.hoisted(() => ({
@@ -24,9 +24,6 @@ async function renderModal() {
 }
 
 describe("ViewDocumentsModal", () => {
-  beforeEach(() => vi.clearAllMocks());
-  afterEach(cleanup);
-
   it("fetches the patient's files fresh each time it opens", async () => {
     mockQuery({ data: [] });
     await renderModal();
@@ -41,7 +38,7 @@ describe("ViewDocumentsModal", () => {
     mockQuery({ isLoading: true });
     await renderModal();
 
-    expect(screen.getByText("Loading documents...")).toBeInTheDocument();
+    expect(screen.getByText("Loading documents…")).toBeInTheDocument();
   });
 
   it("shows an error when the list can't load", async () => {

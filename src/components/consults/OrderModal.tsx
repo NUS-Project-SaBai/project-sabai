@@ -1,23 +1,26 @@
 import Modal from "@/components/interactive/Modal";
 import { trpc } from "@/utils/trpc";
 import { SubmitHandler } from "react-hook-form";
-import LoadingSpinner from "@/components/LoadingSpinner";
+import QueryStateView from "@/components/interactive/QueryStateView";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { useForm, FormProvider } from "react-hook-form";
 import { OrderFormValue } from "@/types/consults";
+import { POSITIVE_QUANTITY_MESSAGE } from "@/lib/validation/orders";
 import { Button } from "@/components/interactive/Button/Button";
 
 export default function OrderModal({
   setOrderModalIsOpen,
   onSave,
   stagedOrders,
+  drugAllergy,
 }: {
   setOrderModalIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onSave: (order: OrderFormValue) => void;
   stagedOrders: OrderFormValue[];
+  drugAllergy: string;
 }) {
-  const { data, isLoading, isError } =
+  const { data, isLoading, isError, refetch } =
     trpc.medicationStockRouter.listGroupByActiveIngredient.useQuery();
 
   // Staged orders are only reserved once the consult is saved, so they are
@@ -64,21 +67,23 @@ export default function OrderModal({
   return (
     <Modal onClose={() => setOrderModalIsOpen(false)}>
       <h2 className="text-xl font-bold mb-4">Add Order</h2>
-      Patient allergies placeholder
-      {isError && (
-        <h1 className="text-red-500">
-          An error has occurred while loading medicine.
-        </h1>
-      )}
-      {isLoading && (
-        <LoadingSpinner message="Loading medicine..." className="p-6" />
-      )}
-      {!isLoading && !isError && (
+      <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
+        <span className="font-semibold">Drug Allergies:</span>{" "}
+        {drugAllergy.trim() || "Not recorded"}
+      </div>
+      <QueryStateView
+        isLoading={isLoading}
+        isError={isError}
+        isEmpty={false}
+        emptyMessage=""
+        loadingMessage="Loading medicine..."
+        onRetry={refetch}
+      >
         <FormProvider {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)}>
             <RHFDropdown
               name="activeIngredientId"
-              label="Medicine:"
+              label="Medicine"
               dropdownOptions={(data ?? []).map((ingredient) => ({
                 value: `${ingredient.id}`,
                 label: `${ingredient.activeIngredientName}, (${ingredient.unitOfMeasurement}) (Qty: ${remainingFor(ingredient)})`,
@@ -93,10 +98,11 @@ export default function OrderModal({
               type="number"
               isRequired
               registerOptions={{
+                // This form has no resolver, so the quantity rule stays here.
                 valueAsNumber: true,
                 min: {
                   value: 1,
-                  message: "Please input only positive values.",
+                  message: POSITIVE_QUANTITY_MESSAGE,
                 },
               }}
             />
@@ -115,7 +121,7 @@ export default function OrderModal({
             <Button colour="emerald" title="Save Order" type="submit" />
           </form>
         </FormProvider>
-      )}
+      </QueryStateView>
     </Modal>
   );
 }

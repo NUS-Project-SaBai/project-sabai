@@ -1,7 +1,7 @@
 import { ConsultForm } from "@/components/consults/ConsultForm";
 import { trpc } from "@/utils/trpc";
 import { Toaster, toast } from "react-hot-toast";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("@/utils/trpc", () => ({
@@ -9,26 +9,13 @@ vi.mock("@/utils/trpc", () => ({
     useUtils: vi.fn(),
     consultsRouter: {
       create: { useMutation: vi.fn() },
+      update: { useMutation: vi.fn() },
     },
     medicationStockRouter: {
       listGroupByActiveIngredient: { useQuery: vi.fn() },
     },
   },
 }));
-
-// jsdom has no <dialog> implementation, and Modal calls showModal() on mount.
-// The stubs must toggle `open`, or the dialog's contents stay hidden from
-// Testing Library's role queries.
-beforeAll(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn(function (
-    this: HTMLDialogElement,
-  ) {
-    this.open = true;
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.open = false;
-  });
-});
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
@@ -53,7 +40,7 @@ function renderForm() {
   return render(
     <>
       <Toaster />
-      <ConsultForm visitId={VISIT_ID} />
+      <ConsultForm visitId={VISIT_ID} drugAllergy="NKDA" />
     </>,
   );
 }
@@ -106,25 +93,30 @@ async function addOrder(
 
 describe("ConsultForm", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.remove();
 
     invalidate = vi.fn();
     invalidateStock = vi.fn();
-    createConsult = vi
-      .fn()
-      .mockResolvedValue({ id: CONSULT_ID, failedOrders: [] });
+    createConsult = vi.fn();
+    createConsult.mockImplementation((_input, { onSuccess }) =>
+      onSuccess({ id: CONSULT_ID, failedOrders: [] }),
+    );
 
     mockTrpc.useUtils.mockReturnValue({
       consultsRouter: { getByVisitId: { invalidate } },
       medicationStockRouter: { invalidate: invalidateStock },
+      referralRouter: { list: { invalidate: vi.fn() } },
     });
     mockTrpc.consultsRouter.create.useMutation.mockReturnValue({
-      mutateAsync: createConsult,
+      mutate: createConsult,
     });
     mockTrpc.medicationStockRouter.listGroupByActiveIngredient.useQuery.mockReturnValue(
       { data: INGREDIENTS, isLoading: false, isError: false },
     );
+    mockTrpc.consultsRouter.update.useMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
   });
 
   test("renders all fields and the save button", () => {
@@ -169,13 +161,14 @@ describe("ConsultForm", () => {
         visitId: VISIT_ID,
         pastMedicalHistory: "No history",
         consultation: "Patient is well",
-        // blank optional fields collapse to undefined
-        treatmentPlan: undefined,
-        remarks: undefined,
+        // blank fields are sent as-is; the server stores them as NULL
+        treatmentPlan: "",
+        remarks: "",
         diagnoses: [{ details: "Hypertension", category: "Cardiovascular" }],
         referral: undefined,
         orders: [],
       }),
+      expect.any(Object),
     );
     expect(invalidateStock).not.toHaveBeenCalled();
   });
@@ -226,17 +219,12 @@ describe("ConsultForm", () => {
 
   test("shows the save button in a loading state while saving", async () => {
     const user = userEvent.setup();
-    let releaseConsult: (consult: {
+    let completeConsult: (consult: {
       id: number;
       failedOrders: { index: number; message: string }[];
     }) => void = () => {};
-    createConsult.mockReturnValue(
-      new Promise<{
-        id: number;
-        failedOrders: { index: number; message: string }[];
-      }>((resolve) => {
-        releaseConsult = resolve;
-      }),
+    createConsult.mockImplementation(
+      (_input, { onSuccess }) => (completeConsult = onSuccess),
     );
 
     renderForm();
@@ -249,7 +237,7 @@ describe("ConsultForm", () => {
       ).toBeDisabled(),
     );
 
-    releaseConsult({ id: CONSULT_ID, failedOrders: [] });
+    act(() => completeConsult({ id: CONSULT_ID, failedOrders: [] }));
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "Save Consult" }),
@@ -282,6 +270,7 @@ describe("ConsultForm", () => {
           },
         ],
       }),
+      expect.any(Object),
     );
     expect(invalidateStock).toHaveBeenCalled();
   });
@@ -302,6 +291,7 @@ describe("ConsultForm", () => {
     await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
     expect(createConsult).toHaveBeenCalledWith(
       expect.objectContaining({ orders: [] }),
+      expect.any(Object),
     );
   });
 
@@ -361,12 +351,14 @@ describe("ConsultForm", () => {
 
   test("keeps the consult and warns when an order cannot be filled", async () => {
     const user = userEvent.setup();
-    createConsult.mockResolvedValue({
-      id: CONSULT_ID,
-      failedOrders: [
-        { index: 0, message: "Insufficient stock: 10 of 30 available." },
-      ],
-    });
+    createConsult.mockImplementation((_input, { onSuccess }) =>
+      onSuccess({
+        id: CONSULT_ID,
+        failedOrders: [
+          { index: 0, message: "Insufficient stock: 10 of 30 available." },
+        ],
+      }),
+    );
     renderForm();
 
     await fillValidForm(user);
@@ -431,6 +423,7 @@ describe("ConsultForm", () => {
       await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
       expect(createConsult).toHaveBeenCalledWith(
         expect.objectContaining({ referral: undefined }),
+        expect.any(Object),
       );
     });
 
@@ -440,6 +433,10 @@ describe("ConsultForm", () => {
       renderForm();
       await fillValidForm(user);
       await selectReferralCategory(user, "Diagnostic");
+      await user.type(
+        screen.getByLabelText("Referral Summary"),
+        "  Chest X-ray  ",
+      );
       await user.type(
         screen.getByLabelText(/Referral Notes/),
         "Check blood work",
@@ -451,9 +448,11 @@ describe("ConsultForm", () => {
         expect.objectContaining({
           referral: {
             referredFor: "Diagnostic",
+            referralSummary: "Chest X-ray",
             referralNotes: "Check blood work",
           },
         }),
+        expect.any(Object),
       );
     });
 
@@ -470,6 +469,7 @@ describe("ConsultForm", () => {
         expect.objectContaining({
           referral: { referredFor: "Acute", referralNotes: undefined },
         }),
+        expect.any(Object),
       );
     });
 
@@ -487,6 +487,7 @@ describe("ConsultForm", () => {
         expect.objectContaining({
           referral: { referredFor: "Diagnostic", referralNotes: undefined },
         }),
+        expect.any(Object),
       );
     });
 
@@ -507,7 +508,9 @@ describe("ConsultForm", () => {
     });
 
     test("shows an error toast when the combined submission fails", async () => {
-      createConsult.mockRejectedValue(new Error("Request failed"));
+      createConsult.mockImplementation((_input, { onError }) =>
+        onError(new Error("Request failed")),
+      );
       const user = userEvent.setup();
       renderForm();
       await fillValidForm(user);

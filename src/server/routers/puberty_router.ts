@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { puberty } from "@/db/schema/vitals";
+import { GENDER_VALUES } from "@/lib/constants/patients";
+import { refinePubertyAges } from "@/lib/constants/puberty";
 
 /**
  * Common select fields for puberty queries to ensure consistency
@@ -24,27 +26,20 @@ const selectPubertyFields = {
   vitalId: puberty.vitalId,
 };
 
-const pubertyAgePairs = [
-  { flag: "pubarche", age: "pubarcheAge" },
-  { flag: "thelarche", age: "thelarcheAge" },
-  { flag: "menarche", age: "menarcheAge" },
-  { flag: "voiceChange", age: "voiceChangeAge" },
-  { flag: "testicularGrowth", age: "testicularGrowthAge" },
-] as const;
-
+/**
+ * Enforces that an age is only set when its milestone is not false, and — when
+ * the caller supplies the patient's gender — that only milestones belonging to
+ * that gender are written. The router input has no patient link, so gender is
+ * optional: without it, scoping is skipped rather than guessed.
+ */
 function validatePubertyAges(
   data: Record<string, unknown>,
   ctx: z.RefinementCtx,
 ) {
-  for (const { flag, age } of pubertyAgePairs) {
-    if (data[flag] === false && data[age] !== undefined) {
-      ctx.addIssue({
-        code: "custom",
-        message: `${age} must not be set when ${flag} is false`,
-        path: [age],
-      });
-    }
-  }
+  refinePubertyAges(data, ctx, {
+    gender: data.gender,
+    ageRule: "rejectsFalse",
+  });
 }
 
 // Base object used for schema derivation — superRefine is applied per schema below
@@ -62,6 +57,10 @@ const pubertyBaseShape = z.object({
   testicularGrowthAge: z.number().int().positive().optional(),
   additionalNotes: z.string().optional(),
   vitalId: z.number().int().positive(),
+  // Optional patient gender: when supplied, milestones outside that gender's
+  // list are rejected. The vitals input carries no patient link, so callers
+  // that know the gender should pass it.
+  gender: z.enum(GENDER_VALUES).optional(),
 });
 
 /**
@@ -98,9 +97,11 @@ export const pubertyRouter = router({
   create: protectedProcedure
     .input(createPubertyInput)
     .mutation(async ({ input }) => {
+      const values = { ...input };
+      delete values.gender;
       const [pubertyRecord] = await db
         .insert(puberty)
-        .values(input)
+        .values(values)
         .returning(selectPubertyFields);
       return pubertyRecord;
     }),
@@ -143,6 +144,7 @@ export const pubertyRouter = router({
     .input(updatePubertyInput)
     .mutation(async ({ input }) => {
       const { id, ...updateData } = input;
+      delete updateData.gender;
 
       const [updatedPuberty] = await db
         .update(puberty)
@@ -161,6 +163,7 @@ export const pubertyRouter = router({
     .input(updatePubertyInputByVitalsId)
     .mutation(async ({ input }) => {
       const { vitalId, ...updateData } = input;
+      delete updateData.gender;
 
       const [updatedPuberty] = await db
         .update(puberty)

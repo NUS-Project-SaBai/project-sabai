@@ -2,7 +2,6 @@ import { Toaster, toast } from "react-hot-toast";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import {
-  cleanup,
   render,
   screen,
   within,
@@ -89,7 +88,6 @@ function renderPage() {
 
 describe("MedicationStockPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.removeAll();
 
     updateMockMutation = vi.fn();
@@ -111,10 +109,6 @@ describe("MedicationStockPage", () => {
       mutate: updateMockMutation,
       isLoading: false,
     });
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("renders page title and breadcrumbs", () => {
@@ -182,7 +176,7 @@ describe("MedicationStockPage", () => {
         "Panadol",
         "Shelf 1",
         "200",
-        "5/21/2026",
+        "21/05/2026",
         "active",
         "test remark",
         "EditSplit",
@@ -1004,7 +998,7 @@ describe("MedicationStockPage", () => {
     await user.click(await screen.findByRole("button", { name: "Split" }));
 
     const dialog = await screen.findByRole("dialog");
-    const counter = within(dialog).getByRole("counter");
+    const counter = within(dialog).getByText(/splits added/);
     const addSplitButton = within(dialog).getByRole("button", {
       name: "Add Split",
     });
@@ -1231,7 +1225,9 @@ describe("MedicationStockPage", () => {
 
     const toastEl = screen.getByRole("status");
     expect(toastEl).toBeInTheDocument();
-    expect(toastEl).toHaveTextContent(mockError.message);
+    expect(toastEl).toHaveTextContent(
+      "An error occurred while splitting stock.",
+    );
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });

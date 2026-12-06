@@ -1,4 +1,9 @@
-import { DetailedHTMLProps, HTMLAttributes, InputHTMLAttributes } from "react";
+import {
+  DetailedHTMLProps,
+  HTMLAttributes,
+  InputHTMLAttributes,
+  useId,
+} from "react";
 import { RegisterOptions, useFormContext } from "react-hook-form";
 import { useRHFRegister } from "./useRHFRegister";
 import { IsRequiredStar } from "@/components/IsRequiredStar";
@@ -14,7 +19,14 @@ type RHFInputProps = {
   >["className"];
   registerOptions?: RegisterOptions;
   type:
-    "text" | "email" | "password" | "number" | "date" | "color" | "checkbox";
+    | "text"
+    | "email"
+    | "password"
+    | "number"
+    | "date"
+    | "time"
+    | "color"
+    | "checkbox";
 } & DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>;
 
 /**
@@ -31,7 +43,7 @@ type RHFInputProps = {
  * @param {boolean} [isRequired=false] - Whether the field is required for form submission
  * @param {string} [className=""] - Additional CSS classes to apply to the wrapper div
  * @param {RegisterOptions} [registerOptions={}] - Additional React Hook Form register options
- * @param {"text" | "email" | "password" | "number" | "date" | "checkbox" | "color"} type - The HTML input type, use RHFRadio for radio input, and Button type="submit" for submit buttons
+ * @param {"text" | "email" | "password" | "number" | "date" | "time" | "checkbox" | "color"} type - The HTML input type, use RHFRadio for radio input, and Button type="submit" for submit buttons
  * @param {HTMLInputElement} [props] - Additional HTML input element attributes
  *
  * @example
@@ -63,6 +75,14 @@ export function RHFInput({
 
   const { formState } = useFormContext();
   const fieldError = formState?.errors?.[name];
+  // A form can render the same field name more than once (e.g. medication stock
+  // rows), so the name alone can't be the id that links the label to the input.
+  const id = useId();
+  const errorId = `${id}-error`;
+  const describedBy =
+    [props["aria-describedby"], fieldError ? errorId : undefined]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   const isCheckbox = type === "checkbox";
   const isNumber = type === "number";
@@ -91,7 +111,7 @@ export function RHFInput({
   if (isCheckbox) {
     return (
       <label
-        htmlFor={name}
+        htmlFor={id}
         className={`grid grid-cols-[1fr_auto] items-center gap-4 py-3 px-3 rounded-md hover:bg-gray-50 transition cursor-pointer ${className}`}
       >
         <span className="text-sm font-semibold text-gray-800 justify-self-start">
@@ -100,10 +120,10 @@ export function RHFInput({
         </span>
 
         <input
-          id={name}
           type="checkbox"
           {...registerProps}
           {...props}
+          id={id}
           className="h-4 w-4 accent-blue-500 cursor-pointer border-gray-300 rounded justify-self-end focus:ring-2 focus:ring-blue-400"
         />
       </label>
@@ -112,30 +132,31 @@ export function RHFInput({
 
   return (
     <div className={clsx("flex flex-col gap-2", className)}>
-      <label htmlFor={name}>
+      <label htmlFor={id}>
         {label}
         <IsRequiredStar isRequired={isRequired} />
       </label>
 
       <input
-        id={name}
         type={type}
         {...registerProps}
         {...props}
+        id={id}
+        aria-invalid={!!fieldError}
+        aria-describedby={describedBy}
         {...(isNumber && {
           onKeyDown: handleNumberKeyDown,
           onPaste: handleNumberPaste,
         })}
         className={clsx([
-          "border border-gray-300 rounded bg-white px-3 py-2 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400",
-          fieldError &&
-            "border-red-400 focus:ring-red-300 focus:border-red-400",
+          "border border-gray-300 rounded bg-white px-3 py-2 placeholder:text-slate-400 transition field-focus",
+          fieldError && "border-red-400",
           type === "color" && "h-10",
         ])}
       />
 
       {fieldError && (
-        <p className="mt-1 text-sm text-red-400">
+        <p id={errorId} className="mt-1 text-sm text-red-700">
           {fieldError.message?.toString()}
         </p>
       )}

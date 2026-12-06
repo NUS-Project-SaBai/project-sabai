@@ -239,6 +239,55 @@
       "when": 1796216265259,
       "tag": "0033_visits_patient_id_date_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796340447821,
+      "tag": "0034_referral_states_new_seen_completed",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796382347747,
+      "tag": "0035_referral_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796454824082,
+      "tag": "0036_dental_visit_id_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796462618415,
+      "tag": "0037_tough_exiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796462625863,
+      "tag": "0038_revoke_definer_function_execute",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796561350060,
+      "tag": "0039_dental_mouth_photo_file_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796577312211,
+      "tag": "0040_referral_summary",
+      "breakpoints": true
     }
   ]
 }

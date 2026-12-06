@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { zfd } from "zod-form-data";
 import {
   uploadToCloudinary,
   deleteFromCloudinary,
@@ -17,9 +16,154 @@ import {
   generateFaceprint,
   searchFaceprint,
   deleteFaceprint,
-  dataUrlToFile,
-} from "@/lib/utils/facialRecognition";
+} from "@/server/utils/facialRecognition";
+import { dataUrlToFile } from "@/lib/utils/files";
 import { calculateAge } from "@/lib/utils/patient";
+import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
+import { openVisitForPatient } from "@/server/utils/visits";
+import { ALL_PUBERTY_ITEMS, refinePubertyAges } from "@/lib/constants/puberty";
+import { throwNotFound } from "@/server/utils/dbErrors";
+import { blankToOmitted } from "@/lib/validation/text";
+
+// Gender-scoped puberty milestones, derived from the shared table so the
+// registration UI, request validation, and mappers cannot drift apart.
+const ALL_PUBERTY_FIELDS = ALL_PUBERTY_ITEMS.map(({ flag }) => flag);
+
+type ReplacementImage = {
+  imageUpdate: {
+    patientImagePublicId: string;
+    rekognitionFaceId?: string;
+  };
+  previous: {
+    patientImagePublicId: string;
+    rekognitionFaceId: string | null;
+  };
+};
+
+/**
+ * Uploads a replacement photo and faceprint. Returns null when the patient
+ * does not exist. `rekognitionFaceId` is omitted when the new photo could not
+ * be indexed, so the previous faceprint stays in place.
+ *
+ * Previous assets are not deleted here. Call `deleteReplacedPatientAssets`
+ * only after the new ids have been saved, so a failed write keeps the old photo.
+ */
+async function uploadReplacementPatientImage(
+  id: number,
+  patientImage: string,
+  fileName: string,
+): Promise<ReplacementImage | null> {
+  const [existing] = await db
+    .select({
+      patientImagePublicId: patients.patientImagePublicId,
+      rekognitionFaceId: patients.rekognitionFaceId,
+    })
+    .from(patients)
+    .where(eq(patients.id, id))
+    .limit(1);
+
+  if (!existing) {
+    return null;
+  }
+
+  const imageFile: File = dataUrlToFile(patientImage, fileName);
+
+  const [patientImagePublicId, rekognitionFaceId] = await Promise.all([
+    uploadToCloudinary(imageFile),
+    generateFaceprint(patientImage).catch((error) => {
+      // An AWS outage must not fail the photo update; keep the previous
+      // faceprint so the patient stays searchable by face.
+      console.error(
+        `Faceprint generation failed for patient ${id}; keeping the previous faceprint.`,
+        error,
+      );
+      return undefined;
+    }),
+  ]);
+
+  // No faceprint means the new photo wasn't indexed; keep the old one so
+  // the patient stays searchable by face.
+  if (!rekognitionFaceId) {
+    console.warn(
+      `Faceprint not generated for patient ${id}; new photo is not searchable by face. Keeping previous faceprint.`,
+    );
+  }
+
+  return {
+    imageUpdate: {
+      patientImagePublicId,
+      ...(rekognitionFaceId ? { rekognitionFaceId } : {}),
+    },
+    previous: existing,
+  };
+}
+
+/** Best-effort cleanup. Skips an asset another patient still references. */
+async function deleteReplacedPatientAssets(
+  id: number,
+  previous: ReplacementImage["previous"],
+  next: ReplacementImage["imageUpdate"],
+) {
+  if (
+    previous.patientImagePublicId &&
+    previous.patientImagePublicId !== next.patientImagePublicId
+  ) {
+    const [sharedImage] = await db
+      .select({ id: patients.id })
+      .from(patients)
+      .where(
+        and(
+          ne(patients.id, id),
+          eq(patients.patientImagePublicId, previous.patientImagePublicId),
+        ),
+      )
+      .limit(1);
+    if (!sharedImage) {
+      await deleteFromCloudinary(previous.patientImagePublicId).catch((err) =>
+        console.error("Failed to delete old patient image:", err),
+      );
+    }
+  }
+
+  if (
+    next.rekognitionFaceId &&
+    previous.rekognitionFaceId &&
+    previous.rekognitionFaceId !== next.rekognitionFaceId
+  ) {
+    const [sharedFace] = await db
+      .select({ id: patients.id })
+      .from(patients)
+      .where(
+        and(
+          ne(patients.id, id),
+          eq(patients.rekognitionFaceId, previous.rekognitionFaceId),
+        ),
+      )
+      .limit(1);
+    if (!sharedFace) {
+      await deleteFaceprint(previous.rekognitionFaceId);
+    }
+  }
+}
+
+/**
+ * Common select fields for patient queries joined to their latest village, to
+ * ensure consistency and reduce code duplication across procedures.
+ */
+const selectPatientFields = {
+  id: patients.id,
+  name: patients.name,
+  identificationNumber: patients.identificationNumber,
+  contactNo: patients.contactNo,
+  gender: patients.gender,
+  dateOfBirth: patients.dateOfBirth,
+  hasPoorCard: patients.hasPoorCard,
+  hasBS2Card: patients.hasBS2Card,
+  drugAllergy: patients.drugAllergy,
+  hasSabaiCard: patients.hasSabaiCard,
+  patientImagePublicId: patients.patientImagePublicId,
+  rekognitionFaceId: patients.rekognitionFaceId,
+};
 
 export const patientsRouter = router({
   // List all patients, along with village info from their most recent visit
@@ -37,18 +181,7 @@ export const patientsRouter = router({
 
     const result = await db
       .select({
-        id: patients.id,
-        name: patients.name,
-        identificationNumber: patients.identificationNumber,
-        contactNo: patients.contactNo,
-        gender: patients.gender,
-        dateOfBirth: patients.dateOfBirth,
-        hasPoorCard: patients.hasPoorCard,
-        hasBS2Card: patients.hasBS2Card,
-        drugAllergy: patients.drugAllergy,
-        hasSabaiCard: patients.hasSabaiCard,
-        patientImagePublicId: patients.patientImagePublicId,
-        rekognitionFaceId: patients.rekognitionFaceId,
+        ...selectPatientFields,
         villageCode: villageCodes.code,
         villageColorHex: villageCodes.colorHex,
       })
@@ -67,20 +200,7 @@ export const patientsRouter = router({
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
       const [result] = await db
-        .select({
-          id: patients.id,
-          name: patients.name,
-          identificationNumber: patients.identificationNumber,
-          contactNo: patients.contactNo,
-          gender: patients.gender,
-          dateOfBirth: patients.dateOfBirth,
-          drugAllergy: patients.drugAllergy,
-          hasPoorCard: patients.hasPoorCard,
-          hasBS2Card: patients.hasBS2Card,
-          hasSabaiCard: patients.hasSabaiCard,
-          patientImagePublicId: patients.patientImagePublicId,
-          rekognitionFaceId: patients.rekognitionFaceId,
-        })
+        .select(selectPatientFields)
         .from(patients)
         .where(eq(patients.id, input.id))
         .limit(1);
@@ -96,45 +216,69 @@ export const patientsRouter = router({
   // Create new patient
   create: protectedProcedure
     .input(
-      zfd
-        .formData({
-          name: zfd.text(),
-          identificationNumber: zfd.text(),
-          gender: zfd.text(z.enum(genderValues)),
-          dateOfBirth: zfd.text(dateOfBirthInput),
-          drugAllergy: zfd.text(),
+      z
+        .object({
+          name: z.string().min(1),
+          identificationNumber: z.string().min(1),
+          gender: z.enum(genderValues),
+          dateOfBirth: dateOfBirthInput,
+          drugAllergy: z.string().min(1),
           hasPoorCard: z.boolean(),
           hasBS2Card: z.boolean(),
           hasSabaiCard: z.boolean(),
           patientImage: z.string(),
           contactNo: z.string(),
-          villageCodeId: zfd.text(z.coerce.number().int().optional()),
+          // A blank selection coerces to 0, which the mutation rejects below.
+          villageCodeId: z.coerce.number().int().optional(),
           scoliosis: z.enum(["normal", "abnormal"]).optional(),
           pallor: z.boolean().optional(),
+          voiceChange: z.boolean().optional(),
+          voiceChangeAge: z.number().int().positive().optional(),
           pubarche: z.boolean().optional(),
           pubarcheAge: z.number().int().positive().optional(),
+          menarche: z.boolean().optional(),
+          menarcheAge: z.number().int().positive().optional(),
+          thelarche: z.boolean().optional(),
+          thelarcheAge: z.number().int().positive().optional(),
         })
-        .superRefine((data, ctx) => {
-          // pubarcheAge is only considered meaningful when pubarche is true
-          if (data.pubarcheAge !== undefined && data.pubarche !== true) {
-            ctx.addIssue({
-              code: "custom",
-              message: "pubarcheAge requires pubarche to be true",
-              path: ["pubarcheAge"],
-            });
-          }
-        }),
+        .superRefine((data, ctx) =>
+          refinePubertyAges(data, ctx, {
+            gender: data.gender,
+            ageRule: "requiresTrue",
+            pairs: ALL_PUBERTY_ITEMS,
+          }),
+        ),
     )
     .mutation(async ({ input }) => {
       const {
         villageCodeId,
         scoliosis,
         pallor,
+        voiceChange,
+        voiceChangeAge,
         pubarche,
         pubarcheAge,
+        menarche,
+        menarcheAge,
+        thelarche,
+        thelarcheAge,
         dateOfBirth,
         ...patientData
       } = input;
+
+      const pubertyData = {
+        voiceChange,
+        voiceChangeAge,
+        pubarche,
+        pubarcheAge,
+        menarche,
+        menarcheAge,
+        thelarche,
+        thelarcheAge,
+      };
+      const hasPuberty = ALL_PUBERTY_FIELDS.some(
+        (field) => pubertyData[field] !== undefined,
+      );
 
       if (!villageCodeId) {
         throw new TRPCError({
@@ -151,7 +295,7 @@ export const patientsRouter = router({
       }
 
       // Re-derive pediatric status server-side
-      const isPediatric = calculateAge(dateOfBirth) < 18;
+      const isPediatric = calculateAge(dateOfBirth) < PEDIATRIC_AGE_THRESHOLD;
 
       const patientImage: File = dataUrlToFile(
         input.patientImage,
@@ -160,7 +304,15 @@ export const patientsRouter = router({
 
       const [patientImagePublicId, rekognitionFaceId] = await Promise.all([
         uploadToCloudinary(patientImage),
-        generateFaceprint(input.patientImage),
+        generateFaceprint(input.patientImage).catch((error) => {
+          // Intake must not block on AWS: register the patient without a
+          // faceprint and warn once the row exists.
+          console.error(
+            "Faceprint generation failed during patient registration:",
+            error,
+          );
+          return undefined;
+        }),
       ]);
 
       const newPatientInput = {
@@ -175,23 +327,27 @@ export const patientsRouter = router({
         .values(newPatientInput)
         .returning();
 
+      // Registration must not fail because AWS could not index the photo, but
+      // a patient with no faceprint can never be found by face search. Log it
+      // with the new id so the gap is observable (New Relic carries ctx).
+      if (!rekognitionFaceId) {
+        console.error(
+          `Faceprint not generated for patient ${newPatient.id}; this patient is not searchable by face.`,
+        );
+      }
+
       // Automatically create the patient's first visit
-      const [newVisit] = await db
-        .insert(visits)
-        .values({
-          patientId: newPatient.id,
-          villageCodeId: villageCodeId,
-          date: new Date(),
-        })
-        .returning();
+      const newVisit = await openVisitForPatient(
+        db,
+        newPatient.id,
+        villageCodeId,
+      );
 
       // Only persist child vitals when the patient is actually pediatric
       // and at least one child field was provided.
       const hasChildVitals =
         isPediatric &&
-        (scoliosis !== undefined ||
-          pallor !== undefined ||
-          pubarche !== undefined);
+        (scoliosis !== undefined || pallor !== undefined || hasPuberty);
       if (hasChildVitals) {
         await db.transaction(async (tx) => {
           const [vitalsRecord] = await tx
@@ -203,10 +359,10 @@ export const patientsRouter = router({
             .insert(childVitals)
             .values({ scoliosis, pallor, vitalId: vitalsRecord.id });
 
-          if (pubarche !== undefined) {
+          if (hasPuberty) {
             await tx
               .insert(puberty)
-              .values({ pubarche, pubarcheAge, vitalId: vitalsRecord.id });
+              .values({ ...pubertyData, vitalId: vitalsRecord.id });
           }
         });
       }
@@ -217,14 +373,18 @@ export const patientsRouter = router({
   // Update patient
   update: protectedProcedure
     .input(
-      zfd.formData({
-        id: zfd.numeric(z.number().int()), // ID must be included for updates
-        name: zfd.text(z.string().optional()),
-        identificationNumber: zfd.text(z.string().optional()),
-        contactNo: zfd.text(z.string().optional()),
-        gender: zfd.text(z.enum(genderValues).optional()),
-        dateOfBirth: zfd.text(dateOfBirthInput.optional()),
-        drugAllergy: zfd.text(z.string().optional()),
+      z.object({
+        id: z.coerce.number().int(), // ID must be included for updates
+        // A blank field is omitted so a partial update leaves the column alone.
+        name: z.preprocess(blankToOmitted, z.string().optional()),
+        identificationNumber: z.preprocess(
+          blankToOmitted,
+          z.string().optional(),
+        ),
+        contactNo: z.preprocess(blankToOmitted, z.string().optional()),
+        gender: z.preprocess(blankToOmitted, z.enum(genderValues).optional()),
+        dateOfBirth: z.preprocess(blankToOmitted, dateOfBirthInput.optional()),
+        drugAllergy: z.preprocess(blankToOmitted, z.string().optional()),
         hasPoorCard: z.boolean().optional(),
         hasBS2Card: z.boolean().optional(),
         hasSabaiCard: z.boolean().optional(),
@@ -264,89 +424,100 @@ export const patientsRouter = router({
         }
       }
 
-      let imageUpdate: {
-        patientImagePublicId?: string;
-        rekognitionFaceId?: string;
-      } = {};
+      let uploaded: ReplacementImage | null = null;
 
       // Client sends a new base64 image (recapture)
       if (patientImage) {
-        // Reads patient's current Cloudinary image id and Rekognition face id before overwriting them
-        const [existing] = await db
-          .select({
-            patientImagePublicId: patients.patientImagePublicId,
-            rekognitionFaceId: patients.rekognitionFaceId,
-          })
-          .from(patients)
-          .where(eq(patients.id, id))
-          .limit(1);
-
-        const imageFile: File = dataUrlToFile(
+        uploaded = await uploadReplacementPatientImage(
+          id,
           patientImage,
           `${input.name ?? id}.jpg`,
         );
-
-        const [patientImagePublicId, rekognitionFaceId] = await Promise.all([
-          uploadToCloudinary(imageFile),
-          generateFaceprint(patientImage),
-        ]);
-        imageUpdate = { patientImagePublicId, rekognitionFaceId };
-
-        // No faceprint means the new photo wasn't indexed; keep the old one so
-        // the patient stays searchable by face.
-        if (!rekognitionFaceId) {
-          console.warn(
-            `Faceprint not generated for patient ${id}; new photo is not searchable by face. Keeping previous faceprint.`,
-          );
-        }
-
-        // Best-effort cleanup of the replaced assets.
-        // Only delete if no other patient still references the same asset (image or faceprint)
-        if (existing?.patientImagePublicId) {
-          const [sharedImage] = await db
-            .select({ id: patients.id })
-            .from(patients)
-            .where(
-              and(
-                ne(patients.id, id),
-                eq(
-                  patients.patientImagePublicId,
-                  existing.patientImagePublicId,
-                ),
-              ),
-            )
-            .limit(1);
-          if (!sharedImage) {
-            await deleteFromCloudinary(existing.patientImagePublicId).catch(
-              (err) =>
-                console.error("Failed to delete old patient image:", err),
-            );
-          }
-        }
-        if (rekognitionFaceId && existing?.rekognitionFaceId) {
-          const [sharedFace] = await db
-            .select({ id: patients.id })
-            .from(patients)
-            .where(
-              and(
-                ne(patients.id, id),
-                eq(patients.rekognitionFaceId, existing.rekognitionFaceId),
-              ),
-            )
-            .limit(1);
-          if (!sharedFace) {
-            await deleteFaceprint(existing.rekognitionFaceId);
-          }
-        }
       }
 
       const [result] = await db
         .update(patients)
-        .set({ ...updateData, ...imageUpdate })
+        .set({ ...updateData, ...uploaded?.imageUpdate })
         .where(eq(patients.id, id))
         .returning();
 
+      if (result && uploaded) {
+        await deleteReplacedPatientAssets(
+          id,
+          uploaded.previous,
+          uploaded.imageUpdate,
+        );
+      }
+
       return result ? getPatientWithImageUrl(result) : null;
+    }),
+
+  // Replace a patient's face photo with a newly captured picture and open a visit.
+  // Used when facial recognition does not find a returning patient.
+  updateFace: protectedProcedure
+    .input(
+      z.object({
+        id: z.number().int(),
+        patientImage: z.string().min(1),
+        villageCodeId: z.number().int(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const uploaded = await uploadReplacementPatientImage(
+        input.id,
+        input.patientImage,
+        `${input.id}.jpg`,
+      );
+
+      if (!uploaded) {
+        throwNotFound("Patient not found.");
+      }
+
+      // The point of this flow is to make the patient recognisable next time.
+      // Without a new faceprint, saving the photo would report success while
+      // face matching keeps failing, so reject and ask for a retake instead.
+      if (!uploaded.imageUpdate.rekognitionFaceId) {
+        await deleteFromCloudinary(
+          uploaded.imageUpdate.patientImagePublicId,
+        ).catch((err) =>
+          console.error("Failed to delete unused patient image:", err),
+        );
+        throw new TRPCError({
+          code: "UNPROCESSABLE_CONTENT",
+          message: "No face detected. Please retake the photo.",
+        });
+      }
+
+      const saved = await db.transaction(async (tx) => {
+        const [updatedPatient] = await tx
+          .update(patients)
+          .set(uploaded.imageUpdate)
+          .where(eq(patients.id, input.id))
+          .returning();
+
+        if (!updatedPatient) {
+          throwNotFound("Patient not found.");
+        }
+
+        const newVisit = await openVisitForPatient(
+          tx,
+          input.id,
+          input.villageCodeId,
+        );
+
+        return {
+          patient: getPatientWithImageUrl(updatedPatient),
+          visit: newVisit,
+        };
+      });
+
+      await deleteReplacedPatientAssets(
+        input.id,
+        uploaded.previous,
+        uploaded.imageUpdate,
+      );
+
+      return saved;
     }),
 
   // Delete patient
@@ -368,17 +539,13 @@ export const patientsRouter = router({
   searchPatientsByPicture: protectedProcedure
     .input(z.object({ picture: z.string() }))
     .mutation(async ({ input }) => {
-      // Step 1: Search for faceprint matches using the provided picture
-      let searchFaceprintResults;
-      try {
-        searchFaceprintResults = await searchFaceprint(input.picture);
-        // If there are no matches, return an empty array
-        if (!searchFaceprintResults || searchFaceprintResults.length === 0) {
-          return [];
-        }
-      } catch (err) {
-        // Log the error and return an empty array if the search fails
-        console.error("error searchFaceprint:", err);
+      // Step 1: Search for faceprint matches using the provided picture.
+      // Errors propagate to the client's error UI: an AWS outage must not
+      // look like "no match", which would push staff toward a duplicate.
+      const searchFaceprintResults = await searchFaceprint(input.picture);
+
+      // If there are no matches, return an empty array
+      if (!searchFaceprintResults || searchFaceprintResults.length === 0) {
         return [];
       }
 
@@ -393,20 +560,7 @@ export const patientsRouter = router({
 
       // Step 2: Query the database for patients whose rekognitionFaceId matches any of the FaceIds found
       const matchingPatients = await db
-        .select({
-          id: patients.id,
-          name: patients.name,
-          identificationNumber: patients.identificationNumber,
-          contactNo: patients.contactNo,
-          gender: patients.gender,
-          dateOfBirth: patients.dateOfBirth,
-          hasPoorCard: patients.hasPoorCard,
-          hasBS2Card: patients.hasBS2Card,
-          drugAllergy: patients.drugAllergy,
-          hasSabaiCard: patients.hasSabaiCard,
-          patientImagePublicId: patients.patientImagePublicId,
-          rekognitionFaceId: patients.rekognitionFaceId,
-        })
+        .select(selectPatientFields)
         .from(patients)
         .where(inArray(patients.rekognitionFaceId, faceIds));
 
