@@ -27,6 +27,8 @@ import {
   updateReferralMoneyInput,
 } from "@/server/schemas/referrals";
 import { throwNotFound } from "@/server/utils/dbErrors";
+import { assertReferralPartnerAssignable } from "@/server/utils/assignments";
+import { referralTransitionError } from "@/lib/domain/referral";
 
 const referralStateSchema = z.enum(referralStateEnum.enumValues);
 
@@ -239,9 +241,38 @@ export const referralRouter = router({
         referralState: referralStateSchema,
       }),
     )
-    .mutation(({ input }) => {
-      const { id, ...updateData } = input;
-      return updateReferralFields(id, updateData);
+    .mutation(async ({ input }) => {
+      const { id, referralState } = input;
+
+      // Checked against the state it is in now, under a row lock, so two
+      // concurrent changes are judged one after the other.
+      return db.transaction(async (tx) => {
+        const [current] = await tx
+          .select({ referralState: referrals.referralState })
+          .from(referrals)
+          .where(eq(referrals.id, id))
+          .for("update")
+          .limit(1);
+
+        if (!current) {
+          throwNotFound("Referral not found");
+        }
+
+        const refusal = referralTransitionError(
+          current.referralState,
+          referralState,
+        );
+        if (refusal) {
+          throw new TRPCError({ code: "CONFLICT", message: refusal });
+        }
+
+        const [result] = await tx
+          .update(referrals)
+          .set({ referralState })
+          .where(eq(referrals.id, id))
+          .returning();
+        return result;
+      });
     }),
 
   // Updates only the booth fields, so saving the booth section never
@@ -278,6 +309,15 @@ export const referralRouter = router({
         });
       }
 
+      // Choosing a partner must pick an active one; a referral already sent
+      // to a now-inactive partner still saves while it is unchanged.
+      if (
+        boothData.referredToId !== null &&
+        boothData.referredToId !== referral.referredToId
+      ) {
+        await assertReferralPartnerAssignable(db, boothData.referredToId);
+      }
+
       return updateReferralFields(id, boothData);
     }),
 
@@ -293,20 +333,8 @@ export const referralRouter = router({
   // overwrite other sections that changed since the caller loaded it
   updateMoney: protectedProcedure
     .input(updateReferralMoneyInput)
-    .mutation(async ({ input }) => {
+    .mutation(({ input }) => {
       const { id, ...moneyData } = input;
-      const [result] = await db
-        .update(referrals)
-        .set(moneyData)
-        .where(eq(referrals.id, id))
-        .returning();
-
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
-      }
-      return result;
+      return updateReferralFields(id, moneyData);
     }),
 });

@@ -10,6 +10,12 @@ vi.mock("@/lib/supabaseClient", () => ({
   supabase: { auth: { signOut: vi.fn() } },
 }));
 
+// Sign-out (and its session provider) has its own tests.
+vi.mock("@/hooks/useSignOut", () => ({
+  useSignOut: () => vi.fn(),
+  useSigningOut: () => false,
+}));
+
 vi.mock("@/components/VillageSelector", () => ({
   default: () => <div />,
 }));
@@ -104,5 +110,31 @@ describe("SidebarLayout search", () => {
     expect(
       await screen.findByRole("dialog", { name: "Search" }),
     ).toBeInTheDocument();
+  });
+
+  it("does not open the search over the navigation sheet or a page dialog", async () => {
+    const user = userEvent.setup();
+    render(<SidebarLayout>content</SidebarLayout>);
+    await user.click(
+      screen.getByRole("button", { name: "Open navigation menu" }),
+    );
+    await screen.findByTestId("mobile-sidebar-menu");
+    await user.keyboard("{Control>}k{/Control}");
+    expect(
+      screen.queryByRole("dialog", { name: "Search" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not open the search with Ctrl+K while a page dialog is open", async () => {
+    const user = userEvent.setup();
+    render(
+      <SidebarLayout>
+        <div role="dialog" aria-label="Edit patient" />
+      </SidebarLayout>,
+    );
+    await user.keyboard("{Control>}k{/Control}");
+    expect(
+      screen.queryByRole("dialog", { name: "Search" }),
+    ).not.toBeInTheDocument();
   });
 });

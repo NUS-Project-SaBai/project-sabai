@@ -1,4 +1,10 @@
 import { useMemo, useState } from "react";
+import { useMachine } from "@/lib/machines/machine";
+import { openRowId, rowDialogMachine } from "@/lib/machines/rowDialog";
+import {
+  isLiveStock,
+  STOCK_SPLIT_AWAY_MESSAGE,
+} from "@/lib/domain/medicationStock";
 import { createColumnHelper } from "@tanstack/react-table";
 import { Plus, Search, TriangleAlert, X } from "lucide-react";
 import { cn } from "cn";
@@ -11,6 +17,7 @@ import CreateModal from "@/components/medication-stock/CreateModal";
 import EditStockModal from "@/components/medication-stock/EditStockModal";
 import SplittingModal from "@/components/medication-stock/SplittingModal";
 import { StockActions } from "@/components/medication-stock/StockActions";
+import { RowGoneDialog } from "@/components/medication-stock/RowGoneDialog";
 import { StockArea } from "@/components/medication-stock/StockArea";
 import { StockStatusBadge } from "@/components/medication-stock/StockStatusBadge";
 import {
@@ -34,6 +41,8 @@ type Filter = "all" | "low" | "soon" | "expired";
 const EMPTY_MESSAGE = "No stock found. Seed the database or add a new record.";
 
 const columnHelper = createColumnHelper<StockView>();
+
+const dialogMachine = rowDialogMachine<"edit" | "split">();
 
 function LowBadge() {
   return (
@@ -65,8 +74,9 @@ function passesFilter(item: StockView, filter: Filter) {
       return item.isLowStock;
     case "soon":
     case "expired":
-      // Dispensed stock has left the shelf; its expiry no longer matters.
-      return item.stockStatus !== "dispensed" && item.flag === filter;
+      // Only live stock raises expiry alerts: discarded, donated and
+      // dispensed stock has left the shelf.
+      return isLiveStock(item.stockStatus) && item.flag === filter;
     default:
       return true;
   }
@@ -84,9 +94,8 @@ function MedicationStockBasePage() {
   const { data: brands } =
     trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
 
-  const [isCreating, setIsCreating] = useState(false);
-  const [editing, setEditing] = useState<StockView | null>(null);
-  const [splitting, setSplitting] = useState<StockView | null>(null);
+  const [dialog, send] = useMachine(dialogMachine);
+  const close = () => send({ type: "close" });
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
@@ -112,6 +121,13 @@ function MedicationStockBasePage() {
           a.id - b.id,
       );
   }, [stock, brands, now]);
+
+  // Dialogs read the live row, so a refetch is never shown stale; a row that
+  // left the list (split away by an order) shows RowGoneDialog instead.
+  const editId = openRowId(dialog, "edit");
+  const splitId = openRowId(dialog, "split");
+  const editing = rows.find((item) => item.id === editId);
+  const splitting = rows.find((item) => item.id === splitId);
 
   const query = search.trim().toLowerCase();
   const shown = rows.filter(
@@ -140,8 +156,8 @@ function MedicationStockBasePage() {
     <StockActions
       status={item.stockStatus}
       label={rowLabel(item)}
-      onEdit={() => setEditing(item)}
-      onSplit={() => setSplitting(item)}
+      onEdit={() => send({ type: "open", mode: "edit", id: item.id })}
+      onSplit={() => send({ type: "open", mode: "split", id: item.id })}
       className={className}
     />
   );
@@ -180,7 +196,7 @@ function MedicationStockBasePage() {
       cell: ({ row }) => (
         <ExpiryDate
           expiry={row.original.expiry}
-          flagged={row.original.stockStatus !== "dispensed"}
+          flagged={isLiveStock(row.original.stockStatus)}
         />
       ),
     }),
@@ -300,28 +316,38 @@ function MedicationStockBasePage() {
     <StockArea
       tab="stock"
       actions={
-        <Button onClick={() => setIsCreating(true)}>
+        <Button onClick={() => send({ type: "create" })}>
           <Plus aria-hidden />
           Add Stock
         </Button>
       }
       toolbar={stock && stock.length > 0 ? toolbar : undefined}
     >
-      {isCreating && <CreateModal setModalIsOpen={setIsCreating} />}
-      {editing && (
-        <EditStockModal
-          stock={editing}
-          unit={editing.unit}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {splitting && (
-        <SplittingModal
-          stock={splitting}
-          unit={splitting.unit}
-          onClose={() => setSplitting(null)}
-        />
-      )}
+      {dialog.kind === "create" && <CreateModal onClose={close} />}
+      {editId !== null &&
+        (editing ? (
+          <EditStockModal stock={editing} unit={editing.unit} onClose={close} />
+        ) : (
+          <RowGoneDialog
+            title="Edit Stock"
+            message={STOCK_SPLIT_AWAY_MESSAGE}
+            onClose={close}
+          />
+        ))}
+      {splitId !== null &&
+        (splitting ? (
+          <SplittingModal
+            stock={splitting}
+            unit={splitting.unit}
+            onClose={close}
+          />
+        ) : (
+          <RowGoneDialog
+            title="Split Stock"
+            message={STOCK_SPLIT_AWAY_MESSAGE}
+            onClose={close}
+          />
+        ))}
       <QueryStateView
         isLoading={isLoading}
         isError={isError}
@@ -346,7 +372,7 @@ function MedicationStockBasePage() {
             getRowId={(item) => String(item.id)}
             emptyMessage={EMPTY_MESSAGE}
             rowClassName={(item) =>
-              item.stockStatus === "active" || item.stockStatus === "reserved"
+              isLiveStock(item.stockStatus)
                 ? undefined
                 : "text-muted-foreground"
             }
@@ -355,9 +381,7 @@ function MedicationStockBasePage() {
               <li
                 className={cn(
                   "flex flex-col gap-1.5 px-3 py-2.5",
-                  item.stockStatus !== "active" &&
-                    item.stockStatus !== "reserved" &&
-                    "text-muted-foreground",
+                  !isLiveStock(item.stockStatus) && "text-muted-foreground",
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -377,7 +401,7 @@ function MedicationStockBasePage() {
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                   <ExpiryDate
                     expiry={item.expiry}
-                    flagged={item.stockStatus !== "dispensed"}
+                    flagged={isLiveStock(item.stockStatus)}
                   />
                   <StockStatusBadge status={item.stockStatus} />
                 </div>

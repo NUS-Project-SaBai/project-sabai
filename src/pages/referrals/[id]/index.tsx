@@ -2,7 +2,10 @@ import { useRouter } from "next/router";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
 import { AppPanel } from "@/components/app/AppPanel";
-import QueryStateView from "@/components/interactive/QueryStateView";
+import QueryStateView, {
+  StaleDataNotice,
+} from "@/components/interactive/QueryStateView";
+import { queryView } from "@/lib/machines/queryView";
 import { PatientBanner } from "@/components/patient/PatientBanner";
 import { PatientCode } from "@/components/PatientCode";
 import { PatientPhoto } from "@/components/PatientPhoto";
@@ -56,15 +59,14 @@ function ReferralDetailsPage() {
   const router = useRouter();
   const referralId = Number(router.query.id);
 
-  const {
-    data: referral,
-    isLoading,
-    isError,
-    refetch,
-  } = trpc.referralRouter.getById.useQuery(
+  const referralQuery = trpc.referralRouter.getById.useQuery(
     { id: referralId },
     { enabled: router.isReady && Number.isInteger(referralId) },
   );
+  // A failed background refresh keeps the loaded referral (and any edits in
+  // its forms) on screen, with a notice, instead of replacing it.
+  const view = queryView(referralQuery);
+  const referral = view.status === "ready" ? view.data : undefined;
   // The referral carries only a few patient fields; the banner (allergies,
   // sex, ID number) needs the full record.
   const patientQuery = trpc.patientsRouter.getById.useQuery(
@@ -73,9 +75,7 @@ function ReferralDetailsPage() {
   );
   const patient = patientQuery.data;
 
-  const isLoadingReferral = !router.isReady || isLoading;
-
-  if (isLoadingReferral || isError || !referral) {
+  if (!referral) {
     return (
       <div className="flex flex-col">
         <PageTitle title="Referral" />
@@ -86,14 +86,13 @@ function ReferralDetailsPage() {
         />
         <AppPanel flush>
           <QueryStateView
-            isLoading={isLoadingReferral}
-            isError={isError}
-            isEmpty={!isLoadingReferral && !isError && !referral}
+            query={referralQuery}
             emptyMessage="Referral not found"
             loadingMessage="Loading referral..."
-            onRetry={refetch}
+            errorMessage="The referral could not be loaded."
+            onRetry={() => void referralQuery.refetch()}
           >
-            {null}
+            {() => null}
           </QueryStateView>
         </AppPanel>
       </div>
@@ -109,6 +108,9 @@ function ReferralDetailsPage() {
         hideTitle
         className="mb-2"
       />
+      {view.status === "ready" && view.refreshError !== undefined ? (
+        <StaleDataNotice onRetry={() => void referralQuery.refetch()} />
+      ) : null}
       {patient ? (
         <PatientBanner
           patient={patient}

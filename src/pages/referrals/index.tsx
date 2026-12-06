@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { createColumnHelper } from "@tanstack/react-table";
 import { Building2, ChevronRight } from "lucide-react";
 import { cn } from "cn";
@@ -14,7 +15,10 @@ import QueryStateView from "@/components/interactive/QueryStateView";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
 import { ReferralStatusFilter } from "@/components/referrals/ReferralStatusFilter";
 import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
-import type { ReferralState } from "@/lib/constants/referralStates";
+import {
+  REFERRAL_STATES,
+  type ReferralState,
+} from "@/lib/constants/referralStates";
 import { formatShortVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
@@ -55,7 +59,10 @@ function ReferredFor({
 
 const columnHelper = createColumnHelper<Referral>();
 
-const columns = [
+/** Called when a row's status was changed from this list. */
+type OnStatusSaved = (referralId: number) => void;
+
+const makeColumns = (onStatusSaved: OnStatusSaved) => [
   columnHelper.accessor((referral) => referral.patientName, {
     id: "patient",
     header: "Patient",
@@ -99,6 +106,7 @@ const columns = [
         referralState={row.original.referralState}
         label={statusLabel(row.original)}
         className="w-32"
+        onSaved={() => onStatusSaved(row.original.id)}
       />
     ),
   }),
@@ -112,7 +120,13 @@ const columns = [
 ];
 
 /** Phone card: the patient opens the referral; status and PDF act alone. */
-function ReferralCard(referral: Referral) {
+function ReferralCard({
+  referral,
+  onStatusSaved,
+}: {
+  referral: Referral;
+  onStatusSaved: OnStatusSaved;
+}) {
   return (
     <li className="relative flex items-start gap-3 px-3 py-2.5 hover:bg-accent/60 has-[a.row-link:focus-visible]:bg-accent">
       <PatientPhoto pictureUrl={referral.patientImageUrl} size={40} />
@@ -152,6 +166,7 @@ function ReferralCard(referral: Referral) {
             referralState={referral.referralState}
             label={statusLabel(referral)}
             className="flex-1"
+            onSaved={() => onStatusSaved(referral.id)}
           />
           <ReferralPdfLink referralId={referral.id} compact />
         </div>
@@ -160,24 +175,54 @@ function ReferralCard(referral: Referral) {
   );
 }
 
-function ReferralsPage() {
-  const [status, setStatus] = useState<ReferralState | null>(null);
-  const {
-    data: referrals,
-    isLoading,
-    isError,
-    refetch,
-  } = trpc.referralRouter.list.useQuery();
+const NO_IDS: readonly number[] = [];
 
-  const rows = useMemo(
-    () =>
-      status
-        ? (referrals ?? []).filter(
-            (referral) => referral.referralState === status,
-          )
-        : (referrals ?? []),
-    [referrals, status],
-  );
+function parseStatus(
+  value: string | string[] | undefined,
+): ReferralState | null {
+  return REFERRAL_STATES.find((state) => state === value) ?? null;
+}
+
+function ReferralsPage() {
+  const router = useRouter();
+  // In the URL (?status=New), so the filter survives opening a referral and
+  // coming back.
+  const status = parseStatus(router.query.status);
+  const setStatus = (next: ReferralState | null) => {
+    const { status: _old, ...rest } = router.query;
+    void router.replace(
+      {
+        pathname: router.pathname,
+        query: next ? { ...rest, status: next } : rest,
+      },
+      undefined,
+      { shallow: true },
+    );
+  };
+
+  // Rows whose status was changed under the current filter stay listed until
+  // the filter changes, so a row does not vanish under the cursor.
+  const [kept, setKept] = useState<{
+    status: ReferralState | null;
+    ids: readonly number[];
+  }>({ status: null, ids: [] });
+  const keptIds = kept.status === status ? kept.ids : NO_IDS;
+  const keepRow: OnStatusSaved = (referralId) =>
+    setKept((current) => ({
+      status,
+      ids: [...(current.status === status ? current.ids : []), referralId],
+    }));
+
+  const referralsQuery = trpc.referralRouter.list.useQuery();
+  const referrals = referralsQuery.data;
+
+  const rows = status
+    ? (referrals ?? []).filter(
+        (referral) =>
+          referral.referralState === status || keptIds.includes(referral.id),
+      )
+    : (referrals ?? []);
+  const columns = makeColumns(keepRow);
 
   return (
     <div className="flex flex-col gap-3">
@@ -202,7 +247,7 @@ function ReferralsPage() {
         states={(referrals ?? []).map((referral) => referral.referralState)}
         value={status}
         onChange={setStatus}
-        isLoading={isLoading}
+        isLoading={referralsQuery.isLoading}
       />
       <AppPanel
         title={status ? `${status} referrals` : "All referrals"}
@@ -212,25 +257,28 @@ function ReferralsPage() {
         flush
       >
         <QueryStateView
-          isLoading={isLoading}
-          isError={isError}
-          isEmpty={!referrals || referrals.length === 0}
+          query={referralsQuery}
           loadingMessage="Loading referrals..."
+          errorMessage="Referrals could not be loaded."
           emptyMessage={EMPTY_MESSAGE}
-          onRetry={refetch}
+          onRetry={() => void referralsQuery.refetch()}
         >
-          <DataTable
-            columns={columns}
-            data={rows}
-            getRowId={(referral) => String(referral.id)}
-            emptyMessage={
-              status ? `No ${status.toLowerCase()} referrals.` : EMPTY_MESSAGE
-            }
-            getRowHref={(referral) => paths.referralsDetail(referral.id)}
-            rowLinkLabel={ROW_LINK_LABEL}
-            mobileListLabel="Referrals"
-            mobileCard={ReferralCard}
-          />
+          {() => (
+            <DataTable
+              columns={columns}
+              data={rows}
+              getRowId={(referral) => String(referral.id)}
+              emptyMessage={
+                status ? `No ${status.toLowerCase()} referrals.` : EMPTY_MESSAGE
+              }
+              getRowHref={(referral) => paths.referralsDetail(referral.id)}
+              rowLinkLabel={ROW_LINK_LABEL}
+              mobileListLabel="Referrals"
+              mobileCard={(referral) => (
+                <ReferralCard referral={referral} onStatusSaved={keepRow} />
+              )}
+            />
+          )}
         </QueryStateView>
       </AppPanel>
     </div>

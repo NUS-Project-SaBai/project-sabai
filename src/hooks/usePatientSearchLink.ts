@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useRouter } from "next/router";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
+import { queryView } from "@/lib/machines/queryView";
 
 /** Each place a patient can be opened, for the search's quick links. */
 export const patientDestinations = [
@@ -31,6 +32,10 @@ function matches(pathname: string, prefix: string) {
  * Where a patient picked in the search opens, from the current route: a
  * station's form on station screens, the latest referral on referral screens,
  * otherwise the patient record. `openLabel` and `placeholder` say which.
+ *
+ * On referral screens the target follows the referrals query: until it has
+ * loaded (or when it failed) a patient opens their record, and `target` and
+ * `openLabel` say so instead of promising the latest referral.
  */
 export function usePatientSearchLink(): {
   getPatientLink: (patientId: number) => string;
@@ -44,10 +49,18 @@ export function usePatientSearchLink(): {
   )?.[1];
   const onReferrals = matches(pathname, paths.referrals());
 
-  const { data: latestReferrals } =
-    trpc.referralRouter.latestByPatient.useQuery(undefined, {
-      enabled: onReferrals,
-    });
+  const referralsQuery = trpc.referralRouter.latestByPatient.useQuery(
+    undefined,
+    { enabled: onReferrals },
+  );
+  const referralsView = queryView({
+    data: referralsQuery.data,
+    isError: Boolean(referralsQuery.isError),
+    error: referralsQuery.error,
+  });
+  const latestReferrals =
+    referralsView.status === "ready" ? referralsView.data : undefined;
+  const referralsStatus = referralsView.status;
 
   return useMemo(() => {
     const station = patientDestinations.find((d) => d.key === stationKey);
@@ -57,6 +70,22 @@ export function usePatientSearchLink(): {
         target: station.key,
         openLabel: station.label,
         placeholder: `Find patient for ${station.label}…`,
+      };
+    }
+    if (onReferrals && referralsStatus === "pending") {
+      return {
+        getPatientLink: paths.patientDetail,
+        target: "record",
+        openLabel: "patient record (referrals loading)",
+        placeholder: "Find a patient's referral…",
+      };
+    }
+    if (onReferrals && referralsStatus === "error") {
+      return {
+        getPatientLink: paths.patientDetail,
+        target: "record",
+        openLabel: "patient record (referrals unavailable)",
+        placeholder: "Find a patient's referral…",
       };
     }
     if (onReferrals) {
@@ -81,5 +110,5 @@ export function usePatientSearchLink(): {
       openLabel: "patient record",
       placeholder: "Search patients and sections…",
     };
-  }, [stationKey, onReferrals, latestReferrals]);
+  }, [stationKey, onReferrals, referralsStatus, latestReferrals]);
 }

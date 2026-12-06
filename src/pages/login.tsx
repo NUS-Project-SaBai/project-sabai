@@ -5,7 +5,7 @@ import SabaiLogo from "@/components/SabaiLogo";
 import Head from "next/head";
 import { z } from "zod";
 import { useAppForm } from "@/components/form/app-form";
-import { paths } from "@/utils/paths";
+import { safeRedirectPath } from "@/lib/machines/authRedirect";
 import { LogIn, OctagonAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -49,7 +49,9 @@ export default function Login() {
           return;
         }
 
-        await router.push(paths.patient());
+        // Back to the page the proxy or an expired session sent us from,
+        // if it is a path on this site.
+        await router.replace(safeRedirectPath(router.query.redirectTo));
       } catch (err) {
         setError(
           err instanceof Error

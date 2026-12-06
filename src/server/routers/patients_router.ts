@@ -23,6 +23,7 @@ import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import { openVisitForPatient } from "@/server/utils/visits";
 import { ALL_PUBERTY_ITEMS, refinePubertyAges } from "@/lib/constants/puberty";
 import { throwNotFound } from "@/server/utils/dbErrors";
+import { assertVillageCodeAssignable } from "@/server/utils/assignments";
 import { blankToOmitted } from "@/lib/validation/text";
 
 type ReplacementImage = {
@@ -276,6 +277,9 @@ export const patientsRouter = router({
         });
       }
 
+      // Checked before uploading, so a refused village costs no upload.
+      await assertVillageCodeAssignable(db, villageCodeId);
+
       // Re-derive pediatric status server-side
       const isPediatric = calculateAge(dateOfBirth) < PEDIATRIC_AGE_THRESHOLD;
 
@@ -296,48 +300,65 @@ export const patientsRouter = router({
         }),
       ]);
 
-      const [newPatient] = await db
-        .insert(patients)
-        .values({
-          ...patientData,
-          dateOfBirth,
-          patientImagePublicId,
-          rekognitionFaceId,
-        })
-        .returning();
+      const hasChildVitals =
+        isPediatric &&
+        (scoliosis !== undefined || pallor !== undefined || hasPuberty);
+
+      // Patient, visit and vitals are saved together, so a failure never
+      // leaves a patient without a visit.
+      let newPatient;
+      try {
+        newPatient = await db.transaction(async (tx) => {
+          const [patient] = await tx
+            .insert(patients)
+            .values({
+              ...patientData,
+              dateOfBirth,
+              patientImagePublicId,
+              rekognitionFaceId,
+            })
+            .returning();
+
+          const newVisit = await openVisitForPatient(
+            tx,
+            patient.id,
+            villageCodeId,
+          );
+
+          if (hasChildVitals) {
+            const [vitalsRecord] = await tx
+              .insert(vitals)
+              .values({ visitId: newVisit.id })
+              .returning();
+
+            await tx
+              .insert(childVitals)
+              .values({ scoliosis, pallor, vitalId: vitalsRecord.id });
+
+            if (hasPuberty) {
+              await tx
+                .insert(puberty)
+                .values({ ...pubertyData, vitalId: vitalsRecord.id });
+            }
+          }
+
+          return patient;
+        });
+      } catch (error) {
+        // Nothing was saved, so the uploads belong to no one. Best effort.
+        await Promise.all([
+          deleteFromCloudinary(patientImagePublicId).catch((err) =>
+            console.error("Failed to delete unused patient image:", err),
+          ),
+          rekognitionFaceId ? deleteFaceprint(rekognitionFaceId) : undefined,
+        ]);
+        throw error;
+      }
 
       if (!rekognitionFaceId) {
         console.error(
           `Faceprint not generated for patient ${newPatient.id}; this patient is not searchable by face.`,
         );
-      }
-
-      const newVisit = await openVisitForPatient(
-        db,
-        newPatient.id,
-        villageCodeId,
-      );
-
-      const hasChildVitals =
-        isPediatric &&
-        (scoliosis !== undefined || pallor !== undefined || hasPuberty);
-      if (hasChildVitals) {
-        await db.transaction(async (tx) => {
-          const [vitalsRecord] = await tx
-            .insert(vitals)
-            .values({ visitId: newVisit.id })
-            .returning();
-
-          await tx
-            .insert(childVitals)
-            .values({ scoliosis, pallor, vitalId: vitalsRecord.id });
-
-          if (hasPuberty) {
-            await tx
-              .insert(puberty)
-              .values({ ...pubertyData, vitalId: vitalsRecord.id });
-          }
-        });
       }
 
       return newPatient;
@@ -431,6 +452,9 @@ export const patientsRouter = router({
       }),
     )
     .mutation(async ({ input }) => {
+      // Opens a visit, so the village must be one offered for new visits.
+      await assertVillageCodeAssignable(db, input.villageCodeId);
+
       const uploaded = await uploadReplacementPatientImage(
         input.id,
         input.patientImage,

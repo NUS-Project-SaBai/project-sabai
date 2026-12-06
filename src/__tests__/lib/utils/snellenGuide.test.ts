@@ -3,8 +3,12 @@ import {
   acuityRank,
   CHART_LINES,
   formatReading,
+  GUIDE_SESSION_START,
   GUIDE_START,
   guideAdvance,
+  guideSessionAdvance,
+  pickedReading,
+  type GuideSessionEvent,
   modifierLimits,
   needsPinhole,
   pinholeResult,
@@ -159,5 +163,85 @@ describe("guide state machine", () => {
       acuity,
     );
     expect(guideAdvance(acuity, { type: "answer", yes: true })).toBe(acuity);
+  });
+});
+
+describe("guide session (the dialog's machine)", () => {
+  const session = (...events: GuideSessionEvent[]) =>
+    events.reduce(guideSessionAdvance, GUIDE_SESSION_START);
+
+  it("picks a chart line and fine-tunes it within its limits", () => {
+    const picked = session(
+      { type: "start" },
+      { type: "pick", denominator: 9 },
+      { type: "adjust", modifier: -2 },
+    );
+    expect(pickedReading(picked)).toBe("6/9-2");
+    // 6/9 has 6 symbols: at most 2 missed, and the next line has 7: +3.
+    expect(guideSessionAdvance(picked, { type: "adjust", modifier: -3 })).toBe(
+      picked,
+    );
+    expect(
+      pickedReading(
+        guideSessionAdvance(picked, { type: "adjust", modifier: 3 }),
+      ),
+    ).toBe("6/9+3");
+    // Picking another line starts its fine-tuning again.
+    expect(
+      pickedReading(
+        guideSessionAdvance(picked, { type: "pick", denominator: 12 }),
+      ),
+    ).toBe("6/12");
+  });
+
+  it("clears the pick on every new step and goes back to the step as it was", () => {
+    const left = session(
+      { type: "start" },
+      { type: "pick", denominator: 6 },
+      { type: "read", value: "6/6" },
+    );
+    expect(left.guide.step).toEqual({ kind: "acuity", eye: "left" });
+    expect(left.pickedLine).toBeNull();
+
+    const back = guideSessionAdvance(left, { type: "back" });
+    expect(back.guide.step).toEqual({ kind: "acuity", eye: "right" });
+    expect(back.history).toHaveLength(1);
+    expect(guideSessionAdvance(GUIDE_SESSION_START, { type: "back" })).toBe(
+      GUIDE_SESSION_START,
+    );
+  });
+
+  it("starts over from setup", () => {
+    const review = session(
+      { type: "start" },
+      { type: "read", value: "6/6" },
+      { type: "read", value: "6/6" },
+    );
+    expect(review.guide.step).toEqual({ kind: "review" });
+    expect(guideSessionAdvance(review, { type: "restart" })).toBe(
+      GUIDE_SESSION_START,
+    );
+    expect(guideSessionAdvance(GUIDE_SESSION_START, { type: "restart" })).toBe(
+      GUIDE_SESSION_START,
+    );
+  });
+
+  it("ignores picks off the chart steps and unknown lines", () => {
+    expect(
+      guideSessionAdvance(GUIDE_SESSION_START, {
+        type: "pick",
+        denominator: 9,
+      }),
+    ).toBe(GUIDE_SESSION_START);
+    const acuity = session({ type: "start" });
+    expect(guideSessionAdvance(acuity, { type: "pick", denominator: 7 })).toBe(
+      acuity,
+    );
+    expect(guideSessionAdvance(acuity, { type: "adjust", modifier: 1 })).toBe(
+      acuity,
+    );
+    expect(guideSessionAdvance(acuity, { type: "read", value: "banana" })).toBe(
+      acuity,
+    );
   });
 });

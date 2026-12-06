@@ -7,7 +7,7 @@ import { consults, diagnosis } from "@/db/schema/consults";
 import { withUserTransaction } from "@/db/withUserTransaction";
 import { createOrderInTransaction } from "@/server/utils/createOrder";
 import { insertReferral } from "@/server/utils/createReferral";
-import { isWithinConsultEditWindow } from "@/lib/utils/consult";
+import { canEditConsult, isConsultAuthor } from "@/lib/domain/consult";
 import {
   createConsultInput,
   updateConsultInput,
@@ -92,7 +92,7 @@ export const consultsRouter = router({
 
       return rows.map((consult) => ({
         ...consult,
-        isAuthor: consult.doctorId === ctx.appUser.id,
+        isAuthor: isConsultAuthor(consult, ctx.appUser.id),
         diagnoses: diagnoses.filter((d) => d.consultId === consult.id),
       }));
     }),
@@ -116,19 +116,12 @@ export const consultsRouter = router({
         throwNotFound("Consult not found.");
       }
 
-      if (existing.doctorId !== ctx.appUser.id) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Only the doctor who wrote this consult can edit it.",
-        });
-      }
-
-      if (!isWithinConsultEditWindow(existing.date)) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message:
-            "This consult can no longer be edited (24-hour window has passed).",
-        });
+      const editable = canEditConsult(
+        { doctorId: existing.doctorId, createdAt: existing.date },
+        ctx.appUser.id,
+      );
+      if (!editable.ok) {
+        throw new TRPCError({ code: "FORBIDDEN", message: editable.message });
       }
 
       return db.transaction(async (tx) => {

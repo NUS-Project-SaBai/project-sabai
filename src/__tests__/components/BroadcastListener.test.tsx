@@ -103,4 +103,18 @@ describe("BroadcastListener", () => {
       expect.objectContaining({ accessToken: null }),
     );
   });
+
+  it("backfills the history each time the channel (re)subscribes", () => {
+    mockUseSession.mockReturnValue({ session: { access_token: "token-1" } });
+    const { queryClient } = renderWithTrpc(<BroadcastListener />, {
+      handlers: () => undefined,
+    });
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    act(() =>
+      vi.mocked(useBroadcastListener).mock.lastCall?.[0].onSubscribed?.(),
+    );
+
+    expect(invalidate).toHaveBeenCalledTimes(1);
+  });
 });

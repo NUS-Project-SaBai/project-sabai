@@ -115,4 +115,42 @@ describe("ReferralStateDropdown", () => {
       await screen.findByText("Failed to update referral status"),
     ).toBeInTheDocument();
   });
+
+  it("shows the picked status while it saves, until the referral is refreshed (regression)", async () => {
+    // Given - the list refresh has not come back yet
+    let finishRefresh!: () => void;
+    listInvalidate.mockReturnValueOnce(
+      new Promise<void>((resolve) => (finishRefresh = resolve)),
+    );
+    renderDropdown();
+    const select = screen.getByRole("combobox", { name: "Referral status" });
+
+    // When - Seen is picked
+    await userEvent.selectOptions(select, "Seen");
+
+    // Then - Seen shows (not New) while saving, and after success until the refresh lands
+    expect(select).toHaveValue("Seen");
+    expect(select).toBeDisabled();
+    await act(async () => {
+      void mutationOptions.onSuccess();
+    });
+    expect(select).toHaveValue("Seen");
+    expect(select).toBeDisabled();
+
+    await act(async () => finishRefresh());
+    // The parent still passes New here; a real refresh would pass Seen.
+    expect(select).toBeEnabled();
+  });
+
+  it("goes back to the saved status when the update fails", async () => {
+    renderDropdown();
+    const select = screen.getByRole("combobox", { name: "Referral status" });
+    await userEvent.selectOptions(select, "Completed");
+    expect(select).toHaveValue("Completed");
+
+    act(() => mutationOptions.onError());
+
+    expect(select).toHaveValue("New");
+    expect(select).toBeEnabled();
+  });
 });

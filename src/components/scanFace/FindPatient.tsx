@@ -3,22 +3,22 @@ import { AppPanel } from "@/components/app/AppPanel";
 import { trpc } from "@/utils/trpc";
 import useDebounce from "@/hooks/useDebounce";
 import { createPatientSearch } from "@/lib/utils/patient-search";
-import DuplicateVisitModal from "./DuplicateVisitModal";
 import {
   PatientResultRow,
   PatientSearchBox,
   ResultMessage,
   StartVisitButton,
 } from "./PatientResultList";
-import { useStartVisit } from "./useStartVisit";
+import type { StartVisit } from "./useStartVisit";
 
 const MAX_RESULTS = 10;
 
 /**
  * Start a visit without the camera: find the patient by name, patient ID or
- * ID number (the same index as the app bar search).
+ * ID number (the same index as the app bar search). `visit` is the page's
+ * one visit starter, shared with the face matches.
  */
-export default function FindPatient() {
+export default function FindPatient({ visit }: { visit: StartVisit }) {
   const [searchText, setSearchText] = useState("");
   const debouncedSearchText = useDebounce(searchText, 200);
   const {
@@ -26,7 +26,6 @@ export default function FindPatient() {
     isLoading,
     isError,
   } = trpc.patientsRouter.listWithLatestVisit.useQuery();
-  const visit = useStartVisit();
 
   const searchPatients = useMemo(
     () => createPatientSearch(patients ?? []),
@@ -66,7 +65,7 @@ export default function FindPatient() {
                 onStart={() => visit.start(patient)}
                 disabled={visit.busy}
                 starting={visit.startingId === patient.id}
-                started={visit.startedIds.has(patient.id)}
+                started={visit.isStarted(patient.id)}
               />
             }
           />
@@ -76,9 +75,6 @@ export default function FindPatient() {
   }
 
   const body = renderResults();
-  const confirmationName = patients?.find(
-    (patient) => patient.id === visit.confirmation?.patientId,
-  )?.name;
 
   return (
     <AppPanel
@@ -95,15 +91,6 @@ export default function FindPatient() {
         />
       </div>
       {body ? <div className="border-t border-border">{body}</div> : null}
-      <DuplicateVisitModal
-        confirmation={visit.confirmation}
-        patientName={confirmationName}
-        prompt="Start another visit anyway?"
-        onCancel={visit.dismiss}
-        onConfirm={visit.confirm}
-        confirmLabel={visit.isCreating ? "Starting…" : undefined}
-        confirmDisabled={visit.isCreating}
-      />
     </AppPanel>
   );
 }

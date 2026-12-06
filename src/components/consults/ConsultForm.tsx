@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useImperativeHandle, useMemo, useState } from "react";
 import { useSelector } from "@tanstack/react-form";
 import toast from "react-hot-toast";
 import { Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
-import { trpc } from "@/utils/trpc";
+import { trpc, type RouterOutput } from "@/utils/trpc";
 import { AppPanel } from "@/components/app/AppPanel";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,44 +12,173 @@ import {
   SaveButton,
   useAppForm,
 } from "@/components/form/app-form";
+import {
+  useFormChanged,
+  useStationRecord,
+} from "@/components/form/use-station-record";
 import { RequiredMark, fieldLabelClassName } from "@/components/form/fields";
 import { consultFormSchema } from "@/lib/validation/consults";
 import { DIAGNOSIS_CATEGORY_OPTIONS } from "@/lib/constants/consults";
 import { REFERRAL_CATEGORY_OPTIONS } from "@/lib/constants/referralCategories";
 import {
+  toConsultFormValues,
   toCreateConsultInput,
   toUpdateConsultInput,
 } from "@/lib/mappers/consult.mapper";
+import type { DraftStatus } from "@/lib/machines/consultEditor";
+import { sameFormValue } from "@/lib/machines/stationRecord";
 import OrderModal from "./OrderModal";
 import { BLANK_CONSULT, ConsultFormValues } from "@/types/consults";
 import type { ConsultWithDiagnoses } from "@/types/consults";
 
+/** A new consult, or a saved one being edited (orders and referral locked). */
+export type ConsultFormMode =
+  | { kind: "new" }
+  | {
+      kind: "edit";
+      consult: ConsultWithDiagnoses;
+      /** The edit was saved or cancelled: go back to a new consult. */
+      onDone: () => void;
+    };
+
+/** Lets the page ask whether leaving the form would lose work. */
+export interface ConsultFormHandle {
+  draftStatus: () => DraftStatus;
+}
+
 type ConsultFormProps = {
   visitId: number;
   drugAllergy: string;
-  defaultValues?: ConsultFormValues;
-  /** When set, the form updates this consult instead of creating one. */
-  editingConsult?: ConsultWithDiagnoses | null;
-  /** Called when editing is cancelled or the update succeeds. */
-  onCancelEdit?: () => void;
+  mode?: ConsultFormMode;
+  ref?: React.Ref<ConsultFormHandle>;
 };
 
+type SavedConsult =
+  | RouterOutput["consultsRouter"]["create"]
+  | RouterOutput["consultsRouter"]["update"];
+
+const NEW_CONSULT: ConsultFormMode = { kind: "new" };
+
+const toFormValues = (consult: ConsultWithDiagnoses | null) =>
+  consult ? toConsultFormValues(consult) : BLANK_CONSULT;
+
+/**
+ * The doctor's consult form. Render with a `key` per visit and mode, so
+ * switching starts a fresh form; the page asks `draftStatus` (via `ref`)
+ * before switching. While saving, the fields are locked: after a save the
+ * form leaves this consult (blank for the next one, or back from editing),
+ * so anything typed meanwhile would be lost.
+ */
 export function ConsultForm({
   visitId,
   drugAllergy,
-  defaultValues = BLANK_CONSULT,
-  editingConsult,
-  onCancelEdit,
+  mode = NEW_CONSULT,
+  ref,
 }: ConsultFormProps) {
-  const isEditing = !!editingConsult;
+  const editingConsult = mode.kind === "edit" ? mode.consult : null;
+  const isEditing = editingConsult !== null;
+  const utils = trpc.useUtils();
 
+  const station = useStationRecord<
+    ConsultWithDiagnoses,
+    ConsultFormValues,
+    SavedConsult
+  >({
+    loaded: editingConsult,
+    toFormValues,
+    // After creating, the form is a blank new consult again.
+    toRecord: () => editingConsult,
+    onSaved: (saved, submitted) => {
+      // Runs from the mutation hook, so it still runs if the form unmounted.
+      void utils.consultsRouter.getByVisitId.invalidate({ visitId });
+      if (mode.kind === "edit") {
+        toast.success("Consult updated successfully!");
+        mode.onDone();
+        return;
+      }
+      onCreated(saved as RouterOutput["consultsRouter"]["create"], submitted);
+    },
+    errorMessage: isEditing
+      ? "Failed to update consult."
+      : "Failed to save consult.",
+    errorMessages: isEditing
+      ? {
+          FORBIDDEN:
+            "This consult can no longer be edited: only its doctor can, within 24 hours.",
+          NOT_FOUND: "This consult no longer exists.",
+        }
+      : undefined,
+  });
+
+  function onCreated(
+    consult: RouterOutput["consultsRouter"]["create"],
+    data: ConsultFormValues,
+  ) {
+    if (data.referredFor !== "Not Referred") {
+      toast.success("Referral submitted!");
+    }
+
+    // Placing an order reserves and splits medication_stock rows.
+    if (data.orders.length > 0) {
+      void utils.medicationStockRouter.invalidate();
+    }
+
+    const unfilled = (consult.failedOrders ?? []).map(
+      ({ index, message }) =>
+        `${data.orders[index]?.activeIngredientName ?? "Medication"} (${message})`,
+    );
+    if (unfilled.length > 0) {
+      toast.error(
+        `Consult saved, but ${unfilled.length} order(s) could not be filled: ${unfilled.join(", ")}. Please re-order from the pharmacy.`,
+        { duration: 10000 },
+      );
+    } else {
+      toast.success("Consult has been saved successfully!");
+    }
+  }
+
+  const createConsult = trpc.consultsRouter.create.useMutation(
+    station.mutationOptions,
+  );
+  const updateConsult = trpc.consultsRouter.update.useMutation(
+    station.mutationOptions,
+  );
+
+  const defaultValues = useMemo(
+    () => toFormValues(editingConsult),
+    [editingConsult],
+  );
   const form = useAppForm({
     defaultValues,
     validators: { onChange: consultFormSchema },
-    onSubmit: ({ value }) => onSubmit(value),
+    onSubmit: ({ value, formApi }) =>
+      station.submit({
+        form: formApi,
+        values: value,
+        baseline: defaultValues,
+        save: () => {
+          // Orders and referrals are not editable.
+          if (editingConsult) {
+            updateConsult.mutate(
+              toUpdateConsultInput(value, editingConsult.id),
+            );
+          } else {
+            createConsult.mutate(toCreateConsultInput(value, visitId));
+          }
+        },
+      }),
     onSubmitInvalid: () =>
       toast.error("Please fill in all required fields before saving."),
   });
+
+  useImperativeHandle(ref, () => ({
+    draftStatus: () =>
+      station.isSaving()
+        ? "saving"
+        : sameFormValue(form.state.values, defaultValues)
+          ? "clean"
+          : "dirty",
+  }));
 
   const referredFor = useSelector(
     form.store,
@@ -57,78 +186,15 @@ export function ConsultForm({
   );
   const showReferralNotes = referredFor !== "Not Referred";
   const stagedOrders = useSelector(form.store, (state) => state.values.orders);
-  const isDirty = useSelector(form.store, (state) => state.isDirty);
+  const isDirty = useFormChanged(form, defaultValues);
 
   const [orderModalIsOpen, setOrderModalIsOpen] = useState(false);
-
-  const utils = trpc.useUtils();
-  const createConsult = trpc.consultsRouter.create.useMutation();
-  const updateConsult = trpc.consultsRouter.update.useMutation();
-  const [isSaving, setIsSaving] = useState(false);
-
-  const onSubmit = (data: ConsultFormValues) => {
-    // Orders and referrals are not editable.
-    if (editingConsult) {
-      updateConsult.mutate(toUpdateConsultInput(data, editingConsult.id), {
-        onSuccess: () => {
-          utils.consultsRouter.getByVisitId.invalidate({ visitId });
-          toast.success("Consult updated successfully!");
-          onCancelEdit?.();
-        },
-        onError: (err) =>
-          toast.error(err.message ?? "Failed to update consult."),
-      });
-      return;
-    }
-
-    setIsSaving(true);
-
-    createConsult.mutate(toCreateConsultInput(data, visitId), {
-      onSuccess: (consult) => {
-        if (data.referredFor !== "Not Referred") {
-          toast.success("Referral submitted!");
-        }
-
-        const unfilled = (consult.failedOrders ?? []).map(
-          ({ index, message }) =>
-            `${data.orders[index]?.activeIngredientName ?? "Medication"} (${message})`,
-        );
-
-        utils.consultsRouter.getByVisitId.invalidate({ visitId });
-        // Placing an order reserves and splits medication_stock rows.
-        if (data.orders.length > 0) {
-          utils.medicationStockRouter.invalidate();
-        }
-
-        if (unfilled.length > 0) {
-          toast.error(
-            `Consult saved, but ${unfilled.length} order(s) could not be filled: ${unfilled.join(", ")}. Please re-order from the pharmacy.`,
-            { duration: 10000 },
-          );
-        } else {
-          toast.success("Consult has been saved successfully!");
-        }
-
-        form.reset(BLANK_CONSULT);
-        setIsSaving(false);
-      },
-      onError: () => {
-        setIsSaving(false);
-        toast.error("Failed to save consult.");
-      },
-    });
-  };
-
-  const handleCancel = () => {
-    form.reset(BLANK_CONSULT);
-    onCancelEdit?.();
-  };
 
   return (
     <>
       {orderModalIsOpen && (
         <OrderModal
-          setOrderModalIsOpen={setOrderModalIsOpen}
+          onClose={() => setOrderModalIsOpen(false)}
           onSave={(order) => form.pushFieldValue("orders", order)}
           stagedOrders={stagedOrders}
           drugAllergy={drugAllergy}
@@ -136,6 +202,7 @@ export function ConsultForm({
       )}
       <KeyboardForm
         onSubmit={form.handleSubmit}
+        busy={station.saving}
         aria-label={isEditing ? "Edit consult" : "Doctor's consult form"}
         className="min-w-0"
       >
@@ -146,7 +213,10 @@ export function ConsultForm({
           }
           className={isEditing ? "border-primary" : undefined}
         >
-          <div className="flex flex-col gap-3">
+          <fieldset
+            disabled={station.saving}
+            className="flex min-w-0 flex-col gap-3"
+          >
             <form.AppField name="pastMedicalHistory">
               {(field) => (
                 <field.TextareaField
@@ -326,18 +396,23 @@ export function ConsultForm({
                 />
               )}
             </form.AppField>
-          </div>
+          </fieldset>
         </AppPanel>
 
-        <SaveBar dirty={isDirty}>
-          {isEditing && (
-            <Button type="button" variant="outline" onClick={handleCancel}>
+        <SaveBar dirty={isDirty} status={station.status}>
+          {mode.kind === "edit" && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={station.saving}
+              onClick={mode.onDone}
+            >
               Cancel
             </Button>
           )}
           <SaveButton
             label={isEditing ? "Save Changes" : "Save Consult"}
-            saving={isSaving || updateConsult.isPending}
+            saving={station.saving}
           />
         </SaveBar>
       </KeyboardForm>

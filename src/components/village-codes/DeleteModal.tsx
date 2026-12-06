@@ -5,6 +5,13 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ModalToast from "@/components/interactive/ModalToast";
 import { useFormMutation } from "@/hooks/useFormMutation";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  canCloseDialog,
+  canSubmitDialog,
+  OPEN_DIALOG,
+  saveDialogMachine,
+} from "@/lib/machines/saveDialog";
 
 export default function DeleteModal({
   code,
@@ -14,6 +21,11 @@ export default function DeleteModal({
   code: VillageCode;
 }) {
   const utils = trpc.useUtils();
+  const [dialog, send] = useMachine(saveDialogMachine, OPEN_DIALOG);
+  const canClose = canCloseDialog(dialog);
+  const requestClose = () => {
+    if (canClose) onClose();
+  };
   const deleteMutation = useFormMutation<{ id: number }>(
     trpc.villageCodesRouter.delete.useMutation,
     {
@@ -22,12 +34,22 @@ export default function DeleteModal({
         "Unable to delete village code. Check that there are no visits with this village code before deleting.",
       errorToast: { toasterId: "modal" },
       invalidate: () => utils.villageCodesRouter.list.invalidate(),
-      onSuccess: onClose,
+      onSuccess: () => {
+        send({ type: "succeeded" });
+        onClose();
+      },
+      onError: () => send({ type: "failed" }),
     },
   );
 
+  const confirmDelete = () => {
+    if (!canSubmitDialog(dialog)) return;
+    send({ type: "submit" });
+    deleteMutation.mutate({ id: code.id });
+  };
+
   return (
-    <Modal title="Confirm Deletion" onClose={onClose}>
+    <Modal title="Confirm Deletion" onClose={requestClose} canClose={canClose}>
       <ModalToast />
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Code</dt>
@@ -39,16 +61,16 @@ export default function DeleteModal({
         A code used by any visit cannot be deleted; hide it instead.
       </p>
       <div className="mt-4 flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" disabled={!canClose} onClick={requestClose}>
           Cancel
         </Button>
         <Button
           variant="destructive"
-          onClick={() => deleteMutation.mutate({ id: code.id })}
-          disabled={deleteMutation.isPending}
+          onClick={confirmDelete}
+          disabled={!canSubmitDialog(dialog)}
         >
           <Trash2 aria-hidden />
-          {deleteMutation.isPending ? "Deleting..." : "Confirm"}
+          {dialog.kind === "saving" ? "Deleting..." : "Confirm"}
         </Button>
       </div>
     </Modal>

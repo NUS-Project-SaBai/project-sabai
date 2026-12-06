@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import { queryView } from "@/lib/machines/queryView";
 import { AppPanel } from "@/components/app/AppPanel";
 import {
   computeBmi,
@@ -73,6 +74,25 @@ function EmptyLine({ children }: { children: React.ReactNode }) {
   return <p className="px-3 py-2 text-sm text-muted-foreground">{children}</p>;
 }
 
+/** A reading that failed to load: never shown as "not recorded". */
+function LoadError({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <p
+      role="alert"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-sm font-semibold text-destructive"
+    >
+      {what} for this visit could not be loaded.
+      <button
+        type="button"
+        onClick={onRetry}
+        className="font-semibold underline hover:no-underline"
+      >
+        Try again
+      </button>
+    </p>
+  );
+}
+
 function PanelLink({ href, children }: { href: string; children: string }) {
   return (
     <Link
@@ -97,14 +117,20 @@ export function VisitSummaryPanel({
   /** Adds "Edit vitals" / "Edit vision" links to those stations. */
   patientId?: number;
 }) {
-  const { data: vitals, isLoading: vitalsLoading } =
-    trpc.vitalsRouter.getByVisitId.useQuery({ visitId });
-  const { data: eyesight, isLoading: eyesightLoading } =
-    trpc.eyesightRouter.getByVisitId.useQuery({ visitId });
+  const vitalsQuery = trpc.vitalsRouter.getByVisitId.useQuery({ visitId });
+  const eyesightQuery = trpc.eyesightRouter.getByVisitId.useQuery({ visitId });
+  // `null` is "not recorded"; a failed load is an error, never "not recorded".
+  const vitalsView = queryView(vitalsQuery, () => false);
+  const eyesightView = queryView(eyesightQuery, () => false);
 
-  if (vitalsLoading || eyesightLoading) {
+  if (vitalsView.status === "pending" || eyesightView.status === "pending") {
     return <LoadingSpinner message="Loading vitals..." className="p-6" />;
   }
+
+  const vitals = vitalsView.status === "ready" ? vitalsView.data : null;
+  const eyesight = eyesightView.status === "ready" ? eyesightView.data : null;
+  const vitalsFailed = vitalsView.status === "error";
+  const eyesightFailed = eyesightView.status === "error";
 
   const bloodPressure = vitals
     ? formatBloodPressure(vitals.systolic, vitals.diastolic).replaceAll(
@@ -116,20 +142,24 @@ export function VisitSummaryPanel({
     ? computeBmi(vitals.height ?? null, vitals.weight ?? null)
     : null;
 
-  const vitalsSummary = vitals
-    ? [
-        bloodPressure !== "–" && `BP ${bloodPressure}`,
-        !isMissing(vitals.heartRate) && `HR ${vitals.heartRate}`,
-        !isMissing(vitals.temperature) && `${vitals.temperature} °C`,
-        vitals.diabetesMellitus === true && "Diabetic",
-      ]
-        .filter(Boolean)
-        .join(" · ") || "No readings"
-    : "Not recorded";
+  const vitalsSummary = vitalsFailed
+    ? "Couldn't load"
+    : vitals
+      ? [
+          bloodPressure !== "–" && `BP ${bloodPressure}`,
+          !isMissing(vitals.heartRate) && `HR ${vitals.heartRate}`,
+          !isMissing(vitals.temperature) && `${vitals.temperature} °C`,
+          vitals.diabetesMellitus === true && "Diabetic",
+        ]
+          .filter(Boolean)
+          .join(" · ") || "No readings"
+      : "Not recorded";
 
-  const visionSummary = eyesight
-    ? `R ${show(eyesight.rightEyeDegree)} · L ${show(eyesight.leftEyeDegree)}`
-    : "Not recorded";
+  const visionSummary = eyesightFailed
+    ? "Couldn't load"
+    : eyesight
+      ? `R ${show(eyesight.rightEyeDegree)} · L ${show(eyesight.leftEyeDegree)}`
+      : "Not recorded";
 
   return (
     <>
@@ -143,12 +173,14 @@ export function VisitSummaryPanel({
         actions={
           patientId !== undefined && (
             <PanelLink href={paths.vitalsDetail(patientId)}>
-              {vitals ? "Edit vitals →" : "Record vitals →"}
+              {vitals || vitalsFailed ? "Edit vitals →" : "Record vitals →"}
             </PanelLink>
           )
         }
       >
-        {!vitals ? (
+        {vitalsFailed ? (
+          <LoadError what="Vitals" onRetry={() => void vitalsQuery.refetch()} />
+        ) : !vitals ? (
           <EmptyLine>No vitals recorded for this visit.</EmptyLine>
         ) : (
           <>
@@ -223,12 +255,17 @@ export function VisitSummaryPanel({
         actions={
           patientId !== undefined && (
             <PanelLink href={paths.visionUpdateVision(patientId)}>
-              {eyesight ? "Edit vision →" : "Record vision →"}
+              {eyesight || eyesightFailed ? "Edit vision →" : "Record vision →"}
             </PanelLink>
           )
         }
       >
-        {!eyesight ? (
+        {eyesightFailed ? (
+          <LoadError
+            what="Vision"
+            onRetry={() => void eyesightQuery.refetch()}
+          />
+        ) : !eyesight ? (
           <EmptyLine>No vision recorded for this visit.</EmptyLine>
         ) : (
           <SummaryGrid

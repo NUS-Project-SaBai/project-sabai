@@ -3,7 +3,11 @@ import { rememberPatient } from "@/hooks/useRecentPatients";
 import { useRouter } from "next/router";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StaleDataNotice } from "@/components/interactive/QueryStateView";
+import { queryView } from "@/lib/machines/queryView";
 import {
   Select,
   SelectContent,
@@ -40,6 +44,11 @@ export interface VisitScopedPatientPageProps {
   emptyVisitsMessage: string;
   /** Extra buttons for the patient banner (Edit details is always there). */
   actions?: (patient: VisitScopedPatient) => ReactNode;
+  /**
+   * Asked before switching to another visit, e.g. to keep an unsaved form:
+   * return `false` to stay on the current visit.
+   */
+  confirmVisitChange?: () => boolean;
 }
 
 function LoadingState() {
@@ -57,14 +66,26 @@ function LoadingState() {
   );
 }
 
-function ErrorState({ message }: { message: string }) {
+function ErrorState({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
   return (
-    <p
+    <div
       role="alert"
-      className="border border-destructive/40 bg-destructive/5 p-4 text-sm font-semibold text-destructive"
+      className="flex flex-wrap items-center gap-3 border border-destructive/40 bg-destructive/5 p-4 text-sm font-semibold text-destructive"
     >
       {message}
-    </p>
+      {onRetry ? (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          <RefreshCw aria-hidden />
+          Try again
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -89,9 +110,14 @@ function VisitScopedPatientPageContent({
   children,
   emptyVisitsMessage,
   actions,
+  confirmVisitChange,
 }: VisitScopedPatientPageProps) {
-  // The user's pick, while that visit still exists; otherwise the default.
-  const [chosenVisitValue, setChosenVisitValue] = useState<string | null>(null);
+  // The user's pick for this patient, while that visit still exists;
+  // otherwise the default. Another patient starts from the default again.
+  const [chosen, setChosen] = useState<{
+    patientId: number;
+    visitValue: string;
+  } | null>(null);
 
   const patientQuery = trpc.patientsRouter.getById.useQuery(
     { id: patientId },
@@ -102,7 +128,13 @@ function VisitScopedPatientPageContent({
     { enabled: !!patientId },
   );
 
-  const visits = visitsQuery.data;
+  // Loaded data stays on screen when a background refetch fails, so an
+  // unsaved form below is never replaced by an error.
+  const patientView = queryView(patientQuery, (data) => data === null);
+  const visitsView = queryView(visitsQuery);
+  const visits = visitsView.status === "ready" ? visitsView.data : undefined;
+  const chosenVisitValue =
+    chosen?.patientId === patientId ? chosen.visitValue : null;
   const defaultVisitValue =
     autoSelect === "single"
       ? visits?.length === 1
@@ -121,23 +153,47 @@ function VisitScopedPatientPageContent({
     if (foundId) rememberPatient(foundId);
   }, [foundId]);
 
-  if (patientQuery.isLoading || visitsQuery.isLoading) return <LoadingState />;
+  const retry = () => {
+    void patientQuery.refetch();
+    void visitsQuery.refetch();
+  };
 
-  if (patientQuery.isError || visitsQuery.isError) {
+  // A malformed id never loads (the queries stay disabled).
+  if (!patientId) return <ErrorState message="Patient not found" />;
+  if (patientView.status === "error" || visitsView.status === "error") {
     return (
-      <ErrorState message="Unable to load patient and visits. Please try again." />
+      <ErrorState
+        message="Unable to load patient and visits. Please try again."
+        onRetry={retry}
+      />
     );
   }
-
-  const patient = patientQuery.data;
+  if (patientView.status === "pending" || visitsView.status === "pending") {
+    return <LoadingState />;
+  }
+  const patient = patientView.status === "ready" ? patientView.data : null;
   if (!patient) return <ErrorState message="Patient not found" />;
+  const refreshFailed =
+    patientView.refreshError !== undefined ||
+    visitsView.refreshError !== undefined;
 
   const selectedVisit =
     visits?.find((visit) => visit.id.toString() === selectedVisitValue) ?? null;
   const hasVisits = !!visits && visits.length > 0;
 
+  const chooseVisit = (visitValue: string) => {
+    if (visitValue === selectedVisitValue) return;
+    if (confirmVisitChange && !confirmVisitChange()) return;
+    setChosen({ patientId, visitValue });
+  };
+
   return (
     <div className="flex flex-col">
+      {refreshFailed ? (
+        <div className="mb-2 border border-warning-border">
+          <StaleDataNotice onRetry={retry} />
+        </div>
+      ) : null}
       {/* No patient name in the tab title: it shows in history and on shared screens. */}
       <PageTitle title={station.name} />
       <PageHeader
@@ -170,10 +226,7 @@ function VisitScopedPatientPageContent({
           >
             Visit
           </label>
-          <Select
-            value={selectedVisitValue}
-            onValueChange={setChosenVisitValue}
-          >
+          <Select value={selectedVisitValue} onValueChange={chooseVisit}>
             <SelectTrigger
               id="visit-select"
               aria-label="Choose visit"

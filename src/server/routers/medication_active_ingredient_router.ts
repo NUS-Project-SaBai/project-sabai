@@ -7,6 +7,10 @@ import {
   createActiveIngredientInput,
   updateActiveIngredientInput,
 } from "@/server/schemas/medicationActiveIngredients";
+import { mapDrizzleError } from "@/server/utils/dbErrors";
+
+export const INGREDIENT_IN_USE_MESSAGE =
+  "This active ingredient still has brands. Delete or reassign its brands before deleting it.";
 
 export const medicationActiveIngredientsRouter = router({
   list: protectedProcedure.query(async () => {
@@ -52,10 +56,14 @@ export const medicationActiveIngredientsRouter = router({
       }),
     )
     .mutation(async ({ input }) => {
-      const [result] = await db
-        .delete(medicationActiveIngredients)
-        .where(eq(medicationActiveIngredients.id, input.id))
-        .returning({ id: medicationActiveIngredients.id });
-      return { success: !!result };
+      try {
+        const [result] = await db
+          .delete(medicationActiveIngredients)
+          .where(eq(medicationActiveIngredients.id, input.id))
+          .returning({ id: medicationActiveIngredients.id });
+        return { success: !!result };
+      } catch (error) {
+        mapDrizzleError(error, { fkMessage: INGREDIENT_IN_USE_MESSAGE });
+      }
     }),
 });

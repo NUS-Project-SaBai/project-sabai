@@ -1,7 +1,13 @@
 import PatientVitalsPage from "@/pages/vitals/[id]";
 import { trpc } from "@/utils/trpc";
 import { Toaster, toast } from "react-hot-toast";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { assertLoadingSpinner } from "@/__tests__/utils/helper-functions";
 import { useRouter } from "next/router";
@@ -102,7 +108,7 @@ describe("VitalsForm", () => {
 
   test("renders loading spinner while vitals data is loading", async () => {
     mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
-      data: null,
+      data: undefined,
       isLoading: true,
     });
 
@@ -439,5 +445,139 @@ describe("VitalsForm", () => {
         expect.objectContaining({ diabetesMellitus: null }),
       ),
     );
+  });
+  describe("save cycle", () => {
+    type Options = {
+      onSuccess: (saved: unknown) => void;
+      onError: (error: unknown) => void;
+    };
+    let createOptions: Options;
+    let createMutate: ReturnType<typeof vi.fn>;
+    let updateMutate: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      createMutate = vi.fn();
+      updateMutate = vi.fn();
+      mockTrpc.vitalsRouter.updateByVisitId.useMutation.mockReturnValue({
+        mutate: updateMutate,
+        isPending: false,
+      });
+      mockTrpc.vitalsRouter.create.useMutation.mockImplementation(
+        (options: Options) => {
+          createOptions = options;
+          return { mutate: createMutate, isPending: false };
+        },
+      );
+      mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+    });
+
+    test("a second Ctrl+S while saving does not create a second record", async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.type(await screen.findByLabelText("Height (cm)"), "170");
+      await user.keyboard("{Control>}s{/Control}");
+      await waitFor(() => expect(createMutate).toHaveBeenCalledTimes(1));
+      await user.keyboard("{Control>}s{/Control}");
+      await user.click(screen.getByRole("button", { name: "Save Records" }));
+
+      expect(createMutate).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Saving…")).toBeInTheDocument();
+    });
+
+    test("keeps what was typed while the save was in flight", async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.type(await screen.findByLabelText("Height (cm)"), "170");
+      await user.click(screen.getByRole("button", { name: "Save Records" }));
+      await waitFor(() => expect(createMutate).toHaveBeenCalledTimes(1));
+      // Typed after pressing Save, before the server answered.
+      await user.type(screen.getByLabelText("Weight (kg)"), "65");
+
+      act(() =>
+        createOptions.onSuccess({
+          ...MOCK_VITALS,
+          height: "170",
+          weight: null,
+        }),
+      );
+
+      // The weight typed during the save is kept, and still unsaved.
+      expect(screen.getByLabelText("Weight (kg)")).toHaveDisplayValue("65");
+      expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+
+      // The record now exists, so the next save updates it with the weight.
+      await user.click(screen.getByRole("button", { name: "Save Records" }));
+      await waitFor(() =>
+        expect(updateMutate).toHaveBeenCalledWith(
+          expect.objectContaining({ height: "170", weight: "65" }),
+        ),
+      );
+      expect(createMutate).toHaveBeenCalledTimes(1);
+    });
+
+    test("a failed save stays visible and the next save updates a record created elsewhere", async () => {
+      const user = userEvent.setup();
+      const invalidate = vi.fn();
+      mockTrpc.useUtils.mockReturnValue({
+        vitalsRouter: { getByVisitId: { invalidate, setData: vi.fn() } },
+      });
+      renderPage();
+
+      await user.type(await screen.findByLabelText("Height (cm)"), "170");
+      await user.click(screen.getByRole("button", { name: "Save Records" }));
+      act(() => createOptions.onError(new Error("duplicate key")));
+
+      expect(screen.getByText(/^Not saved/)).toBeInTheDocument();
+      // Someone else may have created the record: reload it.
+      expect(invalidate).toHaveBeenCalledWith({ visitId: 10 });
+      expect(
+        screen.getByRole("button", { name: "Save Records" }),
+      ).toBeEnabled();
+    });
+  });
+
+  test("shows a load error with retry instead of a blank create form", async () => {
+    const refetch = vi.fn();
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(
+      await screen.findByText(/Vitals for this visit could not be loaded/),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Height (cm)")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  test("putting a value back makes the form clean again", async () => {
+    const user = userEvent.setup();
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: MOCK_VITALS,
+      isLoading: false,
+    });
+    renderPage();
+
+    // Typed digits are text; the saved heart rate is a number.
+    const heartRate = await screen.findByLabelText("Heart rate (bpm)");
+    await user.clear(heartRate);
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    await user.type(heartRate, "72");
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(
+      await screen.findByText("No form field changed!"),
+    ).toBeInTheDocument();
   });
 });

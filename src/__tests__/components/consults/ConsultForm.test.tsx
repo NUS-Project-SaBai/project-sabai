@@ -3,6 +3,7 @@ import { trpc } from "@/utils/trpc";
 import { Toaster, toast } from "react-hot-toast";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ConsultWithDiagnoses } from "@/types/consults";
 
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -57,7 +58,10 @@ const INGREDIENTS = [
   },
 ];
 
-let createConsult: ReturnType<typeof vi.fn>;
+/** `create.mutate(input)`, called with the hook's options to settle it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type CreateConsult = (input: unknown, options: any) => unknown;
+let createConsult: ReturnType<typeof vi.fn<CreateConsult>>;
 let invalidate: ReturnType<typeof vi.fn>;
 let invalidateStock: ReturnType<typeof vi.fn>;
 
@@ -115,7 +119,7 @@ describe("ConsultForm", () => {
 
     invalidate = vi.fn();
     invalidateStock = vi.fn();
-    createConsult = vi.fn();
+    createConsult = vi.fn<CreateConsult>();
     createConsult.mockImplementation((_input, { onSuccess }) =>
       onSuccess({ id: CONSULT_ID, failedOrders: [] }),
     );
@@ -124,9 +128,14 @@ describe("ConsultForm", () => {
       consultsRouter: { getByVisitId: { invalidate } },
       medicationStockRouter: { invalidate: invalidateStock },
     });
-    mockTrpc.consultsRouter.create.useMutation.mockReturnValue({
-      mutate: createConsult,
-    });
+    // Callbacks live on the hook (they must run even if the form unmounts);
+    // `createConsult(input, hookOptions)` lets a test settle the save.
+    mockTrpc.consultsRouter.create.useMutation.mockImplementation(
+      (options: unknown) => ({
+        mutate: (input: unknown) => createConsult(input, options),
+        isPending: false,
+      }),
+    );
     mockTrpc.medicationStockRouter.listGroupByActiveIngredient.useQuery.mockReturnValue(
       { data: INGREDIENTS, isLoading: false, isError: false },
     );
@@ -350,6 +359,39 @@ describe("ConsultForm", () => {
     expect(screen.queryByText(/^Qty /)).not.toBeInTheDocument();
   });
 
+  test("says why an order is refused when the medicine left the stock list", async () => {
+    const user = userEvent.setup();
+    const view = renderForm();
+    await user.click(screen.getByRole("button", { name: "Add Order" }));
+    await user.click(await screen.findByRole("combobox", { name: /Medicine/ }));
+    await user.click(
+      await screen.findByRole("option", { name: /^Paracetamol,/ }),
+    );
+
+    // A refetch drops it (e.g. the last stock was used up elsewhere).
+    mockTrpc.medicationStockRouter.listGroupByActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: [{ ...INGREDIENTS[0], id: 4, activeIngredientName: "Ibuprofen" }],
+        isLoading: false,
+        isError: false,
+      },
+    );
+    view.rerender(
+      <>
+        <Toaster />
+        <ConsultForm visitId={VISIT_ID} drugAllergy="NKDA" />
+      </>,
+    );
+    await user.type(screen.getByLabelText(/Quantity to Order/), "5");
+    await user.type(screen.getByLabelText(/Dosage Instructions/), "Daily");
+    await user.click(screen.getByRole("button", { name: "Save Order" }));
+
+    expect(
+      await screen.findByText(/no longer in the stock list/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Qty /)).not.toBeInTheDocument();
+  });
+
   test("counts staged orders against the available stock", async () => {
     const user = userEvent.setup();
     renderForm();
@@ -557,6 +599,152 @@ describe("ConsultForm", () => {
       expect(
         screen.getByRole("combobox", { name: /Referred for/ }),
       ).toHaveTextContent("Not Referred");
+    });
+  });
+  describe("save cycle", () => {
+    type HookOptions = {
+      onSuccess: (saved: unknown) => void;
+      onError: (error: unknown) => void;
+    };
+
+    test("a second Ctrl+S while saving does not create a second consult", async () => {
+      createConsult.mockImplementation(() => {});
+      const user = userEvent.setup();
+      renderForm();
+      await fillValidForm(user);
+
+      await user.keyboard("{Control>}s{/Control}");
+      await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
+      await user.keyboard("{Control>}s{/Control}");
+
+      expect(createConsult).toHaveBeenCalledTimes(1);
+      // Locked: what is typed now would be lost when the form clears.
+      expect(screen.getByLabelText(/Consultation/)).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Add Order" })).toBeDisabled();
+    });
+
+    test("toasts, cache updates and the order warning run even after the form unmounts", async () => {
+      let options: HookOptions | undefined;
+      createConsult.mockImplementation((_input, hookOptions) => {
+        options = hookOptions;
+      });
+      const user = userEvent.setup();
+      render(<Toaster />);
+      const form = render(
+        <ConsultForm visitId={VISIT_ID} drugAllergy="NKDA" />,
+      );
+      await fillValidForm(user);
+      await addOrder(user, 30);
+      await user.click(screen.getByRole("button", { name: "Save Consult" }));
+      await waitFor(() => expect(createConsult).toHaveBeenCalledTimes(1));
+
+      form.unmount();
+      act(() =>
+        options!.onSuccess({
+          id: CONSULT_ID,
+          failedOrders: [{ index: 0, message: "Out of stock" }],
+        }),
+      );
+
+      expect(invalidate).toHaveBeenCalledWith({ visitId: VISIT_ID });
+      expect(invalidateStock).toHaveBeenCalled();
+      expect(
+        await screen.findByText(/1 order\(s\) could not be filled/),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe("editing a saved consult", () => {
+    const consult = {
+      id: CONSULT_ID,
+      visitId: VISIT_ID,
+      date: new Date(),
+      isAuthor: true,
+      pastMedicalHistory: "Asthma",
+      consultation: "Wheeze",
+      treatmentPlan: "Inhaler",
+      remarks: null,
+      diagnoses: [
+        {
+          id: 1,
+          consultId: CONSULT_ID,
+          details: "Asthma",
+          category: "Respiratory",
+        },
+      ],
+    } as unknown as ConsultWithDiagnoses;
+
+    let updateOptions: HookOptions;
+    let updateMutate: ReturnType<typeof vi.fn>;
+    type HookOptions = {
+      onSuccess: (saved: unknown) => void;
+      onError: (error: unknown) => void;
+    };
+
+    beforeEach(() => {
+      updateMutate = vi.fn();
+      mockTrpc.consultsRouter.update.useMutation.mockImplementation(
+        (options: HookOptions) => {
+          updateOptions = options;
+          return { mutate: updateMutate, isPending: false };
+        },
+      );
+    });
+
+    test("keeps Cancel disabled while the update saves, then finishes once", async () => {
+      const onDone = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <>
+          <Toaster />
+          <ConsultForm
+            visitId={VISIT_ID}
+            drugAllergy="NKDA"
+            mode={{ kind: "edit", consult, onDone }}
+          />
+        </>,
+      );
+
+      await user.type(screen.getByLabelText(/Remarks/), "Review");
+      await user.click(screen.getByRole("button", { name: "Save Changes" }));
+      await waitFor(() => expect(updateMutate).toHaveBeenCalledTimes(1));
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+      act(() => updateOptions.onSuccess({ id: CONSULT_ID }));
+      expect(onDone).toHaveBeenCalledTimes(1);
+      expect(invalidate).toHaveBeenCalledWith({ visitId: VISIT_ID });
+      expect(
+        await screen.findByText("Consult updated successfully!"),
+      ).toBeInTheDocument();
+    });
+
+    test("explains a refused update instead of showing the raw error", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Toaster />
+          <ConsultForm
+            visitId={VISIT_ID}
+            drugAllergy="NKDA"
+            mode={{ kind: "edit", consult, onDone: vi.fn() }}
+          />
+        </>,
+      );
+
+      await user.type(screen.getByLabelText(/Remarks/), "Review");
+      await user.click(screen.getByRole("button", { name: "Save Changes" }));
+      act(() =>
+        updateOptions.onError({
+          message: "TRPCError: internal detail",
+          data: { code: "FORBIDDEN" },
+        }),
+      );
+
+      expect(
+        await screen.findByText(/can no longer be edited/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/internal detail/)).not.toBeInTheDocument();
+      expect(screen.getByText(/^Not saved/)).toBeInTheDocument();
     });
   });
 });

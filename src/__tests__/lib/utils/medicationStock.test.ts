@@ -1,4 +1,9 @@
-import { validateSplits } from "@/lib/utils/medication-stock";
+import {
+  annotateLowStock,
+  checkSplitDraft,
+  checkSplitRow,
+  validateSplits,
+} from "@/lib/utils/medication-stock";
 import { SplitPayload } from "@/types/medication-stock";
 import { MAX_SPLITS } from "@/lib/constants/medicationStock";
 
@@ -81,5 +86,97 @@ describe("validateSplits", () => {
       success: true,
       message: "Splits are valid!",
     });
+  });
+});
+
+describe("annotateLowStock (available stock only)", () => {
+  const now = new Date("2026-12-06T10:00:00Z");
+  const future = new Date("2027-06-01T00:00:00Z");
+  const expired = new Date("2026-12-05T00:00:00Z");
+  const row = (
+    overrides: Partial<Parameters<typeof annotateLowStock>[0][0]>,
+  ) => ({
+    quantity: 50,
+    stockStatus: "active",
+    expiry: future,
+    medicationActiveIngredientId: 1,
+    fallBelow: 10,
+    ...overrides,
+  });
+
+  it("flags an ingredient whose only active batch has expired", () => {
+    expect(
+      annotateLowStock([row({ expiry: expired })], now).map(
+        (r) => r.isLowStock,
+      ),
+    ).toEqual([true]);
+  });
+
+  it("does not count expired batches towards the total", () => {
+    const rows = [
+      row({ quantity: 5 }),
+      row({ quantity: 500, expiry: expired }),
+    ];
+    expect(annotateLowStock(rows, now).map((r) => r.isLowStock)).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it("does not flag an ingredient with enough unexpired stock", () => {
+    expect(annotateLowStock([row({})], now).map((r) => r.isLowStock)).toEqual([
+      false,
+    ]);
+  });
+
+  it("never flags rows that are not active", () => {
+    expect(
+      annotateLowStock(
+        [row({ stockStatus: "reserved", quantity: 1 })],
+        now,
+      ).map((r) => r.isLowStock),
+    ).toEqual([false]);
+  });
+});
+
+describe("checkSplitRow / checkSplitDraft", () => {
+  it.each([
+    [{ location: "Shelf A", quantity: 1 }, { kind: "valid" }],
+    [
+      { location: "  ", quantity: 1 },
+      { kind: "invalid", reason: "Enter a location." },
+    ],
+    [
+      { location: "Shelf A", quantity: 0 },
+      { kind: "invalid", reason: "Enter a quantity of at least 1." },
+    ],
+    [
+      { location: "Shelf A", quantity: 1.5 },
+      { kind: "invalid", reason: "Enter a quantity of at least 1." },
+    ],
+  ])("%j -> %j", (split, expected) => {
+    expect(checkSplitRow(split)).toEqual(expected);
+  });
+
+  it("names the first invalid row before checking the draft as a whole", () => {
+    expect(
+      checkSplitDraft(
+        [makeSplit({ quantity: 5 }), makeSplit({ location: "", quantity: 5 })],
+        10,
+      ),
+    ).toEqual({ kind: "invalid", reason: "Split 2: Enter a location." });
+  });
+
+  it("falls back to validateSplits for the draft as a whole", () => {
+    expect(checkSplitDraft([makeSplit({ quantity: 5 })], 5)).toEqual({
+      kind: "invalid",
+      reason: "Please use the editing function instead to edit a single split!",
+    });
+    expect(
+      checkSplitDraft(
+        [makeSplit({ quantity: 4 }), makeSplit({ quantity: 6, location: "B" })],
+        10,
+      ),
+    ).toEqual({ kind: "valid" });
   });
 });
