@@ -175,6 +175,16 @@ describe("ScanFacePage", () => {
     expect(screen.getByRole("button", { name: "Capture" })).toBeInTheDocument();
   });
 
+  it("switches between the back and front cameras", async () => {
+    const user = userEvent.setup();
+    render(<ScanFacePage />);
+
+    const switchButton = screen.getByRole("button", { name: "Switch camera" });
+    expect(switchButton).toHaveAttribute("title", "Switch to the front camera");
+    await user.click(switchButton);
+    expect(switchButton).toHaveAttribute("title", "Switch to the back camera");
+  });
+
   it("changes the button from 'Capture' to 'Retake Photo' when button is clicked", async () => {
     const user = userEvent.setup();
 
@@ -397,6 +407,16 @@ describe("ScanFacePage", () => {
 
     expect(webcam).toBeInTheDocument();
     expect(captureButton).toBeInTheDocument();
+  });
+
+  it("switches between the back and front cameras", async () => {
+    const user = userEvent.setup();
+    render(<ScanFacePage />);
+
+    const switchButton = screen.getByRole("button", { name: "Switch camera" });
+    expect(switchButton).toHaveAttribute("title", "Switch to the front camera");
+    await user.click(switchButton);
+    expect(switchButton).toHaveAttribute("title", "Switch to the back camera");
   });
 
   it("changes the button from 'Capture' to 'Retake Photo' when button is clicked", async () => {
