@@ -66,4 +66,25 @@ describe("AppPanel", () => {
       "true",
     );
   });
+
+  it("follows a later defaultOpen until the user toggles it", async () => {
+    const user = userEvent.setup();
+    const panel = (defaultOpen: boolean) => (
+      <AppPanel title="Notes" collapsible defaultOpen={defaultOpen}>
+        body
+      </AppPanel>
+    );
+    const { rerender } = render(panel(false));
+    const toggle = screen.getByRole("button", { name: "Notes" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    // The saved note loaded after the first render.
+    rerender(panel(true));
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    // The user's choice wins from then on.
+    await user.click(toggle);
+    rerender(panel(true));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
 });

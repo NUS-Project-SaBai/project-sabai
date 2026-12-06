@@ -264,4 +264,65 @@ describe("station form pieces", () => {
     expect(yes).not.toBeChecked();
     expect(screen.getByRole("radio", { name: "No" })).not.toBeChecked();
   });
+
+  it("keeps a clearable answer when Space is pressed on it", async () => {
+    const user = userEvent.setup();
+    render(<StationHarness onSubmit={vi.fn()} />);
+
+    const yes = screen.getByRole("radio", { name: "Yes" });
+    await user.click(yes);
+    expect(yes).toHaveFocus();
+    await user.keyboard(" ");
+    expect(yes).toBeChecked();
+  });
+
+  it("ignores Ctrl+S while the form is busy saving", async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<BusyHarness busy onSubmit={onSubmit} />);
+
+    await user.click(screen.getByLabelText("Note"));
+    await user.keyboard("{Control>}s{/Control}");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    rerender(<BusyHarness busy={false} onSubmit={onSubmit} />);
+    await user.keyboard("{Control>}s{/Control}");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves Ctrl+S to any open dialog the form is not in", async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <>
+        {/* The form's own dialog first, then another one on top. */}
+        <div role="dialog" aria-label="Form dialog">
+          <BusyHarness busy={false} onSubmit={onSubmit} />
+        </div>
+        <div role="dialog" aria-label="Other dialog">
+          <button type="button">Inside</button>
+        </div>
+      </>,
+    );
+
+    screen.getByRole("button", { name: "Inside" }).focus();
+    await user.keyboard("{Control>}s{/Control}");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });
+
+function BusyHarness({
+  busy,
+  onSubmit,
+}: {
+  busy: boolean;
+  onSubmit: () => void;
+}) {
+  return (
+    <KeyboardForm onSubmit={onSubmit} busy={busy} aria-label="Busy">
+      <input aria-label="Note" />
+      <button type="submit">Submit</button>
+    </KeyboardForm>
+  );
+}
