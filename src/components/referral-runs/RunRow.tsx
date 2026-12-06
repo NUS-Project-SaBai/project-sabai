@@ -73,13 +73,12 @@ export default function RunRow(run: ReferralRun) {
     setIsEditing(false);
   }
 
-  const handleSubmit: SubmitHandler<UpdateReferralRunInput> = (data) => {
-    const hasChanged =
-      data.date !== savedValues.date ||
-      data.time !== savedValues.time ||
-      data.isAcceptingNewReferrals !== savedValues.isAcceptingNewReferrals;
+  // Read during render: React Hook Form only tracks the form state it sees
+  // read, so reading isDirty first in the submit handler would miss changes.
+  const { isDirty } = form.formState;
 
-    if (!hasChanged) {
+  const handleSubmit: SubmitHandler<UpdateReferralRunInput> = (data) => {
+    if (!isDirty) {
       toast.error("No form field changed!");
       return;
     }
