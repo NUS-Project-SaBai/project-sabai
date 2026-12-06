@@ -1,17 +1,27 @@
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import SearchInput from "@/components/interactive/inputs/SearchInput";
-import { Button } from "@/components/interactive/Button/Button";
-import { PatientPhoto } from "@/components/PatientPhoto";
+import { ScanFace } from "lucide-react";
+import { AppPanel } from "@/components/app/AppPanel";
+import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
 import { Mode } from "@/types/scan";
 import useDebounce from "@/hooks/useDebounce";
-import { formatPatientId } from "@/lib/utils/patient";
 import { createPatientSearch } from "@/lib/utils/patient-search";
 import { useRecentVisitGuard } from "./useRecentVisitGuard";
 import DuplicateVisitModal from "./DuplicateVisitModal";
 import { useRequiredVillageCode } from "./useRequiredVillageCode";
+import {
+  PatientResultRow,
+  PatientSearchBox,
+  ResultMessage,
+} from "./PatientResultList";
 
+const MAX_RESULTS = 20;
+
+/**
+ * Attach the captured photo to a patient the face search missed: replaces
+ * their photo and faceprint, and starts a visit.
+ */
 export default function LinkExistingPatient({
   imgDetails,
   setImgDetails,
@@ -28,6 +38,7 @@ export default function LinkExistingPatient({
   const {
     duplicateVisitConfirmation,
     isCheckingDuplicate,
+    checkingPatientId,
     requestConfirmation,
     confirm,
     dismiss,
@@ -40,14 +51,18 @@ export default function LinkExistingPatient({
   } = trpc.patientsRouter.listWithLatestVisit.useQuery();
   const updateFaceMutation = trpc.patientsRouter.updateFace.useMutation();
 
-  const isBusy = isCheckingDuplicate || updateFaceMutation.isPending;
+  const isUpdating = updateFaceMutation.isPending;
+  const isBusy = isCheckingDuplicate || isUpdating;
+  const busyPatientId =
+    checkingPatientId ??
+    (isUpdating ? (updateFaceMutation.variables?.id ?? null) : null);
 
   const searchPatients = useMemo(
     () => createPatientSearch(patients ?? []),
     [patients],
   );
   const filteredPatients = useMemo(
-    () => searchPatients(debouncedSearchText),
+    () => searchPatients(debouncedSearchText).slice(0, MAX_RESULTS),
     [searchPatients, debouncedSearchText],
   );
 
@@ -107,101 +122,88 @@ export default function LinkExistingPatient({
     }
 
     if (isLoading) {
-      return <p className="mt-4 text-sm text-slate-500">Loading patients...</p>;
+      return <ResultMessage>Loading patients…</ResultMessage>;
     }
 
     if (isError) {
       return (
-        <p className="mt-4 text-sm text-red-600">
+        <ResultMessage tone="error">
           Could not load patients. Please try again.
-        </p>
+        </ResultMessage>
       );
     }
 
     if (filteredPatients.length === 0) {
-      return (
-        <p className="mt-4 text-sm text-slate-500">
-          No matching patients found.
-        </p>
-      );
+      return <ResultMessage>No matching patients found.</ResultMessage>;
     }
 
     return (
-      <ul className="mt-4 flex flex-col gap-2">
+      <ul aria-label="Patients" className="divide-y divide-border">
         {filteredPatients.map((patient) => (
-          <li
+          <PatientResultRow
             key={patient.id}
-            className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <PatientPhoto pictureUrl={patient.patientImageUrl} size={48} />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-900">
-                  {patient.name}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {`ID: ${formatPatientId(patient.id)}${
-                    patient.identificationNumber
-                      ? ` • ${patient.identificationNumber}`
-                      : ""
-                  }`}
-                </p>
-              </div>
-            </div>
-            <Button
-              colour="emerald"
-              title={
-                updateFaceMutation.isPending ? "Updating..." : "Update face"
-              }
-              disabled={isBusy}
-              onClick={() => handleUpdateFace(patient.id)}
-            />
-          </li>
+            patient={patient}
+            action={
+              <Button
+                disabled={isBusy}
+                onClick={() => handleUpdateFace(patient.id)}
+              >
+                <ScanFace aria-hidden />
+                {busyPatientId === patient.id && isUpdating
+                  ? "Updating…"
+                  : "Update Face"}{" "}
+                <span className="sr-only">for {patient.name}</span>
+              </Button>
+            }
+          />
         ))}
       </ul>
     );
   }
 
+  const results = renderResults();
+  const confirmationName = patients?.find(
+    (patient) => patient.id === duplicateVisitConfirmation?.patientId,
+  )?.name;
+
   return (
-    <div className="mt-8">
-      <h2 className="mb-2 text-xl font-bold text-slate-900">
-        Link existing patient
-      </h2>
-      <p className="mb-4 text-sm text-slate-500">
-        Search by patient name or ID. Updating a face replaces their photo and
-        creates a visit.
-      </p>
-      <div className="max-w-xl">
-        <SearchInput
-          searchText={searchText}
-          setSearchText={setSearchText}
-          placeholder="Search by name or ID"
-          className="w-full"
-          inputClassName="w-full px-3 py-2"
-        />
-      </div>
-      {renderResults()}
-      <div className="mt-6 flex gap-3">
+    <AppPanel
+      title="Link existing patient"
+      description="Replaces their photo and starts a visit"
+      actions={
         <Button
-          colour="indigo"
-          title="Match Instead"
+          variant="outline"
           disabled={isBusy}
           onClick={() => setMode(Mode.MATCHING)}
+        >
+          Match Instead
+        </Button>
+      }
+      flush
+    >
+      <div className="p-3">
+        <PatientSearchBox
+          value={searchText}
+          onChange={setSearchText}
+          placeholder="Search by name or ID"
+          label="Search patients to link this photo to"
         />
       </div>
+      {results ? <div className="border-t border-border">{results}</div> : null}
       <DuplicateVisitModal
         confirmation={duplicateVisitConfirmation}
-        prompt="Updating their face will also create another visit. Are you sure?"
+        patientName={confirmationName}
+        prompt="Updating their face will also start another visit. Continue?"
         onCancel={() => {
           if (!updateFaceMutation.isPending) {
             dismiss();
           }
         }}
         onConfirm={confirm}
-        confirmLabel={updateFaceMutation.isPending ? "Updating..." : undefined}
-        confirmDisabled={updateFaceMutation.isPending}
-        cancelDisabled={updateFaceMutation.isPending}
+        confirmLabel={isUpdating ? "Updating…" : "Update Face"}
+        confirmDisabled={isUpdating}
+        cancelDisabled={isUpdating}
       />
-    </div>
+    </AppPanel>
   );
 }

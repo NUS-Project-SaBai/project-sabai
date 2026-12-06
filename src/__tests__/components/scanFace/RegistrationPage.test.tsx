@@ -469,4 +469,43 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
       mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate,
     ).not.toHaveBeenCalled();
   });
+
+  it("shows the registered patient with a link to their record", async () => {
+    // Given: creating the patient succeeds and returns the new record
+    const mutate = vi.fn(
+      (
+        _input: unknown,
+        options: { onSuccess: (created: { id: number; name: string }) => void },
+      ) => options.onSuccess({ id: 42, name: "Ada Lovelace" }),
+    );
+    mockTrpc.patientsRouter.create.useMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+    const user = userEvent.setup();
+    const { container } = renderPage();
+    for (const [name, value] of [
+      ["name", "Ada Lovelace"],
+      ["identificationNumber", "ID42"],
+      ["contactNo", "12345678"],
+      ["drugAllergy", "None"],
+      ["dateOfBirth", "1990-01-01"],
+    ]) {
+      await user.type(container.querySelector(`input[name="${name}"]`)!, value);
+    }
+    await selectGender(user, "female");
+
+    // When: the form is submitted
+    await user.click(
+      screen.getByRole("button", { name: "Create New Patient" }),
+    );
+
+    // Then: a confirmation names the patient and links to their record
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("0042")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open record" })).toHaveAttribute(
+      "href",
+      "/patient/42",
+    );
+  });
 });

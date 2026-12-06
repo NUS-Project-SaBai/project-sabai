@@ -2,7 +2,7 @@ import { useState } from "react";
 import { WebcamInput } from "@/components/interactive/inputs/WebcamInput";
 import toast from "react-hot-toast";
 import { trpc, RouterOutput } from "@/utils/trpc";
-import { Button } from "@/components/interactive/Button/Button";
+import { Button } from "@/components/ui/button";
 import { toDateInputValue } from "@/lib/utils/date";
 import { useAppForm } from "@/components/form/app-form";
 import {
@@ -85,21 +85,28 @@ export default function EditPatientForm({
         e.preventDefault();
         form.handleSubmit();
       }}
-      className="space-y-4"
+      className="flex flex-col gap-3"
     >
-      <PatientDemographicsFields form={form} />
-      <WebcamInput
-        imageDetails={imageDetails}
-        setImageDetails={setImageDetails}
-      />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_13rem] md:items-start">
+        <PatientDemographicsFields form={form} />
+        <div className="mx-auto w-full max-w-52">
+          <WebcamInput
+            imageDetails={imageDetails}
+            setImageDetails={setImageDetails}
+            size={208}
+            required={false}
+          />
+        </div>
+      </div>
 
-      <div className="flex gap-3 mt-6 justify-center">
+      <div className="flex justify-end border-t border-border pt-3">
         <Button
           type="submit"
           disabled={updateMutation.isPending}
-          colour="emerald"
-          title={updateMutation.isPending ? "Saving..." : "Save Changes"}
-        />
+          className="max-sm:w-full"
+        >
+          {updateMutation.isPending ? "Saving..." : "Save Changes"}
+        </Button>
       </div>
     </form>
   );
