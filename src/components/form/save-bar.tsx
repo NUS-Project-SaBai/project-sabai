@@ -4,6 +4,7 @@ import { Save } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import type { SaveStatus } from "@/lib/machines/stationRecord";
 
 /**
  * A form's action bar. It sticks to the bottom of the viewport so Save is
@@ -12,14 +13,32 @@ import { Spinner } from "@/components/ui/spinner";
  */
 export function SaveBar({
   dirty = false,
+  status = "idle",
   className,
   children,
 }: {
   /** Shows "Unsaved changes". */
   dirty?: boolean;
+  /**
+   * The last save (from `useStationRecord`): "Saving…" while in flight, and
+   * a lasting "Not saved" after a failure until the next save.
+   */
+  status?: SaveStatus;
   className?: string;
   children: React.ReactNode;
 }) {
+  const note =
+    status === "saving"
+      ? { text: "Saving…", className: "text-muted-foreground" }
+      : status === "failed"
+        ? {
+            text: "Not saved. Your changes are still here; try again.",
+            className: "text-destructive",
+          }
+        : dirty
+          ? { text: "Unsaved changes", className: "text-warning" }
+          : null;
+
   return (
     <div
       className={cn(
@@ -31,12 +50,15 @@ export function SaveBar({
       <span className="mr-auto hidden text-xs text-muted-foreground [@media(min-width:640px)_and_(hover:hover)_and_(pointer:fine)]:inline">
         <kbd className="font-mono">Ctrl/⌘ S</kbd> saves
       </span>
-      {dirty && (
+      {note && (
         <span
           role="note"
-          className="text-xs font-semibold text-warning max-sm:basis-full max-sm:text-center touch:text-sm"
+          className={cn(
+            "text-xs font-semibold max-sm:basis-full max-sm:text-center touch:text-sm",
+            note.className,
+          )}
         >
-          Unsaved changes
+          {note.text}
         </span>
       )}
       {children}

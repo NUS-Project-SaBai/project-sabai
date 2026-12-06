@@ -9,7 +9,6 @@ export default function PatientDentalPage() {
 
   return (
     <VisitScopedPatientPage
-      key={String(id)}
       patientId={Number(id)}
       station={{ name: "Dental", href: paths.dental() }}
       autoSelect="first"

@@ -5,7 +5,12 @@
  * NLP, and "NI" for a pinhole that does not help.
  *
  * Pure functions only; `components/vision/SnellenGuide` renders the current step.
+ * `guideAdvance` moves through the test; `guideSessionAdvance` wraps it with
+ * what the dialog adds (Back, Start over, the picked chart line and its
+ * fine-tuning) as one machine, `guideSessionMachine`.
  */
+
+import { defineMachine } from "@/lib/machines/machine";
 
 export type GuideEye = "right" | "left";
 
@@ -251,4 +256,105 @@ export function guideProgress(step: GuideStep): {
   return step.eye === "right"
     ? { position: 2, total, label: "Right eye" }
     : { position: 3, total, label: "Left eye" };
+}
+
+/**
+ * The guide as the dialog runs it: the test state, the states before it (for
+ * Back), and the chart line picked on the current acuity or pinhole step
+ * with its fine-tuning, which is only recorded when the step is confirmed.
+ */
+export interface GuideSession {
+  guide: GuideState;
+  history: readonly GuideState[];
+  /** Denominator of the picked chart line; `null` until one is tapped. */
+  pickedLine: number | null;
+  /** Symbols missed (-) or read on the next line (+) for `pickedLine`. */
+  modifier: number;
+}
+
+export type GuideSessionEvent =
+  | GuideEvent
+  /** Return to the previous step, as it was. */
+  | { type: "back" }
+  /** Start over from setup, forgetting every reading. */
+  | { type: "restart" }
+  /** Tap a chart line on an acuity or pinhole step. */
+  | { type: "pick"; denominator: number }
+  /** Fine-tune the picked line within `modifierLimits`. */
+  | { type: "adjust"; modifier: number };
+
+export const GUIDE_SESSION_START: GuideSession = {
+  guide: GUIDE_START,
+  history: [],
+  pickedLine: null,
+  modifier: 0,
+};
+
+const onChartStep = (step: GuideStep) =>
+  step.kind === "acuity" || step.kind === "pinhole";
+
+/** Every step starts with nothing picked. */
+const showStep = (guide: GuideState, history: readonly GuideState[]) => ({
+  guide,
+  history,
+  pickedLine: null,
+  modifier: 0,
+});
+
+/**
+ * Moves the session. Like `guideAdvance`, an event that does not apply
+ * returns the same session object.
+ */
+export function guideSessionAdvance(
+  session: GuideSession,
+  event: GuideSessionEvent,
+): GuideSession {
+  switch (event.type) {
+    case "back": {
+      const previous = session.history.at(-1);
+      return previous
+        ? showStep(previous, session.history.slice(0, -1))
+        : session;
+    }
+    case "restart":
+      return session.guide === GUIDE_START && session.history.length === 0
+        ? session
+        : GUIDE_SESSION_START;
+    case "pick": {
+      const known = CHART_LINES.some(
+        (line) => line.denominator === event.denominator,
+      );
+      if (!known || !onChartStep(session.guide.step)) return session;
+      if (session.pickedLine === event.denominator && session.modifier === 0)
+        return session;
+      return { ...session, pickedLine: event.denominator, modifier: 0 };
+    }
+    case "adjust": {
+      if (session.pickedLine === null || event.modifier === session.modifier)
+        return session;
+      const { minus, plus } = modifierLimits(session.pickedLine);
+      if (event.modifier < -minus || event.modifier > plus) return session;
+      return { ...session, modifier: event.modifier };
+    }
+    default: {
+      const next = guideAdvance(session.guide, event);
+      if (next === session.guide) return session;
+      return showStep(next, [...session.history, session.guide]);
+    }
+  }
+}
+
+export const guideSessionMachine = defineMachine<
+  GuideSession,
+  GuideSessionEvent
+>({
+  initial: GUIDE_SESSION_START,
+  transition: guideSessionAdvance,
+});
+
+/** The reading the picked line and its fine-tuning describe, e.g. "6/9-1". */
+export function pickedReading(session: GuideSession): string {
+  return session.pickedLine === null
+    ? ""
+    : formatReading(session.pickedLine, session.modifier);
 }

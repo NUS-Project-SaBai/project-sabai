@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import toast from "react-hot-toast";
-import LoadingSpinner from "@/components/LoadingSpinner";
-import { useSelector } from "@tanstack/react-form";
+import type { DentalWithDiagnoses } from "@/db/schema/dental";
+import QueryStateView from "@/components/interactive/QueryStateView";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +10,11 @@ import {
   SaveButton,
   useAppForm,
 } from "@/components/form/app-form";
+import {
+  type StationFormApi,
+  useFormChanged,
+  useStationRecord,
+} from "@/components/form/use-station-record";
 import { DENTAL_SECTIONS } from "@/components/dental/sections";
 import {
   ChiefComplaintSection,
@@ -107,11 +112,14 @@ const normalizeTextColumns = (
 
 function useDentalConsultationForm(
   defaultValues: DentalConsultationFormValues,
-  onSubmit: (value: DentalConsultationFormValues, isDirty: boolean) => void,
+  onSubmit: (
+    value: DentalConsultationFormValues,
+    form: StationFormApi<DentalConsultationFormValues>,
+  ) => void,
 ) {
   return useAppForm({
     defaultValues,
-    onSubmit: ({ value, formApi }) => onSubmit(value, formApi.state.isDirty),
+    onSubmit: ({ value, formApi }) => onSubmit(value, formApi),
   });
 }
 
@@ -119,104 +127,89 @@ export type DentalConsultationFormApi = ReturnType<
   typeof useDentalConsultationForm
 >;
 
-/**
- * Loads and saves the dental consultation for one visit. Render it with
- * `key={visitId}` so switching visits remounts it with that visit's record
- * instead of carrying over the previous visit's form state.
- */
-export function DentalConsultationForm({
-  visitId,
-  patientId,
-}: {
-  visitId: number;
-  patientId: number;
-}) {
-  const dentalQuery = trpc.dentalRouter.getByVisitId.useQuery({ visitId });
-
-  if (dentalQuery.isLoading) {
-    return (
-      <LoadingSpinner message="Loading dental records..." className="p-12" />
-    );
-  }
-  if (dentalQuery.isError) {
-    return (
-      <div
-        role="alert"
-        className="border border-destructive/40 bg-destructive/10 p-4 text-center font-semibold text-destructive"
-      >
-        Unable to load dental records for this visit. Please try again.
-      </div>
-    );
-  }
+/** Render with `key={visitId}` so the form resets when the visit changes. */
+export function DentalConsultationForm({ visitId }: { visitId: number }) {
+  const query = trpc.dentalRouter.getByVisitId.useQuery({ visitId });
 
   return (
-    <DentalConsultationFormBody
-      visitId={visitId}
-      patientId={patientId}
-      record={dentalQuery.data ?? null}
-    />
+    <QueryStateView
+      query={query}
+      // `null` is "no dental record yet": a blank form that creates it.
+      isEmpty={() => false}
+      emptyMessage=""
+      loadingMessage="Loading dental records..."
+      errorMessage="Unable to load dental records for this visit. Please try again."
+      onRetry={() => void query.refetch()}
+    >
+      {(record) => (
+        <DentalConsultationFormBody visitId={visitId} loaded={record} />
+      )}
+    </QueryStateView>
   );
 }
 
 function DentalConsultationFormBody({
   visitId,
-  patientId,
-  record,
+  loaded,
 }: {
   visitId: number;
-  patientId: number;
-  record: DentalRecord | null;
+  loaded: DentalWithDiagnoses | null;
 }) {
-  const defaultValues = useMemo(() => toFormValues(record), [record]);
   const utils = trpc.useUtils();
-
-  const mutationOptions = {
-    onSuccess: (saved: DentalRecord) => {
-      // Write the saved row straight into the cache so a second save updates
-      // this record instead of creating a duplicate while a refetch is pending.
+  const station = useStationRecord<
+    DentalWithDiagnoses,
+    DentalConsultationFormValues
+  >({
+    loaded,
+    toFormValues,
+    onSaved: (saved) => {
+      // Seed the cache so a second save updates instead of creating a
+      // duplicate, then refetch it like the other stations.
       utils.dentalRouter.getByVisitId.setData({ visitId }, saved);
-      form.reset(toFormValues(saved));
+      void utils.dentalRouter.getByVisitId.invalidate({ visitId });
       toast.success("Dental consultation saved!");
     },
-    onError: () => {
-      toast.error("Failed to save dental consultation.");
-    },
-  };
-  const createMutation = trpc.dentalRouter.create.useMutation({
-    ...mutationOptions,
-    onError: (error) => {
-      if (error.data?.code !== "CONFLICT") {
-        mutationOptions.onError();
-        return;
-      }
-      // Someone else saved this visit's record after this form loaded. Load it
-      // so the next save updates that record, keeping what was typed here.
-      utils.dentalRouter.getByVisitId.invalidate({ visitId });
-      toast.error(
-        "Someone else saved a dental record for this visit. Saving again will overwrite it with this form.",
-      );
-    },
+    errorMessage: "Failed to save dental consultation.",
+    // Someone else saved this visit's record after this form loaded. The
+    // reload loads it so the next save updates it, keeping what was typed.
+    conflictMessage:
+      "Someone else saved a dental record for this visit. Saving again will overwrite it with this form.",
+    reload: () => void utils.dentalRouter.getByVisitId.invalidate({ visitId }),
   });
-  const updateMutation = trpc.dentalRouter.update.useMutation(mutationOptions);
+  const defaultValues = useMemo(
+    () => toFormValues(station.record),
+    [station.record],
+  );
+  const createMutation = trpc.dentalRouter.create.useMutation(
+    station.mutationOptions,
+  );
+  const updateMutation = trpc.dentalRouter.update.useMutation(
+    station.mutationOptions,
+  );
 
-  const form = useDentalConsultationForm(defaultValues, (value, isDirty) => {
-    if (!isDirty) {
-      toast("No form field changed!");
-      return;
-    }
-    const payload = toDentalConsultationPayload(normalizeTextColumns(value));
-    if (record) {
-      updateMutation.mutate({ id: record.id, ...payload });
-    } else {
-      createMutation.mutate({ visitId, ...payload });
-    }
-  });
+  const form = useDentalConsultationForm(defaultValues, (value, formApi) =>
+    station.submit({
+      form: formApi,
+      values: value,
+      baseline: defaultValues,
+      save: (record) => {
+        const payload = toDentalConsultationPayload(
+          normalizeTextColumns(value),
+        );
+        if (record) updateMutation.mutate({ id: record.id, ...payload });
+        else createMutation.mutate({ visitId, ...payload });
+      },
+    }),
+  );
 
-  const isDirty = useSelector(form.store, (state) => state.isDirty);
-  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isDirty = useFormChanged(form, defaultValues);
 
   return (
-    <KeyboardForm onSubmit={form.handleSubmit} aria-label="Dental consultation">
+    <KeyboardForm
+      onSubmit={form.handleSubmit}
+      busy={station.saving}
+      aria-label="Dental consultation"
+    >
       <SectionJumpBar />
       <div className="flex flex-col gap-3">
         <DentalHistorySection form={form} />
@@ -229,11 +222,11 @@ function DentalConsultationFormBody({
         <DentalReferralSection form={form} />
         <RemarksSection form={form} />
       </div>
-      <SaveBar dirty={isDirty}>
+      <SaveBar dirty={isDirty} status={station.status}>
         <Button
           type="button"
           variant="outline"
-          disabled={!isDirty}
+          disabled={!isDirty || station.saving}
           onClick={() => form.reset()}
           aria-label="Reset Form"
         >
@@ -242,7 +235,7 @@ function DentalConsultationFormBody({
             Reset<span className="max-sm:hidden"> form</span>
           </span>
         </Button>
-        <SaveButton label="Save Dental Consultation" saving={isSaving}>
+        <SaveButton label="Save Dental Consultation" saving={station.saving}>
           <span>
             Save<span className="max-sm:hidden"> dental consultation</span>
           </span>

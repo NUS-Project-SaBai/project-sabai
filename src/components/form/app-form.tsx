@@ -13,19 +13,29 @@ import {
 } from "./fields";
 import { SaveButton } from "./save-bar";
 
-/** Submits the form; shows a spinner while `onSubmit` is pending. */
+/**
+ * Submits the form; shows a spinner while it validates, and while `saving`.
+ * `onSubmit` usually just starts a mutation, so pass the mutation's (or
+ * `useStationRecord`'s) `saving` to keep the spinner up until it settles.
+ */
 function SubmitButton({
   label,
+  saving = false,
   className,
 }: {
   label: string;
+  saving?: boolean;
   className?: string;
 }) {
   const form = useFormContext();
   return (
     <form.Subscribe selector={(state) => state.isSubmitting}>
       {(isSubmitting) => (
-        <SaveButton label={label} saving={isSubmitting} className={className} />
+        <SaveButton
+          label={label}
+          saving={saving || isSubmitting}
+          className={className}
+        />
       )}
     </form.Subscribe>
   );

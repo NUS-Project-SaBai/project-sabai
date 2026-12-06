@@ -71,7 +71,8 @@ export function enterMovesToNextField(
 
 /**
  * Ctrl/⌘+S submits `form` when focus is inside it, or when focus is outside
- * every form and no dialog it isn't part of is open.
+ * every form and no dialog it isn't part of is open. A busy form (saving)
+ * swallows the shortcut so a second press cannot save twice.
  */
 function useSaveShortcut(formRef: React.RefObject<HTMLFormElement | null>) {
   useEffect(() => {
@@ -87,11 +88,13 @@ function useSaveShortcut(formRef: React.RefObject<HTMLFormElement | null>) {
         active instanceof Element ? active.closest("form") : null;
       if (activeForm && activeForm !== form) return;
       if (!activeForm) {
-        const dialog = document.querySelector('[role="dialog"]');
-        if (dialog && !dialog.contains(form)) return;
+        const dialogs = document.querySelectorAll('[role="dialog"]');
+        if (Array.from(dialogs).some((dialog) => !dialog.contains(form)))
+          return;
       }
 
       event.preventDefault();
+      if (form.dataset.busy === "true") return;
       form.requestSubmit();
     };
     window.addEventListener("keydown", onKeyDown);
@@ -107,12 +110,15 @@ function useSaveShortcut(formRef: React.RefObject<HTMLFormElement | null>) {
 export function KeyboardForm({
   onSubmit,
   enterMovesToNext = true,
+  busy = false,
   children,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit" | "ref"> & {
   onSubmit: () => void;
   /** Off for small dialogs, where Enter submitting is expected. */
   enterMovesToNext?: boolean;
+  /** A save is in flight: Ctrl/⌘+S and submits are ignored until it ends. */
+  busy?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   useSaveShortcut(formRef);
@@ -122,10 +128,13 @@ export function KeyboardForm({
       noValidate
       {...props}
       ref={formRef}
+      aria-busy={busy || undefined}
+      data-busy={busy || undefined}
       onSubmit={(event) => {
         event.preventDefault();
         // Portalled dialogs bubble React events through their parent form.
         event.stopPropagation();
+        if (busy) return;
         onSubmit();
       }}
       onKeyDown={(event) => {
