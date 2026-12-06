@@ -1,5 +1,6 @@
 import { pickOption } from "@/__tests__/utils/helper-functions";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import userEvent from "@testing-library/user-event";
 import { act, render, screen } from "@testing-library/react";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
@@ -55,7 +56,7 @@ function renderDropdown() {
 
 describe("ReferralStateDropdown", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
     mutate = vi.fn();
     mockMutation();
   });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSelector } from "@tanstack/react-form";
 import { z } from "zod";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";

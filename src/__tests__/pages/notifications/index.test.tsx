@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast, Toaster } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import NotificationsPage from "@/pages/notifications";
 import {
   assertLoadingSpinner,
@@ -101,7 +102,7 @@ async function fillForm({
 describe("NotificationsPage", () => {
   beforeEach(() => {
     sent = [];
-    toast.remove();
+    toast.dismiss();
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 

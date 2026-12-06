@@ -2,8 +2,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import VillageCodesPage from "@/pages/settings/village-codes";
 import { trpc } from "@/utils/trpc";
-import { toast, Toaster } from "react-hot-toast";
-import { assertLoadingSpinner } from "@/__tests__/utils/helper-functions";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import {
+  assertLoadingSpinner,
+  getToast,
+  queryToast,
+} from "@/__tests__/utils/helper-functions";
 
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -77,7 +82,7 @@ describe("VillageCodesPage", () => {
     vi.resetAllMocks();
     // remove() clears immediately; dismiss() animates out and can leak into
     // the next test.
-    toast.remove();
+    toast.dismiss();
 
     mockTrpc.villageCodesRouter.create.useMutation.mockReturnValue({
       mutate: vi.fn(),
@@ -239,11 +244,11 @@ describe("VillageCodesPage", () => {
     expect(codeInput).toBeInTheDocument();
     await user.type(codeInput!, "1111");
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(queryToast()).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     // The dialog is still mounted, so Radix aria-hides the toast region.
-    const toastEl = screen.getByRole("status", { hidden: true });
+    const toastEl = getToast();
 
     expect(toastEl).toBeInTheDocument();
     expect(toastEl).toHaveTextContent("Village code updated!");
@@ -355,7 +360,7 @@ describe("VillageCodesPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
+    const toastEl = getToast();
 
     expect(toastEl).toBeInTheDocument();
     expect(toastEl.textContent).toBe("Village code created!");
@@ -449,7 +454,7 @@ describe("VillageCodesPage", () => {
 
     await user.click(confirmButton);
 
-    const toastEl = screen.getByRole("status");
+    const toastEl = getToast();
     expect(toastEl).toBeInTheDocument();
     expect(toastEl).toHaveTextContent("Village code deleted!");
   });
@@ -514,7 +519,7 @@ describe("VillageCodesPage", () => {
 
     await user.click(confirmButton);
 
-    const toastEl = screen.getByRole("status");
+    const toastEl = getToast();
     expect(toastEl).toBeInTheDocument();
     expect(toastEl).toHaveTextContent(
       "Unable to delete village code. Check that there are no visits with this village code before deleting.",

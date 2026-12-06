@@ -4,8 +4,10 @@ import { trpc } from "@/utils/trpc";
 import {
   assertBreadcrumbs,
   assertLoadingSpinner,
+  findToast,
 } from "@/__tests__/utils/helper-functions";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import ScanFacePage from "@/pages/scan-face";
 import Webcam from "react-webcam";
 import {
@@ -124,7 +126,7 @@ function mockMutation(
 
 describe("ScanFacePage", () => {
   beforeEach(() => {
-    toast.dismissAll();
+    toast.dismiss();
 
     mockTrpc.useUtils.mockImplementation(() => ({
       patientsRouter: { invalidate: vi.fn() },
@@ -371,7 +373,7 @@ describe("ScanFacePage", () => {
     );
 
     // Then: an error toast is shown prompting the user to select a village code
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please select a village code before submitting.",
     );
   });
@@ -424,7 +426,7 @@ describe("ScanFacePage", () => {
     await user.click(createButton);
 
     // Then: an error toast is shown prompting the user to capture an image
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please capture a face image before submitting.",
     );
   });
@@ -743,7 +745,7 @@ describe("ScanFacePage", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please select a village code before submitting.",
     );
     expect(mutate).not.toHaveBeenCalled();
@@ -933,7 +935,7 @@ describe("ScanFacePage", () => {
     act(() => capturedOnSuccess?.());
 
     // Then: a success toast is shown and the form resets to the webcam view
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Patient created successfully!",
     );
     expect(document.getElementById("webcam")).toBeInTheDocument();
@@ -1001,7 +1003,7 @@ describe("ScanFacePage", () => {
     act(() => capturedOnError?.(new Error("Server error")));
 
     // Then: an error toast is shown
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Failed to create patient. Please try again.",
     );
   });
@@ -1179,7 +1181,7 @@ describe("ScanFacePage", () => {
       patientImage: capturedImage,
       villageCodeId: 1,
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Face updated and visit created successfully!",
     );
     expect(
@@ -1213,7 +1215,7 @@ describe("ScanFacePage", () => {
       await screen.findByRole("button", { name: /^Update Face for/ }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Failed to update face. Please try again.",
     );
     expect(
@@ -1247,7 +1249,7 @@ describe("ScanFacePage", () => {
       await screen.findByRole("button", { name: /^Update Face for/ }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "No face detected. Please retake the photo.",
     );
     expect(
@@ -1277,7 +1279,7 @@ describe("ScanFacePage", () => {
       await screen.findByRole("button", { name: /^Update Face for/ }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please select a village code before submitting.",
     );
     expect(mutate).not.toHaveBeenCalled();
@@ -1387,7 +1389,7 @@ describe("ScanFacePage", () => {
     );
 
     expect(mutate).toHaveBeenCalledWith({ patientId: 44, villageCodeId: 1 });
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Visit started for Grace Hopper.",
     );
     expect(screen.getByText("Visit started")).toBeInTheDocument();
@@ -1514,7 +1516,7 @@ describe("ScanFacePage", () => {
 
     act(() => answer?.());
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Face updated and visit created successfully!",
     );
     expect(screen.getByRole("button", { name: "Capture" })).toBeEnabled();
@@ -1545,9 +1547,7 @@ describe("ScanFacePage", () => {
     act(() => answer?.());
 
     // Then: the toast shows, and the next capture still marks the visit
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Visit started for John Doe.",
-    );
+    expect(await findToast()).toHaveTextContent("Visit started for John Doe.");
     await user.click(screen.getByRole("button", { name: "Capture" }));
     expect(await screen.findByText("Visit started")).toBeInTheDocument();
   });

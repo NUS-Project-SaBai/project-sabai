@@ -5,8 +5,10 @@ import { trpc } from "@/utils/trpc";
 import {
   assertLoadingSpinner,
   assertTableContents,
+  findToast,
 } from "@/__tests__/utils/helper-functions";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 
 beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -120,7 +122,7 @@ describe("MedicationBrandsBasePage", () => {
   const invalidate = vi.fn();
 
   beforeEach(() => {
-    toast.dismissAll();
+    toast.dismiss();
 
     mockTrpc.useUtils.mockReturnValue({
       medicationBrandRouter: {
@@ -160,7 +162,7 @@ describe("MedicationBrandsBasePage", () => {
   });
 
   afterEach(() => {
-    toast.dismissAll();
+    toast.dismiss();
   });
 
   it("renders page title and breadcrumbs", () => {
@@ -324,9 +326,7 @@ describe("MedicationBrandsBasePage", () => {
     await user.click(inTable().getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "No form field changed!",
-    );
+    expect(await findToast()).toHaveTextContent("No form field changed!");
     expect(mutate).not.toHaveBeenCalled();
   });
 
@@ -351,9 +351,7 @@ describe("MedicationBrandsBasePage", () => {
     await user.type(nameInput, "{Backspace}");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "No form field changed!",
-    );
+    expect(await findToast()).toHaveTextContent("No form field changed!");
     expect(mutate).not.toHaveBeenCalled();
   });
 
@@ -389,9 +387,7 @@ describe("MedicationBrandsBasePage", () => {
       activeIngredientId: 1,
       remarks: "test",
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully updated!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully updated!");
     expect(invalidate).toHaveBeenCalledOnce();
   });
 
@@ -497,9 +493,7 @@ describe("MedicationBrandsBasePage", () => {
 
     expect(mutate).toHaveBeenCalledWith({ id: 1 });
     // The open dialog aria-hides the page's toaster, hence `hidden`.
-    expect(
-      await screen.findByRole("status", { hidden: true }),
-    ).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Error! Check that there are no stock records that depend on this brand.",
     );
     // Stays open on error so the user sees what failed; Cancel closes it.
@@ -533,9 +527,7 @@ describe("MedicationBrandsBasePage", () => {
     );
 
     expect(mutate).toHaveBeenCalledWith({ id: 1 });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully deleted.",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully deleted.");
     expect(invalidate).toHaveBeenCalledOnce();
   });
 
@@ -653,9 +645,7 @@ describe("MedicationBrandsBasePage", () => {
       activeIngredientId: 1,
       remarks: "New remarks",
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully created!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully created!");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledOnce();
   });

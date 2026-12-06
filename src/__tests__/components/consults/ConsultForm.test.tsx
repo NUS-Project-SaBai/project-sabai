@@ -1,6 +1,8 @@
+import { getToast } from "@/__tests__/utils/helper-functions";
 import { ConsultForm } from "@/components/consults/ConsultForm";
 import { trpc } from "@/utils/trpc";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ConsultWithDiagnoses } from "@/types/consults";
@@ -115,7 +117,7 @@ async function addOrder(
 
 describe("ConsultForm", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
 
     invalidate = vi.fn();
     invalidateStock = vi.fn();
@@ -167,7 +169,7 @@ describe("ConsultForm", () => {
     await user.click(screen.getByRole("button", { name: "Save Consult" }));
 
     await waitFor(() => {
-      const status = screen.getByRole("status");
+      const status = getToast();
       expect(status.textContent).toBe(
         "Please fill in all required fields before saving.",
       );
@@ -213,7 +215,7 @@ describe("ConsultForm", () => {
     await user.click(screen.getByRole("button", { name: "Save Consult" }));
 
     await waitFor(() => {
-      const status = screen.getByRole("status");
+      const status = getToast();
       expect(status.textContent).toBe(
         "Please fill in all required fields before saving.",
       );
@@ -432,7 +434,7 @@ describe("ConsultForm", () => {
     await user.click(screen.getByRole("button", { name: "Save Consult" }));
 
     await waitFor(() => {
-      const status = screen.getByRole("status");
+      const status = getToast();
       expect(status.textContent).toContain(
         "Consult saved, but 1 order(s) could not be filled",
       );
@@ -563,9 +565,11 @@ describe("ConsultForm", () => {
       await user.click(screen.getByRole("button", { name: "Save Consult" }));
       // Then - a referral success toast is shown
       await waitFor(() => {
-        const toasts = screen.getAllByRole("status");
+        const toasts = document.querySelectorAll("[data-sonner-toast]");
         expect(
-          toasts.some((el) => el.textContent === "Referral submitted!"),
+          Array.from(toasts).some((el) =>
+            el.textContent?.includes("Referral submitted!"),
+          ),
         ).toBe(true);
       });
     });
@@ -579,9 +583,11 @@ describe("ConsultForm", () => {
       await fillValidForm(user);
       await user.click(screen.getByRole("button", { name: "Save Consult" }));
       await waitFor(() => {
-        const toasts = screen.getAllByRole("status");
+        const toasts = document.querySelectorAll("[data-sonner-toast]");
         expect(
-          toasts.some((el) => el.textContent === "Failed to save consult."),
+          Array.from(toasts).some((el) =>
+            el.textContent?.includes("Failed to save consult."),
+          ),
         ).toBe(true);
       });
     });

@@ -1,6 +1,6 @@
 import { useImperativeHandle, useMemo, useState } from "react";
 import { useSelector } from "@tanstack/react-form";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 import { trpc, type RouterOutput } from "@/utils/trpc";
