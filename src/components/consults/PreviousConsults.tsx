@@ -3,6 +3,10 @@ import { Pencil } from "lucide-react";
 import { cn } from "cn";
 import { trpc } from "@/utils/trpc";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import QueryStateView, {
+  StaleDataNotice,
+} from "@/components/interactive/QueryStateView";
+import { queryView } from "@/lib/machines/queryView";
 import { AppPanel } from "@/components/app/AppPanel";
 import { Button } from "@/components/ui/button";
 import { formatShortVisitDate } from "@/lib/utils/visit";
@@ -131,18 +135,37 @@ export function PreviousConsults({
   editingId,
   onEdit,
 }: PreviousConsultsProps) {
-  const { data: consults, isLoading } =
-    trpc.consultsRouter.getByVisitId.useQuery({ visitId });
+  const query = trpc.consultsRouter.getByVisitId.useQuery({ visitId });
+  const view = queryView(query);
 
-  if (isLoading) {
-    return (
-      <LoadingSpinner message="Loading previous consults..." className="p-6" />
-    );
+  switch (view.status) {
+    case "pending":
+      return (
+        <LoadingSpinner
+          message="Loading previous consults..."
+          className="p-6"
+        />
+      );
+    case "error":
+      // Not "no consults": the doctor must know earlier notes may exist.
+      return (
+        <AppPanel title="Previous consults" flush>
+          <QueryStateView
+            query={query}
+            emptyMessage=""
+            errorMessage="Previous consults could not be loaded. Check the connection and try again."
+            onRetry={() => void query.refetch()}
+          >
+            {() => null}
+          </QueryStateView>
+        </AppPanel>
+      );
+    case "empty":
+      return null;
+    case "ready":
+      break;
   }
-
-  if (!consults || consults.length === 0) {
-    return null;
-  }
+  const consults = view.data;
 
   return (
     <AppPanel
@@ -154,6 +177,9 @@ export function PreviousConsults({
       collapseKey="previous-consults"
       flush
     >
+      {view.refreshError !== undefined ? (
+        <StaleDataNotice onRetry={() => void query.refetch()} />
+      ) : null}
       {consults.map((consult) => (
         <ConsultCard
           key={consult.id}

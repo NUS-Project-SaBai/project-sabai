@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -11,18 +11,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { choiceChipClassName } from "@/components/form/choice-styles";
+import { useMachine } from "@/lib/machines/machine";
 import {
   CHART_LINES,
-  formatReading,
-  GUIDE_START,
-  guideAdvance,
   guideProgress,
+  guideSessionMachine,
   modifierLimits,
   PINHOLE_THRESHOLD,
+  pickedReading,
   pinholeResult,
-  type GuideEvent,
   type GuideResults,
-  type GuideState,
 } from "@/lib/utils/snellenGuide";
 
 // Each E is drawn pointing right; the chart turns it. Directions are fixed per
@@ -114,11 +112,8 @@ export function SnellenGuide({
   onApply: (values: Partial<GuideResults>) => void;
   onClose: () => void;
 }) {
-  const [state, setState] = useState<GuideState>(GUIDE_START);
-  const [history, setHistory] = useState<GuideState[]>([]);
-  /** Chart line picked on the current step (not recorded until confirmed). */
-  const [pickedLine, setPickedLine] = useState<number | null>(null);
-  const [modifier, setModifier] = useState(0);
+  const [session, send] = useMachine(guideSessionMachine);
+  const { guide: state, history, pickedLine, modifier } = session;
   const bodyRef = useRef<HTMLDivElement>(null);
   const adjustRef = useRef<HTMLDivElement>(null);
 
@@ -129,36 +124,13 @@ export function SnellenGuide({
   const progress = guideProgress(step);
   const unaided = eye ? state.results[keysFor(eye).acuity] : "";
 
-  /** Shows a step from its top: the dialog keeps its scroll position otherwise. */
-  function show(next: GuideState) {
-    setState(next);
-    setPickedLine(null);
-    setModifier(0);
-    requestAnimationFrame(() => bodyRef.current?.scrollTo?.({ top: 0 }));
-  }
-
-  function send(event: GuideEvent) {
-    const next = guideAdvance(state, event);
-    if (next === state) return;
-    setHistory((previous) => [...previous, state]);
-    show(next);
-  }
-
-  function back() {
-    const previous = history.at(-1);
-    if (!previous) return;
-    setHistory(history.slice(0, -1));
-    show(previous);
-  }
-
-  function restart() {
-    setHistory([]);
-    show(GUIDE_START);
-  }
+  // Shows each step from its top: the dialog keeps its scroll position otherwise.
+  useEffect(() => {
+    bodyRef.current?.scrollTo?.({ top: 0 });
+  }, [state]);
 
   function pick(denominator: number) {
-    setPickedLine(denominator);
-    setModifier(0);
+    send({ type: "pick", denominator });
     // On a phone the fine-tune row and the reading sit below the chart.
     requestAnimationFrame(() =>
       adjustRef.current?.scrollIntoView?.({ block: "nearest" }),
@@ -177,8 +149,7 @@ export function SnellenGuide({
   })();
 
   /** The reading the picked line and adjustment describe, e.g. "6/9-1". */
-  const reading =
-    pickedLine === null ? "" : formatReading(pickedLine, modifier);
+  const reading = pickedReading(session);
   /** What the pinhole step would record ("NI" when it is no better). */
   const pinholeOutcome = reading ? pinholeResult(unaided, reading) : "";
 
@@ -379,7 +350,9 @@ export function SnellenGuide({
                           name={`modifier-${step.kind}`}
                           className="sr-only"
                           checked={modifier === option.value}
-                          onChange={() => setModifier(option.value)}
+                          onChange={() =>
+                            send({ type: "adjust", modifier: option.value })
+                          }
                         />
                         {option.label}
                       </label>
@@ -519,7 +492,11 @@ export function SnellenGuide({
 
         <DialogFooter className="shrink-0 flex-row flex-wrap justify-end gap-2 border-t border-border bg-stripe px-4 py-2.5 max-sm:*:flex-1">
           {history.length > 0 ? (
-            <Button variant="outline" className="sm:mr-auto" onClick={back}>
+            <Button
+              variant="outline"
+              className="sm:mr-auto"
+              onClick={() => send({ type: "back" })}
+            >
               <ArrowLeft aria-hidden />
               Back
             </Button>
@@ -569,7 +546,10 @@ export function SnellenGuide({
             </>
           ) : step.kind === "review" ? (
             <>
-              <Button variant="outline" onClick={restart}>
+              <Button
+                variant="outline"
+                onClick={() => send({ type: "restart" })}
+              >
                 Start over
               </Button>
               <Button

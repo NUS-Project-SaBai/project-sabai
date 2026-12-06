@@ -78,7 +78,7 @@ describe("EyesightForm", () => {
   test("renders all sections and save button when loaded", () => {
     // Given: the eyesight query has completed with no existing record
     mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
-      data: undefined,
+      data: null,
       isLoading: false,
     });
 
@@ -98,7 +98,7 @@ describe("EyesightForm", () => {
   test("shows an error toast when nothing has changed", async () => {
     // Given: the form is loaded with no existing record
     mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
-      data: undefined,
+      data: null,
       isLoading: false,
     });
     const user = userEvent.setup();
@@ -120,7 +120,7 @@ describe("EyesightForm", () => {
   test("calls create when no existing record and form is dirty", async () => {
     // Given: no existing eyesight record for this visit
     mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
-      data: undefined,
+      data: null,
       isLoading: false,
     });
     const user = userEvent.setup();
@@ -165,7 +165,7 @@ describe("EyesightForm", () => {
   test("shows inline validation error for an invalid visual acuity value", async () => {
     // Given: the form is loaded with no existing record
     mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
-      data: undefined,
+      data: null,
       isLoading: false,
     });
     const user = userEvent.setup();
@@ -188,7 +188,7 @@ describe("EyesightForm", () => {
   ])("accepts NI in the $field field", async ({ label, field }) => {
     // Given: the form is loaded with no existing record
     mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
-      data: undefined,
+      data: null,
       isLoading: false,
     });
     const user = userEvent.setup();
@@ -212,7 +212,7 @@ describe("EyesightForm", () => {
   ])("rejects NI in the $field field", async ({ label }) => {
     // Given: the form is loaded with no existing record
     mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
-      data: undefined,
+      data: null,
       isLoading: false,
     });
     const user = userEvent.setup();
@@ -229,24 +229,48 @@ describe("EyesightForm", () => {
     expect(createMutate).not.toHaveBeenCalled();
   });
 
-  test("disables save button while a mutation is pending", () => {
-    // Given: the form is loaded and a mutation is in flight
+  test("disables save and ignores a second Ctrl+S while a save is in flight", async () => {
+    // Given: a loaded form whose save never settles
     mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
-      data: undefined,
+      data: null,
       isLoading: false,
     });
-    mockTrpc.eyesightRouter.create.useMutation.mockReturnValue({
-      mutate: createMutate,
-      isPending: true,
-    });
-
-    // When: the form renders
+    const user = userEvent.setup();
     renderForm();
 
-    // Then: the save button is disabled
+    // When: the user saves twice in quick succession
+    await user.type(screen.getByLabelText(/left eye degree/i), "6/6");
+    await user.keyboard("{Control>}s{/Control}");
+    await user.keyboard("{Control>}s{/Control}");
+
+    // Then: one create is sent and Save shows the save in progress
+    await waitFor(() => expect(createMutate).toHaveBeenCalledTimes(1));
     expect(
       screen.getByRole("button", { name: /save records/i }),
     ).toBeDisabled();
+    expect(screen.getByText("Saving…")).toBeInTheDocument();
+    expect(createMutate).toHaveBeenCalledTimes(1);
+  });
+
+  test("shows a load error with retry instead of a blank form", async () => {
+    // Given: the record failed to load (it may exist)
+    const refetch = vi.fn();
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    });
+    const user = userEvent.setup();
+    renderForm();
+
+    // Then: no form to overwrite it from, and Try again refetches
+    expect(
+      screen.getByText(/vision record for this visit could not be loaded/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/left eye degree/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalled();
   });
 
   describe("guided vision test", () => {

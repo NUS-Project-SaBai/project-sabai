@@ -5,7 +5,7 @@ import { TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 import type { Vital } from "@/db/schema/vitals";
 import { trpc } from "@/utils/trpc";
-import LoadingSpinner from "@/components/LoadingSpinner";
+import QueryStateView from "@/components/interactive/QueryStateView";
 import { AppPanel } from "@/components/app/AppPanel";
 import {
   KeyboardForm,
@@ -13,6 +13,10 @@ import {
   SaveButton,
   useAppForm,
 } from "@/components/form/app-form";
+import {
+  useFormChanged,
+  useStationRecord,
+} from "@/components/form/use-station-record";
 import { fieldLabelClassName } from "@/components/form/fields";
 import {
   TypedRadioField,
@@ -58,71 +62,78 @@ const toFormValues = (vital: Vital | null): VitalsFormInput => ({
 
 /** Render with `key={visitId}` so the form resets when the visit changes. */
 export function VitalsForm(props: VitalsFormProps) {
-  const { data: vitalData, isLoading } =
-    trpc.vitalsRouter.getByVisitId.useQuery(
-      { visitId: props.visitId },
-      { enabled: !!props.visitId },
-    );
+  const query = trpc.vitalsRouter.getByVisitId.useQuery(
+    { visitId: props.visitId },
+    { enabled: !!props.visitId },
+  );
 
-  if (isLoading) {
-    return <LoadingSpinner message="Loading Vitals" className="p-12" />;
-  }
-
-  return <VitalsFormBody {...props} vitalData={vitalData ?? null} />;
+  return (
+    <QueryStateView
+      query={query}
+      // `null` is "no vitals yet": a blank form that creates them.
+      isEmpty={() => false}
+      emptyMessage=""
+      loadingMessage="Loading Vitals"
+      errorMessage="Vitals for this visit could not be loaded. Check the connection and try again."
+      onRetry={() => void query.refetch()}
+    >
+      {(vitals) => <VitalsFormBody {...props} loaded={vitals} />}
+    </QueryStateView>
+  );
 }
 
 function VitalsFormBody({
   visitId,
   visitDate,
   patient,
-  vitalData,
-}: VitalsFormProps & { vitalData: Vital | null }) {
-  const defaultValues = useMemo(() => toFormValues(vitalData), [vitalData]);
-
+  loaded,
+}: VitalsFormProps & { loaded: Vital | null }) {
   const utils = trpc.useUtils();
-
-  const mutationOptions = {
-    onSuccess: (saved: Vital) => {
+  const station = useStationRecord<Vital, VitalsFormInput>({
+    loaded,
+    toFormValues,
+    onSaved: (saved) => {
       // Seed the cache so a second save updates instead of creating a duplicate
       // while the refetch is pending.
       utils.vitalsRouter.getByVisitId.setData({ visitId }, saved);
-      utils.vitalsRouter.getByVisitId.invalidate({ visitId });
-      form.reset(toFormValues(saved));
+      void utils.vitalsRouter.getByVisitId.invalidate({ visitId });
       toast.success("Vitals saved successfully!");
     },
-    onError: () => {
-      toast.error("Failed to save vitals.");
-    },
-  };
+    errorMessage: "Failed to save vitals.",
+    reload: () => void utils.vitalsRouter.getByVisitId.invalidate({ visitId }),
+  });
+  const defaultValues = useMemo(
+    () => toFormValues(station.record),
+    [station.record],
+  );
 
-  const createVitalsMutation =
-    trpc.vitalsRouter.create.useMutation(mutationOptions);
-  const updateVitalsMutation =
-    trpc.vitalsRouter.updateByVisitId.useMutation(mutationOptions);
+  const createVitalsMutation = trpc.vitalsRouter.create.useMutation(
+    station.mutationOptions,
+  );
+  const updateVitalsMutation = trpc.vitalsRouter.updateByVisitId.useMutation(
+    station.mutationOptions,
+  );
 
   const form = useAppForm({
     defaultValues,
     validators: { onChange: vitalsFormSchema },
-    onSubmit: ({ value, formApi }) => {
-      if (!formApi.state.isDirty) {
-        toast("No form field changed!");
-        return;
-      }
-
-      // Validators don't transform values; parse to get the schema output.
-      const data = vitalsFormSchema.parse(value);
-      const payload = { visitId, ...toVitalsPayload(data) };
-
-      if (!vitalData) {
-        createVitalsMutation.mutate(payload);
-      } else {
-        updateVitalsMutation.mutate(payload);
-      }
-    },
+    onSubmit: ({ value, formApi }) =>
+      station.submit({
+        form: formApi,
+        values: value,
+        baseline: defaultValues,
+        save: (record) => {
+          // Validators don't transform values; parse to get the schema output.
+          const data = vitalsFormSchema.parse(value);
+          const payload = { visitId, ...toVitalsPayload(data) };
+          if (record) updateVitalsMutation.mutate(payload);
+          else createVitalsMutation.mutate(payload);
+        },
+      }),
   });
 
   const bmiLabelId = useId();
-  const isDirty = useSelector(form.store, (state) => state.isDirty);
+  const isDirty = useFormChanged(form, defaultValues);
   const heightValue = useSelector(form.store, (state) => state.values.height);
   const weightValue = useSelector(form.store, (state) => state.values.weight);
   const systolicValue = toNumberOrNull(
@@ -154,6 +165,7 @@ function VitalsFormBody({
   return (
     <KeyboardForm
       onSubmit={form.handleSubmit}
+      busy={station.saving}
       aria-label="Vitals"
       className={cn(
         "grid grid-cols-1 gap-3",
@@ -341,13 +353,12 @@ function VitalsFormBody({
         </div>
       )}
 
-      <SaveBar dirty={isDirty} className={cn("mt-0", mainColumn)}>
-        <SaveButton
-          label="Save Records"
-          saving={
-            createVitalsMutation.isPending || updateVitalsMutation.isPending
-          }
-        />
+      <SaveBar
+        dirty={isDirty}
+        status={station.status}
+        className={cn("mt-0", mainColumn)}
+      >
+        <SaveButton label="Save Records" saving={station.saving} />
       </SaveBar>
     </KeyboardForm>
   );
