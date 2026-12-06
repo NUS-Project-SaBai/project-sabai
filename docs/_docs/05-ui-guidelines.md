@@ -57,6 +57,11 @@ over decoration.
   collapsed section.
 - **Phones get the same features.** Tables become cards, actions go full
   width, nothing needs sideways scrolling unless it is a wide data grid.
-- **Patient search** lives in the app bar on every screen (`/` or
-  Ctrl/⌘+K). On station screens a result opens that station's form; on
-  referral screens, the patient's latest referral (`usePatientSearchLink`).
+- **Search** is one dialog for patients, sections and actions, opened from
+  the app bar, `/` or Ctrl/⌘+K (`layouts/UniversalSearch`, loaded with
+  `next/dynamic` on first use). Patients match on name, any form of the ID,
+  ID number, phone and village; sections on their name and clinical keywords
+  (`utils/navigation.ts`). An empty box lists recently opened patients.
+  Enter opens the patient where the current route points
+  (`usePatientSearchLink`: a station's form, the latest referral, or the
+  record); Shift+Enter opens the record.

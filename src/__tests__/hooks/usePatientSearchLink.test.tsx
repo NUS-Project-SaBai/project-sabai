@@ -56,7 +56,7 @@ describe("usePatientSearchLink", () => {
     expect(result.current.placeholder).toBe("Find a patient's referral…");
     mocks.pathname = "/orders";
     rerender();
-    expect(result.current.placeholder).toBe("Search patients…");
+    expect(result.current.placeholder).toBe("Search patients and sections…");
   });
 
   it("links a searched patient to their latest referral on referral pages", () => {

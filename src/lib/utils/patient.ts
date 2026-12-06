@@ -55,3 +55,16 @@ export function parseDrugAllergies(value: string | null | undefined) {
 export function genderInitial(gender: string) {
   return gender.trim().charAt(0).toUpperCase();
 }
+
+/** The patient's card schemes as short names, e.g. ["POOR", "BS2"]. */
+export function patientCards(patient: {
+  hasPoorCard: boolean;
+  hasBS2Card: boolean;
+  hasSabaiCard: boolean;
+}) {
+  return [
+    patient.hasPoorCard && "POOR",
+    patient.hasBS2Card && "BS2",
+    patient.hasSabaiCard && "Sabai",
+  ].filter((card): card is string => Boolean(card));
+}

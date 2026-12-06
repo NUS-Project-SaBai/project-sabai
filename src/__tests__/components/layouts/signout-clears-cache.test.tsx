@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SidebarLayout from "@/components/layouts/SidebarLayout";
 import { SessionProvider } from "@/lib/context/SessionContext";
+import { rememberPatient } from "@/hooks/useRecentPatients";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -31,14 +32,18 @@ vi.mock("@/components/VillageSelector", () => ({
   default: () => <div />,
 }));
 
-vi.mock("@/components/layouts/PatientSearch", () => ({
-  default: () => <div />,
+// The shell loads the search with next/dynamic; stand in a marker for it.
+vi.mock("next/dynamic", () => ({
+  default: () =>
+    function SearchStub({ open }: { open: boolean }) {
+      return open ? <div role="dialog" aria-label="Search" /> : null;
+    },
 }));
 
 vi.mock("@/hooks/usePatientSearchLink", () => ({
   usePatientSearchLink: () => ({
     getPatientLink: (id: number) => `/patient/${id}`,
-    placeholder: "Search patients…",
+    placeholder: "Search patients and sections…",
   }),
 }));
 
@@ -131,5 +136,21 @@ describe("sign-out cache clearing", () => {
     });
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(1);
+  });
+
+  it("forgets the recent patients on sign-out", async () => {
+    rememberPatient(7);
+    expect(localStorage.getItem("sabai.recent-patients.v1")).toBe("[7]");
+
+    renderWithQueryClient(
+      createQueryClient(),
+      <SidebarLayout>content</SidebarLayout>,
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: /sign out/i }));
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/login"));
+    expect(localStorage.getItem("sabai.recent-patients.v1")).toBeNull();
   });
 });
