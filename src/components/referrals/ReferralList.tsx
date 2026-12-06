@@ -94,7 +94,19 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
 
       {/* Tablet and desktop screens: full table */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="min-w-full divide-y divide-slate-200">
+        {/* The bus run view renders one table per run, so the columns get
+            fixed widths to line up across them; the summary takes the rest.
+            Widths include the cells' padding. */}
+        <table className="w-full min-w-[70rem] table-fixed divide-y divide-slate-200">
+          <colgroup>
+            <col className="w-44" />
+            <col />
+            <col className="w-52" />
+            {/* Fits the longest run label, "Wed 30 Dec 2026 · 12:00 PM
+                (inactive)", without cutting it off */}
+            <col className="w-88" />
+            <col className="w-56" />
+          </colgroup>
           <TableHeader
             headers={[
               "Photo",
@@ -111,7 +123,7 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
                   <PatientPhoto pictureUrl={referral.patientImageUrl} />
                 </TableCell>
                 <TableCell>
-                  <div className="w-28 space-y-1 whitespace-normal text-sm sm:w-auto">
+                  <div className="space-y-1 whitespace-normal text-sm">
                     <p className="font-medium text-slate-900">
                       <PatientCode
                         villageCode={referral.villageCode}
@@ -124,27 +136,19 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div className="w-24 sm:w-40">
-                    <ReferralStateDropdown
-                      referralId={referral.id}
-                      referralState={referral.referralState}
-                    />
-                  </div>
+                  <ReferralStateDropdown
+                    referralId={referral.id}
+                    referralState={referral.referralState}
+                  />
                 </TableCell>
                 <TableCell>
-                  {/* Fits the longest run label, "Wed 30 Dec 2026 · 12:00 PM
-                      (inactive)", without cutting it off */}
-                  <div className="w-76">
-                    <ReferralRunDropdown
-                      referralId={referral.id}
-                      referralRunId={referral.referralRunId}
-                    />
-                  </div>
+                  <ReferralRunDropdown
+                    referralId={referral.id}
+                    referralRunId={referral.referralRunId}
+                  />
                 </TableCell>
                 <TableCell>
-                  <div className="w-44">
-                    <ReferralLinks referral={referral} />
-                  </div>
+                  <ReferralLinks referral={referral} />
                 </TableCell>
               </TableRow>
             ))}
