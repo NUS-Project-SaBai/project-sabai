@@ -1,9 +1,7 @@
-import { FormProvider, useForm } from "react-hook-form";
-import toast from "react-hot-toast";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
+import { useAppForm } from "@/components/form/app-form";
 import { Button } from "@/components/interactive/Button/Button";
 import { usePnMemberOptions } from "@/components/referrals/referralFormOptions";
+import { useFormMutation } from "@/hooks/useFormMutation";
 import { MAX_RIELS, USD_AMOUNT_PATTERN } from "@/server/schemas/referrals";
 import { trpc } from "@/utils/trpc";
 
@@ -15,118 +13,148 @@ export type ReferralMoney = {
   memberWhoPaidId: string | null;
 };
 
-type MoneyFormValues = {
-  amountPaidUsd: string;
-  amountPaidRiels: string;
-  memberWhoPaidId: string;
-};
-
 export const USD_AMOUNT_ERROR = "Enter a USD amount with up to 2 decimals";
 export const RIELS_AMOUNT_ERROR = "Enter a whole number of riels";
 
 const isBlank = (value: string) => value.trim() === "";
 
+const usdError = ({ value }: { value: string }) =>
+  isBlank(value) || USD_AMOUNT_PATTERN.test(value.trim())
+    ? undefined
+    : USD_AMOUNT_ERROR;
+
+const rielsError = ({ value }: { value: string }) =>
+  isBlank(value) || (/^\d+$/.test(value.trim()) && Number(value) <= MAX_RIELS)
+    ? undefined
+    : RIELS_AMOUNT_ERROR;
+
 /**
- * Money section of the referral details accordion: how much was paid, in USD
- * and/or riels, and which PN member paid. Saves only the money fields.
+ * Money section of the referral details: how much was paid, in USD and/or
+ * riels, and which PN member paid. Saves only the money fields.
  */
 export function ReferralMoneySection({
   referral,
 }: {
   referral: ReferralMoney;
 }) {
-  const { options: pnMemberOptions } = usePnMemberOptions(
-    referral.memberWhoPaidId,
-  );
+  const {
+    options: pnMemberOptions,
+    isError: isPnMembersError,
+    refetch: refetchPnMembers,
+  } = usePnMemberOptions(referral.memberWhoPaidId);
 
   const utils = trpc.useUtils();
-  const updateMoney = trpc.referralRouter.updateMoney.useMutation({
-    onSuccess: async () => {
-      await utils.referralRouter.getById.invalidate({ id: referral.id });
-      toast.success("Payment details saved");
+  const updateMoney = useFormMutation<{
+    id: number;
+    amountPaidUsd: string | null;
+    amountPaidRiels: number | null;
+    memberWhoPaidId: string | null;
+  }>(trpc.referralRouter.updateMoney.useMutation, {
+    successMessage: "Payment details saved",
+    errorMessage: "Failed to save payment details",
+    // Refresh in the background; the toast must not wait for the refetch.
+    invalidate: () => {
+      void utils.referralRouter.getById.invalidate({ id: referral.id });
     },
-    onError: () => toast.error("Failed to save payment details"),
   });
 
-  const methods = useForm<MoneyFormValues>({
+  const form = useAppForm({
     defaultValues: {
       amountPaidUsd: referral.amountPaidUsd ?? "",
       amountPaidRiels: referral.amountPaidRiels?.toString() ?? "",
       memberWhoPaidId: referral.memberWhoPaidId ?? "",
     },
+    onSubmit: ({ value }) => {
+      updateMoney.mutate({
+        id: referral.id,
+        // A string, so the amount reaches the numeric column exactly.
+        amountPaidUsd: isBlank(value.amountPaidUsd)
+          ? null
+          : value.amountPaidUsd.trim(),
+        amountPaidRiels: isBlank(value.amountPaidRiels)
+          ? null
+          : Number(value.amountPaidRiels),
+        memberWhoPaidId: value.memberWhoPaidId || null,
+      });
+    },
   });
 
-  const onSubmit = (data: MoneyFormValues) => {
-    updateMoney.mutate({
-      id: referral.id,
-      amountPaidUsd: isBlank(data.amountPaidUsd)
-        ? null
-        : data.amountPaidUsd.trim(),
-      amountPaidRiels: isBlank(data.amountPaidRiels)
-        ? null
-        : Number(data.amountPaidRiels),
-      memberWhoPaidId: data.memberWhoPaidId || null,
-    });
-  };
-
   return (
-    <FormProvider {...methods}>
-      <form
-        onSubmit={methods.handleSubmit(onSubmit)}
-        className="space-y-6 pt-6"
-        noValidate
-      >
-        <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-          <RHFInput
-            name="amountPaidUsd"
-            label="Amount paid (USD)"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            placeholder="0.00"
-            registerOptions={{
-              validate: (value: string) =>
-                isBlank(value) ||
-                USD_AMOUNT_PATTERN.test(value.trim()) ||
-                USD_AMOUNT_ERROR,
-            }}
-          />
-          <RHFInput
-            name="amountPaidRiels"
-            label="Amount paid (Riels)"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step="1"
-            placeholder="0"
-            registerOptions={{
-              validate: (value: string) =>
-                isBlank(value) ||
-                (/^\d+$/.test(value.trim()) && Number(value) <= MAX_RIELS) ||
-                RIELS_AMOUNT_ERROR,
-            }}
-          />
-          <RHFDropdown
-            name="memberWhoPaidId"
-            label="PN member who paid"
-            dropdownOptions={pnMemberOptions}
-            placeholder="Select a PN member"
-          />
-        </div>
-
-        <div className="flex justify-end">
-          <div className="w-full sm:w-44">
-            <Button
-              type="submit"
-              title="Save"
-              colour="emerald"
-              variant="filled"
-              loading={updateMoney.isPending}
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.handleSubmit();
+      }}
+      className="space-y-2 pt-6"
+      noValidate
+    >
+      <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+        <form.AppField
+          name="amountPaidUsd"
+          validators={{ onChange: usdError, onSubmit: usdError }}
+        >
+          {(field) => (
+            <field.TextField
+              label="Amount paid (USD)"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.01"
+              placeholder="0.00"
             />
-          </div>
+          )}
+        </form.AppField>
+        <form.AppField
+          name="amountPaidRiels"
+          validators={{ onChange: rielsError, onSubmit: rielsError }}
+        >
+          {(field) => (
+            <field.TextField
+              label="Amount paid (Riels)"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step="1"
+              placeholder="0"
+            />
+          )}
+        </form.AppField>
+        <div>
+          <form.AppField name="memberWhoPaidId">
+            {(field) => (
+              <field.SelectField
+                label="PN member who paid"
+                dropdownOptions={pnMemberOptions}
+                placeholder="Select a PN member"
+              />
+            )}
+          </form.AppField>
+          {isPnMembersError && (
+            <p className="mt-1 text-sm text-red-500">
+              Failed to load PN members.{" "}
+              <button
+                type="button"
+                onClick={refetchPnMembers}
+                className="font-medium underline hover:no-underline"
+              >
+                Retry
+              </button>
+            </p>
+          )}
         </div>
-      </form>
-    </FormProvider>
+      </div>
+
+      <div className="flex justify-end pt-2">
+        <div className="w-full sm:w-44">
+          <Button
+            type="submit"
+            title="Save"
+            colour="emerald"
+            variant="filled"
+            loading={updateMoney.isPending}
+          />
+        </div>
+      </div>
+    </form>
   );
 }

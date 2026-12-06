@@ -1,11 +1,10 @@
-import { useForm, FormProvider } from "react-hook-form";
 import { useState } from "react";
 import { WebcamInput } from "@/components/interactive/inputs/WebcamInput";
 import toast from "react-hot-toast";
 import { trpc, RouterOutput } from "@/utils/trpc";
 import { Button } from "@/components/interactive/Button/Button";
 import { toDateInputValue } from "@/lib/utils/date";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useAppForm } from "@/components/form/app-form";
 import {
   patientDemographicsSchema,
   type PatientDemographicsValues,
@@ -28,8 +27,7 @@ export default function EditPatientForm({
   patient: Patient;
   onSuccess?: () => void;
 }) {
-  const form = useForm<PatientDemographicsValues>({
-    resolver: zodResolver(patientDemographicsSchema),
+  const form = useAppForm({
     defaultValues: {
       name: patient.name,
       identificationNumber: patient.identificationNumber ?? "",
@@ -41,6 +39,8 @@ export default function EditPatientForm({
       hasBS2Card: patient.hasBS2Card,
       hasSabaiCard: patient.hasSabaiCard,
     },
+    validators: { onChange: patientDemographicsSchema },
+    onSubmit: ({ value }) => handleSubmit(value),
   });
 
   const [imageDetails, setImageDetails] = useState<string | null>(
@@ -89,29 +89,27 @@ export default function EditPatientForm({
   };
 
   return (
-    <FormProvider {...form}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          form.handleSubmit(handleSubmit)(e);
-        }}
-        className="space-y-4"
-      >
-        <PatientDemographicsFields />
-        <WebcamInput
-          imageDetails={imageDetails}
-          setImageDetails={setImageDetails}
-        />
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit();
+      }}
+      className="space-y-4"
+    >
+      <PatientDemographicsFields form={form} />
+      <WebcamInput
+        imageDetails={imageDetails}
+        setImageDetails={setImageDetails}
+      />
 
-        <div className="flex gap-3 mt-6 justify-center">
-          <Button
-            type="submit"
-            disabled={updateMutation.isPending}
-            colour="emerald"
-            title={updateMutation.isPending ? "Saving..." : "Save Changes"}
-          />
-        </div>
-      </form>
-    </FormProvider>
+      <div className="flex gap-3 mt-6 justify-center">
+        <Button
+          type="submit"
+          disabled={updateMutation.isPending}
+          colour="emerald"
+          title={updateMutation.isPending ? "Saving..." : "Save Changes"}
+        />
+      </div>
+    </form>
   );
 }

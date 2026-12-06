@@ -1,5 +1,4 @@
-import { FormProvider, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useAppForm } from "@/components/form/app-form";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import EditableCell from "@/components/interactive/EditableCell";
@@ -16,9 +15,9 @@ import {
 } from "@/lib/validation/medicationActiveIngredients";
 
 export default function IngredientRow(ingredient: MedicationActiveIngredient) {
-  const form = useForm<IngredientFormValues>({
-    resolver: zodResolver(ingredientFormSchema),
-    values: toIngredientFormValues(ingredient),
+  const form = useAppForm({
+    defaultValues: toIngredientFormValues(ingredient),
+    validators: { onChange: ingredientFormSchema },
   });
 
   const utils = trpc.useUtils();
@@ -27,7 +26,10 @@ export default function IngredientRow(ingredient: MedicationActiveIngredient) {
     update: {
       useMutation: trpc.medicationActiveIngredientsRouter.update.useMutation,
       toVariables: (values: IngredientFormValues) =>
-        toIngredientUpdatePayload(ingredient.id, values),
+        toIngredientUpdatePayload(
+          ingredient.id,
+          ingredientFormSchema.parse(values),
+        ),
       successMessage: "Successfully updated!",
       errorMessage: "An error has occurred.",
       invalidate: () =>
@@ -46,105 +48,114 @@ export default function IngredientRow(ingredient: MedicationActiveIngredient) {
 
   return (
     <TableRow>
-      <FormProvider {...form}>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            {ingredient.id}
-          </span>
-        </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            <EditableCell
-              isEditing={editor.isEditing}
-              name="name"
-              type="text"
-              value={form.getValues().name}
-              label=""
-            />
-          </span>
-        </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            <EditableCell
-              isEditing={editor.isEditing}
-              name="unitOfMeasurement"
-              type="text"
-              value={form.getValues().unitOfMeasurement}
-              label=""
-            />
-          </span>
-        </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            <EditableCell
-              isEditing={editor.isEditing}
-              name="fallBelow"
-              type="number"
-              value={form.getValues().fallBelow}
-              label=""
-              registerOptions={{ valueAsNumber: true }}
-            />
-          </span>
-        </TableCell>
-        <TableCell className="!whitespace-normal max-w-xs break-words">
-          <span className="text-sm font-medium text-slate-900">
-            <EditableCell
-              isEditing={editor.isEditing}
-              name="remarks"
-              type="text"
-              value={form.getValues().remarks}
-              label=""
-              multiline
-            />
-          </span>
-        </TableCell>
-        <TableCell>
-          <div className="flex gap-2">
-            {editor.isEditing ? (
-              <Button
-                colour="emerald"
-                disabled={editor.isUpdatePending}
-                onClick={editor.save}
-                title={editor.isUpdatePending ? "Saving..." : "Save"}
-              />
-            ) : (
-              <Button
-                colour="emerald"
-                onClick={editor.startEdit}
-                title="Edit"
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          {ingredient.id}
+        </span>
+      </TableCell>
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          <form.AppField name="name">
+            {(field) => (
+              <EditableCell
+                field={field}
+                isEditing={editor.isEditing}
+                type="text"
+                value={ingredient.name}
+                label=""
               />
             )}
+          </form.AppField>
+        </span>
+      </TableCell>
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          <form.AppField name="unitOfMeasurement">
+            {(field) => (
+              <EditableCell
+                field={field}
+                isEditing={editor.isEditing}
+                type="text"
+                value={ingredient.unitOfMeasurement}
+                label=""
+              />
+            )}
+          </form.AppField>
+        </span>
+      </TableCell>
+      <TableCell>
+        <span className="text-sm font-medium text-slate-900">
+          <form.AppField name="fallBelow">
+            {(field) => (
+              <EditableCell
+                field={field}
+                isEditing={editor.isEditing}
+                type="number"
+                value={ingredient.fallBelow}
+                label=""
+              />
+            )}
+          </form.AppField>
+        </span>
+      </TableCell>
+      <TableCell className="!whitespace-normal max-w-xs break-words">
+        <span className="text-sm font-medium text-slate-900">
+          <form.AppField name="remarks">
+            {(field) => (
+              <EditableCell
+                field={field}
+                isEditing={editor.isEditing}
+                type="text"
+                value={ingredient.remarks}
+                label=""
+                multiline
+              />
+            )}
+          </form.AppField>
+        </span>
+      </TableCell>
+      <TableCell>
+        <div className="flex gap-2">
+          {editor.isEditing ? (
+            <Button
+              colour="emerald"
+              disabled={editor.isUpdatePending}
+              onClick={editor.save}
+              title={editor.isUpdatePending ? "Saving..." : "Save"}
+            />
+          ) : (
+            <Button colour="emerald" onClick={editor.startEdit} title="Edit" />
+          )}
 
-            {editor.isEditing ? (
-              <Button onClick={editor.cancelEdit} colour="red" title="Cancel" />
-            ) : (
-              <Button
-                onClick={editor.requestDelete}
-                colour="red"
-                title="Delete"
-              />
-            )}
+          {editor.isEditing ? (
+            <Button onClick={editor.cancelEdit} colour="red" title="Cancel" />
+          ) : (
+            <Button
+              onClick={editor.requestDelete}
+              colour="red"
+              title="Delete"
+            />
+          )}
 
-            {editor.isDeleting && (
-              <ConfirmDialog
-                title="Confirm Deletion?"
-                rows={[
-                  ["Active Ingredient:", ingredient.name],
-                  ["Unit:", ingredient.unitOfMeasurement],
-                  ["Fall Below:", ingredient.fallBelow],
-                  ["Remarks:", ingredient.remarks],
-                ]}
-                isPending={editor.isDeletePending}
-                confirmTitle="Delete Ingredient"
-                pendingTitle="Deleting..."
-                confirmColour="red"
-                onCancel={editor.closeDelete}
-                onConfirm={editor.confirmDelete}
-              />
-            )}
-          </div>
-        </TableCell>
-      </FormProvider>
+          {editor.isDeleting && (
+            <ConfirmDialog
+              title="Confirm Deletion?"
+              rows={[
+                ["Active Ingredient:", ingredient.name],
+                ["Unit:", ingredient.unitOfMeasurement],
+                ["Fall Below:", ingredient.fallBelow],
+                ["Remarks:", ingredient.remarks],
+              ]}
+              isPending={editor.isDeletePending}
+              confirmTitle="Delete Ingredient"
+              pendingTitle="Deleting..."
+              confirmColour="red"
+              onCancel={editor.closeDelete}
+              onConfirm={editor.confirmDelete}
+            />
+          )}
+        </div>
+      </TableCell>
     </TableRow>
   );
 }

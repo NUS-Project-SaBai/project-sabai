@@ -1,9 +1,7 @@
 import { useState } from "react";
-import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { Button } from "@/components/interactive/Button/Button";
 import { trpc } from "@/utils/trpc";
 import { useFormMutation } from "@/hooks/useFormMutation";
@@ -18,9 +16,16 @@ import IngredientDropdown from "./IngredientDropdown";
 export default function AddBrandModal() {
   const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
 
-  const form = useForm<AddFormFields>({
-    resolver: zodResolver(brandFormSchema),
-    defaultValues: BRAND_DEFAULT_VALUES,
+  const form = useAppForm({
+    defaultValues: {
+      ...BRAND_DEFAULT_VALUES,
+      // The ingredient must be picked explicitly, so it starts unanswered.
+      activeIngredientId: undefined as unknown as number,
+    },
+    validators: { onChange: brandFormSchema },
+    onSubmit: ({ value }) => {
+      createMutation.mutate(toBrandPayload(brandFormSchema.parse(value)));
+    },
   });
 
   const utils = trpc.useUtils();
@@ -48,59 +53,61 @@ export default function AddBrandModal() {
     },
   );
 
-  const handleSubmit: SubmitHandler<AddFormFields> = (data) => {
-    createMutation.mutate(toBrandPayload(data));
-  };
-
   return (
     <>
       {modalIsOpen && (
         <Modal title="Add New Brand" onClose={() => setModalIsOpen(false)}>
           <ModalToast />
-          <FormProvider {...form}>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                form.handleSubmit(handleSubmit)(e);
-              }}
-            >
-              <RHFInput name="name" label="Name" type="text" />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void form.handleSubmit();
+            }}
+          >
+            <form.AppField name="name">
+              {(field) => <field.TextField label="Name" />}
+            </form.AppField>
 
-              <IngredientDropdown
-                ingredients={ingredients}
-                isLoading={isLoading}
-                isError={isError}
-                label="Active Ingredient"
-                isRequired={true}
+            <form.AppField name="activeIngredientId">
+              {() => (
+                <IngredientDropdown
+                  ingredients={ingredients}
+                  isLoading={isLoading}
+                  isError={isError}
+                  label="Active Ingredient"
+                  isRequired={true}
+                />
+              )}
+            </form.AppField>
+
+            <form.AppField name="remarks">
+              {(field) => <field.TextField label="Remarks" />}
+            </form.AppField>
+
+            <div className="mt-4 flex flex-row gap-2">
+              <Button
+                colour="emerald"
+                type="submit"
+                className="w-full"
+                title={createMutation.isPending ? "Saving..." : "Save"}
+                disabled={
+                  createMutation.isPending ||
+                  isLoading ||
+                  isError ||
+                  !ingredients?.length
+                }
               />
-
-              <RHFInput name="remarks" label="Remarks" type="text" />
-
-              <div className="mt-4 flex flex-row gap-2">
-                <Button
-                  colour="emerald"
-                  type="submit"
-                  className="w-full"
-                  title={createMutation.isPending ? "Saving..." : "Save"}
-                  disabled={
-                    createMutation.isPending ||
-                    isLoading ||
-                    isError ||
-                    !ingredients?.length
-                  }
-                />
-                <Button
-                  colour="red"
-                  title="Cancel"
-                  className="w-full"
-                  onClick={() => {
-                    form.reset();
-                    setModalIsOpen(false);
-                  }}
-                />
-              </div>
-            </form>
-          </FormProvider>
+              <Button
+                colour="red"
+                title="Cancel"
+                className="w-full"
+                onClick={() => {
+                  form.reset();
+                  setModalIsOpen(false);
+                }}
+              />
+            </div>
+          </form>
         </Modal>
       )}
 

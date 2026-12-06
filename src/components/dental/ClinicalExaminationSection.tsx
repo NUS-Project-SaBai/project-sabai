@@ -1,11 +1,13 @@
 import FormSection from "@/components/interactive/inputs/FormSection";
 import {
-  RHFRadio,
-  absentPresentOptions,
-  toOptions,
-  type RadioOption,
-  yesNoOptions,
-} from "@/components/interactive/RHF/RHFRadio";
+  TypedRadioField,
+  absentPresentRadioOptions,
+  toRadioOptions,
+  yesNoRadioOptions,
+  type TypedRadioOption,
+  type TypedRadioValue,
+} from "@/components/form/typed-radio-field";
+import type { DentalConsultationFormApi } from "@/components/dental/DentalConsultationForm";
 import {
   absentPresentNotAssessedValues,
   cariesValues,
@@ -31,77 +33,91 @@ export const clinicalExaminationDefaultValues: ClinicalExaminationFormValues = {
   ...nullDefaults(intraoralExamSchema),
 };
 
-type ExaminationField<T> = {
-  name: keyof T & string;
+type ExaminationField = {
+  name: keyof ClinicalExaminationFormValues;
   label: string;
-  options: RadioOption[];
+  options: TypedRadioOption<TypedRadioValue>[];
 };
 
-const extraoralFields: ExaminationField<ExtraoralExam>[] = [
+const extraoralFields: ExaminationField[] = [
   {
     name: "facialSymmetry",
     label: "Facial symmetry",
-    options: toOptions(facialSymmetryValues),
+    options: toRadioOptions(facialSymmetryValues),
   },
   {
     name: "facialSwelling",
     label: "Facial swelling",
-    options: absentPresentOptions,
+    options: absentPresentRadioOptions,
   },
   {
     name: "lymphadenopathy",
     label: "Lymphadenopathy",
-    options: toOptions(absentPresentNotAssessedValues),
+    options: toRadioOptions(absentPresentNotAssessedValues),
   },
   {
     name: "mouthOpening",
     label: "Mouth opening",
-    options: toOptions(normalLimitedValues),
+    options: toRadioOptions(normalLimitedValues),
   },
 ];
 
-const intraoralFields: ExaminationField<IntraoralExam>[] = [
+const intraoralFields: ExaminationField[] = [
   {
     name: "oralHygiene",
     label: "Oral hygiene",
-    options: toOptions(oralHygieneValues),
+    options: toRadioOptions(oralHygieneValues),
   },
-  { name: "plaque", label: "Plaque", options: toOptions(plaqueValues) },
-  { name: "calculus", label: "Calculus", options: absentPresentOptions },
+  {
+    name: "plaque",
+    label: "Plaque",
+    options: toRadioOptions(plaqueValues),
+  },
+  {
+    name: "calculus",
+    label: "Calculus",
+    options: absentPresentRadioOptions,
+  },
   {
     name: "gingivalCondition",
     label: "Gingival condition",
-    options: toOptions(healthyInflamedBleedingValues),
+    options: toRadioOptions(healthyInflamedBleedingValues),
   },
-  { name: "caries", label: "Caries", options: toOptions(cariesValues) },
+  {
+    name: "caries",
+    label: "Caries",
+    options: toRadioOptions(cariesValues),
+  },
   {
     name: "missingTeeth",
     label: "Missing teeth",
-    options: yesNoOptions,
+    options: yesNoRadioOptions,
   },
   {
     name: "fracturedTeeth",
     label: "Fractured teeth",
-    options: absentPresentOptions,
+    options: absentPresentRadioOptions,
   },
   {
     name: "mucosalLesions",
     label: "Mucosal lesions",
-    options: absentPresentOptions,
+    options: absentPresentRadioOptions,
   },
   {
     name: "malocclusion",
     label: "Malocclusion",
-    options: toOptions(malocclusionValues),
+    options: toRadioOptions(malocclusionValues),
   },
 ];
 
-function ExaminationGroup<T>({
+function ExaminationGroup({
   title,
   fields,
+  form,
 }: {
   title: string;
-  fields: ExaminationField<T>[];
+  fields: ExaminationField[];
+  form: DentalConsultationFormApi;
 }) {
   return (
     <div>
@@ -110,24 +126,28 @@ function ExaminationGroup<T>({
       </h4>
       <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2 lg:grid-cols-3">
         {fields.map((field) => (
-          <RHFRadio
-            key={field.name}
-            name={field.name}
-            label={field.label}
-            radioOptions={field.options}
-            inline
-          />
+          <form.AppField key={field.name} name={field.name}>
+            {(subField) => (
+              <TypedRadioField
+                field={subField}
+                label={field.label}
+                options={field.options}
+                inline
+              />
+            )}
+          </form.AppField>
         ))}
       </div>
     </div>
   );
 }
 
-/**
- * **Important:** Must be rendered inside a `FormProvider` whose values include
- * `ClinicalExaminationFormValues`.
- */
-export function ClinicalExaminationSection() {
+/** Clinical examination section for the dental consultation. */
+export function ClinicalExaminationSection({
+  form,
+}: {
+  form: DentalConsultationFormApi;
+}) {
   return (
     <FormSection
       title="Clinical Examination"
@@ -137,10 +157,12 @@ export function ClinicalExaminationSection() {
         <ExaminationGroup
           title="A. Extraoral examination"
           fields={extraoralFields}
+          form={form}
         />
         <ExaminationGroup
           title="B. Intraoral examination"
           fields={intraoralFields}
+          form={form}
         />
       </div>
     </FormSection>

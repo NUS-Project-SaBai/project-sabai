@@ -1,4 +1,4 @@
-import type { DropdownOption } from "@/components/interactive/RHF/RHFDropdown";
+import type { DropdownOption } from "@/components/form/app-form";
 
 export const CONSULT_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
