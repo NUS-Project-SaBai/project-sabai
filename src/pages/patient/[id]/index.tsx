@@ -98,7 +98,7 @@ export default function PatientPage() {
 
   return (
     <div className="min-h-screen flex-1 p-8">
-      <PageTitle title={patient.name} />
+      <PageTitle title="Patient" />
       <div className="w-full mx-auto">
         <Breadcrumbs
           items={[

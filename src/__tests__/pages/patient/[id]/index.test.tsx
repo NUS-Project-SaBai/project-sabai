@@ -169,6 +169,12 @@ describe("PatientPage", () => {
   });
 
   describe("patient details", () => {
+    test("does not include the patient's name in the document title", () => {
+      render(<PatientPage />);
+
+      expect(document.title).toBe("Patient | Sa'Bai Biometrics");
+    });
+
     test("shows the patient's name and photo", () => {
       render(<PatientPage />);
 
