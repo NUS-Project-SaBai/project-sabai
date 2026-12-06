@@ -2,10 +2,15 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { ReactNode, useEffect, useState } from "react";
-import { LogOut, Menu, Search } from "lucide-react";
+import { LogOut, Menu, ScanFace, Search } from "lucide-react";
 import { cn } from "cn";
 import { paths } from "@/utils/paths";
-import { isNavItemActive, navGroups } from "@/utils/navigation";
+import {
+  allNavItems,
+  isNavItemActive,
+  navGroups,
+  subPages,
+} from "@/utils/navigation";
 import SabaiLogo from "@/components/SabaiLogo";
 import VillageSelector from "@/components/VillageSelector";
 import { usePatientSearchLink } from "@/hooks/usePatientSearchLink";
@@ -21,6 +26,18 @@ import {
 // The search (and MiniSearch) loads on first use, not with every page.
 const loadSearch = () => import("@/components/layouts/UniversalSearch");
 const UniversalSearch = dynamic(loadSearch, { ssr: false });
+
+const chromeIconButton =
+  "flex size-9 shrink-0 items-center justify-center hover:bg-chrome-hover hover:text-white touch:size-11";
+
+/** The section the user is in, named in the app bar on phones. */
+function sectionName(pathname: string) {
+  return (
+    [...subPages, ...allNavItems].find((item) =>
+      isNavItemActive(pathname, item),
+    )?.name ?? "Project Sa'bai"
+  );
+}
 
 function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
@@ -51,6 +68,7 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const { placeholder } = usePatientSearchLink();
+  const { pathname } = useRouter();
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -86,7 +104,7 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
                 type="button"
                 aria-expanded={mobileSidebarOpen}
                 aria-controls="mobile-sidebar-menu"
-                className="flex size-9 shrink-0 items-center justify-center hover:bg-chrome-hover lg:hidden touch:size-11"
+                className={cn(chromeIconButton, "lg:hidden")}
               >
                 <Menu aria-hidden className="size-5" />
                 <span className="sr-only">Open navigation menu</span>
@@ -106,6 +124,13 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
               <SidebarNav onNavigate={() => setMobileSidebarOpen(false)} />
             </SheetContent>
           </Sheet>
+          {/* Phones: the section name stands in for the search box. */}
+          <p
+            aria-hidden
+            className="min-w-0 flex-1 truncate text-base font-semibold text-white sm:hidden"
+          >
+            {sectionName(pathname)}
+          </p>
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
@@ -114,7 +139,7 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
             onFocus={() => void loadSearch()}
             aria-haspopup="dialog"
             aria-keyshortcuts="/ Control+K Meta+K"
-            className="flex h-9 max-w-xl min-w-0 flex-1 cursor-pointer items-center gap-2 border border-chrome-hover bg-white px-2.5 text-left text-sm text-muted-foreground hover:border-white touch:h-11 touch:text-base"
+            className="hidden h-9 max-w-xl min-w-0 flex-1 cursor-pointer items-center gap-2 border border-chrome-hover bg-white px-2.5 text-left text-sm text-muted-foreground hover:border-white sm:flex touch:h-11 touch:text-base"
           >
             <Search aria-hidden className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate">{placeholder}</span>
@@ -133,8 +158,33 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
           {searchOpen ? (
             <UniversalSearch open onOpenChange={setSearchOpen} />
           ) : null}
-          <div className="ml-auto shrink-0">
-            <VillageSelector />
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="md:hidden">
+              <VillageSelector compact />
+            </div>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              onPointerEnter={() => void loadSearch()}
+              aria-haspopup="dialog"
+              aria-label={placeholder}
+              className={cn(chromeIconButton, "sm:hidden")}
+            >
+              <Search aria-hidden className="size-5" />
+            </button>
+            {pathname !== paths.scanFace() ? (
+              <Link
+                href={paths.scanFace()}
+                aria-label="Find patient by face"
+                title="Find patient by face"
+                className={chromeIconButton}
+              >
+                <ScanFace aria-hidden className="size-5" />
+              </Link>
+            ) : null}
+            <div className="hidden md:block">
+              <VillageSelector />
+            </div>
           </div>
         </header>
         <main

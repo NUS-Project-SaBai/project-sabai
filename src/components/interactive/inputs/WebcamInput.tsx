@@ -1,15 +1,11 @@
 import { useToggle } from "@/lib/hooks/useToggle";
 import Image from "next/image";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Webcam from "react-webcam";
-import { Camera, RotateCcw } from "lucide-react";
+import { Camera, RotateCcw, SwitchCamera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const videoConstraints = {
-  width: 720,
-  height: 720,
-  facingMode: "environment",
-};
+type FacingMode = "environment" | "user";
 
 export function WebcamInput({
   imageDetails,
@@ -26,6 +22,9 @@ export function WebcamInput({
   required?: boolean;
 }) {
   const [cameraIsOpen, toggleCameraOpen, setCameraIsOpen] = useToggle(true);
+  // The back camera by default (staff photograph the patient); switch to the
+  // front one on a phone that only shows the user, or for a self-portrait.
+  const [facingMode, setFacingMode] = useState<FacingMode>("environment");
 
   const webcamRef = useRef<Webcam>(null);
   const webcamCapture = useCallback(() => {
@@ -68,13 +67,34 @@ export function WebcamInput({
             ref={webcamRef}
             screenshotFormat="image/jpeg"
             screenshotQuality={1}
-            videoConstraints={videoConstraints}
+            videoConstraints={{ width: 720, height: 720, facingMode }}
             id="webcam"
           />
-          <Button type="button" className="w-full" onClick={webcamCapture}>
-            <Camera aria-hidden />
-            Capture
-          </Button>
+          <div className="flex w-full gap-2">
+            <Button type="button" className="flex-1" onClick={webcamCapture}>
+              <Camera aria-hidden />
+              Capture
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="touch:size-11"
+              aria-label="Switch camera"
+              title={
+                facingMode === "environment"
+                  ? "Switch to the front camera"
+                  : "Switch to the back camera"
+              }
+              onClick={() =>
+                setFacingMode((current) =>
+                  current === "environment" ? "user" : "environment",
+                )
+              }
+            >
+              <SwitchCamera aria-hidden />
+            </Button>
+          </div>
         </div>
       )}
       <div

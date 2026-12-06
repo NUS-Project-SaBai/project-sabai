@@ -69,13 +69,32 @@ describe("SidebarLayout mobile menu", () => {
 });
 
 describe("SidebarLayout search", () => {
-  it("opens the search from the app bar", async () => {
+  it("opens the search from the app bar box and the phone search icon", async () => {
     const user = userEvent.setup();
     render(<SidebarLayout>content</SidebarLayout>);
-    await user.click(screen.getByRole("button", { name: /Search patients/ }));
+    // The box (tablets and up) and the icon (phones) both open it.
+    const triggers = screen.getAllByRole("button", { name: /Search patients/ });
+    expect(triggers).toHaveLength(2);
+    for (const trigger of triggers) {
+      await user.click(trigger);
+      expect(
+        await screen.findByRole("dialog", { name: "Search" }),
+      ).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+    }
+  });
+
+  it("names the current section in the app bar for phones", () => {
+    render(<SidebarLayout>content</SidebarLayout>);
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("Patients")).toBeInTheDocument();
+  });
+
+  it("links to scan face from the app bar", () => {
+    render(<SidebarLayout>content</SidebarLayout>);
     expect(
-      await screen.findByRole("dialog", { name: "Search" }),
-    ).toBeInTheDocument();
+      screen.getByRole("link", { name: "Find patient by face" }),
+    ).toHaveAttribute("href", "/scan-face");
   });
 
   it("opens the search with / outside a text field", async () => {
