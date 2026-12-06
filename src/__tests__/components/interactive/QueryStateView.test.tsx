@@ -1,10 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import QueryStateView from "@/components/interactive/QueryStateView";
+import QueryStateView, {
+  type FlagProps,
+} from "@/components/interactive/QueryStateView";
 
-function renderView(
-  overrides: Partial<Parameters<typeof QueryStateView>[0]> = {},
-) {
+function renderView(overrides: Partial<Omit<FlagProps, "children">> = {}) {
   return render(
     <QueryStateView
       isLoading={false}
@@ -78,5 +78,56 @@ describe("QueryStateView", () => {
       screen.queryByText("An error has occurred!"),
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Nothing here yet")).not.toBeInTheDocument();
+  });
+});
+
+describe("QueryStateView with a query", () => {
+  const renderView = (
+    query: { data: string[] | undefined; isError: boolean; error?: unknown },
+    onRetry?: () => void,
+  ) =>
+    render(
+      <QueryStateView
+        query={query}
+        emptyMessage="Nothing here"
+        loadingMessage="Loading rows…"
+        errorMessage="Rows could not be loaded."
+        onRetry={onRetry}
+      >
+        {(rows) => (
+          <ul>
+            {rows.map((row) => (
+              <li key={row}>{row}</li>
+            ))}
+          </ul>
+        )}
+      </QueryStateView>,
+    );
+
+  it("shows loading until there is data", () => {
+    renderView({ data: undefined, isError: false });
+    expect(screen.getByText("Loading rows…")).toBeInTheDocument();
+  });
+
+  it("names what failed when nothing could be loaded", () => {
+    const onRetry = vi.fn();
+    renderView({ data: undefined, isError: true }, onRetry);
+    expect(screen.getByText("Rows could not be loaded.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalled();
+  });
+
+  it("keeps the loaded data when a refresh fails", () => {
+    renderView({ data: ["a", "b"], isError: true });
+    expect(screen.getByText("a")).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't refresh/)).toBeInTheDocument();
+    expect(
+      screen.queryByText("Rows could not be loaded."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the empty message for an empty list", () => {
+    renderView({ data: [], isError: false });
+    expect(screen.getByText("Nothing here")).toBeInTheDocument();
   });
 });
