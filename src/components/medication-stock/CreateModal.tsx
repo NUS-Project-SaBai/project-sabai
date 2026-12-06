@@ -8,7 +8,7 @@ import {
   CreateStockFormInput,
   stockStatusDropdown,
 } from "@/types/medication-stock";
-import { Button } from "@/components/interactive/Button/Button";
+import { Button } from "@/components/ui/button";
 import ModalToast from "@/components/interactive/ModalToast";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
@@ -119,23 +119,22 @@ export default function CreateModal({
           )}
         </form.AppField>
         <form.AppField name="remarks">
-          {(field) => <field.TextField label="Remarks" className="mb-8" />}
+          {(field) => <field.TextField label="Remarks" className="mb-6" />}
         </form.AppField>
-        <div className="flex flex-row gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button
-            colour="emerald"
-            disabled={createMutation.isPending}
-            type="submit"
-            title={createMutation.isPending ? "Saving..." : "Save"}
-          />
-          <Button
-            title="Cancel"
-            colour="white"
+            type="button"
+            variant="outline"
             onClick={() => {
               form.reset();
               setModalIsOpen(false);
             }}
-          />
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={createMutation.isPending}>
+            {createMutation.isPending ? "Saving..." : "Save"}
+          </Button>
         </div>
       </form>
     </Modal>

@@ -13,6 +13,7 @@ const MOCK_VISITS = [
     patientId: 1,
     patientName: "Alice Tan",
     patientImageUrl: "https://img/p/alice",
+    drugAllergy: "Penicillin, sulfa",
     villageCode: "TT",
     villageColorHex: "#27AE60",
     diagnoses: [
@@ -60,6 +61,7 @@ const MOCK_VISITS = [
     patientId: 2,
     patientName: "Bob Lim",
     patientImageUrl: null,
+    drugAllergy: "None",
     villageCode: "TT",
     villageColorHex: "#27AE60",
     diagnoses: [],
@@ -89,6 +91,7 @@ const MOCK_VISITS = [
     patientId: 1,
     patientName: "Alice Tan",
     patientImageUrl: "https://img/p/alice",
+    drugAllergy: "Penicillin, sulfa",
     villageCode: "TT",
     villageColorHex: "#27AE60",
     diagnoses: [{ id: 3, category: "Respiratory", details: "Sore throat" }],
@@ -142,20 +145,21 @@ function renderOrders({
   });
 }
 
-function getBodyRows() {
-  const table = screen.getByRole("table");
-  return within(table).getAllByRole("row").slice(1);
+/** One panel per visit, in queue order. */
+function getVisitPanels() {
+  return screen.getAllByRole("region");
 }
 
-/** Asserts one reserved stock item lists its expiry, location and quantity together. */
+/** Asserts one reserved stock item lists its brand, location, expiry and quantity together. */
 function expectStockItem(
-  row: ReturnType<typeof within>,
-  item: { expiry: string; location: string; quantity: string },
+  visit: ReturnType<typeof within>,
+  item: { brand: string; expiry: string; location: string; quantity: string },
 ) {
-  // One line per reserved stock: "4 tablets · Shelf A · exp 31/03/2027"
-  expect(
-    row.getByText(`${item.quantity} · ${item.location} · exp ${item.expiry}`),
-  ).toBeInTheDocument();
+  // One line per reserved stock: "Panadol · Shelf A · exp 31/03/2027  4 tablets"
+  const line = visit.getByText(
+    `${item.brand} · ${item.location} · exp ${item.expiry}`,
+  );
+  expect(line.closest("li")).toHaveTextContent(item.quantity);
 }
 
 beforeEach(() => {
@@ -167,6 +171,34 @@ describe("OrdersPage", () => {
     renderOrders();
     expect(screen.getByRole("heading", { name: "Orders" })).toBeInTheDocument();
     assertBreadcrumbs(["Home", "Orders"]);
+  });
+
+  it("counts the orders and patients waiting", async () => {
+    renderOrders();
+    expect(
+      await screen.findByText(
+        "4 orders to dispense for 2 patients, oldest visit first",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("links each visit's patient to their record", async () => {
+    renderOrders();
+    const [firstVisit] = await screen.findAllByRole("region");
+    expect(
+      within(firstVisit).getByRole("link", { name: "Alice Tan" }),
+    ).toHaveAttribute("href", "/patient/1");
+  });
+
+  it("shows each patient's drug allergies before the orders", async () => {
+    renderOrders();
+    const allergyBands = await screen.findAllByRole("group", {
+      name: "2 drug allergies",
+    });
+    // Alice has two visits in the queue; each panel carries the band.
+    expect(allergyBands).toHaveLength(2);
+    expect(allergyBands[0]).toHaveTextContent("Penicillin, sulfa");
+    expect(screen.getByText("No known drug allergies")).toBeInTheDocument();
   });
 
   it("shows a loading spinner while orders load", () => {
@@ -194,13 +226,13 @@ describe("OrdersPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows a visit's patient, diagnoses and prescriptions in one row", async () => {
+  it("shows a visit's patient, diagnoses and prescriptions in one panel", async () => {
     // Given - Alice's first visit has two diagnoses and two pending orders
     renderOrders();
-    await screen.findByRole("table");
+    await screen.findAllByRole("region");
 
-    // Then - its row holds all of it
-    const row = within(getBodyRows()[0]);
+    // Then - its panel holds all of it
+    const row = within(getVisitPanels()[0]);
 
     expect(row.getByText("TT0001")).toBeInTheDocument();
     expect(row.getByText("Alice Tan")).toBeInTheDocument();
@@ -209,14 +241,18 @@ describe("OrdersPage", () => {
     expect(row.getByText("Back pain")).toBeInTheDocument();
     expect(row.getByText("Cough")).toBeInTheDocument();
 
-    // Brands are deduplicated; each reserved stock lists its expiry, location and qty
-    expect(row.getByText("Paracetamol 500mg (Panadol)")).toBeInTheDocument();
+    // The order's quantity with its unit; each reserved stock lists its brand,
+    // location, expiry and quantity
+    expect(row.getByText("Paracetamol 500mg")).toBeInTheDocument();
+    expect(row.getAllByText("10 tablets").length).toBeGreaterThan(0);
     expectStockItem(row, {
+      brand: "Panadol",
       expiry: "31/03/2027",
       location: "Shelf A",
       quantity: "4 tablets",
     });
     expectStockItem(row, {
+      brand: "Panadol",
       expiry: "31/12/2027",
       location: "Shelf B",
       quantity: "6 tablets",
@@ -225,14 +261,18 @@ describe("OrdersPage", () => {
 
     // An order with no reserved stock still shows, flagged as such
     expect(row.getByText("Unknown medication")).toBeInTheDocument();
-    expect(row.getByText("No stock reserved · 3")).toBeInTheDocument();
+    const unreserved = within(
+      row.getByText("Unknown medication").closest("tr")!,
+    );
+    expect(unreserved.getByText("No stock reserved")).toBeInTheDocument();
+    expect(unreserved.getAllByText("3").length).toBeGreaterThan(0);
   });
 
-  it("approves an order with the tick button", async () => {
+  it("dispenses an order with the Dispense button", async () => {
     renderOrders();
-    await screen.findByRole("table");
+    await screen.findAllByRole("region");
     fireEvent.click(
-      screen.getByRole("button", { name: "Approve Paracetamol 500mg" }),
+      screen.getByRole("button", { name: "Dispense Paracetamol 500mg" }),
     );
     await waitFor(() =>
       expect(resolved).toContainEqual({ orderId: 31, status: "APPROVED" }),
@@ -244,7 +284,7 @@ describe("OrdersPage", () => {
       options?: Parameters<typeof renderOrders>[0],
     ) {
       renderOrders(options);
-      await screen.findByRole("table");
+      await screen.findAllByRole("region");
       fireEvent.click(
         screen.getByRole("button", { name: "Reject Paracetamol 500mg" }),
       );
@@ -292,14 +332,14 @@ describe("OrdersPage", () => {
 
   it("disables the buttons while an order is being resolved", async () => {
     renderOrders({ resolve: () => new Promise(() => {}) });
-    await screen.findByRole("table");
+    await screen.findAllByRole("region");
     fireEvent.click(
-      screen.getByRole("button", { name: "Approve Paracetamol 500mg" }),
+      screen.getByRole("button", { name: "Dispense Paracetamol 500mg" }),
     );
 
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Approve Paracetamol 500mg" }),
+        screen.getByRole("button", { name: "Dispense Paracetamol 500mg" }),
       ).toBeDisabled(),
     );
     expect(
@@ -308,11 +348,11 @@ describe("OrdersPage", () => {
   });
 
   describe("grouping by patient and visit date", () => {
-    it("shows one row per visit, oldest visit first", async () => {
+    it("shows one panel per visit, oldest visit first", async () => {
       renderOrders();
-      await screen.findByRole("table");
+      await screen.findAllByRole("region");
 
-      const rows = getBodyRows();
+      const rows = getVisitPanels();
       expect(rows).toHaveLength(3);
 
       expect(within(rows[0]).getByText("Alice Tan")).toBeInTheDocument();
@@ -325,11 +365,11 @@ describe("OrdersPage", () => {
       expect(within(rows[2]).getByText(/14 October 2026/)).toBeInTheDocument();
     });
 
-    it("gives a patient with several visits a separate row for each visit date", async () => {
+    it("gives a patient with several visits a separate panel for each visit date", async () => {
       renderOrders();
-      await screen.findByRole("table");
+      await screen.findAllByRole("region");
 
-      const aliceRows = getBodyRows().filter((row) =>
+      const aliceRows = getVisitPanels().filter((row) =>
         within(row).queryByText("Alice Tan"),
       );
       expect(aliceRows).toHaveLength(2);
@@ -346,28 +386,25 @@ describe("OrdersPage", () => {
 
     it("shows only the diagnoses and orders made during that visit", async () => {
       renderOrders();
-      await screen.findByRole("table");
-      const [firstVisit, , secondVisit] = getBodyRows().map((row) =>
+      await screen.findAllByRole("region");
+      const [firstVisit, , secondVisit] = getVisitPanels().map((row) =>
         within(row),
       );
 
       // First visit: its own diagnoses and orders, none from the later visit
       expect(firstVisit.getByText("Back pain")).toBeInTheDocument();
-      expect(
-        firstVisit.getByText("Paracetamol 500mg (Panadol)"),
-      ).toBeInTheDocument();
+      expect(firstVisit.getByText("Paracetamol 500mg")).toBeInTheDocument();
       expect(firstVisit.queryByText("Sore throat")).not.toBeInTheDocument();
       expect(
-        firstVisit.queryByText("Amoxicillin 500mg (Amoxil)"),
+        firstVisit.queryByText("Amoxicillin 500mg"),
       ).not.toBeInTheDocument();
 
       // Second visit: only what was made on 14 October
       expect(secondVisit.getByText("Respiratory:")).toBeInTheDocument();
       expect(secondVisit.getByText("Sore throat")).toBeInTheDocument();
-      expect(
-        secondVisit.getByText("Amoxicillin 500mg (Amoxil)"),
-      ).toBeInTheDocument();
+      expect(secondVisit.getByText("Amoxicillin 500mg")).toBeInTheDocument();
       expectStockItem(secondVisit, {
+        brand: "Amoxil",
         expiry: "30/06/2027",
         location: "Shelf C",
         quantity: "21 capsules",
@@ -378,7 +415,7 @@ describe("OrdersPage", () => {
       expect(secondVisit.queryByText("Back pain")).not.toBeInTheDocument();
       expect(secondVisit.queryByText("Cough")).not.toBeInTheDocument();
       expect(
-        secondVisit.queryByText("Paracetamol 500mg (Panadol)"),
+        secondVisit.queryByText("Paracetamol 500mg"),
       ).not.toBeInTheDocument();
       expect(
         secondVisit.queryByText("Unknown medication"),
@@ -387,8 +424,8 @@ describe("OrdersPage", () => {
 
     it("labels a diagnosis with its category only when it has one", async () => {
       renderOrders();
-      await screen.findByRole("table");
-      const firstVisit = within(getBodyRows()[0]);
+      await screen.findAllByRole("region");
+      const firstVisit = within(getVisitPanels()[0]);
 
       expect(firstVisit.getByText("Back pain").closest("li")).toHaveTextContent(
         /^Musculoskeletal: Back pain$/,
@@ -400,22 +437,26 @@ describe("OrdersPage", () => {
 
     it("shows a placeholder for a visit with no diagnoses", async () => {
       renderOrders();
-      await screen.findByRole("table");
-      const bobVisit = within(getBodyRows()[1]);
+      await screen.findAllByRole("region");
+      const bobVisit = within(getVisitPanels()[1]);
 
       expect(bobVisit.getByText("None recorded")).toBeInTheDocument();
-      expect(
-        bobVisit.getByText("Ibuprofen 200mg (Nurofen)"),
-      ).toBeInTheDocument();
+      expect(bobVisit.getByText("Ibuprofen 200mg")).toBeInTheDocument();
+      expectStockItem(bobVisit, {
+        brand: "Nurofen",
+        expiry: "30/09/2027",
+        location: "Shelf D",
+        quantity: "5 tablets",
+      });
     });
 
     it("resolves the order from the visit whose button was pressed", async () => {
       renderOrders();
-      await screen.findByRole("table");
-      const secondVisit = within(getBodyRows()[2]);
+      await screen.findAllByRole("region");
+      const secondVisit = within(getVisitPanels()[2]);
 
       fireEvent.click(
-        secondVisit.getByRole("button", { name: "Approve Amoxicillin 500mg" }),
+        secondVisit.getByRole("button", { name: "Dispense Amoxicillin 500mg" }),
       );
       await waitFor(() =>
         expect(resolved).toContainEqual({ orderId: 33, status: "APPROVED" }),

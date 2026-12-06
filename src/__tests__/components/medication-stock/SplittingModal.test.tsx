@@ -135,7 +135,7 @@ describe("SplittingModal", () => {
       ["Brand Name:", MOCK_STOCK.medicationBrandName],
       ["Quantity:", String(MOCK_STOCK.quantity)],
       ["Status:", MOCK_STOCK.stockStatus],
-      ["Remarks:", "No remarks added"],
+      ["Remarks:", "–"],
     ]);
   });
 
@@ -278,7 +278,7 @@ describe("SplittingModal", () => {
     expect(createSplitsMutate).not.toHaveBeenCalled();
   });
 
-  it("removes the correct row when '-' is clicked", async () => {
+  it("removes the correct row when its remove button is clicked", async () => {
     // Given two splits with distinct locations so they can be told apart
     const user = userEvent.setup();
     renderModal();
@@ -297,9 +297,9 @@ describe("SplittingModal", () => {
     await user.clear(locationInputs[1]);
     await user.type(locationInputs[1], "Location B");
 
-    // When the '-' button of the first row is clicked
+    // When the remove button of the first row is clicked
     const removeButtons = within(childTable).getAllByRole("button", {
-      name: "-",
+      name: /Remove split/,
     });
     await user.click(removeButtons[0]);
 
