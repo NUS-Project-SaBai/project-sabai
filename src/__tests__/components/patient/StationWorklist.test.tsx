@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { StationWorklist } from "@/components/patient/StationWorklist";
 import { paths } from "@/utils/paths";
 
@@ -101,5 +101,86 @@ describe("StationWorklist", () => {
     expect(
       screen.getByRole("button", { name: "Other patients" }),
     ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  describe("while the list is open", () => {
+    afterEach(() => vi.useRealTimers());
+
+    function mockList(rows: ReturnType<typeof patient>[]) {
+      mockTrpc.patientsRouter.listWithLatestVisit.useQuery.mockReturnValue({
+        data: rows,
+        isLoading: false,
+        isError: false,
+      });
+    }
+
+    it("puts a patient who arrives after the list opened in the queue", () => {
+      vi.useFakeTimers({ now: new Date("2026-12-06T09:00:00Z") });
+      mockList([patient(3, "Last month", new Date("2026-11-01T09:00:00Z"))]);
+      const { rerender } = render(
+        <StationWorklist station="Vitals" getRowHref={() => "/"} />,
+      );
+
+      act(() => vi.advanceTimersByTime(5 * 60_000));
+      // A visit started 4 minutes after the list opened.
+      mockList([
+        patient(5, "New arrival", new Date("2026-12-06T09:04:00Z")),
+        patient(3, "Last month", new Date("2026-11-01T09:00:00Z")),
+      ]);
+      rerender(<StationWorklist station="Vitals" getRowHref={() => "/"} />);
+
+      expect(rowNames("Arrived this session")).toEqual([
+        expect.stringMatching(/New arrival/),
+      ]);
+    });
+
+    it("counts a visit a few minutes ahead of this device's clock as arrived", () => {
+      mockList([patient(5, "Server ahead", minutesAgo(-3))]);
+      render(<StationWorklist station="Vitals" getRowHref={() => "/"} />);
+      expect(rowNames("Arrived this session")).toEqual([
+        expect.stringMatching(/Server ahead/),
+      ]);
+    });
+
+    it("updates the other patients in place when the first patient arrives", () => {
+      mockList([patient(3, "Last month", new Date("2026-01-01T09:00:00"))]);
+      const { rerender } = render(
+        <StationWorklist station="Vitals" getRowHref={() => "/"} />,
+      );
+      const section = screen.getByRole("region", { name: "Other patients" });
+      const toggle = () =>
+        screen.getByRole("button", { name: "Other patients" });
+      expect(toggle()).toHaveAttribute("aria-expanded", "true");
+
+      mockList([
+        patient(5, "New arrival", minutesAgo(1)),
+        patient(3, "Last month", new Date("2026-01-01T09:00:00")),
+      ]);
+      rerender(<StationWorklist station="Vitals" getRowHref={() => "/"} />);
+
+      // The queue is the list to work from now, so the others collapse, but
+      // the panel is the same one (not remounted), so its table keeps its sort.
+      expect(toggle()).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByRole("region", { name: "Other patients" })).toBe(
+        section,
+      );
+    });
+  });
+
+  it("does not describe a failed load as an empty session", () => {
+    mockTrpc.patientsRouter.listWithLatestVisit.useQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch: vi.fn(),
+    });
+    render(<StationWorklist station="Vitals" getRowHref={() => "/"} />);
+    expect(screen.queryByText(/in the last 12 h/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No visits started/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Patients could not be loaded. Check the connection and try again.",
+      ),
+    ).toBeInTheDocument();
   });
 });

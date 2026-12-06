@@ -4,11 +4,33 @@ import {
   isNonJsonSerializable,
   loggerLink,
   splitLink,
+  type TRPCLink,
 } from "@trpc/client";
 import { createTRPCNext } from "@trpc/next";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
+import { observable } from "@trpc/server/observable";
 import type { AppRouter } from "@/server/routers/_app";
+import { reportUnauthorized } from "@/lib/context/authEvents";
 import { transformer } from "./transformer";
+
+/**
+ * Reports every `UNAUTHORIZED` response to the session provider, which ends
+ * the session and sends the user to log in. Client-side navigation skips the
+ * proxy, so without this an expired session only shows up on reload.
+ */
+export const unauthorizedLink: TRPCLink<AppRouter> =
+  () =>
+  ({ next, op }) =>
+    observable((observer) =>
+      next(op).subscribe({
+        next: (value) => observer.next(value),
+        error: (error) => {
+          if (error.data?.code === "UNAUTHORIZED") reportUnauthorized();
+          observer.error(error);
+        },
+        complete: () => observer.complete(),
+      }),
+    );
 
 function getBaseUrl() {
   if (typeof window !== "undefined")
@@ -26,6 +48,7 @@ export const trpc = createTRPCNext<AppRouter>({
   config() {
     return {
       links: [
+        unauthorizedLink,
         // adds pretty logs to your console in development and logs errors in production
         loggerLink({
           enabled: (opts) =>

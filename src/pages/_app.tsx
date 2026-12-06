@@ -20,6 +20,7 @@ import {
 } from "next/font/google";
 import { initializeNewRelicBrowser } from "@/lib/newRelicBrowser";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SessionProvider } from "@/lib/context/SessionContext";
 
 // Dev-only and lazily loaded, so it never ships in the production bundle.
 const ReactQueryDevtools =
@@ -82,15 +83,27 @@ type AppPropsWithLayout = AppProps & {
   Component: NextPageWithLayout;
 };
 
-/** Keeps one broken page from unmounting the app. Mirrors `_error.tsx`. */
+/**
+ * Keeps one broken page from unmounting the app. Mirrors `_error.tsx`.
+ * Navigating elsewhere (a new `resetKey`) renders the new page again.
+ */
 class AppErrorBoundary extends Component<
-  { children: ReactNode },
-  { hasError: boolean }
+  { children: ReactNode; resetKey: string },
+  { hasError: boolean; resetKey: string }
 > {
-  state = { hasError: false };
+  state = { hasError: false, resetKey: this.props.resetKey };
 
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+
+  static getDerivedStateFromProps(
+    props: { resetKey: string },
+    state: { resetKey: string },
+  ) {
+    return props.resetKey === state.resetKey
+      ? null
+      : { hasError: false, resetKey: props.resetKey };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -135,27 +148,30 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
   const getLayout = Component.getLayout ?? withDefaultLayout;
 
   return (
-    <AppErrorBoundary>
-      <TooltipProvider delayDuration={300}>
-        {getLayout(
-          <>
-            <style jsx global>{`
-              :root {
-                --font-khmer: ${notoSansKhmer.style.fontFamily};
-                --font-atkinson: ${atkinsonHyperlegibleNext.style.fontFamily};
-                --font-atkinson-mono: ${atkinsonHyperlegibleMono.style.fontFamily};
-              }
-            `}</style>
-            <Component
-              {...pageProps}
-              key={isPatientRoute ? router.asPath : undefined}
-            />
-            <Toaster />
-          </>,
-        )}
-      </TooltipProvider>
-      <ReactQueryDevtools />
-    </AppErrorBoundary>
+    // The session outlives a crashed page, so sign-out and expiry still work.
+    <SessionProvider>
+      <AppErrorBoundary resetKey={router.asPath}>
+        <TooltipProvider delayDuration={300}>
+          {getLayout(
+            <>
+              <style jsx global>{`
+                :root {
+                  --font-khmer: ${notoSansKhmer.style.fontFamily};
+                  --font-atkinson: ${atkinsonHyperlegibleNext.style.fontFamily};
+                  --font-atkinson-mono: ${atkinsonHyperlegibleMono.style.fontFamily};
+                }
+              `}</style>
+              <Component
+                {...pageProps}
+                key={isPatientRoute ? router.asPath : undefined}
+              />
+              <Toaster />
+            </>,
+          )}
+        </TooltipProvider>
+        <ReactQueryDevtools />
+      </AppErrorBoundary>
+    </SessionProvider>
   );
 }
 
