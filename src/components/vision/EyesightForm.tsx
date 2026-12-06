@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Eye } from "lucide-react";
 import { useSelector } from "@tanstack/react-form";
 import { z } from "zod";
 import type { Eyesight } from "@/db/schema/vitals";
@@ -7,6 +8,9 @@ import { toEyesightPayload } from "@/lib/mappers/eyesight.mapper";
 import { trpc } from "@/utils/trpc";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { AppPanel } from "@/components/app/AppPanel";
+import { Button } from "@/components/ui/button";
+import { SnellenGuide } from "@/components/vision/SnellenGuide";
+import type { GuideResults } from "@/lib/utils/snellenGuide";
 import {
   KeyboardForm,
   SaveBar,
@@ -148,12 +152,40 @@ function EyesightFormBody({
   const isSubmitting =
     createEyesightMutation.isPending || updateEyesightMutation.isPending;
   const isDirty = useSelector(form.store, (state) => state.isDirty);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const currentAcuity = useSelector(form.store, (state): GuideResults => ({
+    rightEyeDegree: state.values.rightEyeDegree ?? "",
+    leftEyeDegree: state.values.leftEyeDegree ?? "",
+    rightEyePinhole: state.values.rightEyePinhole ?? "",
+    leftEyePinhole: state.values.leftEyePinhole ?? "",
+  }));
+
+  function applyGuide(values: Partial<GuideResults>) {
+    for (const [key, value] of Object.entries(values) as [
+      keyof GuideResults,
+      string,
+    ][]) {
+      form.setFieldValue(key, value);
+    }
+    setGuideOpen(false);
+  }
 
   return (
     <KeyboardForm onSubmit={form.handleSubmit} aria-label="Vision record">
       <AppPanel
         title="Eyesight"
         description="Right eye first. VA: 6/9, 6/9+2, CF, HM, LP, NLP; pinhole also NI."
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setGuideOpen(true)}
+          >
+            <Eye aria-hidden />
+            Guided test
+          </Button>
+        }
       >
         <div className="flex flex-col divide-y divide-border">
           {EYE_SECTIONS.map((section) => (
@@ -193,6 +225,13 @@ function EyesightFormBody({
       <SaveBar dirty={isDirty}>
         <SaveButton label="Save Records" saving={isSubmitting} />
       </SaveBar>
+      {guideOpen ? (
+        <SnellenGuide
+          current={currentAcuity}
+          onApply={applyGuide}
+          onClose={() => setGuideOpen(false)}
+        />
+      ) : null}
     </KeyboardForm>
   );
 }
