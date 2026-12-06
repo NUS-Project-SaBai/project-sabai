@@ -72,13 +72,6 @@ export default function CreateModal({
             name="quantity"
             label="Quantity"
             type="number"
-            registerOptions={{
-              valueAsNumber: true,
-              min: {
-                value: 1,
-                message: "Please input only positive values.",
-              },
-            }}
             className="mb-4"
             isRequired
           />

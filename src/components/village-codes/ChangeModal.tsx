@@ -1,8 +1,14 @@
 import { trpc } from "@/utils/trpc";
 import toast from "react-hot-toast";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Modal from "@/components/interactive/Modal";
 import type { NewVillageCode, VillageCode } from "@/db/schema/villageCodes";
 import { DEFAULT_FORM, FormFields } from "@/types/village-codes";
+import {
+  villageCodeFormSchema,
+  type VillageCodeFormInput,
+  type VillageCodeFormValues,
+} from "@/lib/validation/villageCodes";
 import {
   FormProvider,
   useForm,
@@ -37,11 +43,12 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
         name: formData.name,
         code: formData.code,
         colorHex: formData.colorHex,
-        isVisible: formData.isVisible,
+        isVisible: formData.isVisible ?? true,
       };
 
-  const form = useForm<FormFields>({
+  const form = useForm<VillageCodeFormInput, unknown, VillageCodeFormValues>({
     values: currentValues,
+    resolver: zodResolver(villageCodeFormSchema),
   });
   const { isDirty } = form.formState;
 
@@ -99,7 +106,7 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
     },
   );
 
-  const handleSubmit: SubmitHandler<FormFields> = async (data) => {
+  const handleSubmit: SubmitHandler<VillageCodeFormValues> = async (data) => {
     if (mode === "edit") {
       if (isDirty) {
         updateMutation.mutate({ ...data, id: code.id });

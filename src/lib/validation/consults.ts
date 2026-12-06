@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { REFERRAL_CATEGORIES } from "@/lib/constants/referralCategories";
+import { positiveQuantity } from "@/lib/validation/orders";
 
 /**
  * Consult form validation, shared by the consultation form and the consult
@@ -32,7 +33,7 @@ export const consultFormSchema = z.object({
   // Pending orders are validated in OrderModal and again by createConsultInput on submit.
   orders: z.array(
     z.object({
-      quantity: z.number().int().positive(),
+      quantity: positiveQuantity,
       dosageInstructions: z.string(),
       activeIngredientId: z.string(),
       activeIngredientName: z.string(), // only so that the pending order list has name it
