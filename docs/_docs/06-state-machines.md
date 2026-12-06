@@ -100,5 +100,30 @@ Every machine in the app. Add a row when you add one.
 
 | Machine | File | States |
 | --- | --- | --- |
-| Snellen chart guide | `src/lib/utils/snellenGuide.ts` | setup → acuity → (fingers → hand → light) → pinhole → review, per eye |
 | Query view | `src/lib/machines/queryView.ts` | pending, error, empty, ready (± refresh error) |
+| Auth session | `src/lib/machines/auth.ts` (redirects: `authRedirect.ts`) | unknown, signedIn, signingOut, signedOut(none/user/remote), expired |
+| Shell overlay | `src/lib/machines/shellOverlay.ts` | none, nav, search |
+| Universal search box | `src/lib/machines/universalSearch.ts` | typing, settled (+ highlight by result key, never by row index) |
+| Realtime broadcast channel | `src/lib/machines/realtimeChannel.ts` | disabled, connecting, live, error(prepare/channel), closed |
+| Patient record view | `src/lib/machines/patientRecord.ts` | routing, invalidId, loading, notFound, error, found (± refresh error) |
+| Station record save | `src/lib/machines/stationRecord.ts` (hook `src/components/form/use-station-record.ts`) | idle → saving → idle \| failed, holding `record` (null = create); submit while saving ignored |
+| Consult editor | `src/lib/machines/consultEditor.ts` | new ⇄ edit(visitId, consult); leaving: clean → leave, dirty → confirm, saving → block |
+| Image load | `src/lib/machines/imageLoad.ts` | loading → loaded \| failed → (retry) loading |
+| Snellen chart guide | `src/lib/utils/snellenGuide.ts` (`guideSessionMachine`) | setup → acuity → (fingers → hand → light) → pinhole → review, per eye; + back/restart, picked line |
+| Scan Face flow | `src/lib/machines/scanFaceFlow.ts` | matching (photo?) → linking (photo, busy) / registering (photo?, busy, lastCreated?) |
+| Visit start guard | `src/lib/machines/visitStart.ts` | idle → checking → (confirming →) creating → idle (+ started); cancel only while confirming |
+| Webcam field | `src/lib/machines/webcam.ts` | off, live (previous?, captureFailed), preview, error (previous?) |
+| Inline row edit | `src/lib/machines/inlineEdit.ts` | view, editing, saving, confirmDelete, deleting |
+| Dialog that saves | `src/lib/machines/saveDialog.ts` | closed, open, saving (no close or submit while saving) |
+| List row dialog | `src/lib/machines/rowDialog.ts` | closed, create, edit(id), delete(id) / split(id); one at a time, reads the live row |
+| Referral status change | `src/lib/machines/referralStatusChange.ts` | idle, saving(target) until refreshed |
+
+### Domain lifecycles
+
+| Lifecycle | File | Transitions |
+| --- | --- | --- |
+| Medication stock | `src/lib/domain/medicationStock.ts` | active ⇄ discarded ⇄ donated (edit/split); active → reserved (order) → dispensed (final) \| active (reject); any → split (quantity 0, takes no events). Also the one definition of available and expired stock. |
+| Order | `src/lib/domain/order.ts` | PENDING → APPROVED (Dispense) \| CANCELLED (Reject); both final |
+| Referral | `src/lib/domain/referral.ts` | New ⇄ Seen ⇄ Completed (any → any) |
+| Broadcast delivery | `src/lib/domain/broadcast.ts` | pending → published \| failed(attempts) |
+| Consult edit permission | `src/lib/domain/consult.ts` | editable \| not-author \| window-closed |
