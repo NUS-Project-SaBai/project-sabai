@@ -4,14 +4,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import { HiOutlineTrash } from "react-icons/hi2";
 import { trpc } from "@/utils/trpc";
-import { consultFormSchema } from "@/server/schemas/consults";
+import { consultFormSchema } from "@/lib/validation/consults";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { Button } from "@/components/interactive/Button/Button";
 import { IsRequiredStar } from "@/components/IsRequiredStar";
 import { DIAGNOSIS_CATEGORY_OPTIONS } from "@/lib/constants/consults";
 import { REFERRAL_CATEGORY_OPTIONS } from "@/lib/constants/referralCategories";
-import { toConsultInput } from "@/lib/mappers/consult.mapper";
+import {
+  toCreateConsultInput,
+  toUpdateConsultInput,
+} from "@/lib/mappers/consult.mapper";
 import OrderModal from "./OrderModal";
 import { BLANK_CONSULT, ConsultFormValues } from "@/types/consults";
 import type { ConsultWithDiagnoses } from "@/types/consults";
@@ -82,75 +85,54 @@ export function ConsultForm({
     // Editing only updates the consult and its diagnoses; orders and referrals
     // are not editable here.
     if (isEditing && editingConsult) {
-      updateConsult.mutate(
-        { id: editingConsult.id, ...toConsultInput(data) },
-        {
-          onSuccess: () => {
-            utils.consultsRouter.getByVisitId.invalidate({ visitId });
-            toast.success("Consult updated successfully!");
-            onCancelEdit?.();
-          },
-          onError: (err) =>
-            toast.error(err.message ?? "Failed to update consult."),
+      updateConsult.mutate(toUpdateConsultInput(data, editingConsult.id), {
+        onSuccess: () => {
+          utils.consultsRouter.getByVisitId.invalidate({ visitId });
+          toast.success("Consult updated successfully!");
+          onCancelEdit?.();
         },
-      );
+        onError: (err) =>
+          toast.error(err.message ?? "Failed to update consult."),
+      });
       return;
     }
 
     setIsSaving(true);
 
-    createConsult.mutate(
-      {
-        visitId,
-        ...toConsultInput(data),
-        referral:
-          data.referredFor === "Not Referred"
-            ? undefined
-            : {
-                referredFor: data.referredFor,
-                referralNotes: data.referralNotes?.trim() || undefined,
-              },
-        orders: data.orders.map((order) => ({
-          activeIngredientId: Number(order.activeIngredientId),
-          quantity: order.quantity,
-          dosageInstructions: order.dosageInstructions.trim(),
-        })),
-      },
-      {
-        onSuccess: (consult) => {
-          if (data.referredFor !== "Not Referred") {
-            toast.success("Referral submitted!");
-          }
+    createConsult.mutate(toCreateConsultInput(data, visitId), {
+      onSuccess: (consult) => {
+        if (data.referredFor !== "Not Referred") {
+          toast.success("Referral submitted!");
+        }
 
-          const unfilled = (consult.failedOrders ?? []).map(
-            ({ index, message }) =>
-              `${data.orders[index]?.activeIngredientName ?? "Medication"} (${message})`,
+        const unfilled = (consult.failedOrders ?? []).map(
+          ({ index, message }) =>
+            `${data.orders[index]?.activeIngredientName ?? "Medication"} (${message})`,
+        );
+
+        utils.consultsRouter.getByVisitId.invalidate({ visitId });
+        // Placing an order reserves and splits medication_stock rows, so invalidate the stock page
+        if (data.orders.length > 0) {
+          utils.medicationStockRouter.invalidate();
+        }
+
+        if (unfilled.length > 0) {
+          toast.error(
+            `Consult saved, but ${unfilled.length} order(s) could not be filled: ${unfilled.join(", ")}. Please re-order from the pharmacy.`,
+            { duration: 10000 },
           );
+        } else {
+          toast.success("Consult has been saved successfully!");
+        }
 
-          utils.consultsRouter.getByVisitId.invalidate({ visitId });
-          // Placing an order reserves and splits medication_stock rows, so invalidate the stock page
-          if (data.orders.length > 0) {
-            utils.medicationStockRouter.invalidate();
-          }
-
-          if (unfilled.length > 0) {
-            toast.error(
-              `Consult saved, but ${unfilled.length} order(s) could not be filled: ${unfilled.join(", ")}. Please re-order from the pharmacy.`,
-              { duration: 10000 },
-            );
-          } else {
-            toast.success("Consult has been saved successfully!");
-          }
-
-          methods.reset(BLANK_CONSULT);
-          setIsSaving(false);
-        },
-        onError: () => {
-          setIsSaving(false);
-          toast.error("Failed to save consult.");
-        },
+        methods.reset(BLANK_CONSULT);
+        setIsSaving(false);
       },
-    );
+      onError: () => {
+        setIsSaving(false);
+        toast.error("Failed to save consult.");
+      },
+    });
   };
 
   const handleCancel = () => {

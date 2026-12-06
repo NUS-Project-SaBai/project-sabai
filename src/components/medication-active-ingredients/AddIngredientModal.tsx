@@ -1,39 +1,46 @@
 import { useState } from "react";
 import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import toast from "react-hot-toast";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Modal from "@/components/interactive/Modal";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { Button } from "@/components/interactive/Button/Button";
 import { trpc } from "@/utils/trpc";
-import { positiveNumberOptions } from "@/lib/utils/medication";
-import { AddFormFields } from "./types";
 import ModalToast from "@/components/interactive/ModalToast";
+import { useFormMutation } from "@/hooks/useFormMutation";
+import {
+  INGREDIENT_DEFAULT_VALUES,
+  ingredientFormSchema,
+  toIngredientPayload,
+  type IngredientFormValues,
+} from "@/lib/validation/medicationActiveIngredients";
 
 export default function AddIngredientModal() {
   const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
 
-  const form = useForm<AddFormFields>();
+  const form = useForm<IngredientFormValues>({
+    resolver: zodResolver(ingredientFormSchema),
+    defaultValues: INGREDIENT_DEFAULT_VALUES,
+  });
 
   const utils = trpc.useUtils();
 
-  const createMutation =
-    trpc.medicationActiveIngredientsRouter.create.useMutation({
+  const createMutation = useFormMutation<IngredientFormValues>(
+    trpc.medicationActiveIngredientsRouter.create.useMutation,
+    {
+      successMessage: "Successfully created!",
+      errorMessage: "An error has occurred.",
+      errorToast: { toasterId: "modal" },
+      invalidate: () =>
+        utils.medicationActiveIngredientsRouter.list.invalidate(),
       onSuccess: () => {
-        toast.success("Successfully created!");
-        utils.medicationActiveIngredientsRouter.list.invalidate();
         form.reset();
         setModalIsOpen(false);
       },
-      onError: (err) => {
-        console.error(err);
-        toast.error("An error has occurred.", {
-          toasterId: "modal",
-        });
-      },
-    });
+    },
+  );
 
-  const handleSubmit: SubmitHandler<AddFormFields> = async (data) => {
-    createMutation.mutate(data);
+  const handleSubmit: SubmitHandler<IngredientFormValues> = (data) => {
+    createMutation.mutate(toIngredientPayload(data));
   };
 
   return (
@@ -61,7 +68,7 @@ export default function AddIngredientModal() {
                 name="fallBelow"
                 label="Fall below"
                 type="number"
-                registerOptions={positiveNumberOptions}
+                registerOptions={{ valueAsNumber: true }}
               />
               <RHFInput name="remarks" label="Remarks" type="text" />
               <div className="flex flex-row gap-2">
@@ -69,8 +76,8 @@ export default function AddIngredientModal() {
                   colour="emerald"
                   type="submit"
                   className="w-full"
-                  title={form.formState.isSubmitting ? "Saving..." : "Save"}
-                  disabled={form.formState.isSubmitting}
+                  title={createMutation.isPending ? "Saving..." : "Save"}
+                  disabled={createMutation.isPending}
                 />
                 <Button
                   colour="red"

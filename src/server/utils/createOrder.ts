@@ -63,34 +63,7 @@ export async function createOrderInTransaction(
 
   if (partial) {
     const { stock, take } = partial;
-
-    const [reservedChild] = await tx
-      .insert(medicationStock)
-      .values([
-        {
-          medicationBrandId: stock.medicationBrandId,
-          expiry: stock.expiry,
-          quantity: take,
-          location: stock.location,
-          stockStatus: "reserved" as const,
-          remarks: stock.remarks,
-        },
-        {
-          medicationBrandId: stock.medicationBrandId,
-          expiry: stock.expiry,
-          quantity: stock.quantity - take,
-          location: stock.location,
-          stockStatus: "active" as const,
-          remarks: stock.remarks,
-        },
-      ])
-      .returning();
-
-    await tx
-      .update(medicationStock)
-      .set({ quantity: 0 })
-      .where(eq(medicationStock.id, stock.id));
-
+    const reservedChild = await splitStockForReservation(tx, stock, take);
     reservedStockIds.push(reservedChild.id);
   }
 
@@ -110,4 +83,45 @@ export async function createOrderInTransaction(
     );
 
   return order;
+}
+
+/**
+ * Splits `stock` into a reserved child for the amount taken by the order and
+ * an active remainder, then zeroes the parent stock.
+ *
+ * The caller must already hold a row lock on `stock` (`.for("update")`).
+ */
+export async function splitStockForReservation(
+  tx: Tx,
+  stock: typeof medicationStock.$inferSelect,
+  take: number,
+) {
+  const [reservedChild] = await tx
+    .insert(medicationStock)
+    .values([
+      {
+        medicationBrandId: stock.medicationBrandId,
+        expiry: stock.expiry,
+        quantity: take,
+        location: stock.location,
+        stockStatus: "reserved" as const,
+        remarks: stock.remarks,
+      },
+      {
+        medicationBrandId: stock.medicationBrandId,
+        expiry: stock.expiry,
+        quantity: stock.quantity - take,
+        location: stock.location,
+        stockStatus: "active" as const,
+        remarks: stock.remarks,
+      },
+    ])
+    .returning();
+
+  await tx
+    .update(medicationStock)
+    .set({ quantity: 0 })
+    .where(eq(medicationStock.id, stock.id));
+
+  return reservedChild;
 }
