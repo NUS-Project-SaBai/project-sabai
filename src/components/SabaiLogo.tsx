@@ -2,8 +2,8 @@ import Image from "next/image";
 
 export default function SabaiLogo() {
   return (
-    <div className="h-9 w-9 p-1 rounded-md bg-secondary-800">
-      <Image src="/sabaiLogo.png" alt="" width={32} height={32} priority />
+    <div className="size-8 shrink-0 p-0.5">
+      <Image src="/sabaiLogo.png" alt="" width={28} height={28} priority />
     </div>
   );
 }

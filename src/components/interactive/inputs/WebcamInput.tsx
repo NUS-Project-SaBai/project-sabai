@@ -2,7 +2,8 @@ import { useToggle } from "@/lib/hooks/useToggle";
 import Image from "next/image";
 import { useCallback, useEffect, useRef } from "react";
 import Webcam from "react-webcam";
-import { Button } from "@/components/interactive/Button/Button";
+import { Camera, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const videoConstraints = {
   width: 720,
@@ -20,7 +21,8 @@ export function WebcamInput({
   imageDetails: string | null;
   setImageDetails: (picture: string | null) => void;
   size?: number;
-  label?: string;
+  /** `null` hides the label (when a panel title already names the photo). */
+  label?: string | null;
   required?: boolean;
 }) {
   const [cameraIsOpen, toggleCameraOpen, setCameraIsOpen] = useToggle(true);
@@ -37,14 +39,16 @@ export function WebcamInput({
   }, [imageDetails, setCameraIsOpen]);
 
   return (
-    <div className="flex flex-col items-center">
-      <label className="block text-sm font-medium">
-        {label}
-        {required && <span className="text-red-500">*</span>}
-      </label>
+    <div className="flex flex-col items-center gap-2">
+      {label !== null && (
+        <label className="block text-sm font-semibold">
+          {label}
+          {required && <span className="text-destructive">*</span>}
+        </label>
+      )}
       {!cameraIsOpen && (
         <div
-          className="relative flex items-center justify-center bg-gray-400 w-full aspect-square"
+          className="relative flex aspect-square w-full items-center justify-center border border-border bg-muted"
           style={{ maxWidth: size }}
         >
           {imageDetails != null && (
@@ -55,7 +59,7 @@ export function WebcamInput({
 
       {cameraIsOpen && (
         <div
-          className="flex flex-col items-center justify-center space-y-2 w-full"
+          className="flex w-full flex-col items-center justify-center gap-2"
           style={{ maxWidth: size }}
         >
           <Webcam
@@ -67,31 +71,41 @@ export function WebcamInput({
             videoConstraints={videoConstraints}
             id="webcam"
           />
-          <Button title="Capture" colour="emerald" onClick={webcamCapture} />
+          <Button type="button" className="w-full" onClick={webcamCapture}>
+            <Camera aria-hidden />
+            Capture
+          </Button>
         </div>
       )}
-      <div className="mt-6 flex items-center justify-center">
+      <div
+        className="flex w-full items-center justify-center *:w-full"
+        style={{ maxWidth: size }}
+      >
         {!cameraIsOpen ? (
           imageDetails == null ? (
-            <Button
-              colour="emerald"
-              title="Take Photo"
-              onClick={toggleCameraOpen}
-            />
+            <Button type="button" onClick={toggleCameraOpen}>
+              <Camera aria-hidden />
+              Take Photo
+            </Button>
           ) : (
             <Button
-              colour="white"
-              title="Retake Photo"
+              type="button"
+              variant="outline"
               onClick={() => {
                 toggleCameraOpen();
                 setImageDetails(null);
               }}
-            />
+            >
+              <RotateCcw aria-hidden />
+              Retake Photo
+            </Button>
           )
         ) : (
           // Cancel needs a photo to go back to.
           imageDetails != null && (
-            <Button colour="white" title="Cancel" onClick={toggleCameraOpen} />
+            <Button type="button" variant="outline" onClick={toggleCameraOpen}>
+              Cancel
+            </Button>
           )
         )}
       </div>

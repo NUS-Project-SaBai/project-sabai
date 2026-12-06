@@ -49,7 +49,7 @@ export default function QueryStateView({
       <div
         role="status"
         aria-live="polite"
-        className="space-y-3 p-6"
+        className="space-y-3 p-3"
         data-testid="loading-spinner"
       >
         <span className="sr-only">{loadingMessage}</span>
@@ -68,7 +68,12 @@ export default function QueryStateView({
 
   if (isEmpty) {
     return (
-      <div className="p-12 text-center text-slate-500">{emptyMessage}</div>
+      <p
+        role="status"
+        className="px-3 py-10 text-center text-sm text-muted-foreground"
+      >
+        {emptyMessage}
+      </p>
     );
   }
 
