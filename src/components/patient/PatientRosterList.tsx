@@ -6,12 +6,12 @@ import { cn } from "cn";
 import { PatientCode } from "@/components/PatientCode";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { AllergyFlag } from "@/components/patient/AllergyFlag";
-import { patientCards } from "@/components/patient/PatientBanner";
 import DataTable from "@/components/data-table/DataTable";
 import {
   calculateAge,
   formatPatientCode,
   genderInitial,
+  patientCards,
 } from "@/lib/utils/patient";
 import {
   formatElapsed,

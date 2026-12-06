@@ -22,18 +22,16 @@ export function usePersistedToggle(
   const [open, setOpen] = useState(() => read(storageKey) ?? defaultOpen);
 
   const toggle = useCallback(() => {
-    setOpen((current) => {
-      const next = !current;
-      if (storageKey) {
-        try {
-          window.localStorage.setItem(storageKey, next ? "1" : "0");
-        } catch {
-          // Private mode or full storage: the choice just isn't remembered.
-        }
+    const next = !open;
+    setOpen(next);
+    if (storageKey) {
+      try {
+        window.localStorage.setItem(storageKey, next ? "1" : "0");
+      } catch {
+        // Private mode or full storage: the choice just isn't remembered.
       }
-      return next;
-    });
-  }, [storageKey]);
+    }
+  }, [open, storageKey]);
 
   return [open, toggle] as const;
 }

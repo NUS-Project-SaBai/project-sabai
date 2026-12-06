@@ -1,29 +1,15 @@
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { ReactNode, useContext, useState } from "react";
-import { QueryClientContext } from "@tanstack/react-query";
-import {
-  Bell,
-  ClipboardList,
-  Eye,
-  HeartPulse,
-  LogOut,
-  Menu,
-  Pill,
-  ScanFace,
-  Send,
-  Settings,
-  Smile,
-  Stethoscope,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { ReactNode, useEffect, useState } from "react";
+import { LogOut, Menu, Search } from "lucide-react";
 import { cn } from "cn";
 import { paths } from "@/utils/paths";
+import { isNavItemActive, navGroups } from "@/utils/navigation";
 import SabaiLogo from "@/components/SabaiLogo";
 import VillageSelector from "@/components/VillageSelector";
-import PatientSearch from "@/components/layouts/PatientSearch";
 import { usePatientSearchLink } from "@/hooks/usePatientSearchLink";
+import { useSignOut } from "@/hooks/useSignOut";
 import {
   Sheet,
   SheetContent,
@@ -32,63 +18,15 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-interface NavItem {
-  name: string;
-  href: string;
-  icon: LucideIcon;
-  /** Other routes this entry stands for (Stock covers brands and ingredients). */
-  alsoActiveOn?: string[];
-}
+// The search (and MiniSearch) loads on first use, not with every page.
+const loadSearch = () => import("@/components/layouts/UniversalSearch");
+const UniversalSearch = dynamic(loadSearch, { ssr: false });
 
-/** The sidebar, grouped by where the work happens in the clinic. */
-export const navGroups: { label: string; items: NavItem[] }[] = [
-  {
-    label: "Patients",
-    items: [
-      { name: "Scan face", href: paths.scanFace(), icon: ScanFace },
-      { name: "Patients", href: paths.patient(), icon: Users },
-    ],
-  },
-  {
-    label: "Stations",
-    items: [
-      { name: "Vitals", href: paths.vitals(), icon: HeartPulse },
-      { name: "Vision", href: paths.vision(), icon: Eye },
-      { name: "Consults", href: paths.consults(), icon: Stethoscope },
-      { name: "Dental", href: paths.dental(), icon: Smile },
-    ],
-  },
-  {
-    label: "Pharmacy",
-    items: [
-      { name: "Orders", href: paths.orders(), icon: ClipboardList },
-      {
-        name: "Stock",
-        href: paths.medicationStock(),
-        icon: Pill,
-        alsoActiveOn: [
-          paths.medicationBrands(),
-          paths.medicationActiveIngredients(),
-        ],
-      },
-    ],
-  },
-  {
-    label: "Referrals",
-    items: [{ name: "Referrals", href: paths.referrals(), icon: Send }],
-  },
-  {
-    label: "Admin",
-    items: [
-      { name: "Notifications", href: paths.notifications(), icon: Bell },
-      { name: "Settings", href: paths.settings(), icon: Settings },
-    ],
-  },
-];
-
-function isActive(pathname: string, item: NavItem) {
-  return [item.href, ...(item.alsoActiveOn ?? [])].some(
-    (href) => pathname === href || pathname.startsWith(`${href}/`),
+function isTypingTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
   );
 }
 
@@ -111,7 +49,22 @@ function Brand() {
  */
 export default function SidebarLayout({ children }: { children: ReactNode }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const { getPatientLink, placeholder } = usePatientSearchLink();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const { placeholder } = usePatientSearchLink();
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const isShortcut =
+        (event.key === "k" && (event.metaKey || event.ctrlKey)) ||
+        (event.key === "/" && !isTypingTarget(event.target));
+      if (isShortcut) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)]">
@@ -153,11 +106,33 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
               <SidebarNav onNavigate={() => setMobileSidebarOpen(false)} />
             </SheetContent>
           </Sheet>
-          <PatientSearch
-            className="max-w-xl flex-1"
-            getPatientLink={getPatientLink}
-            placeholder={placeholder}
-          />
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            // Start downloading the dialog before the click lands.
+            onPointerEnter={() => void loadSearch()}
+            onFocus={() => void loadSearch()}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="/ Control+K Meta+K"
+            className="flex h-9 max-w-xl min-w-0 flex-1 cursor-pointer items-center gap-2 border border-chrome-hover bg-white px-2.5 text-left text-sm text-muted-foreground hover:border-white touch:h-11 touch:text-base"
+          >
+            <Search aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{placeholder}</span>
+            <span
+              aria-hidden
+              className="hidden items-center gap-1 sm:flex [@media(pointer:coarse)]:hidden"
+            >
+              <kbd className="border border-border bg-muted px-1.5 font-mono text-xs">
+                /
+              </kbd>
+              <kbd className="border border-border bg-muted px-1.5 font-mono text-xs">
+                Ctrl K
+              </kbd>
+            </span>
+          </button>
+          {searchOpen ? (
+            <UniversalSearch open onOpenChange={setSearchOpen} />
+          ) : null}
           <div className="ml-auto shrink-0">
             <VillageSelector />
           </div>
@@ -176,17 +151,7 @@ export default function SidebarLayout({ children }: { children: ReactNode }) {
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const router = useRouter();
-  // Unlike useQueryClient(), doesn't throw without a provider (e.g. in tests).
-  const queryClient = useContext(QueryClientContext);
-
-  const handleSignOut = async () => {
-    // Imported on demand to keep Supabase out of the initial bundle.
-    const { supabase } = await import("@/lib/supabaseClient");
-    await supabase.auth.signOut();
-    // Devices are shared: don't leave the previous user's PHI in the cache.
-    queryClient?.clear();
-    router.push(paths.login());
-  };
+  const handleSignOut = useSignOut();
 
   return (
     <nav
@@ -201,7 +166,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             </p>
             <ul>
               {group.items.map((item) => {
-                const selected = isActive(router.pathname, item);
+                const selected = isNavItemActive(router.pathname, item);
                 return (
                   <li key={item.href}>
                     <Link

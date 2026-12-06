@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { rememberPatient } from "@/hooks/useRecentPatients";
 import { useRouter } from "next/router";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
@@ -113,6 +114,12 @@ function VisitScopedPatientPageContent({
     visits?.some((visit) => visit.id.toString() === chosenVisitValue)
       ? chosenVisitValue
       : defaultVisitValue;
+
+  const foundId = patientQuery.data?.id;
+  useEffect(() => {
+    // Listed under "Recent patients" in the search.
+    if (foundId) rememberPatient(foundId);
+  }, [foundId]);
 
   if (patientQuery.isLoading || visitsQuery.isLoading) return <LoadingState />;
 
