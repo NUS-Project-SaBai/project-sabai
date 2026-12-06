@@ -1,13 +1,15 @@
 import { PatientPhoto } from "@/components/PatientPhoto";
+import { PatientCode } from "@/components/PatientCode";
 import { DetailRow } from "@/components/referrals/DetailRow";
 import { calculateAge } from "@/lib/utils/patient";
 import type { RouterOutput } from "@/utils/trpc";
 
 type Referral = NonNullable<RouterOutput["referralRouter"]["getById"]>;
 
-/** The fields of a fetched referral this section shows, plus the display code. */
+/** The fields of a fetched referral this section shows. */
 export type ReferralOverview = Pick<
   Referral,
+  | "patientId"
   | "patientName"
   | "patientImageUrl"
   | "patientDateOfBirth"
@@ -20,8 +22,11 @@ export type ReferralOverview = Pick<
   | "referredFor"
   | "referralNotes"
 > & {
-  /** Built from the village code and patient id; not returned by the router. */
-  patientCode: string;
+  /**
+   * Legacy preformatted code. Retained so existing callers can keep passing it;
+   * the section renders PatientCode from `patientId` and the village fields.
+   */
+  patientCode?: string;
 };
 
 /** Cards a patient can hold, in display order. */
@@ -60,13 +65,12 @@ export function ReferralOverviewSection({
           <p className="text-lg font-semibold text-slate-900">
             {referral.patientName}
           </p>
-          <p className="inline-flex items-center gap-2 text-sm text-slate-600">
-            <span
-              className="h-3 w-3 rounded-full"
-              style={{ backgroundColor: referral.villageColorHex }}
-              title={referral.villageCode}
+          <p className="text-sm text-slate-600">
+            <PatientCode
+              villageCode={referral.villageCode}
+              villageColorHex={referral.villageColorHex}
+              id={referral.patientId}
             />
-            {referral.patientCode}
           </p>
         </div>
       </div>

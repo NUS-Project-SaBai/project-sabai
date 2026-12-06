@@ -1222,7 +1222,9 @@ describe("MedicationStockPage", () => {
 
     const toastEl = screen.getByRole("status");
     expect(toastEl).toBeInTheDocument();
-    expect(toastEl).toHaveTextContent(mockError.message);
+    expect(toastEl).toHaveTextContent(
+      "An error occurred while splitting stock.",
+    );
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });

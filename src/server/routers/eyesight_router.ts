@@ -4,6 +4,7 @@ import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { eyesight } from "@/db/schema";
 import { visualAcuitySchema, pinholeSchema } from "@/lib/validation/eyesight";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 /**
  * Common select fields for eyesight queries to ensure consistency
@@ -52,7 +53,10 @@ const updateEyesightInput = createEyesightInput.partial().extend({
 
 export const eyesightRouter = router({
   /**
-   * Creates a new eyesight record for a patient visit.
+   * Creates the eyesight record for a patient visit, or overwrites it when the
+   * visit already has one. The client picks create-vs-update from a prior read,
+   * so two concurrent saves can both choose create; upserting on the unique
+   * `visitId` makes that race converge instead of failing one caller.
    */
   create: protectedProcedure
     .input(createEyesightInput)
@@ -60,6 +64,20 @@ export const eyesightRouter = router({
       const [eyesightRecord] = await db
         .insert(eyesight)
         .values(input)
+        .onConflictDoUpdate({
+          target: eyesight.visitId,
+          set: {
+            leftEyeDegree: input.leftEyeDegree,
+            rightEyeDegree: input.rightEyeDegree,
+            leftEyePinhole: input.leftEyePinhole,
+            rightEyePinhole: input.rightEyePinhole,
+            leftAstigmatism: input.leftAstigmatism,
+            rightAstigmatism: input.rightAstigmatism,
+            comments: input.comments,
+            leftPrescribedGlassesDegree: input.leftPrescribedGlassesDegree,
+            rightPrescribedGlassesDegree: input.rightPrescribedGlassesDegree,
+          },
+        })
         .returning();
       return eyesightRecord;
     }),
@@ -109,6 +127,10 @@ export const eyesightRouter = router({
         .where(eq(eyesight.id, id))
         .returning();
 
+      if (!updatedEyesight) {
+        throwNotFound("Eyesight record not found");
+      }
+
       return updatedEyesight;
     }),
 
@@ -126,6 +148,10 @@ export const eyesightRouter = router({
         .set(updateData)
         .where(eq(eyesight.visitId, visitId))
         .returning();
+
+      if (!updatedEyesight) {
+        throwNotFound("Eyesight record not found");
+      }
 
       return updatedEyesight;
     }),

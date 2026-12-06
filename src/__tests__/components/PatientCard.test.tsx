@@ -42,7 +42,7 @@ describe("PatientCard", () => {
     // Then - the default profile image shows
     expect(screen.getByAltText("Patient Photo")).toHaveAttribute(
       "src",
-      "/default-profile.webp",
+      "/default-profile.svg",
     );
   });
 

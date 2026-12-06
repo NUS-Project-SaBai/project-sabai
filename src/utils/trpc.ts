@@ -4,53 +4,23 @@ import {
   isNonJsonSerializable,
   loggerLink,
   splitLink,
-  type TRPCLink,
 } from "@trpc/client";
-import { observable } from "@trpc/server/observable";
 import { createTRPCNext } from "@trpc/next";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
-import env from "@/lib/envVariables";
 import { transformer } from "./transformer";
-import { initializeNewRelicBrowser } from "@/lib/newRelicBrowser";
 
 function getBaseUrl() {
   if (typeof window !== "undefined")
     // browser should use relative path
     return "";
-  if (env.VERCEL_URL)
+  const vercelUrl = process.env.VERCEL_URL;
+  if (vercelUrl)
     // reference for vercel.com
-    return `https://${env.VERCEL_URL}`;
+    return `https://${vercelUrl}`;
   // assume localhost
-  return `http://localhost:${env.PORT}`;
+  return `http://localhost:${process.env.PORT ?? 3000}`;
 }
-
-const newRelicInitializationLink: TRPCLink<AppRouter> =
-  () =>
-  ({ op, next }) =>
-    observable((observer) => {
-      let subscription: { unsubscribe: () => void } | undefined;
-      let cancelled = false;
-
-      void initializeNewRelicBrowser().then(
-        () => {
-          if (!cancelled) {
-            subscription = next(op).subscribe(observer);
-          }
-        },
-        (error: unknown) => {
-          console.error("New Relic browser agent failed to initialize", error);
-          if (!cancelled) {
-            subscription = next(op).subscribe(observer);
-          }
-        },
-      );
-
-      return () => {
-        cancelled = true;
-        subscription?.unsubscribe();
-      };
-    });
 
 /**
  * A set of strongly-typed React hooks from your `AppRouter` type signature with `createReactQueryHooks`.
@@ -67,7 +37,6 @@ export const trpc = createTRPCNext<AppRouter>({
        * @see https://trpc.io/docs/v11/client/links
        */
       links: [
-        newRelicInitializationLink,
         // adds pretty logs to your console in development and logs errors in production
         loggerLink({
           enabled: (opts) =>
@@ -92,9 +61,40 @@ export const trpc = createTRPCNext<AppRouter>({
         }),
       ],
       /**
+       * Keep recently loaded data warm so navigating between pages renders
+       * immediately from cache instead of refetching everything from scratch.
+       * Mutations explicitly invalidate the queries they affect.
+       *
        * @see https://tanstack.com/query/v5/docs/reference/QueryClient
        */
-      // queryClientConfig: { defaultOptions: { queries: { staleTime: 60 } } },
+      queryClientConfig: {
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            gcTime: 5 * 60_000,
+            // Refetching all mounted queries whenever the tab regains focus
+            // (including the full patient roster) causes avoidable request
+            // bursts; mutations and realtime events already invalidate data.
+            refetchOnWindowFocus: false,
+            // A flapping clinic Wi-Fi shouldn't refetch every active query,
+            // and auth/permission failures must not spin through retries.
+            refetchOnReconnect: false,
+            retry: (failureCount, error) => {
+              const code = (
+                error as { data?: { code?: string } } | null | undefined
+              )?.data?.code;
+              if (
+                code === "UNAUTHORIZED" ||
+                code === "FORBIDDEN" ||
+                code === "NOT_FOUND"
+              ) {
+                return false;
+              }
+              return failureCount < 2;
+            },
+          },
+        },
+      },
     };
   },
   /**

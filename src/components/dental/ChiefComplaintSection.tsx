@@ -1,7 +1,11 @@
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import { nullableTextOptions } from "@/components/interactive/RHF/useRHFRegister";
-import { chiefComplaintSchema, nullDefaults } from "@/lib/validation/dental";
+import {
+  chiefComplaintSchema,
+  DENTAL_TEXT_MAX,
+  nullDefaults,
+} from "@/lib/validation/dental";
 
 export const chiefComplaintDefaultValues = nullDefaults(chiefComplaintSchema);
 
@@ -19,7 +23,7 @@ export function ChiefComplaintSection() {
         name="chiefComplaint"
         label="Chief complaint"
         placeholder="What brings the patient to the dental station?"
-        maxLength={255}
+        maxLength={DENTAL_TEXT_MAX}
         registerOptions={nullableTextOptions}
       />
     </FormSection>

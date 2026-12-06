@@ -4,14 +4,15 @@ import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { consults, diagnosis } from "@/db/schema/consults";
-import { referrals } from "@/db/schema/referrals";
 import { withUserTransaction } from "@/db/withUserTransaction";
 import { createOrderInTransaction } from "@/server/utils/createOrder";
+import { insertReferral } from "@/server/utils/createReferral";
 import { isWithinConsultEditWindow } from "@/lib/utils/consult";
 import {
   createConsultInput,
   updateConsultInput,
 } from "@/server/schemas/consults";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 export const consultsRouter = router({
   /**
@@ -41,11 +42,10 @@ export const consultsRouter = router({
         }
 
         if (referral) {
-          await tx.insert(referrals).values({
+          await insertReferral(tx, {
             consultId: consult.id,
             referredFor: referral.referredFor,
-            referralNotes: referral.referralNotes ?? null,
-            referralState: "New",
+            referralNotes: referral.referralNotes,
           });
         }
 
@@ -113,10 +113,7 @@ export const consultsRouter = router({
         .where(eq(consults.id, id));
 
       if (!existing) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Consult not found.",
-        });
+        throwNotFound("Consult not found.");
       }
 
       if (existing.doctorId !== ctx.appUser.id) {

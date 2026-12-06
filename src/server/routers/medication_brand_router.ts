@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { zfd } from "zod-form-data";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { eq } from "drizzle-orm";
@@ -69,8 +68,8 @@ export const medicationBrandRouter = router({
 
   delete: protectedProcedure
     .input(
-      zfd.formData({
-        id: zfd.numeric(z.number().int()),
+      z.object({
+        id: z.number().int(),
       }),
     )
     .mutation(async ({ input }) => {

@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { ReactNode, useState } from "react";
-import { supabase } from "@/lib/supabaseClient";
+import { ReactNode, useContext, useState } from "react";
 import { AiOutlineSetting, AiOutlineUser } from "react-icons/ai";
 import { BsEyeglasses } from "react-icons/bs";
 import { MdMonitorHeart } from "react-icons/md";
 import { FaStethoscope, FaTooth } from "react-icons/fa";
 import { PiSignOutFill } from "react-icons/pi";
+import { QueryClientContext } from "@tanstack/react-query";
 import { IoMdMenu, IoMdNotificationsOutline } from "react-icons/io";
 import { LuScanFace } from "react-icons/lu";
 import { GiMedicines, GiNotebook } from "react-icons/gi";
@@ -49,7 +49,9 @@ export default function SidebarLayout({ children }: SidebarLayoutProps) {
           data-testid="mobile-sidebar-menu"
           className={`${mobileSidebarOpen ? "flex" : "hidden"} flex-col absolute z-2 w-full p-2 top-full max-h-[70dvh] overflow-y-auto bg-neutral-50 shadow-2xl`}
         >
-          <SidebarNavButtons onNavigate={() => setMobileSidebarOpen(false)} />
+          {mobileSidebarOpen && (
+            <SidebarNavButtons onNavigate={() => setMobileSidebarOpen(false)} />
+          )}
         </div>
       </div>
       {/* desktop sidebar */}
@@ -72,9 +74,18 @@ interface SidebarNavButtonsProps {
 
 function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
   const router = useRouter();
+  // Same client as useQueryClient(), but optional: avoids throwing when the
+  // layout is rendered in isolation (e.g. component tests) without a provider.
+  const queryClient = useContext(QueryClientContext);
 
   const handleSignOut = async () => {
+    // Load the Supabase browser client on demand so it stays out of the
+    // initial page bundle; it is already cached after signing in.
+    const { supabase } = await import("@/lib/supabaseClient");
     await supabase.auth.signOut();
+    // Shared clinic devices: wipe cached PHI before the next user's session
+    // can be served stale rows from the react-query cache.
+    queryClient?.clear();
     router.push(paths.login());
   };
 
@@ -123,6 +134,9 @@ function SidebarNavButtons({ onNavigate }: SidebarNavButtonsProps) {
               key={item.name}
               href={item.href}
               onClick={onNavigate}
+              // Don't prefetch all 11 route bundles on first paint; hover
+              // navigation still warms the chunk in the Pages Router.
+              prefetch={false}
               className={`group flex items-center gap-2 p-2 pl-4 rounded-md ${selected ? "bg-secondary-50" : ""} hover:bg-secondary-75 hover:shadow-md`}
             >
               <item.icon className="h-5 w-5 text-gray-500 group-hover:text-gray-800" />

@@ -1,5 +1,5 @@
 {
-  "id": "0f1abe85-973e-42e2-a25b-bb410ad1237d",
+  "id": "1ed23244-51b7-4ad3-a266-ac11f0582c45",
   "prevId": "33794381-3966-48b1-a214-338bb8b71659",
   "version": "7",
   "dialect": "postgresql",
@@ -152,7 +152,23 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "consults_visit_id_idx": {
+          "name": "consults_visit_id_idx",
+          "columns": [
+            {
+              "expression": "visit_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "consults_doctor_id_users_id_fk": {
           "name": "consults_doctor_id_users_id_fk",
@@ -208,7 +224,23 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "diagnosis_consult_id_idx": {
+          "name": "diagnosis_consult_id_idx",
+          "columns": [
+            {
+              "expression": "consult_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "diagnosis_consult_id_consults_id_fk": {
           "name": "diagnosis_consult_id_consults_id_fk",
@@ -493,12 +525,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "mouth_photo_file_id": {
-          "name": "mouth_photo_file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -515,15 +541,6 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "dental_mouth_photo_file_id_files_id_fk": {
-          "name": "dental_mouth_photo_file_id_files_id_fk",
-          "tableFrom": "dental",
-          "tableTo": "files",
-          "columnsFrom": ["mouth_photo_file_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "dental_visit_id_visits_id_fk": {
           "name": "dental_visit_id_visits_id_fk",
           "tableFrom": "dental",
@@ -1098,7 +1115,24 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "orders_status_pending_idx": {
+          "name": "orders_status_pending_idx",
+          "columns": [
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"orders\".\"status\" = 'PENDING'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "orders_consult_id_consults_id_fk": {
           "name": "orders_consult_id_consults_id_fk",
@@ -1270,7 +1304,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.referral_runs": {
       "name": "referral_runs",

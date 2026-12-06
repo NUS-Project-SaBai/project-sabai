@@ -1,6 +1,39 @@
 import { SplitPayload } from "@/types/medication-stock";
 import { MAX_SPLITS } from "@/lib/constants/medicationStock";
 
+type LowStockCandidate = {
+  quantity: number;
+  stockStatus: string;
+  medicationActiveIngredientId: number;
+  fallBelow: number;
+};
+
+/**
+ * Flags rows of an active-ingredient group as low stock when the combined
+ * quantity of its active stock is at or below the configured threshold.
+ */
+export function annotateLowStock<T extends LowStockCandidate>(
+  rows: T[],
+): (T & { isLowStock: boolean })[] {
+  const totals = new Map<number, number>();
+
+  for (const item of rows) {
+    if (item.stockStatus !== "active") {
+      continue;
+    }
+
+    const currentTotal = totals.get(item.medicationActiveIngredientId) || 0;
+    totals.set(item.medicationActiveIngredientId, currentTotal + item.quantity);
+  }
+
+  return rows.map((item) => ({
+    ...item,
+    isLowStock:
+      item.stockStatus === "active" &&
+      (totals.get(item.medicationActiveIngredientId) ?? 0) <= item.fallBelow,
+  }));
+}
+
 function splitKey(split: SplitPayload) {
   return JSON.stringify([
     split.location,

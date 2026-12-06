@@ -1,0 +1,34 @@
+import type { CreateEyesightInput } from "@/server/routers/eyesight_router";
+import type { EyesightFormValues } from "@/types/eyesight";
+
+/**
+ * Maps between the eyesight form and the payload accepted by
+ * `eyesightRouter`. Pure shape conversion only: validation and normalisation
+ * belong to the server schemas.
+ */
+
+/** The router payload fields; callers add `visitId` for create/update. */
+export type EyesightPayload = Omit<CreateEyesightInput, "visitId">;
+
+/**
+ * View model → payload. Unlike vitals, eyesight sends a blank field as
+ * `undefined` (`|| undefined`), so a cleared field is omitted from the request
+ * rather than explicitly set to NULL. This divergence is intentional and
+ * mirrors the router/column behaviour this form has always used.
+ *
+ * The visit id is not part of the form; callers add it to the payload.
+ */
+export function toEyesightPayload(data: EyesightFormValues): EyesightPayload {
+  return {
+    leftEyeDegree: data.leftEyeDegree || undefined,
+    rightEyeDegree: data.rightEyeDegree || undefined,
+    leftEyePinhole: data.leftEyePinhole || undefined,
+    rightEyePinhole: data.rightEyePinhole || undefined,
+    leftAstigmatism: data.leftAstigmatism || undefined,
+    rightAstigmatism: data.rightAstigmatism || undefined,
+    leftPrescribedGlassesDegree: data.leftPrescribedGlassesDegree || undefined,
+    rightPrescribedGlassesDegree:
+      data.rightPrescribedGlassesDegree || undefined,
+    comments: data.comments || undefined,
+  };
+}

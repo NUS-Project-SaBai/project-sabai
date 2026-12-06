@@ -6,7 +6,7 @@ import { db } from "@/db/drizzle";
 import { dental, dentalDiagnosis, files, visits } from "@/db/schema";
 import type { Dental, DentalWithDiagnoses } from "@/db/schema";
 import { dentalSchema } from "@/lib/validation/dental";
-import { isUniqueViolation } from "@/server/utils/dbErrors";
+import { mapDrizzleError, throwNotFound } from "@/server/utils/dbErrors";
 import { fileStorage } from "@/server/utils/s3";
 
 /** Every dental field is optional; `null` explicitly clears it on update. */
@@ -28,13 +28,6 @@ const updateDentalInput = dentalFields.extend({
   diagnoses: diagnosesField,
 });
 
-function dentalNotFound(id: number) {
-  return new TRPCError({
-    code: "NOT_FOUND",
-    message: `Dental record ${id} not found`,
-  });
-}
-
 /** The visit a dental record belongs to and the mouth photo it links (each `null` if none). */
 async function fetchDentalLinks(id: number) {
   const [record] = await db
@@ -44,7 +37,7 @@ async function fetchDentalLinks(id: number) {
     })
     .from(dental)
     .where(eq(dental.id, id));
-  if (!record) throw dentalNotFound(id);
+  if (!record) throwNotFound(`Dental record ${id} not found`);
   return record;
 }
 
@@ -137,13 +130,9 @@ const withDiagnoses = async (
 
 /** A visit has at most one dental record, enforced by `dental_visit_id_unique`. */
 function handleDuplicateDentalRecordError(error: unknown): never {
-  if (isUniqueViolation(error)) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "A dental record already exists for this visit.",
-    });
-  }
-  throw error;
+  mapDrizzleError(error, {
+    uniqueMessage: "A dental record already exists for this visit.",
+  });
 }
 
 export const dentalRouter = router({
@@ -230,7 +219,7 @@ export const dentalRouter = router({
                 .returning()
             : await tx.select().from(dental).where(eq(dental.id, id));
 
-        if (!updated) throw dentalNotFound(id);
+        if (!updated) throwNotFound(`Dental record ${id} not found`);
 
         if (diagnoses) {
           await tx

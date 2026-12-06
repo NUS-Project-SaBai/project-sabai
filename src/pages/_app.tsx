@@ -1,7 +1,13 @@
 import "@/styles/globals.css";
 import type { AppProps } from "next/app";
 import type { NextPage } from "next";
-import type { ReactElement, ReactNode } from "react";
+import {
+  Component,
+  useEffect,
+  type ErrorInfo,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { trpc } from "@/utils/trpc";
 import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
@@ -9,8 +15,27 @@ import { Toaster } from "react-hot-toast";
 import { Noto_Sans_Khmer } from "next/font/google";
 import { initializeNewRelicBrowser } from "@/lib/newRelicBrowser";
 
-if (typeof window !== "undefined") {
-  void initializeNewRelicBrowser();
+/**
+ * New Relic is observability-only, so starting its browser agent must never
+ * delay first paint, hydration, or the initial data fetches. Wait until the
+ * browser is idle (or a short fallback timeout) before loading the agent.
+ */
+function useDeferredNewRelicInit() {
+  useEffect(() => {
+    const start = () => {
+      void initializeNewRelicBrowser().catch((error: unknown) => {
+        console.error("New Relic browser agent failed to initialize", error);
+      });
+    };
+
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(start, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+
+    const id = window.setTimeout(start, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
 }
 
 /**
@@ -18,7 +43,13 @@ if (typeof window !== "undefined") {
  * whatever font the device has (or tofu boxes if none). Only the Khmer
  * subset is loaded; Latin text keeps rendering in Arial.
  */
-const notoSansKhmer = Noto_Sans_Khmer({ subsets: ["khmer"] });
+const notoSansKhmer = Noto_Sans_Khmer({
+  subsets: ["khmer"],
+  // Patient names are mostly Latin; preloading a 57 KB Khmer font on every
+  // page (including /login) delays the critical path. It still loads on first
+  // Khmer glyph via font-display: swap.
+  preload: false,
+});
 
 export type NextPageWithLayout = NextPage & {
   getLayout?: (page: ReactElement) => ReactNode;
@@ -28,8 +59,56 @@ type AppPropsWithLayout = AppProps & {
   Component: NextPageWithLayout;
 };
 
+/**
+ * Catches render-time exceptions so one broken page cannot unmount the whole
+ * app. The fallback mirrors `_error.tsx` and keeps the same recovery action.
+ */
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Unhandled render error", error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+            <h1 className="text-2xl font-bold text-slate-900">
+              An error has occurred!
+            </h1>
+            <p className="mt-2 text-sm text-slate-500">
+              Something went wrong while rendering this page. Reload to try
+              again.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-6 inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+            >
+              Reload page
+            </button>
+          </div>
+        </main>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
 function App({ Component, pageProps }: AppPropsWithLayout) {
   const router = useRouter();
+
+  useDeferredNewRelicInit();
 
   /**
    * Force remounts only for patient routes to avoid stale-detail flashes when
@@ -49,20 +128,24 @@ function App({ Component, pageProps }: AppPropsWithLayout) {
 
   const getLayout = Component.getLayout ?? withDefaultLayout;
 
-  return getLayout(
-    <>
-      {/* Set on :root */}
-      <style jsx global>{`
-        :root {
-          --font-khmer: ${notoSansKhmer.style.fontFamily};
-        }
-      `}</style>
-      <Component
-        {...pageProps}
-        key={isPatientRoute ? router.asPath : undefined}
-      />
-      <Toaster />
-    </>,
+  return (
+    <AppErrorBoundary>
+      {getLayout(
+        <>
+          {/* Set on :root */}
+          <style jsx global>{`
+            :root {
+              --font-khmer: ${notoSansKhmer.style.fontFamily};
+            }
+          `}</style>
+          <Component
+            {...pageProps}
+            key={isPatientRoute ? router.asPath : undefined}
+          />
+          <Toaster />
+        </>,
+      )}
+    </AppErrorBoundary>
   );
 }
 

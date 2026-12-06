@@ -22,7 +22,7 @@ vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
       vitalsRouter: {
-        getByVisitId: { invalidate: vi.fn() },
+        getByVisitId: { invalidate: vi.fn(), setData: vi.fn() },
       },
     })),
     patientsRouter: {

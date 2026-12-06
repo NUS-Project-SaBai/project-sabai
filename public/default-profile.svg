@@ -1,0 +1,10 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 128 128"
+  role="img"
+  aria-label="No patient photo"
+>
+  <rect width="128" height="128" fill="#e2e8f0" />
+  <circle cx="64" cy="46" r="24" fill="#94a3b8" />
+  <path d="M20 118c0-24 20-40 44-40s44 16 44 40" fill="#94a3b8" />
+</svg>

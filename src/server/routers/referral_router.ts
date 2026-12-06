@@ -15,13 +15,18 @@ import {
 } from "@/db/schema";
 import { eq, desc, asc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { PG_INTEGER_MAX } from "@/db/columnLimits";
+import { PG_INTEGER_MAX } from "@/lib/constants/postgres";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
+import { insertReferral } from "@/server/utils/createReferral";
+import { calculateAge } from "@/lib/utils/patient";
+import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
+import { REFERRAL_CATEGORIES } from "@/lib/constants/referralCategories";
 import {
   updateReferralBoothInput,
   updateReferralPartyInput,
   updateReferralMoneyInput,
 } from "@/server/schemas/referrals";
+import { throwNotFound } from "@/server/utils/dbErrors";
 
 const referralStateSchema = z.enum(referralStateEnum.enumValues);
 
@@ -34,10 +39,7 @@ async function updateReferralFields(id: number, data: Partial<NewReferral>) {
     .returning();
 
   if (!result) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: "Referral not found",
-    });
+    throwNotFound("Referral not found");
   }
   return result;
 }
@@ -197,6 +199,22 @@ export const referralRouter = router({
       return { ...row, diagnoses };
     }),
 
+  /**
+   * Compact patientId -> newest referral id map, used by the referral search
+   * layout. The full `list` query includes long text fields and every joined
+   * patient/village column, which is far too much to load just to build links.
+   */
+  latestByPatient: protectedProcedure.query(async () => {
+    return db
+      .selectDistinctOn([visits.patientId], {
+        patientId: visits.patientId,
+        referralId: referrals.id,
+      })
+      .from(referrals)
+      .innerJoin(consults, eq(referrals.consultId, consults.id))
+      .innerJoin(visits, eq(consults.visitId, visits.id))
+      .orderBy(visits.patientId, desc(referrals.createdAt), desc(referrals.id));
+  }),
   // Get all referrals for a consult
   getByConsultId: protectedProcedure
     .input(z.object({ consultId: z.number().int() }))
@@ -210,27 +228,19 @@ export const referralRouter = router({
       return result;
     }),
 
-  // Create a referral — called by the Frontend after POST /consults/
+  // Standalone/internal create path used by tests and tooling. Normal flows
+  // create the referral through the consult-embedded path; this one keeps the
+  // same category validation and initial state.
   create: protectedProcedure
     .input(
       z.object({
         consultId: z.number().int(),
-        referredFor: z.string().min(1),
+        referredFor: z.enum(REFERRAL_CATEGORIES),
         referralNotes: z.string().optional(),
       }),
     )
     .mutation(async ({ input }) => {
-      const [newReferral] = await db
-        .insert(referrals)
-        .values({
-          consultId: input.consultId,
-          referredFor: input.referredFor,
-          referralNotes: input.referralNotes ?? null,
-          referralState: "New",
-        })
-        .returning();
-
-      return newReferral;
+      return insertReferral(db, input);
     }),
 
   // Update referral state
@@ -247,11 +257,43 @@ export const referralRouter = router({
     }),
 
   // Update only the referral booth fields, so saving the booth section can
-  // never overwrite other sections that changed since the caller loaded it
+  // never overwrite other sections that changed since the caller loaded it.
+  // The "Not applicable" guardians rule is re-derived here from the patient's
+  // age on the referral date so the server does not trust the client.
   updateBooth: protectedProcedure
     .input(updateReferralBoothInput)
-    .mutation(({ input }) => {
+    .mutation(async ({ input }) => {
       const { id, ...boothData } = input;
+
+      const [context] = await enrichedReferralQuery()
+        .where(eq(referrals.id, id))
+        .limit(1);
+
+      if (!context) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Referral not found",
+        });
+      }
+
+      const isAdult =
+        calculateAge(context.patientDateOfBirth, context.createdAt) >=
+        PEDIATRIC_AGE_THRESHOLD;
+
+      if (isAdult && boothData.guardiansContacted !== "NotApplicable") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Not applicable as the patient is an adult.",
+        });
+      }
+
+      if (!isAdult && boothData.guardiansContacted === "NotApplicable") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Guardians contacted cannot be Not Applicable for a minor.",
+        });
+      }
+
       return updateReferralFields(id, boothData);
     }),
 

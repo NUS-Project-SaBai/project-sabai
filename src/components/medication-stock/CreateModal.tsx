@@ -1,16 +1,19 @@
 import { trpc } from "@/utils/trpc";
-import toast from "react-hot-toast";
 import { useForm, FormProvider, SubmitHandler } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Modal from "@/components/interactive/Modal";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
-import LoadingSpinner from "@/components/LoadingSpinner";
+import QueryStateView from "@/components/interactive/QueryStateView";
 import {
-  stockStatusDropdown,
+  createStockFormSchema,
+  CreateStockFormInput,
   CreateFormFields,
+  stockStatusDropdown,
 } from "@/types/medication-stock";
 import { Button } from "@/components/interactive/Button/Button";
 import ModalToast from "@/components/interactive/ModalToast";
+import { useFormMutation } from "@/hooks/useFormMutation";
 
 export default function CreateModal({
   setModalIsOpen,
@@ -19,7 +22,9 @@ export default function CreateModal({
 }) {
   const utils = trpc.useUtils();
 
-  const form = useForm<CreateFormFields>();
+  const form = useForm<CreateStockFormInput, unknown, CreateFormFields>({
+    resolver: zodResolver(createStockFormSchema),
+  });
 
   const {
     data: brandWithActiveIngredientData,
@@ -27,18 +32,20 @@ export default function CreateModal({
     isError: brandWithActiveIngredientIsError,
   } = trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
 
-  const createMutation = trpc.medicationStockRouter.create.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully created!");
-      utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate();
-      form.reset();
-      setModalIsOpen(false);
+  const createMutation = useFormMutation<CreateFormFields>(
+    trpc.medicationStockRouter.create.useMutation,
+    {
+      successMessage: "Successfully created!",
+      errorMessage: "An error has occurred.",
+      errorToast: { toasterId: "modal" },
+      invalidate: () =>
+        utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
+      onSuccess: () => {
+        form.reset();
+        setModalIsOpen(false);
+      },
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error("An error has occurred.", { toasterId: "modal" });
-    },
-  });
+  );
 
   const handleSubmit: SubmitHandler<CreateFormFields> = async (data) => {
     createMutation.mutate(data);
@@ -65,13 +72,6 @@ export default function CreateModal({
             name="quantity"
             label="Quantity"
             type="number"
-            registerOptions={{
-              valueAsNumber: true,
-              min: {
-                value: 1,
-                message: "Please input only positive values.",
-              },
-            }}
             className="mb-4"
             isRequired
           />
@@ -83,26 +83,26 @@ export default function CreateModal({
             isRequired
           />
 
-          {brandWithActiveIngredientIsLoading && (
-            <LoadingSpinner message="Loading brands with active ingredients..." />
-          )}
-
-          {brandWithActiveIngredientIsError &&
-            "An error has occurred while loading the dropdown options for brand + active ingredient. Please refresh the page."}
-
-          {!brandWithActiveIngredientIsError &&
-            !brandWithActiveIngredientIsLoading && (
-              <RHFDropdown
-                name="medicationBrandId"
-                label="Brand + Active Ingredient"
-                dropdownOptions={brandWithActiveIngredientData!.map((elem) => ({
+          <QueryStateView
+            isLoading={brandWithActiveIngredientIsLoading}
+            isError={brandWithActiveIngredientIsError}
+            isEmpty={false}
+            emptyMessage=""
+            loadingMessage="Loading brands with active ingredients..."
+          >
+            <RHFDropdown
+              name="medicationBrandId"
+              label="Brand + Active Ingredient"
+              dropdownOptions={(brandWithActiveIngredientData ?? []).map(
+                (elem) => ({
                   value: elem.id.toString(),
                   label: `${elem.activeIngredientName} (${elem.name})`,
-                }))}
-                className="mb-4"
-                isRequired
-              />
-            )}
+                }),
+              )}
+              className="mb-4"
+              isRequired
+            />
+          </QueryStateView>
 
           <RHFDropdown
             name="stockStatus"
