@@ -223,7 +223,11 @@ describe("VillageCodesPage", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
+    // The toast can fire while the Radix dialog is still mounted, and Radix
+    // marks the world outside an open dialog aria-hidden — including the
+    // global toast region. The app unmounts the dialog on success, which
+    // lifts the hiding; this synchronous lookup must opt into hidden nodes.
+    const toastEl = screen.getByRole("status", { hidden: true });
 
     expect(toastEl).toBeInTheDocument();
     expect(toastEl).toHaveTextContent("Village code updated!");

@@ -1,11 +1,10 @@
-import { ReactNode } from "react";
-import { PatientCard, PatientCardList } from "@/components/PatientCard";
+import { useMemo, type ReactNode } from "react";
+import { createColumnHelper } from "@tanstack/react-table";
+import { PatientCard } from "@/components/PatientCard";
 import { PatientCode } from "@/components/PatientCode";
 import { PatientPhoto } from "@/components/PatientPhoto";
+import DataTable from "@/components/data-table/DataTable";
 import QueryStateView from "@/components/interactive/QueryStateView";
-import TableCell from "@/components/TableCell";
-import TableHeader from "@/components/TableHeader";
-import TableRow from "@/components/TableRow";
 import { trpc } from "@/utils/trpc";
 import type {
   PatientsRouterListWithLatestVisitItem,
@@ -13,6 +12,8 @@ import type {
 } from "@/utils/trpc-types";
 
 type Patient = PatientsRouterListWithLatestVisitItem;
+
+const columnHelper = createColumnHelper<Patient>();
 
 export interface PatientRosterColumn {
   header: string;
@@ -53,27 +54,86 @@ export default function PatientRosterList({
   const { data, isLoading, isError, refetch } =
     trpc.patientsRouter.listWithLatestVisit.useQuery();
 
-  const patients = data && transform ? transform(data) : data;
-  const headers = [
-    ...(identityColumn ? [identityColumn.header] : ["ID", "Photo"]),
-    "Name",
-    ...extraColumns.map((column) => column.header),
-    "Actions",
-  ];
+  const patients = useMemo(
+    () => (data && transform ? transform(data) : data) ?? [],
+    [data, transform],
+  );
+
+  const columns = useMemo(() => {
+    const identityColumns = identityColumn
+      ? [
+          columnHelper.accessor((patient) => patient.id, {
+            id: "identity",
+            header: identityColumn.header,
+            cell: ({ row }) => identityColumn.renderCell(row.original),
+          }),
+        ]
+      : [
+          columnHelper.accessor((patient) => patient.id, {
+            id: "patientCode",
+            header: "ID",
+            cell: ({ row }) => (
+              <PatientCode
+                villageCode={row.original.villageCode}
+                villageColorHex={row.original.villageColorHex}
+                id={row.original.id}
+                className="text-sm font-medium text-slate-900 tabular-nums"
+              />
+            ),
+          }),
+          columnHelper.display({
+            id: "photo",
+            header: "Photo",
+            enableSorting: false,
+            cell: ({ row }) => (
+              <PatientPhoto pictureUrl={row.original.patientImageUrl} />
+            ),
+          }),
+        ];
+
+    return [
+      ...identityColumns,
+      columnHelper.accessor((patient) => patient.name, {
+        id: "name",
+        header: "Name",
+        cell: ({ row }) => (
+          <span className="text-sm font-medium text-slate-900">
+            {row.original.name}
+          </span>
+        ),
+      }),
+      ...extraColumns.map((column, index) =>
+        columnHelper.display({
+          id: `extra-${index}`,
+          header: column.header,
+          enableSorting: false,
+          cell: ({ row }) => column.renderCell(row.original),
+        }),
+      ),
+      columnHelper.display({
+        id: "actions",
+        header: "Actions",
+        enableSorting: false,
+        cell: ({ row }) => action(row.original),
+      }),
+    ];
+  }, [action, extraColumns, identityColumn]);
 
   return (
     <QueryStateView
       isLoading={isLoading}
       isError={isError}
-      isEmpty={!patients || patients.length === 0}
+      isEmpty={patients.length === 0}
       emptyMessage={emptyMessage}
       onRetry={refetch}
     >
-      {/* Mobile screens: stacked cards */}
-      <PatientCardList>
-        {patients?.map((patient) => (
+      <DataTable
+        columns={columns}
+        data={patients}
+        getRowId={(patient) => String(patient.id)}
+        emptyMessage={emptyMessage}
+        mobileCard={(patient) => (
           <PatientCard
-            key={patient.id}
             pictureUrl={patient.patientImageUrl}
             patientCode={
               <PatientCode
@@ -87,49 +147,8 @@ export default function PatientRosterList({
             {renderCardExtras?.(patient)}
             {action(patient)}
           </PatientCard>
-        ))}
-      </PatientCardList>
-
-      {/* Tablet and desktop screens: full table */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="min-w-full divide-y divide-slate-200">
-          <TableHeader headers={headers} />
-          <tbody className="divide-y divide-slate-200 bg-white">
-            {patients?.map((patient) => (
-              <TableRow key={patient.id}>
-                {identityColumn ? (
-                  <TableCell>{identityColumn.renderCell(patient)}</TableCell>
-                ) : (
-                  <>
-                    <TableCell>
-                      <PatientCode
-                        villageCode={patient.villageCode}
-                        villageColorHex={patient.villageColorHex}
-                        id={patient.id}
-                        className="text-sm font-medium text-slate-900"
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <PatientPhoto pictureUrl={patient.patientImageUrl} />
-                    </TableCell>
-                  </>
-                )}
-                <TableCell>
-                  <span className="text-sm font-medium text-slate-900">
-                    {patient.name}
-                  </span>
-                </TableCell>
-                {extraColumns.map((column) => (
-                  <TableCell key={column.header}>
-                    {column.renderCell(patient)}
-                  </TableCell>
-                ))}
-                <TableCell>{action(patient)}</TableCell>
-              </TableRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        )}
+      />
     </QueryStateView>
   );
 }

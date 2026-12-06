@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { TableRow as UITableRow } from "@/components/ui/table";
 
 interface TableRowProps {
   children: ReactNode;
@@ -21,8 +22,8 @@ interface TableRowProps {
  */
 export default function TableRow({ children, className = "" }: TableRowProps) {
   return (
-    <tr className={`hover:bg-slate-50 transition-colors ${className}`}>
+    <UITableRow className={`hover:bg-slate-50 transition-colors ${className}`}>
       {children}
-    </tr>
+    </UITableRow>
   );
 }
