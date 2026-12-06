@@ -104,7 +104,7 @@ const SCHEDULED_REFERRALS = [
     ...BOB,
     id: 9,
     referredFor: "Dental",
-    referralState: "CompletedSuccess",
+    referralState: "Completed",
     ...MORNING_RUN,
   },
 ];

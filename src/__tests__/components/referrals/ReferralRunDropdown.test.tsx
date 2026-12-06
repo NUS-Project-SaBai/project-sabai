@@ -29,11 +29,16 @@ const { mockTrpc, listInvalidate, getByIdInvalidate } = vi.hoisted(() => {
 
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
 
-const run = (id: number, date: string, time: string, isActive = true) => ({
+const run = (
+  id: number,
+  date: string,
+  time: string,
+  isAcceptingNewReferrals = true,
+) => ({
   id,
   date,
   time,
-  isActive,
+  isAcceptingNewReferrals,
   createdAt: new Date("2026-11-01"),
   updatedAt: new Date("2026-11-01"),
 });

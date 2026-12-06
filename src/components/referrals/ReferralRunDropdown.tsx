@@ -34,12 +34,12 @@ export function ReferralRunDropdown({
   });
 
   const options = (runs ?? [])
-    .filter((run) => run.isActive || run.id === referralRunId)
+    .filter((run) => run.isAcceptingNewReferrals || run.id === referralRunId)
     .map((run) => {
       const label = `${formatRunDate(run.date)} · ${formatRunTime(run.time)}`;
       return {
         value: String(run.id),
-        label: run.isActive ? label : `${label} (inactive)`,
+        label: run.isAcceptingNewReferrals ? label : `${label} (inactive)`,
       };
     });
 

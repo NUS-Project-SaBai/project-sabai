@@ -28,7 +28,7 @@ export default function DeleteRunModal({
           </tr>
           <tr>
             <td>Active:</td>
-            <td>{run.isActive ? "Yes" : "No"}</td>
+            <td>{run.isAcceptingNewReferrals ? "Yes" : "No"}</td>
           </tr>
         </tbody>
       </table>

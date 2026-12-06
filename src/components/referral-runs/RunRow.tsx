@@ -28,7 +28,7 @@ export default function RunRow(run: ReferralRun) {
     id: run.id,
     date: run.date,
     time: toTimeInputValue(run.time),
-    isActive: run.isActive,
+    isAcceptingNewReferrals: run.isAcceptingNewReferrals,
   };
 
   const form = useForm<UpdateReferralRunInput>({
@@ -77,7 +77,7 @@ export default function RunRow(run: ReferralRun) {
     const hasChanged =
       data.date !== savedValues.date ||
       data.time !== savedValues.time ||
-      data.isActive !== savedValues.isActive;
+      data.isAcceptingNewReferrals !== savedValues.isAcceptingNewReferrals;
 
     if (!hasChanged) {
       toast.error("No form field changed!");
@@ -129,7 +129,7 @@ export default function RunRow(run: ReferralRun) {
               type="checkbox"
               aria-label={`${label} is active`}
               className="h-4 w-4 accent-blue-500 cursor-pointer"
-              {...form.register("isActive")}
+              {...form.register("isAcceptingNewReferrals")}
             />
           ) : (
             <input
@@ -137,7 +137,7 @@ export default function RunRow(run: ReferralRun) {
               type="checkbox"
               aria-label={`${label} is active`}
               aria-readonly
-              checked={run.isActive}
+              checked={run.isAcceptingNewReferrals}
               disabled
               readOnly
               className="h-4 w-4 accent-blue-500"

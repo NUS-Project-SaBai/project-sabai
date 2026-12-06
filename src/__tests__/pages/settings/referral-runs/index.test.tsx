@@ -19,7 +19,7 @@ const MORNING_RUN = {
   id: 1,
   date: "2026-12-08",
   time: "09:00:00",
-  isActive: true,
+  isAcceptingNewReferrals: true,
   createdAt: new Date("2026-11-01"),
   updatedAt: new Date("2026-11-01"),
 };
@@ -28,7 +28,7 @@ const AFTERNOON_RUN = {
   id: 2,
   date: "2026-12-08",
   time: "13:00:00",
-  isActive: false,
+  isAcceptingNewReferrals: false,
   createdAt: new Date("2026-11-01"),
   updatedAt: new Date("2026-11-01"),
 };
@@ -194,7 +194,7 @@ describe("ReferralRunsPage", () => {
       id: MORNING_RUN.id,
       date: "2026-12-09",
       time: "09:30",
-      isActive: false,
+      isAcceptingNewReferrals: false,
     });
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Successfully updated!",

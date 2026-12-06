@@ -251,7 +251,7 @@ describe("ReferralDetailsPage", () => {
           id: 1,
           date: "2026-12-08",
           time: "09:00:00",
-          isActive: true,
+          isAcceptingNewReferrals: true,
           createdAt: new Date("2026-11-01"),
           updatedAt: new Date("2026-11-01"),
         },
