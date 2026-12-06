@@ -90,49 +90,63 @@ export default function RunRow(run: ReferralRun) {
 
   return (
     <TableRow>
-      <FormProvider {...form}>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            {isEditing ? (
-              <RHFInput
-                name="date"
-                label=""
-                type="date"
-                aria-label={`${label} date`}
-              />
-            ) : (
-              formatRunDate(run.date)
-            )}
-          </span>
-        </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            {isEditing ? (
-              <RHFInput
-                name="time"
-                label=""
-                type="time"
-                aria-label={`${label} time`}
-              />
-            ) : (
-              formatRunTime(run.time)
-            )}
-          </span>
-        </TableCell>
-        <TableCell>
-          {/* Keys stop React reusing the read-only (controlled) checkbox as
-              the registered (uncontrolled) one when editing starts. */}
-          {isEditing ? (
+      {/* The editing cells sit under FormProvider and the read-only ones under
+          a fragment, so React swaps the whole row rather than reusing the
+          read-only (controlled) checkbox as the registered (uncontrolled) one. */}
+      {isEditing ? (
+        <FormProvider {...form}>
+          <TableCell>
+            <RHFInput
+              name="date"
+              label=""
+              type="date"
+              aria-label={`${label} date`}
+              className="text-sm font-medium text-slate-900"
+            />
+          </TableCell>
+          <TableCell>
+            <RHFInput
+              name="time"
+              label=""
+              type="time"
+              aria-label={`${label} time`}
+              className="text-sm font-medium text-slate-900"
+            />
+          </TableCell>
+          <TableCell>
             <input
-              key="editing"
               type="checkbox"
               aria-label={`${label} is active`}
               className="h-4 w-4 accent-blue-500 cursor-pointer"
               {...form.register("isAcceptingNewReferrals")}
             />
-          ) : (
+          </TableCell>
+          <TableCell>
+            <div className="flex gap-2">
+              <Button
+                colour="emerald"
+                disabled={isSaving}
+                onClick={() => form.handleSubmit(handleSubmit)()}
+                title={isSaving ? "Saving..." : "Save"}
+              />
+              <Button colour="red" onClick={cancelEdit} title="Cancel" />
+            </div>
+          </TableCell>
+        </FormProvider>
+      ) : (
+        <>
+          <TableCell>
+            <span className="text-sm font-medium text-slate-900">
+              {formatRunDate(run.date)}
+            </span>
+          </TableCell>
+          <TableCell>
+            <span className="text-sm font-medium text-slate-900">
+              {formatRunTime(run.time)}
+            </span>
+          </TableCell>
+          <TableCell>
             <input
-              key="viewing"
               type="checkbox"
               aria-label={`${label} is active`}
               aria-readonly
@@ -141,46 +155,31 @@ export default function RunRow(run: ReferralRun) {
               readOnly
               className="h-4 w-4 accent-blue-500"
             />
-          )}
-        </TableCell>
-        <TableCell>
-          <div className="flex gap-2">
-            {isEditing ? (
-              <>
-                <Button
-                  colour="emerald"
-                  disabled={isSaving}
-                  onClick={() => form.handleSubmit(handleSubmit)()}
-                  title={isSaving ? "Saving..." : "Save"}
-                />
-                <Button colour="red" onClick={cancelEdit} title="Cancel" />
-              </>
-            ) : (
-              <>
-                <Button
-                  colour="emerald"
-                  onClick={() => setIsEditing(true)}
-                  title="Edit"
-                />
-                <Button
-                  colour="red"
-                  onClick={() => setIsDeleting(true)}
-                  title="Delete"
-                />
-              </>
-            )}
-
-            {isDeleting && (
-              <DeleteRunModal
-                run={run}
-                isDeleting={deleteMutation.isPending}
-                onCancel={() => setIsDeleting(false)}
-                onConfirm={() => deleteMutation.mutate({ id: run.id })}
+          </TableCell>
+          <TableCell>
+            <div className="flex gap-2">
+              <Button
+                colour="emerald"
+                onClick={() => setIsEditing(true)}
+                title="Edit"
               />
-            )}
-          </div>
-        </TableCell>
-      </FormProvider>
+              <Button
+                colour="red"
+                onClick={() => setIsDeleting(true)}
+                title="Delete"
+              />
+              {isDeleting && (
+                <DeleteRunModal
+                  run={run}
+                  isDeleting={deleteMutation.isPending}
+                  onCancel={() => setIsDeleting(false)}
+                  onConfirm={() => deleteMutation.mutate({ id: run.id })}
+                />
+              )}
+            </div>
+          </TableCell>
+        </>
+      )}
     </TableRow>
   );
 }
