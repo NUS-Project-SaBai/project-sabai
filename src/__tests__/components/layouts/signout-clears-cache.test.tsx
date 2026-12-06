@@ -31,6 +31,17 @@ vi.mock("@/components/VillageSelector", () => ({
   default: () => <div />,
 }));
 
+vi.mock("@/components/layouts/PatientSearch", () => ({
+  default: () => <div />,
+}));
+
+vi.mock("@/hooks/usePatientSearchLink", () => ({
+  usePatientSearchLink: () => ({
+    getPatientLink: (id: number) => `/patient/${id}`,
+    placeholder: "Search patients…",
+  }),
+}));
+
 function createQueryClient() {
   return new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

@@ -14,6 +14,17 @@ vi.mock("@/components/VillageSelector", () => ({
   default: () => <div />,
 }));
 
+vi.mock("@/components/layouts/PatientSearch", () => ({
+  default: () => <div />,
+}));
+
+vi.mock("@/hooks/usePatientSearchLink", () => ({
+  usePatientSearchLink: () => ({
+    getPatientLink: (id: number) => `/patient/${id}`,
+    placeholder: "Search patients…",
+  }),
+}));
+
 describe("SidebarLayout mobile menu", () => {
   const getMobileMenu = () => screen.findByTestId("mobile-sidebar-menu");
 
@@ -26,7 +37,9 @@ describe("SidebarLayout mobile menu", () => {
     const user = userEvent.setup();
     render(<SidebarLayout>content</SidebarLayout>);
 
-    await user.click(screen.getAllByRole("button")[0]);
+    await user.click(
+      screen.getByRole("button", { name: "Open navigation menu" }),
+    );
 
     const menu = await getMobileMenu();
     expect(menu).toBeInTheDocument();
@@ -37,7 +50,9 @@ describe("SidebarLayout mobile menu", () => {
     const user = userEvent.setup();
     render(<SidebarLayout>content</SidebarLayout>);
 
-    await user.click(screen.getAllByRole("button")[0]);
+    await user.click(
+      screen.getByRole("button", { name: "Open navigation menu" }),
+    );
     const menu = await getMobileMenu();
     await user.click(within(menu).getByRole("link", { name: /vitals/i }));
 
