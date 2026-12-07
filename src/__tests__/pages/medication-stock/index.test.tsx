@@ -253,7 +253,7 @@ describe("MedicationStockPage", () => {
     },
   );
 
-  it("shows an expired stock's expiry date in bold red", () => {
+  it("shows an Expired badge next to a past expiry date", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
         data: stockPage([
@@ -264,13 +264,11 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    expect(screen.getByText("01/01/2000").closest(".font-bold")).toHaveClass(
-      "text-red-700",
-    );
-    expect(screen.getByText("(expired)")).toHaveClass("sr-only");
+    expect(screen.getByText("01/01/2000")).toBeInTheDocument();
+    expect(screen.getByText("Expired")).toBeInTheDocument();
   });
 
-  it("does not highlight an expiry date that has not passed", () => {
+  it("does not show an Expired badge when the expiry date has not passed", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
         data: stockPage([
@@ -281,8 +279,8 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    expect(screen.getByText("01/01/2999").closest(".font-bold")).toBeNull();
-    expect(screen.queryByText("(expired)")).not.toBeInTheDocument();
+    expect(screen.getByText("01/01/2999")).toBeInTheDocument();
+    expect(screen.queryByText("Expired")).not.toBeInTheDocument();
   });
 
   it("highlights low stock rows in red", () => {
