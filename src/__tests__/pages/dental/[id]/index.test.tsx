@@ -950,10 +950,7 @@ test("keeps dental referrals separate when switching visits", async () => {
   expect(await screen.findByLabelText("Referral notes")).toHaveValue(
     "Latest referral",
   );
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: /Choose visit/ }),
-    formatVisitDate(older.date),
-  );
+  await chooseVisit(user, formatVisitDate(older.date));
   expect(screen.getByLabelText("Referral notes")).toHaveValue("");
   expect(screen.getByLabelText("Recommended facility")).toHaveValue("");
   expect(

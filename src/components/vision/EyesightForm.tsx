@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Eye } from "lucide-react";
 import { z } from "zod";
 import type { Eyesight } from "@/db/schema/vitals";
 import { visualAcuitySchema, pinholeSchema } from "@/lib/validation/eyesight";
@@ -9,6 +10,8 @@ import { useAppForm } from "@/components/form/app-form";
 import { Button } from "@/components/interactive/Button/Button";
 import toast from "react-hot-toast";
 import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
+import { SnellenGuide } from "@/components/vision/SnellenGuide";
+import type { GuideResults } from "@/lib/utils/snellenGuide";
 
 // The form-level schema must describe every key of the form value. The shared
 // acuity/pinhole primitives already accept "" (unanswered); add `null` because
@@ -139,6 +142,29 @@ function EyesightFormBody({
   const isSubmitting =
     createEyesightMutation.isPending || updateEyesightMutation.isPending;
 
+  /** Acuity/pinhole snapshot when the guide opened; null while closed. */
+  const [guideFrom, setGuideFrom] = useState<GuideResults | null>(null);
+
+  function openGuide() {
+    const values = form.store.state.values;
+    setGuideFrom({
+      rightEyeDegree: values.rightEyeDegree ?? "",
+      leftEyeDegree: values.leftEyeDegree ?? "",
+      rightEyePinhole: values.rightEyePinhole ?? "",
+      leftEyePinhole: values.leftEyePinhole ?? "",
+    });
+  }
+
+  function applyGuide(values: Partial<GuideResults>) {
+    for (const [key, value] of Object.entries(values) as [
+      keyof GuideResults,
+      string,
+    ][]) {
+      form.setFieldValue(key, value);
+    }
+    setGuideFrom(null);
+  }
+
   return (
     <form
       onSubmit={(event) => {
@@ -147,6 +173,21 @@ function EyesightFormBody({
       }}
       className="space-y-8"
     >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-600">
+          Not sure how to measure? The guided test walks you through the Snellen
+          chart, right eye first.
+        </p>
+        <Button
+          title="Guided test"
+          icon={<Eye aria-hidden className="size-4" />}
+          colour="white"
+          variant="outline"
+          size="small"
+          onClick={openGuide}
+        />
+      </div>
+
       {EYE_SECTIONS.map((section) => (
         <section key={section.title} className="space-y-4">
           <h2 className="text-sm font-semibold text-slate-700">
@@ -181,6 +222,13 @@ function EyesightFormBody({
           />
         </div>
       </div>
+      {guideFrom ? (
+        <SnellenGuide
+          current={guideFrom}
+          onApply={applyGuide}
+          onClose={() => setGuideFrom(null)}
+        />
+      ) : null}
     </form>
   );
 }

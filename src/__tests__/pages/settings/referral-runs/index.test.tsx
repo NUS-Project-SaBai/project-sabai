@@ -290,7 +290,9 @@ describe("ReferralRunsPage", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Tue 8 Dec 2026")).toBeInTheDocument();
     expect(within(dialog).getByText("9:00 AM")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Run" }),
+    );
 
     expect(mutate).toHaveBeenCalledWith({ id: MORNING_RUN.id });
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -312,7 +314,9 @@ describe("ReferralRunsPage", () => {
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Run" }),
+    );
 
     expect(await screen.findByRole("status")).toHaveTextContent(message);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -326,7 +330,9 @@ describe("ReferralRunsPage", () => {
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Run" }),
+    );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Unable to delete referral run.",
@@ -366,7 +372,7 @@ describe("ReferralRunsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(
-      await within(dialog).findByText("Enter a valid date"),
+      await within(dialog).findByText(/Enter a valid date/),
     ).toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
   });
