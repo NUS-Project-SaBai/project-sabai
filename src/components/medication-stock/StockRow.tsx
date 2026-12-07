@@ -62,6 +62,10 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
   });
 
   const isDirty = useSelector(form.store, (state) => state.isDirty);
+  const display = stockMedicineDisplay(
+    item.medicationActiveIngredientName,
+    item.remarks,
+  );
 
   const utils = trpc.useUtils();
 
@@ -93,7 +97,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
     <TableRow className={item.isLowStock ? "bg-red-50 hover:!bg-red-100" : ""}>
       <TableCell>
         <span className="text-sm font-medium text-slate-900">
-          {item.medicationActiveIngredientName}
+          {display.name}
         </span>
       </TableCell>
       <TableCell>
@@ -150,7 +154,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
                 field={field}
                 isEditing={isEditing}
                 type="text"
-                value={item.remarks}
+                value={display.remarks}
                 label=""
                 multiline
               />
