@@ -2,9 +2,11 @@
 export const DENTAL_SECTIONS = [
   { id: "dental-history", title: "Dental History", tab: "History" },
   { id: "chief-complaint", title: "Chief Complaint", tab: "Complaint" },
+  { id: "mouth-photo", title: "Mouth Photo", tab: "Photo" },
   { id: "clinical-examination", title: "Clinical Examination", tab: "Exam" },
   { id: "dental-diagnosis", title: "Dental Diagnosis", tab: "Diagnosis" },
   { id: "treatment-provided", title: "Treatment Provided", tab: "Treatment" },
+  { id: "referral", title: "Referral", tab: "Referral" },
   { id: "remarks", title: "Remarks", tab: "Remarks" },
 ] as const;
 

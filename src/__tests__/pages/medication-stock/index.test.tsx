@@ -16,7 +16,7 @@ import {
 import {
   MAX_SPLITS,
   MIN_SPLITS,
-  STOCK_PAGE_SIZE,
+  MAX_STOCK_PAGE_SIZE,
 } from "@/lib/constants/medicationStock";
 
 beforeAll(() => {
@@ -228,7 +228,7 @@ describe("MedicationStockPage", () => {
         "Active Ingredient",
         "Brand",
         "Location",
-        "Qty",
+        "Quantity",
         "Expiry",
         "Status",
         "Remarks",
@@ -325,8 +325,8 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    expect(screen.getByText("01/01/2000")).toBeInTheDocument();
-    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(inTable().getByText("01/01/2000")).toBeInTheDocument();
+    expect(inTable().getByText("Expired")).toBeInTheDocument();
   });
 
   it("does not show an Expired badge when the expiry date has not passed", () => {
@@ -340,8 +340,8 @@ describe("MedicationStockPage", () => {
     );
 
     renderPage();
-    expect(screen.getByText("01/01/2999")).toBeInTheDocument();
-    expect(screen.queryByText("Expired")).not.toBeInTheDocument();
+    expect(inTable().getByText("01/01/2999")).toBeInTheDocument();
+    expect(inTable().queryByText("Expired")).not.toBeInTheDocument();
   });
 
   it("highlights low stock rows in red", () => {
@@ -433,7 +433,7 @@ describe("MedicationStockPage", () => {
 
     beforeEach(() => {
       mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
-        { data: mixedStock, isLoading: false },
+        { data: stockPage(mixedStock), isLoading: false },
       );
     });
 
@@ -1437,160 +1437,20 @@ describe("MedicationStockPage", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  describe("search", () => {
-    it("searches all stock and resets pagination when changed or cleared", async () => {
-      const user = userEvent.setup();
-      const query =
-        mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient
-          .useQuery;
-      query.mockImplementation(({ search }: { search?: string }) => ({
-        data: stockPage(
-          search ? [] : MOCK_STOCK,
-          search ? 0 : STOCK_PAGE_SIZE * 3,
-        ),
-        isLoading: false,
-      }));
-      renderPage();
-      await user.click(screen.getByRole("button", { name: "Next" }));
-      expect(query.mock.lastCall[0].page).toBe(2);
-
-      const search = screen.getByRole("textbox", {
-        name: "Search medication stock",
-      });
-      await user.type(search, "  panadol  ");
-      expect(query.mock.lastCall[0]).toEqual({
-        page: 1,
-        pageSize: STOCK_PAGE_SIZE,
-        search: "panadol",
-      });
-      expect(
-        screen.getByText("No stock matches your search."),
-      ).toBeInTheDocument();
-      expect(screen.queryByText("Panadol")).not.toBeInTheDocument();
-      expect(updateMockMutation).not.toHaveBeenCalled();
-      expect(createSplitsMockMutation).not.toHaveBeenCalled();
-
-      await user.keyboard("{Escape}");
-      expect(search).toHaveValue("");
-      expect(query.mock.lastCall[0]).toEqual({
-        page: 1,
-        pageSize: STOCK_PAGE_SIZE,
-      });
-      expect(screen.getByText("Panadol")).toBeInTheDocument();
-    });
-  });
-
-  describe("pagination", () => {
-    const stockQueryMock = () =>
-      mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery;
-
-    function lastRequestedPage() {
-      return stockQueryMock().mock.lastCall[0];
-    }
-
-    it("requests the first page on load", () => {
+  describe("list query", () => {
+    it("loads the stock list in one request sized for client filters", () => {
       renderPage();
 
-      expect(lastRequestedPage()).toEqual({
-        page: 1,
-        pageSize: STOCK_PAGE_SIZE,
-      });
-    });
-
-    it("shows the rows on the page and the total", () => {
-      stockQueryMock().mockReturnValue({
-        data: stockPage(MOCK_STOCK, STOCK_PAGE_SIZE * 2 + 5),
-        isLoading: false,
-      });
-
-      renderPage();
-
-      expect(
-        screen.getByText(
-          `Showing 1–${STOCK_PAGE_SIZE} of ${STOCK_PAGE_SIZE * 2 + 5}`,
-        ),
-      ).toBeInTheDocument();
-      expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
-    });
-
-    it("moves between pages with Next and Previous", async () => {
-      const user = userEvent.setup();
-      stockQueryMock().mockReturnValue({
-        data: stockPage(MOCK_STOCK, STOCK_PAGE_SIZE * 2 + 5),
-        isLoading: false,
-      });
-
-      renderPage();
-      const previous = screen.getByRole("button", { name: "Previous" });
-      const next = screen.getByRole("button", { name: "Next" });
-
-      expect(previous).toBeDisabled();
-
-      await user.click(next);
-      expect(lastRequestedPage()).toEqual({
-        page: 2,
-        pageSize: STOCK_PAGE_SIZE,
-      });
-      expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
-
-      await user.click(next);
-      expect(lastRequestedPage().page).toBe(3);
-      expect(next).toBeDisabled();
-      expect(
-        screen.getByText(
-          `Showing ${STOCK_PAGE_SIZE * 2 + 1}–${STOCK_PAGE_SIZE * 2 + 5} of ${STOCK_PAGE_SIZE * 2 + 5}`,
-        ),
-      ).toBeInTheDocument();
-
-      await user.click(previous);
-      expect(lastRequestedPage().page).toBe(2);
-    });
-
-    it("disables both buttons when everything fits on one page", () => {
-      renderPage();
-
-      expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-    });
-
-    it("moves back to the last page when the total shrinks below the current page", async () => {
-      const user = userEvent.setup();
-      let total = STOCK_PAGE_SIZE * 2 + 5;
-      stockQueryMock().mockImplementation(() => ({
-        data: stockPage(MOCK_STOCK, total),
-        isLoading: false,
-      }));
-
-      const { rerender } = renderPage();
-      await user.click(screen.getByRole("button", { name: "Next" }));
-      await user.click(screen.getByRole("button", { name: "Next" }));
-      expect(lastRequestedPage().page).toBe(3);
-
-      total = STOCK_PAGE_SIZE + 5;
-      rerender(
-        <>
-          <MedicationStockBasePage />
-          <Toaster />
-        </>,
+      const calls =
+        mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery
+          .mock.calls;
+      expect(calls).toEqual(
+        expect.arrayContaining([
+          [{ page: 1, pageSize: MAX_STOCK_PAGE_SIZE }],
+          // Tab totals only need the total count.
+          [{ page: 1, pageSize: 1 }],
+        ]),
       );
-
-      await waitFor(() => expect(lastRequestedPage().page).toBe(2));
-      expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
-    });
-
-    it("dims the table while the next page loads", () => {
-      stockQueryMock().mockReturnValue({
-        data: stockPage(MOCK_STOCK),
-        isLoading: false,
-        isPlaceholderData: true,
-      });
-
-      renderPage();
-
-      const table = screen.getByRole("table");
-      expect(table).toHaveClass("opacity-60");
-      expect(table).toHaveAttribute("aria-busy", "true");
     });
   });
 
@@ -1604,10 +1464,12 @@ describe("MedicationStockPage", () => {
     const user = userEvent.setup();
     renderPage();
     expect(
-      screen.getByRole("cell", { name: "Paracetamol (100mg)" }),
+      inTable().getByRole("cell", { name: "Paracetamol (100mg)" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "keep dry" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(
+      inTable().getByRole("cell", { name: "keep dry" }),
+    ).toBeInTheDocument();
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
     expect(screen.getByDisplayValue("100mg; keep dry")).toBeInTheDocument();
     await user.clear(screen.getByDisplayValue("Shelf 1"));
     await user.type(

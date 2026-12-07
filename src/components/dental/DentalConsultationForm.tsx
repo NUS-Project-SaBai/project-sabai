@@ -221,9 +221,12 @@ function DentalConsultationFormBody({
       <div className="flex flex-col gap-3">
         <DentalHistorySection form={form} />
         <ChiefComplaintSection form={form} />
+        <DentalAttachments patientId={patientId} visitId={visitId} />
+        <MouthPhotoSection form={form} patientId={patientId} saved={record} />
         <ClinicalExaminationSection form={form} />
         <DentalDiagnosisSection form={form} />
         <TreatmentProvidedSection form={form} />
+        <DentalReferralSection form={form} />
         <RemarksSection form={form} />
       </div>
       <SaveBar dirty={isDirty}>

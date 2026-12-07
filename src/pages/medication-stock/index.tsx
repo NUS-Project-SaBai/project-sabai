@@ -20,6 +20,7 @@ import {
 } from "@/components/medication-stock/ExpiryStatus";
 import { formatQuantity } from "@/components/medication-stock/quantity";
 import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
+import { stockMedicineDisplay } from "@/lib/utils/medication-stock";
 import { trpc } from "@/utils/trpc";
 import type { MedicationStockWithBrandAndActiveIngredient } from "@/types/medication-stock";
 
@@ -154,14 +155,18 @@ function MedicationStockBasePage() {
     columnHelper.accessor("medicationActiveIngredientName", {
       id: "activeIngredient",
       header: "Active Ingredient",
-      cell: ({ row }) => (
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="font-semibold text-foreground">
-            {row.original.medicationActiveIngredientName}
+      cell: ({ row }) => {
+        const display = stockMedicineDisplay(
+          row.original.medicationActiveIngredientName,
+          row.original.remarks,
+        );
+        return (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="font-semibold text-foreground">{display.name}</span>
+            {row.original.isLowStock ? <LowBadge /> : null}
           </span>
-          {row.original.isLowStock ? <LowBadge /> : null}
-        </span>
-      ),
+        );
+      },
     }),
     columnHelper.accessor("medicationBrandName", {
       id: "brand",
@@ -197,11 +202,17 @@ function MedicationStockBasePage() {
       header: "Remarks",
       enableSorting: false,
       meta: { className: "max-lg:hidden" },
-      cell: ({ getValue }) => (
-        <span className="line-clamp-2 max-w-56 text-xs whitespace-normal">
-          {getValue()}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const { remarks } = stockMedicineDisplay(
+          row.original.medicationActiveIngredientName,
+          row.original.remarks,
+        );
+        return (
+          <span className="line-clamp-2 max-w-56 text-xs whitespace-normal">
+            {remarks}
+          </span>
+        );
+      },
     }),
     columnHelper.display({
       id: "actions",
@@ -367,7 +378,12 @@ function MedicationStockBasePage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-x-2 font-semibold text-foreground">
-                      {item.medicationActiveIngredientName}
+                      {
+                        stockMedicineDisplay(
+                          item.medicationActiveIngredientName,
+                          item.remarks,
+                        ).name
+                      }
                       {item.isLowStock ? <LowBadge /> : null}
                     </p>
                     <p className="text-sm text-muted-foreground">

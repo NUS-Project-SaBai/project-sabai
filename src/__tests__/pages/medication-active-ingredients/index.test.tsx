@@ -71,6 +71,7 @@ const mockStock = [
     medicationActiveIngredientId: 1,
     quantity: 2500,
     stockStatus: "active",
+    expiry: new Date("2999-01-01T00:00:00Z"),
   },
   {
     id: 2,
@@ -78,8 +79,14 @@ const mockStock = [
     medicationActiveIngredientId: 1,
     quantity: 900,
     stockStatus: "reserved",
+    expiry: new Date("2999-01-01T00:00:00Z"),
   },
 ];
+
+/** Shapes stock like one page of the paginated list query (and feeds tab totals). */
+function stockPage<T>(items: T[], total = items.length) {
+  return { items, total };
+}
 
 const mockBrands = [
   {
@@ -128,7 +135,7 @@ describe("MedicationActiveIngredientsPage", () => {
     );
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
-      { data: mockStock, isLoading: false },
+      { data: stockPage(mockStock), isLoading: false },
     );
     mockTrpc.medicationBrandRouter.listWithActiveIngredientName.useQuery.mockReturnValue(
       { data: mockBrands, isLoading: false },
@@ -212,7 +219,7 @@ describe("MedicationActiveIngredientsPage", () => {
 
   it("flags an ingredient with no active stock as out", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
-      { data: [], isLoading: false },
+      { data: stockPage([]), isLoading: false },
     );
 
     render(<MedicationActiveIngredientsBasePage />);

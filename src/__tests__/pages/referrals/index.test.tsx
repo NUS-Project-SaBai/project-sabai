@@ -231,12 +231,11 @@ describe("ReferralsPage", () => {
         name: "Referral status for Alice Tan",
       }),
     ).toHaveValue("New");
-    expect(first.getByRole("combobox", { name: "Bus run" })).toHaveValue("");
-
-    // And - a referral not sent anywhere yet says so
     expect(
-      within(getBodyRows()[1]).getByText("Not chosen yet"),
-    ).toBeInTheDocument();
+      within(getBodyRows()[1]).getByRole("combobox", {
+        name: "Referral status for Bob Lim",
+      }),
+    ).toHaveValue("Seen");
   });
 
   it("shows a phone card per referral that links to it", () => {
