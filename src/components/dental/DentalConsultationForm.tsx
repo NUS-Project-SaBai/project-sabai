@@ -31,6 +31,11 @@ import {
   dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
 import {
+  DentalReferralSection,
+  dentalReferralDefaultValues,
+} from "@/components/dental/DentalReferralSection";
+import { MouthPhotoSection } from "@/components/dental/MouthPhotoSection";
+import {
   type DentalDiagnosisFormValues,
   toDentalConsultationFormValues,
   toDentalConsultationPayload,

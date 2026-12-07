@@ -1,4 +1,5 @@
-import FormSection from "@/components/interactive/inputs/FormSection";
+import { AppPanel } from "@/components/app/AppPanel";
+import { dentalSection } from "@/components/dental/sections";
 import {
   TypedRadioField,
   toRadioOptions,
@@ -25,14 +26,15 @@ export function DentalReferralSection({
   form: DentalConsultationFormApi;
 }) {
   return (
-    <FormSection title="Referral">
-      <div className="space-y-4">
+    <AppPanel id="referral" title={dentalSection("referral").title}>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
         <form.AppField name="referredFor">
           {(field) => (
             <TypedRadioField
               field={field}
               label="Referred for"
               options={reasonOptions}
+              clearable
             />
           )}
         </form.AppField>
@@ -42,27 +44,30 @@ export function DentalReferralSection({
               field={field}
               label="Priority"
               options={priorityOptions}
-            />
-          )}
-        </form.AppField>
-        <form.AppField name="referralNotes">
-          {(field) => (
-            <field.TextareaField
-              label="Referral notes"
-              rows={4}
-              maxLength={DENTAL_TEXT_MAX}
-            />
-          )}
-        </form.AppField>
-        <form.AppField name="recommendedFacility">
-          {(field) => (
-            <field.TextField
-              label="Recommended facility"
-              maxLength={DENTAL_TEXT_MAX}
+              clearable
             />
           )}
         </form.AppField>
       </div>
-    </FormSection>
+      <form.AppField name="referralNotes">
+        {(field) => (
+          <field.TextareaField
+            label="Referral notes"
+            rows={4}
+            maxLength={DENTAL_TEXT_MAX}
+            className="mt-3"
+          />
+        )}
+      </form.AppField>
+      <form.AppField name="recommendedFacility">
+        {(field) => (
+          <field.TextField
+            label="Recommended facility"
+            maxLength={DENTAL_TEXT_MAX}
+            className="mt-3"
+          />
+        )}
+      </form.AppField>
+    </AppPanel>
   );
 }

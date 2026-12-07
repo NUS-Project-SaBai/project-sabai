@@ -39,10 +39,22 @@ const mockRuns = [MORNING_RUN, AFTERNOON_RUN];
 
 const MORNING_LABEL = "Tue 8 Dec 2026 9:00 AM";
 
-// Today, for the past-date checks: a week before the runs above. Only Date is
-// faked, so toasts and user events still run on real timers.
-const TODAY = new Date(2026, 11, 1, 12, 0);
+// Today, for the past-date checks: a week before the runs above.
+const TODAY_ISO = "2026-12-01";
 const YESTERDAY = "2026-11-30";
+
+const { mockTodayIso } = vi.hoisted(() => ({
+  mockTodayIso: vi.fn(() => "2026-12-01"),
+}));
+
+vi.mock("@/lib/utils/date", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/utils/date")>();
+  return {
+    ...actual,
+    todayIso: () => mockTodayIso(),
+    isPastDate: (iso: string) => iso < mockTodayIso(),
+  };
+});
 
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -107,10 +119,8 @@ async function startEditingFirstRow(user: ReturnType<typeof userEvent.setup>) {
 
 describe("ReferralRunsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     toast.dismiss();
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(TODAY);
+    mockTodayIso.mockReturnValue(TODAY_ISO);
 
     for (const hook of ["createDay", "update", "delete"] as const) {
       mockTrpc.referralRunsRouter[hook].useMutation.mockReturnValue({
@@ -127,7 +137,6 @@ describe("ReferralRunsPage", () => {
 
   afterEach(() => {
     cleanup();
-    vi.useRealTimers();
   });
 
   it("renders page title and breadcrumbs", () => {
@@ -242,7 +251,7 @@ describe("ReferralRunsPage", () => {
 
   it("still edits a run that has already left, keeping its date", async () => {
     // The morning run left yesterday
-    vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
+    mockTodayIso.mockReturnValue("2026-12-09");
     const user = userEvent.setup();
     const mutate = mockMutationCalling("update", "onSuccess");
     renderPage();
