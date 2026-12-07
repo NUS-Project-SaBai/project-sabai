@@ -80,10 +80,33 @@ vi.mock("@/utils/trpc", () => ({
 
 // Panadol has 500 mg on the shelf; reserved stock does not count.
 const mockStock = [
-  { id: 1, medicationBrandId: 1, quantity: 300, stockStatus: "active" },
-  { id: 2, medicationBrandId: 1, quantity: 200, stockStatus: "active" },
-  { id: 3, medicationBrandId: 1, quantity: 50, stockStatus: "reserved" },
+  {
+    id: 1,
+    medicationBrandId: 1,
+    quantity: 300,
+    stockStatus: "active",
+    expiry: new Date("2999-01-01T00:00:00Z"),
+  },
+  {
+    id: 2,
+    medicationBrandId: 1,
+    quantity: 200,
+    stockStatus: "active",
+    expiry: new Date("2999-01-01T00:00:00Z"),
+  },
+  {
+    id: 3,
+    medicationBrandId: 1,
+    quantity: 50,
+    stockStatus: "reserved",
+    expiry: new Date("2999-01-01T00:00:00Z"),
+  },
 ];
+
+/** Shapes stock like one page of the paginated list query (and feeds tab totals). */
+function stockPage<T>(items: T[], total = items.length) {
+  return { items, total };
+}
 
 /** The desktop table; phone cards repeat each row's actions. */
 function inTable() {
@@ -132,7 +155,7 @@ describe("MedicationBrandsBasePage", () => {
     });
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
-      { data: mockStock, isLoading: false, isError: false },
+      { data: stockPage(mockStock), isLoading: false, isError: false },
     );
   });
 

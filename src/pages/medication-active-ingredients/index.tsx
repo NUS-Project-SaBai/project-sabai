@@ -10,11 +10,7 @@ import IngredientFormModal from "@/components/medication-active-ingredients/Ingr
 import DeleteIngredientDialog from "@/components/medication-active-ingredients/DeleteIngredientDialog";
 import { StockArea } from "@/components/medication-stock/StockArea";
 import { formatQuantity } from "@/components/medication-stock/quantity";
-import { RowGoneDialog } from "@/components/medication-stock/RowGoneDialog";
 import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
-import { availableQuantityBy, stockLevel } from "@/lib/domain/medicationStock";
-import { useMachine } from "@/lib/machines/machine";
-import { openRowId, rowDialogMachine } from "@/lib/machines/rowDialog";
 import { trpc } from "@/utils/trpc";
 import type { MedicationActiveIngredientsRouterListItem } from "@/utils/trpc-types";
 

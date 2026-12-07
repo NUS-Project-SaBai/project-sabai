@@ -9,11 +9,7 @@ import BrandFormModal from "@/components/medication-brands/BrandFormModal";
 import DeleteBrandDialog from "@/components/medication-brands/DeleteBrandDialog";
 import { StockArea } from "@/components/medication-stock/StockArea";
 import { formatQuantity } from "@/components/medication-stock/quantity";
-import { RowGoneDialog } from "@/components/medication-stock/RowGoneDialog";
 import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
-import { availableQuantityBy } from "@/lib/domain/medicationStock";
-import { useMachine } from "@/lib/machines/machine";
-import { openRowId, rowDialogMachine } from "@/lib/machines/rowDialog";
 import { trpc } from "@/utils/trpc";
 import type { MedicationBrandRouterListWithActiveIngredientNameItem } from "@/utils/trpc-types";
 

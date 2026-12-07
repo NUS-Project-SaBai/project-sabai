@@ -12,7 +12,6 @@ import {
   createReferralRunDayInput,
   type CreateReferralRunDayInput,
 } from "@/server/schemas/referralRuns";
-import { trpc } from "@/utils/trpc";
 
 const DEFAULT_TIMES_TEXT =
   DEFAULT_REFERRAL_RUN_TIMES.map(formatRunTime).join(" and ");

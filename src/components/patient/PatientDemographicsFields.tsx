@@ -76,7 +76,6 @@ export const PatientDemographicsFields = withForm({
           {(field) => (
             <field.TextField
               label="Identification Number"
-              isRequired
               autoComplete="off"
             />
           )}

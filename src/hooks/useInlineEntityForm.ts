@@ -81,6 +81,7 @@ export function useInlineEntityForm<
     isDeleting,
     isUpdatePending: updateMutation.isPending,
     isDeletePending: deleteMutation.isPending,
+    canCancel: isEditing,
     startEdit: () => setIsEditing(true),
     cancelEdit: () => {
       form.reset();

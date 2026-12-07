@@ -23,6 +23,7 @@ import {
 import OrderModal from "./OrderModal";
 import { BLANK_CONSULT, ConsultFormValues } from "@/types/consults";
 import type { ConsultWithDiagnoses } from "@/types/consults";
+import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
 
 type ConsultFormProps = {
   visitId: number;
@@ -161,7 +162,7 @@ export function ConsultForm({
               {(field) => (
                 <field.TextareaField
                   label="Consultation"
-                  rows={4}
+                  rows={8}
                   placeholder="Type your consultation here..."
                 />
               )}
@@ -304,15 +305,27 @@ export function ConsultForm({
                     )}
                   </form.AppField>
                   {showReferralNotes && (
-                    <form.AppField name="referralNotes">
-                      {(field) => (
-                        <field.TextareaField
-                          label="Referral Notes"
-                          rows={2}
-                          placeholder="Type your referral notes here..."
-                        />
-                      )}
-                    </form.AppField>
+                    <>
+                      <form.AppField name="referralSummary">
+                        {(field) => (
+                          <field.TextField
+                            label="Referral Summary"
+                            type="text"
+                            maxLength={TEXT_MAX_LENGTH}
+                            placeholder="e.g. Chest X-ray"
+                          />
+                        )}
+                      </form.AppField>
+                      <form.AppField name="referralNotes">
+                        {(field) => (
+                          <field.TextareaField
+                            label="Referral Notes"
+                            rows={2}
+                            placeholder="Type your referral notes here..."
+                          />
+                        )}
+                      </form.AppField>
+                    </>
                   )}
                 </div>
               </fieldset>
