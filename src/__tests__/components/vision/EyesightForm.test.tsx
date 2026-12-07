@@ -1,7 +1,7 @@
 import { EyesightForm } from "@/components/vision/EyesightForm";
 import { trpc } from "@/utils/trpc";
 import { Toaster, toast } from "react-hot-toast";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FormProvider, useForm } from "react-hook-form";
 import { ReactNode } from "react";
@@ -270,6 +270,85 @@ describe("EyesightForm", () => {
       return screen.findByRole("dialog", { name: "Guided vision test" });
     }
 
+    test("renders the clinic's ten chart lines with the specified E directions", async () => {
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+      renderForm();
+      await openGuide(user);
+      await user.click(
+        screen.getByRole("button", { name: /Start with the right eye/ }),
+      );
+
+      // The E path points right at 0 degrees; CSS rotates clockwise.
+      const expectedRows: [number, number[]][] = [
+        [120, [90]],
+        [60, [180, 0, 90]],
+        [36, [0, 180, 90, 270]],
+        [24, [180, 90, 0, 270, 0]],
+        [18, [90, 0, 180, 90, 180]],
+        [15, [270, 0, 90, 270, 0]],
+        [12, [180, 270, 90, 180, 270]],
+        [9, [270, 180, 0, 270, 0, 90]],
+        [7.5, [180, 270, 0, 90, 180, 90, 270]],
+        [6, [90, 0, 270, 180, 0, 90, 180]],
+      ];
+      const chart = screen.getByRole("group", { name: /Tap the lowest line/ });
+      expect(
+        within(chart)
+          .getAllByRole("button")
+          .map((row) => row.getAttribute("aria-label")),
+      ).toEqual(expectedRows.map(([denominator]) => `Line 6/${denominator}`));
+      for (const [denominator, rotations] of expectedRows) {
+        const row = within(chart).getByRole("button", {
+          name: `Line 6/${denominator}`,
+        });
+        const symbols = row.querySelectorAll<SVGElement>(
+          'svg[viewBox="0 0 5 5"]',
+        );
+        expect([...symbols].map((symbol) => symbol.style.transform)).toEqual(
+          rotations.map((angle) => `rotate(${angle}deg)`),
+        );
+        expect(
+          [...symbols].every(
+            (symbol) => Number(symbol.getAttribute("width")) > 0,
+          ),
+        ).toBe(true);
+      }
+    });
+
+    test("records the new 6/15 acuity line and 6/7.5 pinhole line without saving", async () => {
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+      renderForm();
+      await openGuide(user);
+      await user.click(
+        screen.getByRole("button", { name: /Start with the right eye/ }),
+      );
+      await user.click(screen.getByRole("button", { name: "Line 6/15" }));
+      expect(
+        screen.queryByRole("radio", { name: /Missed/ }),
+      ).not.toBeInTheDocument();
+      await user.click(screen.getByRole("radio", { name: "+2 on next line" }));
+      await user.click(screen.getByRole("button", { name: "Record 6/15+2" }));
+      await user.click(screen.getByRole("button", { name: "Line 6/7.5" }));
+      await user.click(screen.getByRole("button", { name: "Record 6/7.5" }));
+      await user.click(screen.getByRole("button", { name: "Skip this eye" }));
+      await user.click(
+        screen.getByRole("button", { name: "Fill in the form" }),
+      );
+
+      expect(screen.getByLabelText(/right eye degree/i)).toHaveValue("6/15+2");
+      expect(screen.getByLabelText(/right eye pinhole/i)).toHaveValue("6/7.5");
+      expect(createMutate).not.toHaveBeenCalled();
+      expect(updateMutate).not.toHaveBeenCalled();
+    });
+
     test("walks both eyes and fills the acuity and pinhole fields", async () => {
       // Given: a visit with no eyesight record yet
       mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
@@ -281,13 +360,13 @@ describe("EyesightForm", () => {
       const dialog = await openGuide(user);
       expect(dialog).toHaveTextContent("Step 1 of 4: Set up");
 
-      // When: the right eye reads 6/18 missing one, then 6/9 through the pinhole
+      // When: the right eye reads 6/18 plus one, then 6/9 through the pinhole
       await user.click(
         screen.getByRole("button", { name: /Start with the right eye/ }),
       );
       await user.click(screen.getByRole("button", { name: "Line 6/18" }));
-      await user.click(screen.getByRole("radio", { name: "Missed 1" }));
-      await user.click(screen.getByRole("button", { name: /Record 6\/18-1/ }));
+      await user.click(screen.getByRole("radio", { name: "+1 on next line" }));
+      await user.click(screen.getByRole("button", { name: "Record 6/18+1" }));
       expect(screen.getByText(/right eye: pinhole/i)).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Line 6/9" }));
       await user.click(screen.getByRole("button", { name: /Record 6\/9/ }));
@@ -310,7 +389,7 @@ describe("EyesightForm", () => {
       expect(
         screen.queryByRole("dialog", { name: "Guided vision test" }),
       ).not.toBeInTheDocument();
-      expect(screen.getByLabelText(/right eye degree/i)).toHaveValue("6/18-1");
+      expect(screen.getByLabelText(/right eye degree/i)).toHaveValue("6/18+1");
       expect(screen.getByLabelText(/right eye pinhole/i)).toHaveValue("6/9");
       expect(screen.getByLabelText(/left eye degree/i)).toHaveValue("CF");
       expect(screen.getByLabelText(/left eye pinhole/i)).toHaveValue("NI");
