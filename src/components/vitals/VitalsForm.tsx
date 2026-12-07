@@ -1,3 +1,4 @@
+import { HiExclamationTriangle } from "react-icons/hi2";
 import { useId, useMemo } from "react";
 import { useSelector } from "@tanstack/react-form";
 import { toast } from "sonner";
@@ -224,6 +225,16 @@ function VitalsFormBody({
               weight={chartWeight}
               gender={patient.gender}
             />
+            {hasLowHeightAndWeight(chartHeight, chartWeight) ? (
+              <div
+                role="alert"
+                className="mt-4 flex items-center gap-2 text-sm text-warning"
+              >
+                <HiExclamationTriangle aria-hidden="true" className="h-4 w-4" />
+                Height and weight are both below the growth chart range. Please
+                review these measurements.
+              </div>
+            ) : null}
           </AppPanel>
         </div>
       )}
