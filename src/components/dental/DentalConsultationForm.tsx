@@ -96,6 +96,8 @@ const normalizeTextColumns = (
   sdfToothNumber: blankToNull(values.sdfToothNumber),
   scalingOperator: blankToNull(values.scalingOperator),
   scalingToothNumber: blankToNull(values.scalingToothNumber),
+  referralNotes: blankToNull(values.referralNotes),
+  recommendedFacility: blankToNull(values.recommendedFacility),
   remarks: blankToNull(values.remarks),
 });
 
@@ -215,10 +217,22 @@ function DentalConsultationFormBody({
       <DentalHistorySection form={form} />
       <ChiefComplaintSection form={form} />
       <DentalAttachments patientId={patientId} visitId={visitId} />
-      {/* Mouth photo and referral still use RHF; port with the TanStack kit. */}
+      <MouthPhotoSection
+        form={form}
+        patientId={patientId}
+        saved={
+          record
+            ? {
+                mouthPhotoFileId: record.mouthPhotoFileId,
+                mouthPhotoUrl: record.mouthPhotoUrl,
+              }
+            : null
+        }
+      />
       <ClinicalExaminationSection form={form} />
       <DentalDiagnosisSection form={form} />
       <TreatmentProvidedSection form={form} />
+      <DentalReferralSection form={form} />
       <RemarksSection form={form} />
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <Button

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import toast from "react-hot-toast";
+import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
+import ModalToast from "@/components/interactive/ModalToast";
 import { Button } from "@/components/interactive/Button/Button";
+import { trpc } from "@/utils/trpc";
+import { useFormMutation } from "@/hooks/useFormMutation";
 import { DEFAULT_REFERRAL_RUN_TIMES } from "@/lib/constants/referralRunTimes";
 import { todayIso } from "@/lib/utils/date";
 import { formatRunTime } from "@/lib/utils/referralRun";
@@ -12,20 +12,27 @@ import {
   createReferralRunDayInput,
   type CreateReferralRunDayInput,
 } from "@/server/schemas/referralRuns";
-import { trpc } from "@/utils/trpc";
 
 const DEFAULT_TIMES_TEXT =
   DEFAULT_REFERRAL_RUN_TIMES.map(formatRunTime).join(" and ");
+
+const DEFAULT_VALUES: CreateReferralRunDayInput = { date: "" };
 
 /**
  * Adds a clinic day: picks a date and creates a run at each default time on it.
  */
 export default function AddClinicDayModal() {
-  const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
+  const [modalIsOpen, setModalIsOpen] = useState(false);
 
-  const form = useForm<CreateReferralRunDayInput>({
-    resolver: zodResolver(createReferralRunDayInput),
-    defaultValues: { date: "" },
+  const form = useAppForm({
+    defaultValues: DEFAULT_VALUES,
+    validators: {
+      onChange: createReferralRunDayInput,
+      onSubmit: createReferralRunDayInput,
+    },
+    onSubmit: ({ value }) => {
+      createMutation.mutate(createReferralRunDayInput.parse(value));
+    },
   });
 
   const utils = trpc.useUtils();
@@ -35,71 +42,64 @@ export default function AddClinicDayModal() {
     setModalIsOpen(false);
   };
 
-  const createDayMutation = trpc.referralRunsRouter.createDay.useMutation({
-    onSuccess: () => {
-      toast.success("Clinic day added!");
-      utils.referralRunsRouter.list.invalidate();
-      closeModal();
+  const createMutation = useFormMutation<CreateReferralRunDayInput>(
+    trpc.referralRunsRouter.createDay.useMutation,
+    {
+      successMessage: "Clinic day added!",
+      errorMessage: "Unable to add clinic day.",
+      errorToast: { toasterId: "modal" },
+      invalidate: () => utils.referralRunsRouter.list.invalidate(),
+      onSuccess: closeModal,
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error(
-        err.data?.code === "CONFLICT"
-          ? err.message
-          : "Unable to add clinic day.",
-      );
-    },
-  });
-
-  const handleSubmit: SubmitHandler<CreateReferralRunDayInput> = (data) => {
-    createDayMutation.mutate(data);
-  };
+  );
 
   return (
     <>
-      {modalIsOpen && (
+      {modalIsOpen ? (
         <Modal title="Add Clinic Day" onClose={closeModal}>
-          <FormProvider {...form}>
-            <form
-              // The schema reports errors, not the browser's own popups
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                form.handleSubmit(handleSubmit)(e);
-              }}
-            >
-              <p className="mb-4 text-sm text-slate-600">
-                Creates a run at {DEFAULT_TIMES_TEXT} on this day. You can edit
-                each run afterwards.
-              </p>
-              {/* min only greys out past days in the picker; the schema
-                  still rejects one that is typed in */}
-              <RHFInput
-                name="date"
-                label="Date"
-                type="date"
-                min={todayIso()}
-                isRequired
+          <ModalToast />
+          <form
+            // The schema reports errors, not the browser's own popups
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void form.handleSubmit();
+            }}
+          >
+            <p className="mb-4 text-sm text-slate-600">
+              Creates a run at {DEFAULT_TIMES_TEXT} on this day. You can edit
+              each run afterwards.
+            </p>
+            {/* min only greys out past days in the picker; the schema
+                still rejects one that is typed in */}
+            <form.AppField name="date">
+              {(field) => (
+                <field.TextField
+                  label="Date"
+                  type="date"
+                  min={todayIso()}
+                  isRequired
+                />
+              )}
+            </form.AppField>
+            <div className="mt-4 flex flex-row gap-2">
+              <Button
+                colour="emerald"
+                type="submit"
+                className="w-full"
+                title={createMutation.isPending ? "Saving..." : "Save"}
+                disabled={createMutation.isPending}
               />
-              <div className="mt-4 flex flex-row gap-2">
-                <Button
-                  colour="emerald"
-                  type="submit"
-                  className="w-full"
-                  title={createDayMutation.isPending ? "Saving..." : "Save"}
-                  disabled={createDayMutation.isPending}
-                />
-                <Button
-                  colour="red"
-                  title="Cancel"
-                  className="w-full"
-                  onClick={closeModal}
-                />
-              </div>
-            </form>
-          </FormProvider>
+              <Button
+                colour="red"
+                title="Cancel"
+                className="w-full"
+                onClick={closeModal}
+              />
+            </div>
+          </form>
         </Modal>
-      )}
+      ) : null}
 
       <Button
         colour="indigo"
