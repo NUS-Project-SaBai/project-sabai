@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { useMachine } from "@/lib/machines/machine";
 import { imageLoadMachine } from "@/lib/machines/imageLoad";
 
-// Lowest values printed on the chart axes; anything below plots off-chart.
-const MIN_HEIGHT_CM = 80;
-const MIN_WEIGHT_KG = 10;
+import {
+  GROWTH_CHART_MIN_HEIGHT_CM,
+  GROWTH_CHART_MIN_WEIGHT_KG,
+} from "@/lib/constants/vitals";
 
 // Lowest values printed on the chart axes; anything below plots off-chart.
 const MIN_HEIGHT_CM = GROWTH_CHART_MIN_HEIGHT_CM;
