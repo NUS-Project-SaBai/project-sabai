@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useRouter } from "next/router";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import {
   ConsultForm,
   type ConsultFormHandle,

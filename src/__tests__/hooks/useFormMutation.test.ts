@@ -1,6 +1,7 @@
 import { act, renderHook, screen } from "@testing-library/react";
 import { createElement, Fragment, type ReactNode } from "react";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import {
   useFormMutation,
   type FormMutationHook,
@@ -23,7 +24,7 @@ function wrapper({ children }: { children: ReactNode }) {
     null,
     children,
     createElement(Toaster),
-    createElement(Toaster, { toasterId: "modal" }),
+    createElement(Toaster, { id: "modal" }),
   );
 }
 
@@ -45,7 +46,7 @@ function triggerError(error: unknown) {
 
 describe("useFormMutation", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
   });
 
   it("shows the fallback for an uncoded error", async () => {

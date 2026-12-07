@@ -1,4 +1,4 @@
-import toast, { type ToastOptions } from "react-hot-toast";
+import { toast, type ExternalToast } from "sonner";
 import { mapTRPCErrorToUserMessage } from "@/lib/utils/trpc-errors";
 
 /** The shape of a tRPC `useMutation` hook, typed only as far as we use it. */
@@ -20,7 +20,7 @@ export type FormMutationOptions = {
   /** Run on success, e.g. a tRPC `invalidate()` call. */
   invalidate?: () => void | Promise<unknown>;
   /** Toaster for the error toast; modals use `{ toasterId: "modal" }`. */
-  errorToast?: Pick<ToastOptions, "toasterId">;
+  errorToast?: Pick<ExternalToast, "toasterId">;
   onSuccess?: () => void;
   onError?: () => void;
 };

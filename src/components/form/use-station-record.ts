@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useSelector } from "@tanstack/react-form";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import {
   fieldsEditedSince,
   sameFormValue,

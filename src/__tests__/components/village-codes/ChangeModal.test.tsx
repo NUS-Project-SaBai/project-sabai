@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "@testing-library/react";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import ChangeModal from "@/components/village-codes/ChangeModal";
 import { trpc } from "@/utils/trpc";
 
@@ -21,7 +21,7 @@ const mockTrpc = trpc as any;
 
 describe("ChangeModal", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
     window.localStorage.clear();
 
     mockTrpc.villageCodesRouter.update.useMutation.mockReturnValue({

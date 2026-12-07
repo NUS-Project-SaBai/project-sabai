@@ -1,6 +1,7 @@
 import PatientVitalsPage from "@/pages/vitals/[id]";
 import { trpc } from "@/utils/trpc";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import {
   act,
   fireEvent,
@@ -9,7 +10,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { assertLoadingSpinner } from "@/__tests__/utils/helper-functions";
+import {
+  assertLoadingSpinner,
+  getToast,
+} from "@/__tests__/utils/helper-functions";
 import { useRouter } from "next/router";
 
 vi.mock("next/router", () => ({
@@ -83,7 +87,7 @@ function renderPage() {
 
 describe("VitalsForm", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
 
     mockUseRouter.mockReturnValue({ query: { id: "1" }, isReady: true });
 
@@ -185,7 +189,7 @@ describe("VitalsForm", () => {
     await user.click(screen.getByRole("button", { name: "Save Records" }));
 
     await waitFor(() => {
-      const toast = screen.getByRole("status");
+      const toast = getToast();
       expect(toast).toBeInTheDocument();
       expect(toast.textContent).toBe("Vitals saved successfully!");
     });
@@ -291,7 +295,7 @@ describe("VitalsForm", () => {
     await user.click(screen.getByRole("button", { name: "Save Records" }));
 
     await waitFor(() => {
-      const toast = screen.getByRole("status");
+      const toast = getToast();
       expect(toast).toBeInTheDocument();
       expect(toast.textContent).toBe("No form field changed!");
     });

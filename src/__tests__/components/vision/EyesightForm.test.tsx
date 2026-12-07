@@ -1,7 +1,9 @@
+import { getToast } from "@/__tests__/utils/helper-functions";
 import { EyesightForm } from "@/components/vision/EyesightForm";
 import { trpc } from "@/utils/trpc";
-import { Toaster, toast } from "react-hot-toast";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("@/utils/trpc", () => ({
@@ -35,7 +37,7 @@ let invalidate: ReturnType<typeof vi.fn>;
 
 describe("EyesightForm", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
 
     invalidate = vi.fn();
     const succeed = (_input: unknown, opts?: { onSuccess?: () => void }) =>
@@ -109,9 +111,7 @@ describe("EyesightForm", () => {
 
     // Then: an error toast is shown and no mutation is called
     await waitFor(() => {
-      expect(screen.getByRole("status").textContent).toBe(
-        "No form field changed!",
-      );
+      expect(getToast().textContent).toBe("No form field changed!");
     });
     expect(createMutate).not.toHaveBeenCalled();
     expect(updateMutate).not.toHaveBeenCalled();
