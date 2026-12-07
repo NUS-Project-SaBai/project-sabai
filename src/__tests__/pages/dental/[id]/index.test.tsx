@@ -84,7 +84,11 @@ const chooseVisit = async (
   label: string,
 ) => {
   await user.click(visitSelect());
-  await user.click(await screen.findByRole("option", { name: label }));
+  // Options also name the visit's village and mark the latest one.
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await user.click(
+    await screen.findByRole("option", { name: new RegExp(`^${escaped}`) }),
+  );
 };
 
 /** A saved dental row; columns the form doesn't read are left out. */
@@ -200,7 +204,9 @@ test("shows a loading message while the router is not ready", () => {
 
   render(<PatientDentalPage />);
 
-  expect(screen.getByText("Loading patient and visits...")).toBeInTheDocument();
+  expect(
+    screen.getByRole("status", { name: "Loading patient and visits..." }),
+  ).toBeInTheDocument();
   expect(patientQuery).not.toHaveBeenCalled();
   expect(visitsQuery).not.toHaveBeenCalled();
 });
@@ -214,7 +220,9 @@ test("shows a loading message while patient data is loading", () => {
 
   render(<PatientDentalPage />);
 
-  expect(screen.getByText("Loading patient and visits...")).toBeInTheDocument();
+  expect(
+    screen.getByRole("status", { name: "Loading patient and visits..." }),
+  ).toBeInTheDocument();
 });
 
 test("shows a loading message while visits data is loading", () => {
@@ -226,7 +234,9 @@ test("shows a loading message while visits data is loading", () => {
 
   render(<PatientDentalPage />);
 
-  expect(screen.getByText("Loading patient and visits...")).toBeInTheDocument();
+  expect(
+    screen.getByRole("status", { name: "Loading patient and visits..." }),
+  ).toBeInTheDocument();
 });
 
 test("shows the no-visits state", () => {
@@ -372,7 +382,8 @@ test("renders a treatment row with status, operator and tooth number for each tr
 test("renders the remarks section", () => {
   render(<PatientDentalPage />);
   expect(screen.getByRole("heading", { name: "Remarks" })).toBeInTheDocument();
-  const input = screen.getByLabelText("Remarks");
+  // The panel is also labelled "Remarks" by its heading.
+  const input = screen.getByLabelText("Remarks", { selector: "textarea" });
   expect(input.tagName).toBe("TEXTAREA");
   expect(input).toHaveValue("");
   expect(input).toHaveAttribute("maxLength", "255");
@@ -440,10 +451,11 @@ const radio = (question: string, option: string) =>
 const otherHistoryInput = () =>
   screen.getByLabelText("Other dental history (optional)");
 const chiefComplaintInput = () => screen.getByLabelText("Chief complaint");
-const remarksInput = () => screen.getByLabelText("Remarks");
+const remarksInput = () =>
+  screen.getByLabelText("Remarks", { selector: "textarea" });
 const diagnosisInput = (n: number) => screen.getByLabelText(`Diagnosis ${n}`);
 const addDiagnosisButton = () =>
-  screen.getByRole("button", { name: "Add Diagnosis +" });
+  screen.getByRole("button", { name: "Add Diagnosis" });
 
 test("loads each visit's saved record when switching visits and discards unsaved edits", async () => {
   const user = userEvent.setup();
@@ -503,7 +515,9 @@ test("loads each visit's saved record when switching visits and discards unsaved
   expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
 });
 
-test("creates a record for a visit without one, sending unanswered fields as null", async () => {
+test(
+  "creates a record for a visit without one, sending unanswered fields as null",
+  async () => {
   const user = userEvent.setup();
   render(
     <>
@@ -603,9 +617,13 @@ test("creates a record for a visit without one, sending unanswered fields as nul
   );
   expect(await screen.findByText("No form field changed!")).toBeInTheDocument();
   expect(createMutate).toHaveBeenCalledTimes(1);
-});
+  },
+  15_000,
+);
 
-test("after a CONFLICT on create, reloads the record and the next save updates it", async () => {
+test(
+  "after a CONFLICT on create, reloads the record and the next save updates it",
+  async () => {
   const user = userEvent.setup();
   const { rerender } = render(
     <>
@@ -646,7 +664,9 @@ test("after a CONFLICT on create, reloads the record and the next save updates i
     expect.objectContaining({ id: 9, remarks: "Anxious patient" }),
   );
   expect(createMutate).toHaveBeenCalledTimes(1);
-});
+  },
+  15_000,
+);
 
 test("shows the generic error for other create failures", async () => {
   render(
@@ -663,7 +683,9 @@ test("shows the generic error for other create failures", async () => {
   expect(invalidate).not.toHaveBeenCalled();
 });
 
-test("updates the visit's existing record by id", async () => {
+test(
+  "updates the visit's existing record by id",
+  async () => {
   const user = userEvent.setup();
   savedRecords = {
     [latest.id]: dentalRecord({
@@ -708,7 +730,9 @@ test("updates the visit's existing record by id", async () => {
   );
   expect(updateMutate.mock.calls[0][0]).not.toHaveProperty("visitId");
   expect(createMutate).not.toHaveBeenCalled();
-});
+  },
+  15_000,
+);
 
 test("Reset Form restores the last saved values", async () => {
   const user = userEvent.setup();

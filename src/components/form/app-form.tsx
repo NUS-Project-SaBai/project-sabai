@@ -1,40 +1,31 @@
 "use client";
 
 import { createFormHook } from "@tanstack/react-form";
-import { Button } from "@/components/interactive/Button/Button";
 import { fieldContext, formContext, useFormContext } from "./form-context";
 import {
   CheckboxField,
+  DecimalField,
   NumberField,
   RadioGroupField,
   SelectField,
   TextareaField,
   TextField,
 } from "./fields";
+import { SaveButton } from "./save-bar";
 
+/** Submits the form; shows a spinner while `onSubmit` is pending. */
 function SubmitButton({
   label,
-  pendingLabel,
-  colour = "emerald",
-  size = "medium",
+  className,
 }: {
   label: string;
-  pendingLabel?: string;
-  colour?: React.ComponentProps<typeof Button>["colour"];
-  size?: React.ComponentProps<typeof Button>["size"];
+  className?: string;
 }) {
   const form = useFormContext();
   return (
     <form.Subscribe selector={(state) => state.isSubmitting}>
       {(isSubmitting) => (
-        <Button
-          type="submit"
-          colour={colour}
-          size={size}
-          loading={isSubmitting}
-          disabled={isSubmitting}
-          title={isSubmitting ? (pendingLabel ?? label) : label}
-        />
+        <SaveButton label={label} saving={isSubmitting} className={className} />
       )}
     </form.Subscribe>
   );
@@ -63,6 +54,7 @@ export const { useAppForm, withForm } = createFormHook({
   fieldComponents: {
     TextField,
     NumberField,
+    DecimalField,
     TextareaField,
     SelectField,
     RadioGroupField,
@@ -76,3 +68,5 @@ export const { useAppForm, withForm } = createFormHook({
 });
 
 export type { DropdownOption } from "./fields";
+export { KeyboardForm } from "./keyboard-form";
+export { SaveBar, SaveButton } from "./save-bar";

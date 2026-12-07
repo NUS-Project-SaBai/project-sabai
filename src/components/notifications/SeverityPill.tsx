@@ -1,21 +1,22 @@
-import { clsx } from "clsx";
+import { cn } from "cn";
 import {
   BROADCAST_SEVERITY_LABELS,
   type BroadcastSeverity as Severity,
 } from "@/lib/constants/broadcasts";
 
-// Same colour per severity as the broadcast toast outline.
+// Same colour per severity as the broadcast toast outline; critical is solid
+// red so it stands out in a list.
 const SEVERITY_CLASS: Record<Severity, string> = {
-  info: "bg-info-subtle text-info ring-info/30",
-  warning: "bg-warning-subtle text-warning ring-warning/30",
-  critical: "bg-danger-subtle text-danger ring-danger/30",
+  info: "border-band-border bg-accent text-accent-foreground",
+  warning: "border-warning-border bg-warning-subtle text-warning",
+  critical: "border-destructive bg-destructive text-destructive-foreground",
 };
 
 export default function SeverityPill({ severity }: { severity: Severity }) {
   return (
     <span
-      className={clsx(
-        "inline-flex shrink-0 items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset",
+      className={cn(
+        "inline-flex h-5 shrink-0 items-center border px-1.5 text-xs font-semibold",
         SEVERITY_CLASS[severity],
       )}
     >

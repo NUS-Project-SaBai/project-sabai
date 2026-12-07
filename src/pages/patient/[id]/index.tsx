@@ -1,21 +1,25 @@
+import Link from "next/link";
+import { useEffect } from "react";
+import { useRouter } from "next/router";
+import { rememberPatient } from "@/hooks/useRecentPatients";
+import {
+  ChevronRight,
+  Eye,
+  HeartPulse,
+  Smile,
+  Stethoscope,
+} from "lucide-react";
 import { formatDate } from "@/lib/utils/date";
 import { formatVisitTime } from "@/lib/utils/visit";
-import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
-import { PatientPhoto } from "@/components/PatientPhoto";
-import PatientDetailSkeleton from "@/components/PatientDetailSkeleton";
+import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
-import { trpc } from "@/utils/trpc";
-import { useRouter } from "next/router";
-import { cn } from "cn";
-import withDefaultLayout from "@/components/layouts/withDefaultLayout";
-import Breadcrumbs from "@/components/Breadcrumbs";
-import { paths } from "@/utils/paths";
-import { calculateAge, formatPatientId } from "@/lib/utils/patient";
-import { genderDropdown } from "@/types/patient";
+import { AppPanel } from "@/components/app/AppPanel";
+import { PatientBanner } from "@/components/patient/PatientBanner";
 import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
-
-/** Free-text entries that mean "no known drug allergy". */
-const NO_ALLERGY = /^(-|nil|none|no|nka|nkda|n\/?a)?$/i;
+import PatientDocuments from "@/components/patient-documents/PatientDocuments";
+import { Skeleton } from "@/components/ui/skeleton";
+import { trpc } from "@/utils/trpc";
+import { paths } from "@/utils/paths";
 
 function parsePatientId(id: string | string[] | undefined) {
   if (typeof id !== "string") {
@@ -26,6 +30,30 @@ function parsePatientId(id: string | string[] | undefined) {
   return Number.isNaN(parsedId) ? null : parsedId;
 }
 
+const stations = [
+  { name: "Vitals", href: paths.vitalsDetail, icon: HeartPulse },
+  { name: "Vision", href: paths.visionUpdateVision, icon: Eye },
+  { name: "Consult", href: paths.consultsDetail, icon: Stethoscope },
+  { name: "Dental", href: paths.dentalDetail, icon: Smile },
+];
+
+function PatientSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading patient"
+      className="flex flex-col gap-2"
+    >
+      <PageTitle title="Patient" />
+      <Skeleton className="h-4 w-48" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-48 w-full" />
+    </div>
+  );
+}
+
+/** The patient record: banner, the stations to send them to, and visits. */
 export default function PatientPage() {
   const router = useRouter();
   const patientId = parsePatientId(router.query.id);
@@ -41,153 +69,127 @@ export default function PatientPage() {
       { enabled: !!patientId },
     );
 
+  const foundId = patient?.id;
+  useEffect(() => {
+    // Listed under "Recent patients" in the search.
+    if (foundId) rememberPatient(foundId);
+  }, [foundId]);
+
   if (!router.isReady || !patientId || isLoading) {
-    return (
-      <>
-        <PageTitle title="Patient" />
-        <PatientDetailSkeleton />
-      </>
-    );
+    return <PatientSkeleton />;
   }
 
   if (!patient) {
     return (
-      <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
+      <div>
         <PageTitle title="Patient not found" />
-        <div className="w-full mx-auto">
-          <Breadcrumbs
-            items={[
-              { label: "Home", href: paths.home() },
-              { label: "Patients", href: paths.patient() },
-              { label: "Not found" },
-            ]}
-          />
-          <div className="rounded-lg border bg-card p-6">
-            <h1 className="mb-2 text-xl font-semibold text-foreground">
-              Patient not found
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              No patient exists for ID: {patientId}
-            </p>
-          </div>
-        </div>
+        <PageHeader
+          breadcrumbs={[
+            { label: "Home", href: paths.home() },
+            { label: "Patients", href: paths.patient() },
+            { label: "Not found" },
+          ]}
+          title="Patient not found"
+        />
+        <p className="border border-border bg-card p-4 text-sm text-muted-foreground">
+          No patient exists for ID: {patientId}
+        </p>
       </div>
     );
   }
 
-  const details = [
-    { label: "ID", value: formatPatientId(patient.id) },
-    {
-      label: "Gender",
-      value:
-        genderDropdown.find((g) => g.value === patient.gender)?.label ??
-        patient.gender,
-    },
-    { label: "Date of Birth", value: formatDate(patient.dateOfBirth) },
-    { label: "Age", value: `${calculateAge(patient.dateOfBirth)} years` },
-    {
-      label: "Identification Number",
-      value: patient.identificationNumber || "-",
-    },
-    { label: "Contact Number", value: patient.contactNo || "-" },
-    { label: "POOR", value: patient.hasPoorCard ? "Yes" : "No" },
-    { label: "BS2", value: patient.hasBS2Card ? "Yes" : "No" },
-    { label: "Sabai Card", value: patient.hasSabaiCard ? "Yes" : "No" },
-  ];
-  const hasDrugAllergy = !NO_ALLERGY.test(patient.drugAllergy.trim());
-
   return (
-    <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
+    <div className="flex flex-col">
       <PageTitle title="Patient" />
-      <Breadcrumbs
-        items={[
+      <PageHeader
+        className="mb-2"
+        breadcrumbs={[
           { label: "Home", href: paths.home() },
           { label: "Patients", href: paths.patient() },
           { label: patient.name },
         ]}
       />
-      <section className="rounded-lg border bg-card p-4 sm:p-6">
-        <div className="flex items-center gap-4">
-          <PatientPhoto pictureUrl={patient.patientImageUrl} size={64} />
-          <h1 className="min-w-0 flex-1 text-xl font-semibold text-foreground sm:text-2xl">
-            {patient.name}
-          </h1>
-          <EditPatientDetailsButton patient={patient} />
-        </div>
+      <PatientBanner
+        patient={patient}
+        villageCode={visits?.[0]?.villageCode ?? null}
+        headingLevel="h1"
+        actions={
+          <>
+            <PatientDocuments patientId={patient.id} />
+            <EditPatientDetailsButton patient={patient} />
+          </>
+        }
+      />
 
-        <p
-          className={cn(
-            "mt-4 rounded-md border px-3 py-2 text-sm",
-            hasDrugAllergy
-              ? "border-destructive/30 bg-destructive/5 text-destructive"
-              : "text-muted-foreground",
-          )}
-        >
-          <span className="font-medium">Drug allergy: </span>
-          {patient.drugAllergy}
-        </p>
+      <nav
+        aria-label="Stations"
+        className="mb-3 grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-4"
+      >
+        {stations.map((station) => (
+          <Link
+            key={station.name}
+            href={station.href(patient.id)}
+            className="group flex min-h-11 items-center gap-2 bg-card px-3 py-2 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
+          >
+            <station.icon
+              aria-hidden
+              className="size-4 text-muted-foreground group-hover:text-accent-foreground"
+            />
+            {station.name}
+            <ChevronRight
+              aria-hidden
+              className="ml-auto size-4 text-muted-foreground"
+            />
+          </Link>
+        ))}
+      </nav>
 
-        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
-          {details.map((detail) => (
-            <div key={detail.label} className="min-w-0">
-              <dt className="text-xs text-muted-foreground">{detail.label}</dt>
-              <dd className="text-sm font-medium wrap-break-word text-foreground tabular-nums">
-                {detail.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="mt-4 rounded-lg border bg-card">
-        <h2 className="border-b px-4 py-3 text-base font-semibold text-foreground sm:px-6">
-          Visit History
-        </h2>
-
+      <AppPanel
+        title="Visit history"
+        description={
+          visits && visits.length > 0
+            ? `${visits.length} visit${visits.length === 1 ? "" : "s"}, latest first`
+            : undefined
+        }
+        flush
+      >
         {visitsLoading ? (
-          <p className="px-4 py-4 text-sm text-muted-foreground sm:px-6">
+          <p className="px-3 py-3 text-sm text-muted-foreground">
             Loading visits...
           </p>
         ) : !visits || visits.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-muted-foreground sm:px-6">
+          <p className="px-3 py-3 text-sm text-muted-foreground">
             No visits recorded for this patient.
           </p>
         ) : (
-          <ol className="divide-y">
+          <ol className="divide-y divide-border">
             {visits.map((visit, index) => (
               <li
                 key={visit.id}
-                className="flex items-center justify-between gap-4 px-4 py-2.5 sm:px-6"
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-1.5 text-sm even:bg-stripe"
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <span className="w-16 font-semibold tabular-nums">
+                  Visit #{visits.length - index}
+                </span>
+                <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
                   <span
                     aria-hidden
                     className="size-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: visit.villageCodeColor }}
                   />
-                  <p className="text-sm font-medium text-foreground">
-                    Visit #{visits.length - index}
-                  </p>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {visit.villageCodeName}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-2 text-sm tabular-nums">
-                  <p className="text-foreground">
-                    {formatDate(visit.date, { timeZone: null })}
-                  </p>
-                  <p className="text-muted-foreground">
+                  <span className="truncate">{visit.villageCodeName}</span>
+                </span>
+                <span className="flex gap-2 tabular-nums">
+                  <span>{formatDate(visit.date, { timeZone: null })}</span>
+                  <span className="text-muted-foreground">
                     {formatVisitTime(visit.date)}
-                  </p>
-                </div>
+                  </span>
+                </span>
               </li>
             ))}
           </ol>
         )}
-      </section>
+      </AppPanel>
     </div>
   );
 }
-
-PatientPage.getLayout = (page: React.ReactNode) =>
-  withDefaultLayout(<PatientTopMenuLayout>{page}</PatientTopMenuLayout>);

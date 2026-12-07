@@ -1,10 +1,13 @@
 import Modal from "@/components/interactive/Modal";
 import { trpc } from "@/utils/trpc";
 import QueryStateView from "@/components/interactive/QueryStateView";
-import { useAppForm } from "@/components/form/app-form";
+import { useSelector } from "@tanstack/react-form";
+import { Plus } from "lucide-react";
+import { KeyboardForm, useAppForm } from "@/components/form/app-form";
+import { Button } from "@/components/ui/button";
+import { AllergyFlag } from "@/components/patient/AllergyFlag";
 import { OrderFormValue } from "@/types/consults";
 import { POSITIVE_QUANTITY_MESSAGE } from "@/lib/validation/orders";
-import { Button } from "@/components/interactive/Button/Button";
 
 export default function OrderModal({
   setOrderModalIsOpen,
@@ -88,12 +91,18 @@ export default function OrderModal({
     setOrderModalIsOpen(false);
   };
 
+  const selectedId = useSelector(
+    form.store,
+    (state) => state.values.activeIngredientId,
+  );
+  const selected = data?.find(
+    (ingredient) => `${ingredient.id}` === selectedId,
+  );
+
   return (
-    <Modal onClose={() => setOrderModalIsOpen(false)}>
-      <h2 className="text-xl font-bold mb-4">Add Order</h2>
-      <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
-        <span className="font-semibold">Drug Allergies:</span>{" "}
-        {drugAllergy.trim() || "Not recorded"}
+    <Modal title="Add Order" onClose={() => setOrderModalIsOpen(false)}>
+      <div className="mb-3">
+        <AllergyFlag allergy={drugAllergy} variant="full" />
       </div>
       <QueryStateView
         isLoading={isLoading}
@@ -103,11 +112,11 @@ export default function OrderModal({
         loadingMessage="Loading medicine..."
         onRetry={refetch}
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            form.handleSubmit();
-          }}
+        <KeyboardForm
+          onSubmit={form.handleSubmit}
+          enterMovesToNext={false}
+          aria-label="Add order"
+          className="flex flex-col gap-3"
         >
           <form.AppField
             name="activeIngredientId"
@@ -123,7 +132,6 @@ export default function OrderModal({
                   value: `${ingredient.id}`,
                   label: `${ingredient.activeIngredientName}, (${ingredient.unitOfMeasurement}) (Qty: ${remainingFor(ingredient)})`,
                 }))}
-                className="mb-4"
                 isRequired
               />
             )}
@@ -138,9 +146,15 @@ export default function OrderModal({
             {(field) => (
               <field.NumberField
                 label="Quantity to Order"
-                className="mb-4"
                 isRequired
                 min={1}
+                step={1}
+                unit={selected?.unitOfMeasurement ?? undefined}
+                hint={
+                  selected
+                    ? `Up to ${remainingFor(selected)} ${selected.unitOfMeasurement}`
+                    : undefined
+                }
               />
             )}
           </form.AppField>
@@ -156,12 +170,17 @@ export default function OrderModal({
                 label="Dosage Instructions"
                 type="text"
                 isRequired
-                className="mb-4"
+                placeholder="e.g. 1 tablet twice daily after meals"
               />
             )}
           </form.AppField>
-          <Button colour="emerald" title="Save Order" type="submit" />
-        </form>
+          <div className="flex justify-end">
+            <Button type="submit" className="font-semibold max-sm:w-full">
+              <Plus aria-hidden="true" />
+              Save Order
+            </Button>
+          </div>
+        </KeyboardForm>
       </QueryStateView>
     </Modal>
   );

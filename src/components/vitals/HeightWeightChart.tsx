@@ -6,6 +6,7 @@ import {
   GROWTH_CHART_MIN_WEIGHT_KG,
 } from "@/lib/constants/vitals";
 
+// Lowest values printed on the chart axes; anything below plots off-chart.
 const MIN_HEIGHT_CM = GROWTH_CHART_MIN_HEIGHT_CM;
 const MIN_WEIGHT_KG = GROWTH_CHART_MIN_WEIGHT_KG;
 
@@ -157,7 +158,7 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
 
   if (!hasValues) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-muted-foreground">
         Enter height and weight to plot the growth chart.
       </p>
     );
@@ -174,7 +175,7 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
 
   if (imageError) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-muted-foreground">
         Growth chart could not be loaded.
       </p>
     );

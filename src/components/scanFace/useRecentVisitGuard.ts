@@ -17,11 +17,13 @@ interface PendingConfirmation extends DuplicateVisitConfirmation {
 export function useRecentVisitGuard() {
   const utils = trpc.useUtils();
   const [pending, setPending] = useState<PendingConfirmation | null>(null);
-  const [isCheckingDuplicate, setIsCheckingDuplicate] = useState(false);
+  const [checkingPatientId, setCheckingPatientId] = useState<number | null>(
+    null,
+  );
 
   const requestConfirmation = useCallback(
     async (patientId: number, onProceed: () => void) => {
-      setIsCheckingDuplicate(true);
+      setCheckingPatientId(patientId);
       try {
         const { hasRecentVisit, existingVisitDate } =
           await utils.visitsRouter.hasRecentVisit.fetch({ patientId });
@@ -32,7 +34,7 @@ export function useRecentVisitGuard() {
       } catch {
         // A guard, not a gate: a failed lookup must not block registration.
       } finally {
-        setIsCheckingDuplicate(false);
+        setCheckingPatientId(null);
       }
 
       onProceed();
@@ -53,7 +55,9 @@ export function useRecentVisitGuard() {
           existingVisitDate: pending.existingVisitDate,
         }
       : null,
-    isCheckingDuplicate,
+    isCheckingDuplicate: checkingPatientId !== null,
+    /** The patient whose recent visits are being looked up, if any. */
+    checkingPatientId,
     requestConfirmation,
     confirm,
     dismiss,

@@ -1,32 +1,39 @@
+import { FileText } from "lucide-react";
 import { cn } from "cn";
-import { HiOutlineDocumentText } from "react-icons/hi2";
-import type { ButtonSize } from "@/components/interactive/Button/Button";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { paths } from "@/utils/paths";
 
-// A plain <a> rather than next/link: the target is an API route, not a page.
+/**
+ * Opens the referral letter PDF in a new tab. `compact` is an icon button for
+ * list rows; the label stays its accessible name and tooltip.
+ */
 export function ReferralPdfLink({
   referralId,
-  size,
+  compact = false,
   className,
 }: {
   referralId: number;
-  size?: ButtonSize;
+  compact?: boolean;
   className?: string;
 }) {
+  // A plain <a> rather than next/link: the target is an API route.
   return (
-    <a
-      href={paths.referralPdf(referralId)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn(
-        buttonVariants({ variant: "outline", size }),
-        "gap-2",
-        className,
-      )}
+    <Button
+      asChild
+      variant="outline"
+      size={compact ? "icon" : "default"}
+      className={cn(compact && "touch:size-11", className)}
     >
-      <HiOutlineDocumentText className="h-5 w-5 shrink-0" />
-      View Referral PDF
-    </a>
+      <a
+        href={paths.referralPdf(referralId)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={compact ? "View Referral PDF" : undefined}
+        aria-label={compact ? "View Referral PDF" : undefined}
+      >
+        <FileText aria-hidden />
+        {compact ? null : "Referral PDF"}
+      </a>
+    </Button>
   );
 }

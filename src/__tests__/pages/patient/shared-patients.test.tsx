@@ -11,7 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
+import UniversalSearch from "@/components/layouts/UniversalSearch";
 import EditPatientForm from "@/components/patient/EditPatientForm";
 import RegistrationPage from "@/components/scanFace/RegistrationPage";
 import MatchingPatients from "@/components/scanFace/MatchingPatients";
@@ -22,6 +22,9 @@ import type {
   PatientsRouterListWithLatestVisitOutput,
 } from "@/utils/trpc-types";
 
+vi.mock("next/router", () => ({
+  useRouter: () => ({ pathname: "/patient", push: vi.fn() }),
+}));
 vi.mock("@/lib/context/VillageCodeContext", () => ({
   useVillageCode: () => ({ selectedVillageCodeId: 2 }),
 }));
@@ -59,6 +62,7 @@ const patient: PatientsRouterListWithLatestVisitItem = {
   patientImagePublicId: "",
   patientImageUrl: null,
   rekognitionFaceId: null,
+  lastVisitDate: null,
   villageCode: "PC",
   villageColorHex: "#ff0000",
 };
@@ -104,40 +108,73 @@ function renderSharedPage(
   const view = render(
     <QueryClientProvider client={queryClient}>
       <testTrpc.Provider client={client} queryClient={queryClient}>
-        <PatientTopMenuLayout>
-          <PatientsBasePage />
-          {extraContent}
-        </PatientTopMenuLayout>
+        <SearchHarness />
+        <PatientsBasePage />
+        {extraContent}
       </testTrpc.Provider>
     </QueryClientProvider>,
   );
   return { ...view, requests, queryClient };
 }
 
+// The search is a modal dialog: the page behind it can't be used while it is
+// open, so tests close it to work with the page and reopen it to search again.
+function SearchHarness() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open search
+      </button>
+      <UniversalSearch open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+async function closeSearch() {
+  fireEvent.keyDown(
+    screen.getByRole("combobox", {
+      name: "Search patients, sections and actions",
+    }),
+    { key: "Escape" },
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
+  );
+}
+
+async function openSearch() {
+  fireEvent.click(screen.getByRole("button", { name: "Open search" }));
+  await screen.findByRole("listbox");
+}
+
 function searchFor(query: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search patients…"), {
-    target: { value: query },
-  });
+  fireEvent.change(
+    screen.getByRole("combobox", {
+      name: "Search patients, sections and actions",
+    }),
+    { target: { value: query } },
+  );
 }
 
-// Search result links only; the table and mobile card list View buttons also
-// link to patients.
+// Patients listed by the search (an empty box lists recent patients instead).
 function searchResultIds() {
-  return screen.queryAllByRole("link").flatMap((link) => {
-    if (link.closest("table, ul")) return [];
-    const match = link.getAttribute("href")?.match(/^\/patient\/(\d+)$/);
-    return match ? [Number(match[1])] : [];
-  });
+  return screen
+    .queryAllByRole("option")
+    .flatMap((option) =>
+      option.dataset.patientId ? [Number(option.dataset.patientId)] : [],
+    );
 }
 
-// The Patient cell shows the name in a <p> above the patient code.
+// The Patient cell's row link holds the photo and the name.
 function tableNames() {
   return within(screen.getByRole("table"))
     .getAllByRole("row")
     .slice(1)
     .map(
       (row) =>
-        within(row).getAllByRole("cell")[0].querySelector("p")?.textContent,
+        within(row).getAllByRole("cell")[0].querySelector(".font-semibold")
+          ?.textContent,
     );
 }
 
@@ -161,7 +198,7 @@ afterEach(() => {
 });
 
 describe("shared patient query", () => {
-  it("shares one in-flight fetch and sorts only the table's copy", async () => {
+  it("shares one in-flight fetch and keeps the server's latest-visit order", async () => {
     const source = [
       { ...patient, id: 12, name: "Nok" },
       { ...patient, id: 2, name: "Niran" },
@@ -183,7 +220,7 @@ describe("shared patient query", () => {
     );
     resolvePatients(source);
     await waitFor(() => expect(searchResultIds()[0]).toBe(1));
-    expect(tableNames()).toEqual(["Somchai Phuket", "Niran", "Nok"]);
+    expect(tableNames()).toEqual(["Nok", "Niran", "Somchai Phuket"]);
     expect(
       queryClient
         .getQueryData<PatientsRouterListWithLatestVisitOutput>(patientListKey)
@@ -200,11 +237,13 @@ describe("shared patient query", () => {
     });
     searchFor("PC1");
     await waitFor(() => {
-      expect(screen.getAllByText("An error has occurred!")).toHaveLength(2);
+      // The page's error state and the search's own.
+      expect(screen.getByText("An error has occurred!")).toBeInTheDocument();
+      expect(
+        screen.getByText("Patients could not be loaded."),
+      ).toBeInTheDocument();
     });
-    expect(
-      screen.queryByText("No matching patients found."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Nothing matches/)).not.toBeInTheDocument();
     expect(requests).toEqual(["patientsRouter.listWithLatestVisit"]);
   });
 
@@ -213,12 +252,10 @@ describe("shared patient query", () => {
     searchFor("PC1");
     expect(
       await screen.findByText(
-        "No patients found. Seed the database or add a new record.",
+        "No patients yet. Register the first one from Scan face.",
       ),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText("No matching patients found."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
   });
 
   it("preserves all search modes when reading the shared cache", async () => {
@@ -250,13 +287,11 @@ describe("shared patient query", () => {
     for (const query of ["PD", "zzzzzyyyyyxxxx", "   "]) {
       searchFor(query);
       if (query.trim()) {
-        expect(
-          await screen.findByText("No matching patients found."),
-        ).toBeInTheDocument();
+        expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
       } else {
         await waitFor(() =>
           expect(
-            screen.queryByText("No matching patients found."),
+            screen.queryByText(/^Nothing matches/),
           ).not.toBeInTheDocument(),
         );
       }
@@ -284,6 +319,7 @@ describe("shared patient query", () => {
     await screen.findByRole("table");
     searchFor("Somchai");
     await waitFor(() => expect(searchResultIds()).toEqual([1]));
+    await closeSearch();
     fireEvent.change(container.querySelector('input[name="name"]')!, {
       target: { value: "Nok" },
     });
@@ -294,9 +330,9 @@ describe("shared patient query", () => {
         "Nok",
       ),
     );
-    expect(
-      await screen.findByText("No matching patients found."),
-    ).toBeInTheDocument();
+    await openSearch();
+    searchFor("Somchai");
+    expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
     expect(
       queryClient.getQueryData<PatientsRouterListWithLatestVisitOutput>(
         patientListKey,
@@ -331,6 +367,7 @@ describe("shared patient query", () => {
     await screen.findByRole("table");
     searchFor("PC");
     await waitFor(() => expect(searchResultIds()).toEqual([1]));
+    await closeSearch();
     const values = {
       name: "New Patient",
       identificationNumber: "NEW20",
@@ -348,8 +385,11 @@ describe("shared patient query", () => {
     await user.click(await screen.findByRole("option", { name: "Male" }));
     fireEvent.submit(container.querySelector("form")!);
     await waitFor(() =>
-      expect(tableNames()).toEqual(["Somchai Phuket", "New Patient"]),
+      // Newly registered (and just visited) patients come first.
+      expect(tableNames()).toEqual(["New Patient", "Somchai Phuket"]),
     );
+    await openSearch();
+    searchFor("PC");
     await waitFor(() => expect(searchResultIds()).toEqual([1, 20]));
   });
 
@@ -378,6 +418,7 @@ describe("shared patient query", () => {
     await screen.findByRole("table");
     searchFor("Somchai");
     await waitFor(() => expect(searchResultIds()).toEqual([1]));
+    await closeSearch();
     fireEvent.change(container.querySelector('input[name="name"]')!, {
       target: { value: "Nok" },
     });
@@ -392,9 +433,9 @@ describe("shared patient query", () => {
         "Nok",
       ),
     );
-    expect(
-      await screen.findByText("No matching patients found."),
-    ).toBeInTheDocument();
+    await openSearch();
+    searchFor("Somchai");
+    expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
   });
 
   it("updates village searches after a new visit changes the latest village", async () => {
@@ -415,13 +456,23 @@ describe("shared patient query", () => {
         setMode={vi.fn()}
       />,
     );
-    await screen.findByRole("button", { name: "Create Visit" });
+    await closeSearch();
+    await screen.findByRole("button", { name: /^Start Visit for/ });
+    await openSearch();
     searchFor("PC");
     await waitFor(() => expect(searchResultIds()).toEqual([1]));
-    fireEvent.click(screen.getByRole("button", { name: "Create Visit" }));
-    expect(
-      await screen.findByText("No matching patients found."),
-    ).toBeInTheDocument();
+    await closeSearch();
+    fireEvent.click(screen.getByRole("button", { name: /^Start Visit for/ }));
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData<PatientsRouterListWithLatestVisitOutput>(
+          patientListKey,
+        )?.[0].villageCode,
+      ).toBe("CA"),
+    );
+    await openSearch();
+    searchFor("PC");
+    expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
     expect(
       queryClient.getQueryData<PatientsRouterListWithLatestVisitOutput>(
         patientListKey,

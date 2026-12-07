@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { choiceChipClassName } from "@/components/form/choice-styles";
 import {
   CHART_LINES,
   formatReading,
@@ -19,24 +20,21 @@ import {
   modifierLimits,
   PINHOLE_THRESHOLD,
   pinholeResult,
-  type ChartDirection,
   type GuideEvent,
   type GuideResults,
   type GuideState,
 } from "@/lib/utils/snellenGuide";
 
-// SVG E points right; positive CSS rotations turn it clockwise.
-const DIRECTION_ROTATION: Record<ChartDirection, number> = {
-  right: 0,
-  down: 90,
-  left: 180,
-  up: 270,
-};
-const SIZES = [60, 46, 36, 29, 23, 21, 18, 14, 12, 11];
+// Each E is drawn pointing right; the chart turns it. Directions are fixed per
+// position so the picture does not reshuffle while the tester is using it.
+const SIZES = [60, 46, 36, 29, 23, 18, 14, 11];
 const CHART_ROWS = CHART_LINES.map((line, row) => ({
   ...line,
   size: SIZES[row],
-  turns: line.directions.map((direction) => DIRECTION_ROTATION[direction]),
+  turns: Array.from(
+    { length: line.letters },
+    (_, i) => ((row * 7 + i * 3 + ((row + i) % 2)) % 4) * 90,
+  ),
 }));
 
 const LOW_VISION = {
@@ -77,20 +75,10 @@ const keysFor = (eye: "right" | "left") =>
     pinhole: `${eye}EyePinhole`,
   }) as const;
 
-/** A bordered label around a visually hidden radio, filled when chosen. */
-const chipClassName = (selected: boolean) =>
-  cn(
-    "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-3 text-sm font-medium whitespace-nowrap select-none",
-    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid",
-    selected
-      ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
-      : "border-input bg-card text-foreground hover:bg-accent",
-  );
-
 function SayToPatient({ children }: { children: ReactNode }) {
   return (
-    <p className="border-l-4 border-primary bg-muted px-3 py-2">
-      <span className="block text-xs font-semibold text-muted-foreground">
+    <p className="border-l-4 border-primary bg-stripe px-3 py-2">
+      <span className="block text-xs font-semibold text-muted-foreground touch:text-sm">
         Say to the patient
       </span>
       {children}
@@ -179,8 +167,10 @@ export function SnellenGuide({
 
   const modifierOptions = (() => {
     if (pickedLine === null) return [];
-    const { plus } = modifierLimits(pickedLine);
+    const { minus, plus } = modifierLimits(pickedLine);
     const options = [{ value: 0, label: "Whole line read" }];
+    for (let n = 1; n <= minus; n++)
+      options.unshift({ value: -n, label: `Missed ${n}` });
     for (let n = 1; n <= plus; n++)
       options.push({ value: n, label: `+${n} on next line` });
     return options;
@@ -202,12 +192,12 @@ export function SnellenGuide({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden bg-card p-0 sm:max-w-2xl">
-        <DialogHeader className="shrink-0 gap-0.5 border-b border-border bg-muted py-2.5 pr-12 pl-4 text-left">
-          <DialogTitle className="text-base font-bold text-foreground">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 bg-card p-0 sm:max-w-2xl">
+        <DialogHeader className="shrink-0 gap-0.5 border-b border-band-border bg-band py-2.5 pr-12 pl-4 text-left">
+          <DialogTitle className="text-base font-bold text-chrome">
             Guided vision test
           </DialogTitle>
-          <DialogDescription className="text-xs">
+          <DialogDescription className="text-xs touch:text-sm">
             Step {progress.position} of {progress.total}: {progress.label}
           </DialogDescription>
         </DialogHeader>
@@ -220,7 +210,7 @@ export function SnellenGuide({
         >
           {step.kind === "setup" ? (
             <>
-              <h3 className="text-base font-bold text-foreground">
+              <h3 className="text-base font-bold text-chrome">
                 Before you start
               </h3>
               <ol className="flex list-decimal flex-col gap-1.5 pl-5">
@@ -242,7 +232,7 @@ export function SnellenGuide({
                   covered eye stays open and is not pressed on.
                 </li>
               </ol>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground touch:text-sm">
                 You will be asked what the patient could read; the readings are
                 written into the form in the correct notation for you to check
                 before saving.
@@ -250,7 +240,7 @@ export function SnellenGuide({
             </>
           ) : step.kind === "acuity" || step.kind === "pinhole" ? (
             <>
-              <h3 className="text-base font-bold text-foreground">
+              <h3 className="text-base font-bold text-chrome">
                 {eyeName} eye:{" "}
                 {step.kind === "acuity" ? "visual acuity" : "pinhole"}
               </h3>
@@ -320,7 +310,7 @@ export function SnellenGuide({
                             "bg-primary/10 outline-2 -outline-offset-2 outline-primary",
                         )}
                       >
-                        <span className="w-14 shrink-0 font-mono text-sm font-bold text-foreground">
+                        <span className="w-14 shrink-0 font-mono text-sm font-bold text-chrome">
                           6/{row.denominator}
                         </span>
                         <span
@@ -358,7 +348,7 @@ export function SnellenGuide({
                     );
                   })}
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground touch:text-sm">
                   Go by the line labels: the number of E&apos;s on each line of
                   your printed chart may differ from this picture.
                 </p>
@@ -380,7 +370,9 @@ export function SnellenGuide({
                     {modifierOptions.map((option) => (
                       <label
                         key={option.value}
-                        className={chipClassName(modifier === option.value)}
+                        className={choiceChipClassName(
+                          modifier === option.value,
+                        )}
                       >
                         <input
                           type="radio"
@@ -406,7 +398,7 @@ export function SnellenGuide({
                     ) : (
                       <>
                         Will record{" "}
-                        <span className="font-mono text-base font-bold text-foreground">
+                        <span className="font-mono text-base font-bold text-chrome">
                           {reading}
                         </span>
                       </>
@@ -417,7 +409,7 @@ export function SnellenGuide({
             </>
           ) : lowVision ? (
             <>
-              <h3 className="text-base font-bold text-foreground">
+              <h3 className="text-base font-bold text-chrome">
                 {eyeName} eye: {lowVision.title}
               </h3>
               <p>
@@ -445,11 +437,11 @@ export function SnellenGuide({
             </>
           ) : (
             <>
-              <h3 className="text-base font-bold text-foreground">
+              <h3 className="text-base font-bold text-chrome">
                 Check the readings
               </h3>
               <table className="w-full border border-border text-left">
-                <thead className="bg-muted text-xs text-muted-foreground">
+                <thead className="bg-stripe text-xs text-muted-foreground touch:text-sm">
                   <tr>
                     <th scope="col" className="px-3 py-1.5 font-semibold">
                       Eye
@@ -488,7 +480,7 @@ export function SnellenGuide({
                             </span>
                           )}
                           {replaces ? (
-                            <span className="block text-xs text-warning">
+                            <span className="block text-xs text-warning touch:text-sm">
                               Replaces{" "}
                               <span className="font-mono">{replaces}</span> in
                               the form
@@ -505,7 +497,7 @@ export function SnellenGuide({
                         <th scope="row" className="px-3 py-2 font-semibold">
                           {label}
                           {measured ? null : (
-                            <span className="block text-xs font-normal text-muted-foreground">
+                            <span className="block text-xs font-normal text-muted-foreground touch:text-sm">
                               Skipped, form left as it is
                             </span>
                           )}
@@ -517,7 +509,7 @@ export function SnellenGuide({
                   })}
                 </tbody>
               </table>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground touch:text-sm">
                 Filling the form does not save it. You can still edit every
                 field, then press Save Records.
               </p>
@@ -525,7 +517,7 @@ export function SnellenGuide({
           )}
         </div>
 
-        <DialogFooter className="m-0 shrink-0 flex-row flex-wrap justify-end gap-2 border-t border-border bg-muted px-4 py-2.5 max-sm:*:flex-1">
+        <DialogFooter className="shrink-0 flex-row flex-wrap justify-end gap-2 border-t border-border bg-stripe px-4 py-2.5 max-sm:*:flex-1">
           {history.length > 0 ? (
             <Button variant="outline" className="sm:mr-auto" onClick={back}>
               <ArrowLeft aria-hidden />

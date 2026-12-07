@@ -10,6 +10,7 @@ import { Session } from "@supabase/supabase-js";
 import { QueryClientContext } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabaseClient";
 import { setNewRelicUserId } from "@/lib/newRelicBrowser";
+import { clearRecentPatients } from "@/hooks/useRecentPatients";
 
 interface SessionContextType {
   session: Session | null;
@@ -37,6 +38,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // bypass the sidebar button.
       if (event === "SIGNED_OUT") {
         queryClient?.clear();
+        clearRecentPatients();
       }
       setSession(session);
       setLoading(false);

@@ -1,5 +1,7 @@
 import { useAppForm } from "@/components/form/app-form";
-import { Button } from "@/components/interactive/Button/Button";
+import { Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { FormCheckbox } from "@/components/referrals/FormCheckbox";
 import { usePnMemberOptions } from "@/components/referrals/referralFormOptions";
 import { trpc } from "@/utils/trpc";
@@ -63,10 +65,10 @@ export function ReferralPartySection({
         e.preventDefault();
         void form.handleSubmit();
       }}
-      className="space-y-2 pt-6"
+      className="flex flex-col gap-3"
       noValidate
     >
-      <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
         <div>
           <form.AppField name="memberOnRunId">
             {(field) => (
@@ -78,7 +80,7 @@ export function ReferralPartySection({
             )}
           </form.AppField>
           {isPnMembersError && (
-            <p className="mt-1 text-sm text-red-500">
+            <p className="mt-1 text-sm text-destructive">
               Failed to load PN members.{" "}
               <button
                 type="button"
@@ -90,14 +92,14 @@ export function ReferralPartySection({
             </p>
           )}
         </div>
-        <div className="flex items-end pb-2">
+        <div className="flex items-end">
           <form.AppField name="presentAtReferralParty">
             {() => <FormCheckbox label="Present at referral party" />}
           </form.AppField>
         </div>
       </div>
 
-      <div className="pt-2">
+      <div className="flex flex-col gap-3">
         <form.AppField name="referralOutcome">
           {(field) => (
             <field.TextareaField
@@ -109,7 +111,7 @@ export function ReferralPartySection({
         </form.AppField>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:gap-8">
+      <div className="flex flex-col sm:flex-row sm:gap-8">
         <form.AppField name="followUp">
           {() => <FormCheckbox label="Follow up" />}
         </form.AppField>
@@ -118,16 +120,19 @@ export function ReferralPartySection({
         </form.AppField>
       </div>
 
-      <div className="flex justify-end pt-2">
-        <div className="w-full sm:w-44">
-          <Button
-            type="submit"
-            title="Save"
-            colour="emerald"
-            variant="filled"
-            loading={updateParty.isPending}
-          />
-        </div>
+      <div className="flex justify-end border-t border-border pt-3">
+        <Button
+          type="submit"
+          disabled={updateParty.isPending}
+          className="max-sm:w-full"
+        >
+          {updateParty.isPending ? (
+            <Spinner aria-hidden />
+          ) : (
+            <Save aria-hidden />
+          )}
+          Save party details
+        </Button>
       </div>
     </form>
   );

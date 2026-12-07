@@ -1,4 +1,5 @@
-import { HiChevronDown } from "react-icons/hi2";
+import { ChevronDown } from "lucide-react";
+import { cn } from "cn";
 import { trpc } from "@/utils/trpc";
 import { useFormMutation } from "@/hooks/useFormMutation";
 import {
@@ -6,12 +7,28 @@ import {
   type ReferralState,
 } from "@/lib/constants/referralStates";
 
+/** New needs attention, Seen is in progress, Completed is done. */
+export const REFERRAL_STATE_CLASS: Record<ReferralState, string> = {
+  New: "border-warning-border bg-warning-subtle text-warning",
+  Seen: "border-band-border bg-accent text-accent-foreground",
+  Completed: "border-success/40 bg-success-subtle text-success",
+};
+
+/**
+ * Changes a referral's status as soon as one is picked. A native select, so
+ * phones get their own picker. Tinted by status so a list scans by colour.
+ */
 export function ReferralStateDropdown({
   referralId,
   referralState,
+  label = "Referral status",
+  className,
 }: {
   referralId: number;
   referralState: ReferralState;
+  /** Accessible name; name the patient when there is one per row. */
+  label?: string;
+  className?: string;
 }) {
   const utils = trpc.useUtils();
   const updateState = useFormMutation<{
@@ -28,8 +45,8 @@ export function ReferralStateDropdown({
   });
 
   return (
-    <label className="relative block">
-      <span className="sr-only">Referral status</span>
+    <label className={cn("relative z-[1] block font-normal", className)}>
+      <span className="sr-only">{label}</span>
       <select
         value={referralState}
         disabled={updateState.isPending}
@@ -39,7 +56,10 @@ export function ReferralStateDropdown({
             referralState: e.target.value as ReferralState,
           })
         }
-        className="w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-9 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:cursor-wait disabled:bg-slate-100 disabled:text-slate-500"
+        className={cn(
+          "h-8 w-full cursor-pointer appearance-none border py-0 pr-8 pl-2.5 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-wait disabled:opacity-60 touch:h-11 touch:text-base",
+          REFERRAL_STATE_CLASS[referralState],
+        )}
       >
         {REFERRAL_STATES.map((state) => (
           <option key={state} value={state}>
@@ -47,7 +67,10 @@ export function ReferralStateDropdown({
           </option>
         ))}
       </select>
-      <HiChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 opacity-70"
+      />
     </label>
   );
 }

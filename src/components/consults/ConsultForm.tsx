@@ -1,13 +1,19 @@
 import { useState } from "react";
 import { useSelector } from "@tanstack/react-form";
 import toast from "react-hot-toast";
-import { HiOutlineTrash } from "react-icons/hi2";
+import { Plus, Trash2 } from "lucide-react";
+import { cn } from "cn";
 import { trpc } from "@/utils/trpc";
-import { useAppForm } from "@/components/form/app-form";
+import { AppPanel } from "@/components/app/AppPanel";
+import { Button } from "@/components/ui/button";
+import {
+  KeyboardForm,
+  SaveBar,
+  SaveButton,
+  useAppForm,
+} from "@/components/form/app-form";
+import { RequiredMark, fieldLabelClassName } from "@/components/form/fields";
 import { consultFormSchema } from "@/lib/validation/consults";
-import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
-import { Button } from "@/components/interactive/Button/Button";
-import { IsRequiredStar } from "@/components/IsRequiredStar";
 import { DIAGNOSIS_CATEGORY_OPTIONS } from "@/lib/constants/consults";
 import { REFERRAL_CATEGORY_OPTIONS } from "@/lib/constants/referralCategories";
 import {
@@ -17,6 +23,7 @@ import {
 import OrderModal from "./OrderModal";
 import { BLANK_CONSULT, ConsultFormValues } from "@/types/consults";
 import type { ConsultWithDiagnoses } from "@/types/consults";
+import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
 
 type ConsultFormProps = {
   visitId: number;
@@ -51,6 +58,7 @@ export function ConsultForm({
   );
   const showReferralNotes = referredFor !== "Not Referred";
   const stagedOrders = useSelector(form.store, (state) => state.values.orders);
+  const isDirty = useSelector(form.store, (state) => state.isDirty);
 
   const [orderModalIsOpen, setOrderModalIsOpen] = useState(false);
 
@@ -128,257 +136,247 @@ export function ConsultForm({
           drugAllergy={drugAllergy}
         />
       )}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          form.handleSubmit();
-        }}
-        className="space-y-8"
+      <KeyboardForm
+        onSubmit={form.handleSubmit}
+        aria-label={isEditing ? "Edit consult" : "Doctor's consult form"}
+        className="min-w-0"
       >
-        <h2 className="text-lg font-semibold text-slate-900">
-          {isEditing ? "Edit Consult" : "Doctor's Consult Form"}
-        </h2>
-
-        <section className="space-y-4">
-          <form.AppField name="pastMedicalHistory">
-            {(field) => (
-              <field.TextareaField
-                label="Past Medical History"
-                rows={3}
-                placeholder="Type the patient's past medical history here..."
-              />
-            )}
-          </form.AppField>
-          <form.AppField name="consultation">
-            {(field) => (
-              <field.TextareaField
-                label="Consultation"
-                rows={8}
-                placeholder="Type your consultation here..."
-              />
-            )}
-          </form.AppField>
-        </section>
-
-        <section className="space-y-4">
-          <div className="flex items-center gap-1">
-            <h3 className="text-sm font-semibold text-slate-700">Diagnoses</h3>
-            <IsRequiredStar isRequired />
-          </div>
-
-          <form.Field name="diagnoses" mode="array">
-            {(diagnoses) => (
-              <>
-                <Button
-                  type="button"
-                  title="Add Diagnosis"
-                  colour="emerald"
-                  variant="filled"
-                  onClick={() =>
-                    diagnoses.pushValue({ details: "", category: "" })
-                  }
-                  className="w-full"
-                />
-
-                {diagnoses.state.value.map((_, index) => (
-                  <div
-                    key={index}
-                    className="space-y-4 rounded-lg border border-slate-200 p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold text-slate-600">
-                        Diagnosis {index + 1}
-                      </p>
-                      {diagnoses.state.value.length > 1 && (
-                        <RemoveButton
-                          title="Remove diagnosis"
-                          onClick={() => diagnoses.removeValue(index)}
-                        />
-                      )}
-                    </div>
-                    <form.AppField name={`diagnoses[${index}].category`}>
-                      {(field) => (
-                        <field.SelectField
-                          label="Category"
-                          dropdownOptions={DIAGNOSIS_CATEGORY_OPTIONS}
-                          isRequired
-                          placeholder="Choose a category"
-                        />
-                      )}
-                    </form.AppField>
-                    <form.AppField name={`diagnoses[${index}].details`}>
-                      {(field) => (
-                        <field.TextareaField
-                          label="Details"
-                          isRequired
-                          rows={2}
-                          placeholder="Describe the diagnosis..."
-                        />
-                      )}
-                    </form.AppField>
-                  </div>
-                ))}
-              </>
-            )}
-          </form.Field>
-        </section>
-
-        <section className="space-y-4">
-          <form.AppField name="treatmentPlan">
-            {(field) => (
-              <field.TextareaField
-                label="Plan"
-                rows={3}
-                placeholder="Type your plan here..."
-              />
-            )}
-          </form.AppField>
-          <form.AppField name="remarks">
-            {(field) => (
-              <field.TextareaField
-                label="Remarks"
-                rows={2}
-                placeholder="Type your remarks here..."
-              />
-            )}
-          </form.AppField>
-        </section>
-
-        {!isEditing && (
-          <section className="space-y-4">
-            <div className="flex items-center gap-1">
-              <h3 className="text-sm font-semibold text-slate-700">Orders</h3>
-            </div>
-
-            <a
-              href="https://docs.google.com/spreadsheets/d/1QHbI5tw2V5VpFIkWcP5I2NOmz6mrcm3Ugtv2IQVDlRM/edit?gid=930643437#gid=930643437"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block text-sm text-indigo-600 underline"
-            >
-              Current Drug Stock by Class (Google Sheets)
-            </a>
-
-            <Button
-              title="Add Order"
-              colour="emerald"
-              variant="filled"
-              onClick={() => setOrderModalIsOpen(true)}
-              className="w-full"
-            />
-
-            <form.Field name="orders" mode="array">
-              {(orders) => (
-                <>
-                  {orders.state.value.map((order, index) => (
-                    <div
-                      key={index}
-                      className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
-                    >
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-slate-700">
-                          {order.activeIngredientName}
-                        </p>
-                        <p className="text-sm text-slate-600">
-                          Quantity: {order.quantity}
-                        </p>
-                        <p className="text-sm text-slate-600">
-                          {order.dosageInstructions}
-                        </p>
-                      </div>
-                      <RemoveButton
-                        title="Remove order"
-                        onClick={() => orders.removeValue(index)}
-                      />
-                    </div>
-                  ))}
-                </>
-              )}
-            </form.Field>
-          </section>
-        )}
-
-        {!isEditing && (
-          <section className="space-y-4">
-            <h3 className="text-sm font-semibold text-slate-700">Referral</h3>
-            <form.AppField name="referredFor">
+        <AppPanel
+          title={isEditing ? "Edit Consult" : "Doctor's Consult Form"}
+          description={
+            isEditing ? "Orders and referrals can't be changed." : undefined
+          }
+          className={isEditing ? "border-primary" : undefined}
+        >
+          <div className="flex flex-col gap-3">
+            <form.AppField name="pastMedicalHistory">
               {(field) => (
-                <field.SelectField
-                  label="Referred for"
-                  dropdownOptions={REFERRAL_CATEGORY_OPTIONS}
-                  placeholder="Not Referred"
+                <field.TextareaField
+                  label="Past Medical History"
+                  rows={3}
+                  placeholder="Type the patient's past medical history here..."
                 />
               )}
             </form.AppField>
-            {showReferralNotes && (
-              <>
-                <form.AppField name="referralSummary">
-                  {(field) => (
-                    <field.TextField
-                      label="Referral Summary"
-                      type="text"
-                      maxLength={TEXT_MAX_LENGTH}
-                      placeholder="e.g. Chest X-ray"
-                    />
-                  )}
-                </form.AppField>
-                <form.AppField name="referralNotes">
-                  {(field) => (
-                    <field.TextareaField
-                      label="Referral Notes"
-                      rows={3}
-                      placeholder="Type your referral notes here..."
-                    />
-                  )}
-                </form.AppField>
-              </>
-            )}
-          </section>
-        )}
+            <form.AppField name="consultation">
+              {(field) => (
+                <field.TextareaField
+                  label="Consultation"
+                  rows={8}
+                  placeholder="Type your consultation here..."
+                />
+              )}
+            </form.AppField>
 
-        <div className="flex flex-col gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
-          {isEditing && (
-            <div className="w-full sm:w-44">
-              <Button
-                type="button"
-                title="Cancel"
-                colour="white"
-                variant="outline"
-                onClick={handleCancel}
-              />
-            </div>
-          )}
-          <div className="w-full sm:w-44">
-            <Button
-              type="submit"
-              title={isEditing ? "Save Changes" : "Save Consult"}
-              colour="emerald"
-              variant="filled"
-              loading={isSaving || updateConsult.isPending}
-            />
+            <fieldset className="flex min-w-0 flex-col gap-2">
+              <legend className={cn(fieldLabelClassName, "mb-1")}>
+                Diagnoses
+                <RequiredMark isRequired />
+              </legend>
+              <form.Field name="diagnoses" mode="array">
+                {(diagnoses) => (
+                  <>
+                    {diagnoses.state.value.map((_, index) => (
+                      <div
+                        key={index}
+                        className="flex flex-col gap-2 border border-border bg-stripe p-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold text-muted-foreground touch:text-sm">
+                            Diagnosis {index + 1}
+                          </p>
+                          {diagnoses.state.value.length > 1 && (
+                            <RemoveButton
+                              label={`Remove diagnosis ${index + 1}`}
+                              onClick={() => diagnoses.removeValue(index)}
+                            />
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                          <form.AppField name={`diagnoses[${index}].category`}>
+                            {(field) => (
+                              <field.SelectField
+                                label="Category"
+                                dropdownOptions={DIAGNOSIS_CATEGORY_OPTIONS}
+                                isRequired
+                                placeholder="Choose a category"
+                              />
+                            )}
+                          </form.AppField>
+                          <form.AppField name={`diagnoses[${index}].details`}>
+                            {(field) => (
+                              <field.TextareaField
+                                label="Details"
+                                isRequired
+                                rows={2}
+                                placeholder="Describe the diagnosis..."
+                              />
+                            )}
+                          </form.AppField>
+                        </div>
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="self-start max-sm:w-full"
+                      onClick={() =>
+                        diagnoses.pushValue({ details: "", category: "" })
+                      }
+                    >
+                      <Plus aria-hidden="true" />
+                      Add Diagnosis
+                    </Button>
+                  </>
+                )}
+              </form.Field>
+            </fieldset>
+
+            <form.AppField name="treatmentPlan">
+              {(field) => (
+                <field.TextareaField
+                  label="Plan"
+                  rows={3}
+                  placeholder="Type your plan here..."
+                />
+              )}
+            </form.AppField>
+
+            {!isEditing && (
+              <fieldset className="flex min-w-0 flex-col gap-2">
+                <legend className={cn(fieldLabelClassName, "mb-1")}>
+                  Medication orders
+                </legend>
+                <form.Field name="orders" mode="array">
+                  {(orders) =>
+                    orders.state.value.length > 0 && (
+                      <ul className="flex flex-col border border-border">
+                        {orders.state.value.map((order, index) => (
+                          <li
+                            key={index}
+                            className="flex items-start justify-between gap-3 border-b border-border px-2 py-1.5 last:border-b-0 odd:bg-card even:bg-stripe"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-semibold break-words">
+                                {order.activeIngredientName}{" "}
+                                <span className="font-normal text-muted-foreground tabular-nums">
+                                  Qty {order.quantity}
+                                </span>
+                              </p>
+                              <p className="text-xs break-words text-muted-foreground touch:text-sm">
+                                {order.dosageInstructions}
+                              </p>
+                            </div>
+                            <RemoveButton
+                              label={`Remove order ${order.activeIngredientName}`}
+                              onClick={() => orders.removeValue(index)}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  }
+                </form.Field>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-start max-sm:w-full"
+                  onClick={() => setOrderModalIsOpen(true)}
+                >
+                  <Plus aria-hidden="true" />
+                  Add Order
+                </Button>
+              </fieldset>
+            )}
+
+            {!isEditing && (
+              <fieldset className="flex min-w-0 flex-col gap-2">
+                <legend className={cn(fieldLabelClassName, "mb-1")}>
+                  Referral
+                </legend>
+                <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                  <form.AppField name="referredFor">
+                    {(field) => (
+                      <field.SelectField
+                        label="Referred for"
+                        dropdownOptions={REFERRAL_CATEGORY_OPTIONS}
+                        placeholder="Not Referred"
+                      />
+                    )}
+                  </form.AppField>
+                  {showReferralNotes && (
+                    <>
+                      <form.AppField name="referralSummary">
+                        {(field) => (
+                          <field.TextField
+                            label="Referral Summary"
+                            type="text"
+                            maxLength={TEXT_MAX_LENGTH}
+                            placeholder="e.g. Chest X-ray"
+                          />
+                        )}
+                      </form.AppField>
+                      <form.AppField name="referralNotes">
+                        {(field) => (
+                          <field.TextareaField
+                            label="Referral Notes"
+                            rows={2}
+                            placeholder="Type your referral notes here..."
+                          />
+                        )}
+                      </form.AppField>
+                    </>
+                  )}
+                </div>
+              </fieldset>
+            )}
+
+            <form.AppField name="remarks">
+              {(field) => (
+                <field.TextareaField
+                  label="Remarks"
+                  rows={2}
+                  placeholder="Type your remarks here..."
+                />
+              )}
+            </form.AppField>
           </div>
-        </div>
-      </form>
+        </AppPanel>
+
+        <SaveBar dirty={isDirty}>
+          {isEditing && (
+            <Button type="button" variant="outline" onClick={handleCancel}>
+              Cancel
+            </Button>
+          )}
+          <SaveButton
+            label={isEditing ? "Save Changes" : "Save Consult"}
+            saving={isSaving || updateConsult.isPending}
+          />
+        </SaveBar>
+      </KeyboardForm>
     </>
   );
 }
 
 function RemoveButton({
-  title,
+  label,
   onClick,
 }: {
-  title: string;
+  label: string;
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="sm"
       onClick={onClick}
-      title={title}
-      className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
+      aria-label={label}
+      className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
     >
-      <HiOutlineTrash className="h-4 w-4" />
+      <Trash2 aria-hidden="true" />
       Remove
-    </button>
+    </Button>
   );
 }

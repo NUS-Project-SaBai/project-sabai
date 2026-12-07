@@ -42,21 +42,21 @@ export default function Modal({
         aria-describedby={undefined}
         className={cn(
           // Only the body scrolls when the panel outgrows the viewport.
-          "flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-background p-4 text-foreground shadow-xl sm:p-6",
+          "flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden bg-card p-0 text-foreground shadow-xl",
           maxWidthClassName,
           responsiveMaxWidth,
         )}
       >
         {title ? (
-          <DialogHeader className="mb-4 shrink-0 pr-12 text-left">
-            <DialogTitle className="text-lg font-semibold tracking-tight text-balance sm:text-xl">
+          <DialogHeader className="shrink-0 border-b border-band-border bg-band py-2.5 pr-12 pl-4 text-left">
+            <DialogTitle className="text-base font-bold text-balance text-chrome">
               {title}
             </DialogTitle>
           </DialogHeader>
         ) : (
           <DialogTitle className="sr-only">Dialog</DialogTitle>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
           {children}
         </div>
       </DialogContent>

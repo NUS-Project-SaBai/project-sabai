@@ -41,8 +41,8 @@ describe("readings", () => {
 
   it("only offers readings the form accepts", () => {
     for (const { denominator } of CHART_LINES) {
-      const { plus } = modifierLimits(denominator);
-      for (let m = 0; m <= plus; m++) {
+      const { minus, plus } = modifierLimits(denominator);
+      for (let m = -minus; m <= plus; m++) {
         expect(
           visualAcuitySchema.safeParse(formatReading(denominator, m)).success,
         ).toBe(true);
@@ -53,14 +53,9 @@ describe("readings", () => {
     }
   });
 
-  it("limits extra letters using the next line on the clinic chart", () => {
+  it("has no extra letters past the last line and no misses on a one-letter line", () => {
     expect(modifierLimits(6).plus).toBe(0);
-    expect(modifierLimits(120)).toEqual({ plus: 1 });
-    expect(modifierLimits(60)).toEqual({ plus: 2 });
-    expect(modifierLimits(36)).toEqual({ plus: 2 });
-    expect(modifierLimits(15)).toEqual({ plus: 2 });
-    expect(modifierLimits(9)).toEqual({ plus: 3 });
-    expect(modifierLimits(7.5)).toEqual({ plus: 3 });
+    expect(modifierLimits(120)).toEqual({ minus: 0, plus: 0 });
   });
 
   it("asks for a pinhole only when it can help", () => {

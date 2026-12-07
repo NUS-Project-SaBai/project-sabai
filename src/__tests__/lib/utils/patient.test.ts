@@ -2,6 +2,8 @@ import {
   formatPatientCode,
   formatPatientId,
   calculateAge,
+  genderInitial,
+  parseDrugAllergies,
 } from "@/lib/utils/patient";
 
 describe("formatPatientId", () => {
@@ -49,5 +51,52 @@ describe("calculateAge", () => {
     vi.setSystemTime(new Date(2024, 5, 15)); // June 15, 2024
     // Turned 18 on Jan 1, 2024, but was still 17 at a Dec 2023 referral
     expect(calculateAge(new Date(2006, 0, 1), new Date(2023, 11, 20))).toBe(17);
+  });
+});
+
+describe("parseDrugAllergies", () => {
+  it.each([
+    null,
+    undefined,
+    "",
+    "  ",
+    "-",
+    "nil",
+    "None",
+    "NKDA",
+    "n/a",
+    "No known drug allergies",
+  ])("treats %j as no allergy", (value) => {
+    expect(parseDrugAllergies(value)).toEqual([]);
+  });
+
+  it("splits on commas, semicolons, slashes, new lines and 'and'", () => {
+    expect(
+      parseDrugAllergies(
+        "Penicillin, sulfa; aspirin/ibuprofen\ncodeine and latex",
+      ),
+    ).toEqual([
+      "Penicillin",
+      "sulfa",
+      "aspirin",
+      "ibuprofen",
+      "codeine",
+      "latex",
+    ]);
+  });
+
+  it("keeps a single allergy whole", () => {
+    expect(parseDrugAllergies("  Amoxicillin  ")).toEqual(["Amoxicillin"]);
+  });
+
+  it("does not split words that contain 'and'", () => {
+    expect(parseDrugAllergies("Mandelamine")).toEqual(["Mandelamine"]);
+  });
+});
+
+describe("genderInitial", () => {
+  it("gives the upper-case first letter", () => {
+    expect(genderInitial("female")).toBe("F");
+    expect(genderInitial(" male")).toBe("M");
   });
 });

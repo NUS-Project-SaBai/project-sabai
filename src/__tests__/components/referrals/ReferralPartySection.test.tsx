@@ -149,7 +149,9 @@ describe("ReferralPartySection", () => {
       screen.getByLabelText("Referral outcome"),
       "Seen by surgeon",
     );
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      screen.getByRole("button", { name: "Save party details" }),
+    );
     // Then - the party fields are sent
     expect(mockMutate).toHaveBeenCalledWith({
       id: 11,
@@ -176,7 +178,9 @@ describe("ReferralPartySection", () => {
       await user.click(screen.getByRole("checkbox", { name }));
     }
     await selectOption(user, MEMBER_ON_RUN, "Not selected");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      screen.getByRole("button", { name: "Save party details" }),
+    );
     // Then - the checkboxes are false and the member is null
     expect(mockMutate).toHaveBeenCalledWith({
       id: 11,

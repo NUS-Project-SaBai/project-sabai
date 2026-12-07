@@ -32,3 +32,39 @@ export function calculateAge(dateOfBirth: Date, asOf: Date = new Date()) {
 
   return age;
 }
+
+/** Free-text answers that mean "no known drug allergy". */
+const NO_ALLERGY =
+  /^(-+|nil|none|no|nka|nkda|n\/?a|no known( drug)? allerg(y|ies))$/i;
+
+/**
+ * Splits the free-text drug allergy answer into separate allergies (commas,
+ * semicolons, slashes, new lines, "and"). "None"-style answers give `[]`.
+ */
+export function parseDrugAllergies(value: string | null | undefined) {
+  const text = value?.trim() ?? "";
+  if (text === "" || NO_ALLERGY.test(text)) return [];
+
+  return text
+    .split(/[,;/\n]|\band\b|&/i)
+    .map((item) => item.trim())
+    .filter((item) => item !== "" && !NO_ALLERGY.test(item));
+}
+
+/** "M" or "F" for a gender value, for dense list columns. */
+export function genderInitial(gender: string) {
+  return gender.trim().charAt(0).toUpperCase();
+}
+
+/** The patient's card schemes as short names, e.g. ["POOR", "BS2"]. */
+export function patientCards(patient: {
+  hasPoorCard: boolean;
+  hasBS2Card: boolean;
+  hasSabaiCard: boolean;
+}) {
+  return [
+    patient.hasPoorCard && "POOR",
+    patient.hasBS2Card && "BS2",
+    patient.hasSabaiCard && "Sabai",
+  ].filter((card): card is string => Boolean(card));
+}

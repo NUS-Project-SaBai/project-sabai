@@ -122,12 +122,15 @@ describe("VitalsForm", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Height (cm)")).toBeInTheDocument();
-      expect(screen.getByText("Weight (kg)")).toBeInTheDocument();
-      expect(screen.getByText("Body Temperature (°C)")).toBeInTheDocument();
-      expect(screen.getByText("Heart Rate (BPM)")).toBeInTheDocument();
+      // Units are drawn inside the inputs and read as part of the label.
+      expect(screen.getByLabelText("Height (cm)")).toBeInTheDocument();
+      expect(screen.getByLabelText("Weight (kg)")).toBeInTheDocument();
+      expect(screen.getByLabelText("Temperature (°C)")).toBeInTheDocument();
+      expect(screen.getByLabelText("Heart rate (bpm)")).toBeInTheDocument();
       expect(
-        screen.getByText("Diabetes Mellitus History Status Flag"),
+        screen.getByRole("radiogroup", {
+          name: "History of diabetes mellitus",
+        }),
       ).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Save Records" }),
@@ -249,7 +252,7 @@ describe("VitalsForm", () => {
 
     const heightInput = await screen.findByLabelText("Height (cm)");
     await user.type(heightInput, "170.5");
-    await user.type(screen.getByLabelText("Heart Rate (BPM)"), "0");
+    await user.type(screen.getByLabelText("Heart rate (bpm)"), "0");
     fireEvent.submit(heightInput.closest("form")!);
 
     await waitFor(() => {
@@ -306,11 +309,9 @@ describe("VitalsForm", () => {
 
       renderPage();
 
-      const systolicInput = await screen.findByLabelText(
-        "Systolic Blood Pressure (mmHg)",
-      );
+      const systolicInput = await screen.findByLabelText("Systolic BP (mmHg)");
       const diastolicInput = await screen.findByLabelText(
-        "Diastolic Blood Pressure (mmHg)",
+        "Diastolic BP (mmHg)",
       );
 
       if (systolic !== "") await user.type(systolicInput, systolic);
@@ -336,11 +337,11 @@ describe("VitalsForm", () => {
     renderPage();
 
     await user.type(
-      await screen.findByLabelText("Systolic Blood Pressure (mmHg)"),
+      await screen.findByLabelText("Systolic BP (mmHg)"),
       systolic,
     );
     await user.type(
-      await screen.findByLabelText("Diastolic Blood Pressure (mmHg)"),
+      await screen.findByLabelText("Diastolic BP (mmHg)"),
       diastolic,
     );
 
@@ -362,14 +363,81 @@ describe("VitalsForm", () => {
     renderPage();
 
     await user.type(
-      await screen.findByLabelText("Systolic Blood Pressure (mmHg)"),
+      await screen.findByLabelText("Systolic BP (mmHg)"),
       systolic,
     );
     await user.type(
-      await screen.findByLabelText("Diastolic Blood Pressure (mmHg)"),
+      await screen.findByLabelText("Diastolic BP (mmHg)"),
       diastolic,
     );
 
     expect(await screen.findByText("HTN")).toBeInTheDocument();
+  });
+  test("shows BMI from the typed height and weight", async () => {
+    const user = userEvent.setup();
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+
+    renderPage();
+
+    const bmi = await screen.findByLabelText("BMI");
+    expect(bmi).toHaveTextContent("–");
+    await user.type(screen.getByLabelText("Height (cm)"), "170");
+    await user.type(screen.getByLabelText("Weight (kg)"), "65");
+    expect(bmi).toHaveTextContent("22.49");
+  });
+
+  test("collapses empty optional notes and opens ones that hold text", async () => {
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: { ...MOCK_VITALS, urineTest: "" },
+      isLoading: false,
+    });
+
+    renderPage();
+
+    const urinalysis = await screen.findByRole("button", {
+      name: "Urinalysis",
+    });
+    expect(urinalysis).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByRole("button", { name: "Additional Remarks" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    // Collapsed panels stay mounted, so their fields keep typed input.
+    expect(
+      screen.getByLabelText(/Urinalysis \(leukocytes/, {
+        selector: "textarea",
+      }),
+    ).not.toBeVisible();
+    expect(screen.getByText("No issues", { selector: "span" })).toBeVisible();
+  });
+
+  test("choosing the selected diabetes answer again clears it", async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn();
+    mockTrpc.vitalsRouter.updateByVisitId.useMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: MOCK_VITALS,
+      isLoading: false,
+    });
+
+    renderPage();
+
+    const yes = await screen.findByRole("radio", { name: "Yes" });
+    expect(yes).toBeChecked();
+    await user.click(yes);
+    expect(yes).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "No" })).not.toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    await waitFor(() =>
+      expect(mutate).toHaveBeenCalledWith(
+        expect.objectContaining({ diabetesMellitus: null }),
+      ),
+    );
   });
 });

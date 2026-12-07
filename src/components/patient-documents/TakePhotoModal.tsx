@@ -2,7 +2,10 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";
-import { Button } from "@/components/interactive/Button/Button";
+import { Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { WebcamInput } from "@/components/interactive/inputs/WebcamInput";
 import { dataUrlToFile, getFileError } from "@/lib/utils/files";
 import { useUploadPatientFiles } from "./useUploadPatientFiles";
@@ -67,7 +70,7 @@ export default function TakePhotoModal({
       maxWidthClassName="max-w-lg"
     >
       <ModalToast />
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         <WebcamInput
           imageDetails={photo}
           setImageDetails={setPhoto}
@@ -76,25 +79,30 @@ export default function TakePhotoModal({
         />
 
         {photo && (
-          <input
+          <Input
             type="text"
             aria-label="Photo description"
             placeholder="Add description…"
             value={description}
             disabled={isUploading}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
+            className="bg-card"
           />
         )}
 
         <Button
-          colour="emerald"
-          title={isUploading ? "Uploading…" : "Upload"}
-          loading={isUploading}
-          disabled={!photo}
+          type="button"
+          disabled={isUploading || !photo}
           onClick={handleUpload}
-          className="w-full"
-        />
+          className="w-full font-semibold"
+        >
+          {isUploading ? (
+            <Spinner aria-hidden="true" />
+          ) : (
+            <Upload aria-hidden="true" />
+          )}
+          {isUploading ? "Uploading…" : "Upload"}
+        </Button>
       </div>
     </Modal>
   );

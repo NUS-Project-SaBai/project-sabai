@@ -9,7 +9,8 @@ import { DEFAULT_FORM, FormFields } from "@/types/village-codes";
 import { villageCodeFormSchema } from "@/lib/validation/villageCodes";
 import { useSaveOnWrite } from "@/hooks/useSaveOnWrite";
 import { useFormMutation } from "@/hooks/useFormMutation";
-import { Button } from "@/components/interactive/Button/Button";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import ModalToast from "@/components/interactive/ModalToast";
 
 type ChangeModalProps =
@@ -125,6 +126,7 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
     >
       <ModalToast />
       <form
+        className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           void form.handleSubmit();
@@ -144,40 +146,32 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
             />
           )}
         </form.AppField>
-        <div className="flex gap-2 mt-1 items-end mb-4">
+        <div className="flex items-end gap-2">
           <form.AppField name="colorHex">
             {(field) => (
-              <field.TextField label="Color" type="color" className="w-full" />
+              <field.TextField
+                label="Colour"
+                type="color"
+                className="w-24 shrink-0"
+              />
             )}
           </form.AppField>
-          <input
+          <Input
             id="color-value"
+            aria-label="Colour hex value"
             readOnly
             value={watchedColor}
-            className="h-10 block w-full rounded-md border border-slate-300 px-3 bg-slate-50 text-slate-500"
+            className="h-11 bg-muted font-mono text-muted-foreground"
           />
         </div>
         <form.AppField name="isVisible">
-          {(field) => (
-            <field.CheckboxField
-              label="Is Visible?"
-              className="flex flex-row-reverse"
-            />
-          )}
+          {(field) => <field.CheckboxField label="Visible for new visits" />}
         </form.AppField>
-        <div className="flex gap-3 mt-6 justify-center">
-          <Button
-            colour="white"
-            onClick={onClose}
-            title="Cancel"
-            className="w-full"
-          />
-          <Button
-            colour="emerald"
-            title="Save"
-            className="w-full"
-            type="submit"
-          />
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">Save</Button>
         </div>
       </form>
     </Modal>

@@ -1,13 +1,10 @@
 import { useRouter } from "next/router";
-import withDefaultLayout from "@/components/layouts/withDefaultLayout";
-import Breadcrumbs from "@/components/Breadcrumbs";
-import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
-import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
 import {
   VisitPlaceholder,
   VisitScopedPatientPage,
 } from "@/components/visits/VisitScopedPatientPage";
 import { VitalsForm } from "@/components/vitals/VitalsForm";
+import { paths } from "@/utils/paths";
 
 export default function PatientVitalsPage() {
   const router = useRouter();
@@ -16,50 +13,22 @@ export default function PatientVitalsPage() {
   return (
     <VisitScopedPatientPage
       patientId={Number(id)}
+      station={{ name: "Vitals", href: paths.vitals() }}
       autoSelect="single"
       emptyVisitsMessage="No visits found for patient."
-      header={(patient) => (
-        <>
-          <Breadcrumbs
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Vitals", href: "/vitals" },
-              { label: `Vitals for — ${patient.name}` },
-            ]}
-          />
-
-          <div className="flex items-start justify-between gap-4 mb-8">
-            <h1 className="text-3xl font-bold text-slate-900">
-              Patient Vitals — {patient.name}
-            </h1>
-            <EditPatientDetailsButton patient={patient} />
-          </div>
-        </>
-      )}
     >
       {(patient, selectedVisit) =>
         selectedVisit ? (
-          <div className="p-6">
-            <VitalsForm
-              key={selectedVisit.id}
-              visitId={selectedVisit.id}
-              visitDate={selectedVisit.date}
-              patient={patient}
-            />
-          </div>
+          <VitalsForm
+            key={selectedVisit.id}
+            visitId={selectedVisit.id}
+            visitDate={selectedVisit.date}
+            patient={patient}
+          />
         ) : (
-          <div className="p-6">
-            <VisitPlaceholder message="Please choose a visit to view vitals." />
-          </div>
+          <VisitPlaceholder message="Choose a visit to record vitals." />
         )
       }
     </VisitScopedPatientPage>
   );
 }
-
-PatientVitalsPage.getLayout = (page: React.ReactNode) =>
-  withDefaultLayout(
-    <PatientTopMenuLayout getPatientLink={(id) => `/vitals/${id}`}>
-      {page}
-    </PatientTopMenuLayout>,
-  );

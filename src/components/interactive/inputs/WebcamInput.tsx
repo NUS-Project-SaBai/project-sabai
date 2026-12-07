@@ -1,14 +1,11 @@
 import { useToggle } from "@/lib/hooks/useToggle";
 import Image from "next/image";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Webcam from "react-webcam";
-import { Button } from "@/components/interactive/Button/Button";
+import { Camera, RotateCcw, SwitchCamera } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
-const videoConstraints = {
-  width: 720,
-  height: 720,
-  facingMode: "environment",
-};
+type FacingMode = "environment" | "user";
 
 export function WebcamInput({
   imageDetails,
@@ -20,10 +17,14 @@ export function WebcamInput({
   imageDetails: string | null;
   setImageDetails: (picture: string | null) => void;
   size?: number;
-  label?: string;
+  /** `null` hides the label (when a panel title already names the photo). */
+  label?: string | null;
   required?: boolean;
 }) {
   const [cameraIsOpen, toggleCameraOpen, setCameraIsOpen] = useToggle(true);
+  // The back camera by default (staff photograph the patient); switch to the
+  // front one on a phone that only shows the user, or for a self-portrait.
+  const [facingMode, setFacingMode] = useState<FacingMode>("environment");
 
   const webcamRef = useRef<Webcam>(null);
   const webcamCapture = useCallback(() => {
@@ -37,14 +38,16 @@ export function WebcamInput({
   }, [imageDetails, setCameraIsOpen]);
 
   return (
-    <div className="flex flex-col items-center">
-      <label className="block text-sm font-medium">
-        {label}
-        {required && <span className="text-red-500">*</span>}
-      </label>
+    <div className="flex flex-col items-center gap-2">
+      {label !== null && (
+        <label className="block text-sm font-semibold">
+          {label}
+          {required && <span className="text-destructive">*</span>}
+        </label>
+      )}
       {!cameraIsOpen && (
         <div
-          className="relative flex items-center justify-center bg-gray-400 w-full aspect-square"
+          className="relative flex aspect-square w-full items-center justify-center border border-border bg-muted"
           style={{ maxWidth: size }}
         >
           {imageDetails != null && (
@@ -55,7 +58,7 @@ export function WebcamInput({
 
       {cameraIsOpen && (
         <div
-          className="flex flex-col items-center justify-center space-y-2 w-full"
+          className="flex w-full flex-col items-center justify-center gap-2"
           style={{ maxWidth: size }}
         >
           <Webcam
@@ -64,34 +67,65 @@ export function WebcamInput({
             ref={webcamRef}
             screenshotFormat="image/jpeg"
             screenshotQuality={1}
-            videoConstraints={videoConstraints}
+            videoConstraints={{ width: 720, height: 720, facingMode }}
             id="webcam"
           />
-          <Button title="Capture" colour="emerald" onClick={webcamCapture} />
+          <div className="flex w-full gap-2">
+            <Button type="button" className="flex-1" onClick={webcamCapture}>
+              <Camera aria-hidden />
+              Capture
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="touch:size-11"
+              aria-label="Switch camera"
+              title={
+                facingMode === "environment"
+                  ? "Switch to the front camera"
+                  : "Switch to the back camera"
+              }
+              onClick={() =>
+                setFacingMode((current) =>
+                  current === "environment" ? "user" : "environment",
+                )
+              }
+            >
+              <SwitchCamera aria-hidden />
+            </Button>
+          </div>
         </div>
       )}
-      <div className="mt-6 flex items-center justify-center">
+      <div
+        className="flex w-full items-center justify-center *:w-full"
+        style={{ maxWidth: size }}
+      >
         {!cameraIsOpen ? (
           imageDetails == null ? (
-            <Button
-              colour="emerald"
-              title="Take Photo"
-              onClick={toggleCameraOpen}
-            />
+            <Button type="button" onClick={toggleCameraOpen}>
+              <Camera aria-hidden />
+              Take Photo
+            </Button>
           ) : (
             <Button
-              colour="white"
-              title="Retake Photo"
+              type="button"
+              variant="outline"
               onClick={() => {
                 toggleCameraOpen();
                 setImageDetails(null);
               }}
-            />
+            >
+              <RotateCcw aria-hidden />
+              Retake Photo
+            </Button>
           )
         ) : (
           // Cancel needs a photo to go back to.
           imageDetails != null && (
-            <Button colour="white" title="Cancel" onClick={toggleCameraOpen} />
+            <Button type="button" variant="outline" onClick={toggleCameraOpen}>
+              Cancel
+            </Button>
           )
         )}
       </div>

@@ -1,4 +1,5 @@
-import FormSection from "@/components/interactive/inputs/FormSection";
+import { AppPanel } from "@/components/app/AppPanel";
+import { dentalSection } from "@/components/dental/sections";
 import {
   TypedRadioField,
   toRadioOptions,
@@ -84,11 +85,8 @@ export function DentalHistorySection({
   form: DentalConsultationFormApi;
 }) {
   return (
-    <FormSection
-      title="Dental History"
-      description="Past dental care, current symptoms and oral habits."
-    >
-      <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2 lg:grid-cols-3">
+    <AppPanel id="dental-history" title={dentalSection("dental-history").title}>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
         {historyFields.map((field) => (
           <form.AppField key={field.name} name={field.name}>
             {(subField) => (
@@ -96,7 +94,7 @@ export function DentalHistorySection({
                 field={subField}
                 label={field.label}
                 options={field.options}
-                inline
+                clearable
               />
             )}
           </form.AppField>
@@ -108,9 +106,10 @@ export function DentalHistorySection({
             label="Other dental history (optional)"
             placeholder="e.g. braces, previous filling..."
             maxLength={DENTAL_TEXT_MAX}
+            className="mt-3"
           />
         )}
       </form.AppField>
-    </FormSection>
+    </AppPanel>
   );
 }

@@ -1,20 +1,20 @@
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { ReactNode, useContext, useState } from "react";
-import { AiOutlineSetting, AiOutlineUser } from "react-icons/ai";
-import { BsEyeglasses } from "react-icons/bs";
-import { MdMonitorHeart } from "react-icons/md";
-import { FaStethoscope, FaTooth } from "react-icons/fa";
-import { PiSignOutFill } from "react-icons/pi";
-import { QueryClientContext } from "@tanstack/react-query";
-import { IoMdMenu, IoMdNotificationsOutline } from "react-icons/io";
-import { LuScanFace } from "react-icons/lu";
-import { GiMedicines, GiNotebook } from "react-icons/gi";
-import { HiOutlineArrowTrendingUp } from "react-icons/hi2";
-import LogoTitle from "@/components/LogoTitle";
+import { ReactNode, useEffect, useState } from "react";
+import { LogOut, Menu, ScanFace, Search } from "lucide-react";
+import { cn } from "cn";
 import { paths } from "@/utils/paths";
+import {
+  allNavItems,
+  isNavItemActive,
+  navGroups,
+  subPages,
+} from "@/utils/navigation";
 import SabaiLogo from "@/components/SabaiLogo";
 import VillageSelector from "@/components/VillageSelector";
+import { usePatientSearchLink } from "@/hooks/usePatientSearchLink";
+import { useSignOut } from "@/hooks/useSignOut";
 import {
   Sheet,
   SheetContent,
@@ -22,144 +22,239 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { clsx } from "clsx";
 
-const navigation = [
-  { name: "Scan Face", href: paths.scanFace(), icon: LuScanFace },
-  { name: "Patient", href: paths.patient(), icon: AiOutlineUser },
-  { name: "Vitals", href: paths.vitals(), icon: MdMonitorHeart },
-  { name: "Vision", href: paths.vision(), icon: BsEyeglasses },
-  { name: "Dental", href: paths.dental(), icon: FaTooth },
-  { name: "Consults", href: paths.consults(), icon: FaStethoscope },
-  {
-    name: "Referrals",
-    href: paths.referrals(),
-    icon: HiOutlineArrowTrendingUp,
-  },
-  {
-    name: "Medication Stock",
-    href: paths.medicationStock(),
-    icon: GiMedicines,
-  },
-  { name: "Orders", href: paths.orders(), icon: GiNotebook },
-  {
-    name: "Notifications",
-    href: paths.notifications(),
-    icon: IoMdNotificationsOutline,
-  },
-  { name: "Settings", href: paths.settings(), icon: AiOutlineSetting },
-];
+// The search (and MiniSearch) loads on first use, not with every page.
+const loadSearch = () => import("@/components/layouts/UniversalSearch");
+const UniversalSearch = dynamic(loadSearch, { ssr: false });
 
+const chromeIconButton =
+  "flex size-9 shrink-0 items-center justify-center hover:bg-chrome-hover hover:text-white touch:size-11";
+
+/** The section the user is in, named in the app bar on phones. */
+function sectionName(pathname: string) {
+  return (
+    [...subPages, ...allNavItems].find((item) =>
+      isNavItemActive(pathname, item),
+    )?.name ?? "Project Sa'bai"
+  );
+}
+
+function isTypingTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+  );
+}
+
+function Brand() {
+  return (
+    <Link
+      href={paths.patient()}
+      className="flex h-12 shrink-0 items-center gap-2 bg-chrome px-3 text-white"
+    >
+      <SabaiLogo />
+      <span className="text-base font-bold">Project Sa&apos;bai</span>
+    </Link>
+  );
+}
+
+/**
+ * App shell: a navy app bar (menu, patient search, village) over the page,
+ * with the grouped navigation as a fixed sidebar on laptops and a sheet on
+ * phones and tablets.
+ */
 export default function SidebarLayout({ children }: { children: ReactNode }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const { placeholder } = usePatientSearchLink();
+  const { pathname } = useRouter();
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const isShortcut =
+        (event.key === "k" && (event.metaKey || event.ctrlKey)) ||
+        (event.key === "/" && !isTypingTarget(event.target));
+      if (isShortcut) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
-    <div className="flex min-h-dvh flex-col lg:flex-row">
-      {/* mobile sidebar */}
-      <div className="lg:hidden relative">
-        <div className="grid grid-cols-[auto_1fr_auto] w-full items-center gap-2 p-2 bg-[var(--color-navbar)]">
-          <SabaiLogo />
-          <div className="flex min-w-0 justify-center">
-            <VillageSelector />
-          </div>
-          <div className="flex justify-end">
-            <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
-              <SheetTrigger asChild>
-                <button
-                  type="button"
-                  aria-expanded={mobileSidebarOpen}
-                  aria-controls="mobile-sidebar-menu"
-                  className="group flex items-center gap-2 p-2 pl-4 rounded-md hover:cursor-pointer"
-                >
-                  <IoMdMenu className="h-7 w-7 text-white" />
-                  <span className="sr-only">Open navigation menu</span>
-                </button>
-              </SheetTrigger>
-              <SheetContent
-                side="left"
-                id="mobile-sidebar-menu"
-                data-testid="mobile-sidebar-menu"
-                className="gap-2 overflow-y-auto bg-[var(--color-navbar)] p-2 text-neutral-100"
+    <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)]">
+      <a
+        href="#main"
+        className="sr-only z-[60] bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to main content
+      </a>
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border bg-[#f7f9fc] lg:flex">
+        <Brand />
+        <SidebarNav />
+      </aside>
+      <div className="flex min-w-0 flex-col">
+        <header className="sticky top-0 z-30 flex h-[var(--app-header-h)] items-center gap-2 bg-chrome px-2 text-chrome-foreground shadow-sm sm:px-3">
+          <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+            <SheetTrigger asChild>
+              <button
+                type="button"
+                aria-expanded={mobileSidebarOpen}
+                aria-controls="mobile-sidebar-menu"
+                className={cn(chromeIconButton, "lg:hidden")}
               >
-                <SheetTitle className="sr-only">Navigation</SheetTitle>
-                <SheetDescription className="sr-only">
-                  Main navigation
-                </SheetDescription>
-                <LogoTitle className="m-2" />
-                <SidebarNavButtons
-                  onNavigate={() => setMobileSidebarOpen(false)}
-                />
-              </SheetContent>
-            </Sheet>
+                <Menu aria-hidden className="size-5" />
+                <span className="sr-only">Open navigation menu</span>
+              </button>
+            </SheetTrigger>
+            <SheetContent
+              side="left"
+              id="mobile-sidebar-menu"
+              data-testid="mobile-sidebar-menu"
+              className="w-72 gap-0 bg-[#f7f9fc] p-0"
+            >
+              <SheetTitle className="sr-only">Navigation</SheetTitle>
+              <SheetDescription className="sr-only">
+                Main navigation
+              </SheetDescription>
+              <Brand />
+              <SidebarNav onNavigate={() => setMobileSidebarOpen(false)} />
+            </SheetContent>
+          </Sheet>
+          {/* Phones: the section name stands in for the search box. */}
+          <p
+            aria-hidden
+            className="min-w-0 flex-1 truncate text-base font-semibold text-white sm:hidden"
+          >
+            {sectionName(pathname)}
+          </p>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            // Start downloading the dialog before the click lands.
+            onPointerEnter={() => void loadSearch()}
+            onFocus={() => void loadSearch()}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="/ Control+K Meta+K"
+            className="hidden h-9 max-w-xl min-w-0 flex-1 cursor-pointer items-center gap-2 border border-chrome-hover bg-white px-2.5 text-left text-sm text-muted-foreground hover:border-white sm:flex touch:h-11 touch:text-base"
+          >
+            <Search aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{placeholder}</span>
+            <span
+              aria-hidden
+              className="hidden items-center gap-1 sm:flex [@media(pointer:coarse)]:hidden"
+            >
+              <kbd className="border border-border bg-muted px-1.5 font-mono text-xs">
+                /
+              </kbd>
+              <kbd className="border border-border bg-muted px-1.5 font-mono text-xs">
+                Ctrl K
+              </kbd>
+            </span>
+          </button>
+          {searchOpen ? (
+            <UniversalSearch open onOpenChange={setSearchOpen} />
+          ) : null}
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="md:hidden">
+              <VillageSelector compact />
+            </div>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              onPointerEnter={() => void loadSearch()}
+              aria-haspopup="dialog"
+              aria-label={placeholder}
+              className={cn(chromeIconButton, "sm:hidden")}
+            >
+              <Search aria-hidden className="size-5" />
+            </button>
+            {pathname !== paths.scanFace() ? (
+              <Link
+                href={paths.scanFace()}
+                aria-label="Find patient by face"
+                title="Find patient by face"
+                className={chromeIconButton}
+              >
+                <ScanFace aria-hidden className="size-5" />
+              </Link>
+            ) : null}
+            <div className="hidden md:block">
+              <VillageSelector />
+            </div>
           </div>
-        </div>
+        </header>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="min-w-0 flex-1 px-3 py-3 outline-none sm:px-4"
+        >
+          {children}
+        </main>
       </div>
-      {/* desktop sidebar */}
-      <div className="hidden lg:flex flex-col min-w-64 shrink-0 overflow-y-auto p-2 gap-6 bg-[var(--color-navbar)]">
-        <LogoTitle className="m-2" />
-        <div className="px-2">
-          <VillageSelector />
-        </div>
-        <SidebarNavButtons />
-      </div>
-      <main className="w-full lg:overflow-y-auto bg-neutral-75">
-        {children}
-      </main>
     </div>
   );
 }
 
-function SidebarNavButtons({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const router = useRouter();
-  // Unlike useQueryClient(), doesn't throw without a provider (e.g. in tests).
-  const queryClient = useContext(QueryClientContext);
-
-  const handleSignOut = async () => {
-    // Imported on demand to keep Supabase out of the initial bundle.
-    const { supabase } = await import("@/lib/supabaseClient");
-    await supabase.auth.signOut();
-    // Devices are shared: don't leave the previous user's PHI in the cache.
-    queryClient?.clear();
-    router.push(paths.login());
-  };
+  const handleSignOut = useSignOut();
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="flex flex-1 flex-col gap-2">
-        {navigation.map((item) => {
-          const selected =
-            router.pathname === item.href ||
-            router.pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              onClick={onNavigate}
-              // Don't fetch every route bundle on first paint; hover still does.
-              prefetch={false}
-              className={clsx(
-                "group flex min-h-11 items-center gap-2 rounded-md px-4 py-3 hover:bg-secondary-75 hover:shadow-md",
-                selected && "bg-secondary-50",
-              )}
-            >
-              <item.icon className="h-5 w-5 text-gray-500 group-hover:text-gray-800" />
-              <span className="text-gray-500 group-hover:text-gray-800">
-                {item.name}
-              </span>
-            </Link>
-          );
-        })}
+    <nav
+      aria-label="Main"
+      className="flex flex-1 flex-col overflow-y-auto py-2"
+    >
+      <div className="flex flex-1 flex-col gap-3">
+        {navGroups.map((group) => (
+          <div key={group.label}>
+            <p className="px-3 pb-0.5 text-xs font-semibold text-muted-foreground">
+              {group.label}
+            </p>
+            <ul>
+              {group.items.map((item) => {
+                const selected = isNavItemActive(router.pathname, item);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={onNavigate}
+                      // Don't fetch every route bundle on first paint; hover still does.
+                      prefetch={false}
+                      aria-current={selected ? "page" : undefined}
+                      className={cn(
+                        "flex h-9 items-center gap-2.5 border-l-[3px] border-transparent px-3 text-sm text-foreground hover:bg-accent touch:h-11",
+                        selected &&
+                          "border-primary bg-accent font-semibold text-accent-foreground",
+                      )}
+                    >
+                      <item.icon
+                        aria-hidden
+                        className={cn(
+                          "size-4 shrink-0 text-muted-foreground",
+                          selected && "text-accent-foreground",
+                        )}
+                      />
+                      {item.name}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </div>
       <button
         type="button"
-        className="group flex min-h-11 items-center gap-2 rounded-md px-4 py-3 hover:cursor-pointer"
+        className="mt-3 flex h-9 items-center gap-2.5 border-t border-border px-3 pt-1 text-sm text-muted-foreground hover:bg-accent hover:text-foreground touch:h-11"
         onClick={handleSignOut}
       >
-        <PiSignOutFill className="h-5 w-5 text-gray-500 group-hover:text-gray-800" />
-        <span className="text-gray-500 group-hover:text-gray-800">
-          Sign out
-        </span>
+        <LogOut aria-hidden className="size-4 shrink-0" />
+        Sign out
       </button>
-    </div>
+    </nav>
   );
 }

@@ -1,98 +1,79 @@
-import { PatientPhoto } from "@/components/PatientPhoto";
-import { PatientCode } from "@/components/PatientCode";
+import Link from "next/link";
+import { Stethoscope } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { DetailRow } from "@/components/referrals/DetailRow";
-import { calculateAge } from "@/lib/utils/patient";
+import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
+import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
+import { formatVisitDate } from "@/lib/utils/visit";
+import { paths } from "@/utils/paths";
 import type { RouterOutput } from "@/utils/trpc";
 
 type Referral = NonNullable<RouterOutput["referralRouter"]["getById"]>;
 
 export type ReferralOverview = Pick<
   Referral,
-  | "patientId"
-  | "patientName"
-  | "patientImageUrl"
-  | "patientDateOfBirth"
-  | "patientContactNo"
-  | "patientHasPoorCard"
-  | "patientHasBS2Card"
-  | "patientHasSabaiCard"
-  | "villageCode"
-  | "villageColorHex"
+  | "id"
+  | "referralState"
   | "referredFor"
   | "referralNotes"
+  | "createdAt"
+  | "patientId"
+  | "patientName"
+  | "patientContactNo"
 >;
 
-const CARDS = [
-  { label: "POOR", field: "patientHasPoorCard" },
-  { label: "BS2", field: "patientHasBS2Card" },
-  { label: "Sabai Card", field: "patientHasSabaiCard" },
-] as const satisfies readonly {
-  label: string;
-  field: keyof ReferralOverview;
-}[];
-
-const Placeholder = ({ text }: { text: string }) => (
-  <span className="text-slate-500">{text}</span>
-);
-
+/**
+ * The referral at a glance for the side rail: status (what people come to
+ * change), what the doctor referred for, when, and the patient's phone for
+ * the PN team to call.
+ */
 export function ReferralOverviewSection({
   referral,
 }: {
   referral: ReferralOverview;
 }) {
-  const cards = CARDS.filter((card) => referral[card.field]);
-
   return (
-    <>
-      <div className="flex items-center gap-4 border-b border-slate-100 py-6">
-        <PatientPhoto pictureUrl={referral.patientImageUrl} size={64} />
-        <div>
-          <p className="text-lg font-semibold text-slate-900">
-            {referral.patientName}
-          </p>
-          <p className="text-sm text-slate-600">
-            <PatientCode
-              villageCode={referral.villageCode}
-              villageColorHex={referral.villageColorHex}
-              id={referral.patientId}
-            />
-          </p>
+    <dl className="divide-y divide-border">
+      <DetailRow label="Status">
+        <ReferralStateDropdown
+          referralId={referral.id}
+          referralState={referral.referralState}
+        />
+      </DetailRow>
+      <DetailRow label="Referred for">
+        <p className="font-bold text-chrome">{referral.referredFor}</p>
+        {referral.referralNotes ? (
+          <p className="whitespace-pre-wrap">{referral.referralNotes}</p>
+        ) : (
+          <p className="text-muted-foreground">No notes</p>
+        )}
+      </DetailRow>
+      <DetailRow label="Referred">
+        <p className="tabular-nums">{formatVisitDate(referral.createdAt)}</p>
+        <div className="mt-1.5 flex flex-wrap gap-2 max-sm:*:flex-1">
+          <Button asChild variant="outline">
+            <Link href={paths.consultsDetail(referral.patientId)}>
+              <Stethoscope aria-hidden />
+              Consults
+            </Link>
+          </Button>
+          <ReferralPdfLink referralId={referral.id} />
         </div>
-      </div>
-
-      <dl className="divide-y divide-slate-100">
-        <DetailRow label="Date of Birth">
-          {new Date(referral.patientDateOfBirth).toLocaleDateString()} (
-          {calculateAge(referral.patientDateOfBirth)} years)
-        </DetailRow>
-        <DetailRow label="Phone Number">
-          {referral.patientContactNo || <Placeholder text="Not recorded" />}
-        </DetailRow>
-        <DetailRow label="Cards">
-          {cards.length > 0 ? (
-            <ul className="flex flex-wrap gap-2">
-              {cards.map((card) => (
-                <li
-                  key={card.label}
-                  className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200"
-                >
-                  {card.label}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Placeholder text="No cards" />
-          )}
-        </DetailRow>
-        <DetailRow label="Referral Type">{referral.referredFor}</DetailRow>
-        <DetailRow label="Referral Notes">
-          {referral.referralNotes ? (
-            <p className="whitespace-pre-wrap">{referral.referralNotes}</p>
-          ) : (
-            <Placeholder text="No notes entered" />
-          )}
-        </DetailRow>
-      </dl>
-    </>
+      </DetailRow>
+      <DetailRow label="Patient phone">
+        {referral.patientContactNo ? (
+          <a
+            href={`tel:${referral.patientContactNo.replace(/[^\d+]/g, "")}`}
+            className="font-mono text-primary tabular-nums underline-offset-2 hover:underline"
+          >
+            {referral.patientContactNo}
+          </a>
+        ) : (
+          <span className="text-muted-foreground">
+            Not recorded. Add it on the patient record.
+          </span>
+        )}
+      </DetailRow>
+    </dl>
   );
 }

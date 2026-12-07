@@ -1,102 +1,215 @@
+import { useMemo, useState } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
-import { trpc } from "@/utils/trpc";
-import PageHeader from "@/components/PageHeader";
-import PageTitle from "@/components/PageTitle";
-import LoadingSpinner from "@/components/LoadingSpinner";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { cn } from "cn";
 import DataTable from "@/components/data-table/DataTable";
-import BrandRow from "@/components/medication-brands/BrandRow";
-import AddBrandModal from "@/components/medication-brands/AddBrandModal";
+import QueryStateView from "@/components/interactive/QueryStateView";
+import { Button } from "@/components/ui/button";
+import BrandFormModal from "@/components/medication-brands/BrandFormModal";
+import DeleteBrandDialog from "@/components/medication-brands/DeleteBrandDialog";
+import { StockArea } from "@/components/medication-stock/StockArea";
+import { formatQuantity } from "@/components/medication-stock/quantity";
+import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
+import { trpc } from "@/utils/trpc";
 import type { MedicationBrandRouterListWithActiveIngredientNameItem } from "@/utils/trpc-types";
 
-const columnHelper =
-  createColumnHelper<MedicationBrandRouterListWithActiveIngredientNameItem>();
+type Brand = MedicationBrandRouterListWithActiveIngredientNameItem;
+type BrandView = Brand & { activeStock: number | undefined };
 
-const columns = [
-  columnHelper.accessor("id", {
-    header: "Brand ID",
-  }),
-  columnHelper.accessor("name", {
-    header: "Brand Name",
-  }),
-  columnHelper.accessor("activeIngredientName", {
-    header: "Active Ingredient Name",
-  }),
-  columnHelper.accessor("unitOfMeasurement", {
-    header: "Unit of Measurement",
-  }),
-  columnHelper.accessor((brand) => brand.remarks ?? "", {
-    id: "remarks",
-    header: "Remarks",
-    enableSorting: false,
-  }),
-  columnHelper.display({
-    id: "actions",
-    header: "Actions",
-    enableSorting: false,
-  }),
-];
+const EMPTY_MESSAGE =
+  "No medication brands found. Seed the database or add a new record.";
 
+const columnHelper = createColumnHelper<BrandView>();
+
+function BrandActions({
+  brand,
+  onEdit,
+  onDelete,
+  className,
+}: {
+  brand: Brand;
+  onEdit: () => void;
+  onDelete: () => void;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex gap-1.5", className)}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        title={`Edit ${brand.name}`}
+        onClick={onEdit}
+      >
+        <Pencil aria-hidden />
+        Edit
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        title={`Delete ${brand.name}`}
+        onClick={onDelete}
+        className="text-destructive hover:text-destructive"
+      >
+        <Trash2 aria-hidden />
+        Delete
+      </Button>
+    </div>
+  );
+}
+
+/** The brands each active ingredient is stocked as. */
 function MedicationBrandsBasePage() {
   const {
     data: brands,
     isLoading,
     isError,
+    refetch,
   } = trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
+  const { data: stockPage } =
+    trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery({
+      page: 1,
+      pageSize: MAX_STOCK_PAGE_SIZE,
+    });
+  const stock = stockPage?.items;
 
-  function renderContent() {
-    if (isError) {
-      return <h1 className="text-red-500">An error has occurred!</h1>;
-    }
+  const [isCreating, setIsCreating] = useState(false);
+  const [editing, setEditing] = useState<Brand | null>(null);
+  const [deleting, setDeleting] = useState<Brand | null>(null);
 
-    if (isLoading) {
-      return <LoadingSpinner message="Loading brands..." className="p-12" />;
-    }
-
-    if (!brands || brands.length === 0) {
-      return (
-        <div className="p-12 text-center text-slate-500">
-          No medication brands found. Seed the database or add a new record.
-        </div>
+  const rows = useMemo<BrandView[]>(() => {
+    // Active stock per brand: what is on the shelf, not reserved or gone.
+    const totals = new Map<number, number>();
+    for (const item of stock ?? []) {
+      if (item.stockStatus !== "active") continue;
+      totals.set(
+        item.medicationBrandId,
+        (totals.get(item.medicationBrandId) ?? 0) + item.quantity,
       );
     }
+    return (brands ?? []).map((brand) => ({
+      ...brand,
+      activeStock: stock ? (totals.get(brand.id) ?? 0) : undefined,
+    }));
+  }, [brands, stock]);
 
-    return (
-      <div className="overflow-x-auto">
-        <DataTable
-          columns={columns}
-          data={brands}
-          getRowId={(brand) => String(brand.id)}
-          emptyMessage="No medication brands found. Seed the database or add a new record."
-          mobileListLabel="Medication brands"
-          mobileTitle={(brand) => brand.name}
-          mobileFields={(brand) => [
-            { label: "Ingredient", value: brand.activeIngredientName },
-            { label: "Unit", value: brand.unitOfMeasurement },
-            ...(brand.remarks
-              ? [{ label: "Remarks", value: brand.remarks }]
-              : []),
-          ]}
-          renderRow={(brand) => <BrandRow {...brand} />}
-        />
-      </div>
-    );
-  }
+  const actionsFor = (brand: Brand, className?: string) => (
+    <BrandActions
+      brand={brand}
+      onEdit={() => setEditing(brand)}
+      onDelete={() => setDeleting(brand)}
+      className={className}
+    />
+  );
+
+  const columns = [
+    columnHelper.accessor("name", {
+      header: "Brand",
+      cell: ({ getValue }) => (
+        <span className="font-semibold text-foreground">{getValue()}</span>
+      ),
+    }),
+    columnHelper.accessor("activeIngredientName", {
+      header: "Active Ingredient",
+    }),
+    columnHelper.accessor("unitOfMeasurement", {
+      header: "Unit",
+    }),
+    columnHelper.accessor((brand) => brand.activeStock ?? -1, {
+      id: "activeStock",
+      header: "Active stock",
+      cell: ({ row }) => (
+        <span
+          className={cn(
+            "whitespace-nowrap tabular-nums",
+            row.original.activeStock === 0 && "text-muted-foreground",
+          )}
+        >
+          {formatQuantity(
+            row.original.activeStock,
+            row.original.unitOfMeasurement,
+          )}
+        </span>
+      ),
+    }),
+    columnHelper.accessor((brand) => brand.remarks ?? "", {
+      id: "remarks",
+      header: "Remarks",
+      enableSorting: false,
+      meta: { className: "max-lg:hidden" },
+      cell: ({ getValue }) => (
+        <span className="line-clamp-2 max-w-64 text-xs whitespace-normal">
+          {getValue()}
+        </span>
+      ),
+    }),
+    columnHelper.display({
+      id: "actions",
+      header: () => <span className="sr-only">Actions</span>,
+      enableSorting: false,
+      cell: ({ row }) => actionsFor(row.original, "justify-end"),
+    }),
+  ];
 
   return (
-    <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
-      <PageTitle title="Medication Brands" />
-      <PageHeader
-        breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Medication Stock", href: "/medication-stock" },
-          { label: "Medication Brands" },
-        ]}
-        title="Medication Brands"
-        description="Manage medication brands."
-        actions={<AddBrandModal />}
-      />
-      {renderContent()}
-    </div>
+    <StockArea
+      tab="brands"
+      actions={
+        <Button onClick={() => setIsCreating(true)}>
+          <Plus aria-hidden />
+          Add Brand
+        </Button>
+      }
+    >
+      {isCreating && <BrandFormModal onClose={() => setIsCreating(false)} />}
+      {editing && (
+        <BrandFormModal brand={editing} onClose={() => setEditing(null)} />
+      )}
+      {deleting && (
+        <DeleteBrandDialog brand={deleting} onClose={() => setDeleting(null)} />
+      )}
+      <QueryStateView
+        isLoading={isLoading}
+        isError={isError}
+        isEmpty={!brands || brands.length === 0}
+        loadingMessage="Loading brands..."
+        emptyMessage={EMPTY_MESSAGE}
+        onRetry={refetch}
+      >
+        <DataTable
+          columns={columns}
+          data={rows}
+          getRowId={(brand) => String(brand.id)}
+          emptyMessage={EMPTY_MESSAGE}
+          mobileListLabel="Medication brands"
+          mobileCard={(brand) => (
+            <li className="flex flex-col gap-1.5 px-3 py-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground">{brand.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {brand.activeIngredientName} · {brand.unitOfMeasurement}
+                  </p>
+                </div>
+                {brand.activeStock !== undefined ? (
+                  <p className="shrink-0 text-right text-sm whitespace-nowrap tabular-nums">
+                    <span className="block text-xs text-muted-foreground">
+                      Active stock
+                    </span>
+                    {formatQuantity(brand.activeStock, brand.unitOfMeasurement)}
+                  </p>
+                ) : null}
+              </div>
+              {brand.remarks ? (
+                <p className="text-sm text-muted-foreground">{brand.remarks}</p>
+              ) : null}
+              {actionsFor(brand, "grid grid-cols-2 [&>button]:w-full")}
+            </li>
+          )}
+        />
+      </QueryStateView>
+    </StockArea>
   );
 }
 
