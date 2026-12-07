@@ -1,3 +1,8 @@
+import {
+  GROWTH_CHART_MIN_HEIGHT_CM,
+  GROWTH_CHART_MIN_WEIGHT_KG,
+} from "@/lib/constants/vitals";
+
 /**
  * Computes BMI from height (cm) and weight (kg), or an explanatory string when either measurement is missing/invalid.
  * Formula for BMI: weight (kg) / (height (m) * height (m))
@@ -13,6 +18,20 @@ export function computeBmi(
   }
   const metres = h / 100;
   return (w / (metres * metres)).toFixed(2);
+}
+
+export function hasLowHeightAndWeight(
+  height: number | null,
+  weight: number | null,
+): boolean {
+  return (
+    height !== null &&
+    weight !== null &&
+    height > 0 &&
+    weight > 0 &&
+    height < GROWTH_CHART_MIN_HEIGHT_CM &&
+    weight < GROWTH_CHART_MIN_WEIGHT_KG
+  );
 }
 
 /**
