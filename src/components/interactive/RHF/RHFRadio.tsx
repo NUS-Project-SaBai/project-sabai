@@ -149,7 +149,7 @@ export function RHFRadio<T extends RadioValue>({
                   <label
                     key={String(option.value)}
                     className={clsx([
-                      "flex items-center gap-2 px-4 py-2 border border-gray-300 w-fit rounded hover:cursor-pointer hover:shadow has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-400",
+                      "relative flex items-center gap-2 px-4 py-2 border border-gray-300 w-fit rounded hover:cursor-pointer hover:shadow has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-400",
                       isSelected
                         ? "border-blue-500 bg-blue-100 font-semibold"
                         : "bg-gray-50 text-gray-500",
