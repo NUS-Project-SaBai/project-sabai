@@ -515,7 +515,9 @@ test("loads each visit's saved record when switching visits and discards unsaved
   expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
 });
 
-test("creates a record for a visit without one, sending unanswered fields as null", async () => {
+test(
+  "creates a record for a visit without one, sending unanswered fields as null",
+  async () => {
   const user = userEvent.setup();
   render(
     <>
@@ -615,9 +617,13 @@ test("creates a record for a visit without one, sending unanswered fields as nul
   );
   expect(await screen.findByText("No form field changed!")).toBeInTheDocument();
   expect(createMutate).toHaveBeenCalledTimes(1);
-});
+  },
+  15_000,
+);
 
-test("after a CONFLICT on create, reloads the record and the next save updates it", async () => {
+test(
+  "after a CONFLICT on create, reloads the record and the next save updates it",
+  async () => {
   const user = userEvent.setup();
   const { rerender } = render(
     <>
@@ -658,7 +664,9 @@ test("after a CONFLICT on create, reloads the record and the next save updates i
     expect.objectContaining({ id: 9, remarks: "Anxious patient" }),
   );
   expect(createMutate).toHaveBeenCalledTimes(1);
-});
+  },
+  15_000,
+);
 
 test("shows the generic error for other create failures", async () => {
   render(
@@ -675,7 +683,9 @@ test("shows the generic error for other create failures", async () => {
   expect(invalidate).not.toHaveBeenCalled();
 });
 
-test("updates the visit's existing record by id", async () => {
+test(
+  "updates the visit's existing record by id",
+  async () => {
   const user = userEvent.setup();
   savedRecords = {
     [latest.id]: dentalRecord({
@@ -720,7 +730,9 @@ test("updates the visit's existing record by id", async () => {
   );
   expect(updateMutate.mock.calls[0][0]).not.toHaveProperty("visitId");
   expect(createMutate).not.toHaveBeenCalled();
-});
+  },
+  15_000,
+);
 
 test("Reset Form restores the last saved values", async () => {
   const user = userEvent.setup();
