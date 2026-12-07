@@ -2,6 +2,7 @@ import { PatientPhoto } from "@/components/PatientPhoto";
 import { PatientCode } from "@/components/PatientCode";
 import { DetailRow } from "@/components/referrals/DetailRow";
 import { calculateAge } from "@/lib/utils/patient";
+import { genderDropdown } from "@/types/patient";
 import type { RouterOutput } from "@/utils/trpc";
 
 type Referral = NonNullable<RouterOutput["referralRouter"]["getById"]>;
@@ -12,6 +13,7 @@ export type ReferralOverview = Pick<
   | "patientId"
   | "patientName"
   | "patientImageUrl"
+  | "patientGender"
   | "patientDateOfBirth"
   | "patientContactNo"
   | "patientHasPoorCard"
@@ -53,6 +55,10 @@ export function ReferralOverviewSection({
   referral: ReferralOverview;
 }) {
   const cards = CARDS.filter((card) => referral[card.field]);
+  const ageYears = calculateAge(referral.patientDateOfBirth);
+  const genderLabel =
+    genderDropdown.find((g) => g.value === referral.patientGender)?.label ??
+    referral.patientGender;
 
   return (
     <>
@@ -72,13 +78,17 @@ export function ReferralOverviewSection({
               id={referral.patientId}
             />
           </p>
+          <p className="mt-1 text-sm text-slate-600">
+            {ageYears} yrs • {genderLabel}
+          </p>
         </div>
       </div>
 
       <dl className="divide-y divide-slate-100">
+        <DetailRow label="Gender">{genderLabel}</DetailRow>
+        <DetailRow label="Age">{ageYears} years</DetailRow>
         <DetailRow label="Date of Birth">
-          {new Date(referral.patientDateOfBirth).toLocaleDateString()} (
-          {calculateAge(referral.patientDateOfBirth)} years)
+          {new Date(referral.patientDateOfBirth).toLocaleDateString()}
         </DetailRow>
         <DetailRow label="Phone Number">
           {referral.patientContactNo || <Placeholder text="Not recorded" />}
