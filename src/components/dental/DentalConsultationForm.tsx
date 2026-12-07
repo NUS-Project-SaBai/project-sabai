@@ -12,6 +12,7 @@ import {
   clinicalExaminationDefaultValues,
 } from "@/components/dental/ClinicalExaminationSection";
 import { DentalDiagnosisSection } from "@/components/dental/DentalDiagnosisSection";
+import { DentalAttachments } from "@/components/dental/DentalAttachments";
 import {
   DentalHistorySection,
   dentalHistoryDefaultValues,
@@ -173,6 +174,7 @@ function DentalConsultationFormBody({
       <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-6">
         <DentalHistorySection />
         <ChiefComplaintSection />
+        <DentalAttachments patientId={patientId} visitId={visitId} />
         <MouthPhotoSection patientId={patientId} saved={record} />
         <ClinicalExaminationSection />
         <DentalDiagnosisSection />

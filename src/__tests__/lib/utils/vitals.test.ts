@@ -3,6 +3,7 @@ import {
   formatBloodPressure,
   formatDiabetes,
   classifyBloodPressure,
+  hasLowHeightAndWeight,
 } from "@/lib/utils/vitals";
 
 describe("computeBmi", () => {
@@ -22,6 +23,23 @@ describe("computeBmi", () => {
   it("returns a placeholder for non-numeric or zero values", () => {
     expect(computeBmi("abc", "70")).toBe("Invalid/Missing Height or Weight");
     expect(computeBmi("0", "70")).toBe("Invalid/Missing Height or Weight");
+  });
+});
+
+describe("hasLowHeightAndWeight", () => {
+  it("flags both measurements below the growth chart range", () => {
+    expect(hasLowHeightAndWeight(79.9, 9.99)).toBe(true);
+  });
+
+  it("does not flag when only one measurement is below range", () => {
+    expect(hasLowHeightAndWeight(79.9, 10)).toBe(false);
+    expect(hasLowHeightAndWeight(80, 9.99)).toBe(false);
+  });
+
+  it("does not flag missing or zero measurements", () => {
+    expect(hasLowHeightAndWeight(null, 9)).toBe(false);
+    expect(hasLowHeightAndWeight(70, null)).toBe(false);
+    expect(hasLowHeightAndWeight(0, 0)).toBe(false);
   });
 });
 

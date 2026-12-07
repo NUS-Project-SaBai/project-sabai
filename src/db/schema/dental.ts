@@ -3,6 +3,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -164,6 +165,20 @@ export const dentalDiagnosis = pgTable("dental_diagnosis", {
 
 export type DentalDiagnosis = typeof dentalDiagnosis.$inferSelect;
 export type NewDentalDiagnosis = typeof dentalDiagnosis.$inferInsert;
+
+/** Files uploaded from a dental consultation, scoped to that patient's visit. */
+export const dentalAttachments = pgTable(
+  "dental_attachments",
+  {
+    visitId: integer("visit_id")
+      .notNull()
+      .references(() => visits.id, { onDelete: "cascade" }),
+    fileId: integer("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.visitId, table.fileId] })],
+).enableRLS();
 
 /** A dental record as the router returns it: with its diagnoses attached. */
 export type DentalWithDiagnoses = Dental & { diagnoses: DentalDiagnosis[] };
