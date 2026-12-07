@@ -1,3 +1,8 @@
+import {
+  isStockLockedStatus,
+  STAFF_SETTABLE_STOCK_STATUSES,
+} from "@/lib/domain/medicationStock";
+
 export const MAX_SPLITS = 10;
 export const MIN_SPLITS = 2;
 
@@ -18,13 +23,19 @@ export const MEDICATION_STATUS_VALUES = [
 
 export type MedicationStatus = (typeof MEDICATION_STATUS_VALUES)[number];
 
-/** Stock committed to an order; it can no longer be edited or split. */
+/**
+ * Stock committed to an order; it can no longer be edited or split. Derived
+ * from the lifecycle table in `src/lib/domain/medicationStock.ts`.
+ */
 export const LOCKED_STOCK_STATUSES = ["reserved", "dispensed"] as const;
 
 export type LockedStockStatus = (typeof LOCKED_STOCK_STATUSES)[number];
 
 export function isStockLocked(status: string): status is LockedStockStatus {
-  return (LOCKED_STOCK_STATUSES as readonly string[]).includes(status);
+  return (
+    (MEDICATION_STATUS_VALUES as readonly string[]).includes(status) &&
+    isStockLockedStatus(status)
+  );
 }
 
 /** Statuses offered by the stock page: every status except the locked ones. */

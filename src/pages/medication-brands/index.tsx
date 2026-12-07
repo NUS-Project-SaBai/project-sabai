@@ -9,17 +9,27 @@ import BrandFormModal from "@/components/medication-brands/BrandFormModal";
 import DeleteBrandDialog from "@/components/medication-brands/DeleteBrandDialog";
 import { StockArea } from "@/components/medication-stock/StockArea";
 import { formatQuantity } from "@/components/medication-stock/quantity";
+import { RowGoneDialog } from "@/components/medication-stock/RowGoneDialog";
 import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
+import { availableQuantityBy } from "@/lib/domain/medicationStock";
+import { useMachine } from "@/lib/machines/machine";
+import { openRowId, rowDialogMachine } from "@/lib/machines/rowDialog";
 import { trpc } from "@/utils/trpc";
 import type { MedicationBrandRouterListWithActiveIngredientNameItem } from "@/utils/trpc-types";
 
 type Brand = MedicationBrandRouterListWithActiveIngredientNameItem;
+/** `activeStock`: available stock (see `isAvailableStock`); undefined until stock loads. */
 type BrandView = Brand & { activeStock: number | undefined };
 
 const EMPTY_MESSAGE =
   "No medication brands found. Seed the database or add a new record.";
 
 const columnHelper = createColumnHelper<BrandView>();
+
+const dialogMachine = rowDialogMachine<"edit" | "delete">();
+
+const BRAND_GONE_MESSAGE =
+  "This brand is no longer in the list. It may have been deleted; close this and check the list again.";
 
 function BrandActions({
   brand,
@@ -74,31 +84,36 @@ function MedicationBrandsBasePage() {
     });
   const stock = stockPage?.items;
 
-  const [isCreating, setIsCreating] = useState(false);
-  const [editing, setEditing] = useState<Brand | null>(null);
-  const [deleting, setDeleting] = useState<Brand | null>(null);
+  const [dialog, send] = useMachine(dialogMachine);
+  const close = () => send({ type: "close" });
 
+  // Expiry is judged against when the page opened, read once so rendering
+  // stays pure.
+  const [now] = useState(() => new Date());
   const rows = useMemo<BrandView[]>(() => {
-    // Active stock per brand: what is on the shelf, not reserved or gone.
-    const totals = new Map<number, number>();
-    for (const item of stock ?? []) {
-      if (item.stockStatus !== "active") continue;
-      totals.set(
-        item.medicationBrandId,
-        (totals.get(item.medicationBrandId) ?? 0) + item.quantity,
-      );
-    }
+    // Available stock per brand: what an order could take now.
+    const totals = availableQuantityBy(
+      stock ?? [],
+      (item) => item.medicationBrandId,
+      now,
+    );
     return (brands ?? []).map((brand) => ({
       ...brand,
       activeStock: stock ? (totals.get(brand.id) ?? 0) : undefined,
     }));
-  }, [brands, stock]);
+  }, [brands, stock, now]);
+
+  // Dialogs read the live row by id, never a copy taken when they opened.
+  const editId = openRowId(dialog, "edit");
+  const deleteId = openRowId(dialog, "delete");
+  const editing = brands?.find((brand) => brand.id === editId);
+  const deleting = brands?.find((brand) => brand.id === deleteId);
 
   const actionsFor = (brand: Brand, className?: string) => (
     <BrandActions
       brand={brand}
-      onEdit={() => setEditing(brand)}
-      onDelete={() => setDeleting(brand)}
+      onEdit={() => send({ type: "open", mode: "edit", id: brand.id })}
+      onDelete={() => send({ type: "open", mode: "delete", id: brand.id })}
       className={className}
     />
   );
@@ -118,7 +133,7 @@ function MedicationBrandsBasePage() {
     }),
     columnHelper.accessor((brand) => brand.activeStock ?? -1, {
       id: "activeStock",
-      header: "Active stock",
+      header: "Available",
       cell: ({ row }) => (
         <span
           className={cn(
@@ -156,19 +171,33 @@ function MedicationBrandsBasePage() {
     <StockArea
       tab="brands"
       actions={
-        <Button onClick={() => setIsCreating(true)}>
+        <Button onClick={() => send({ type: "create" })}>
           <Plus aria-hidden />
           Add Brand
         </Button>
       }
     >
-      {isCreating && <BrandFormModal onClose={() => setIsCreating(false)} />}
-      {editing && (
-        <BrandFormModal brand={editing} onClose={() => setEditing(null)} />
-      )}
-      {deleting && (
-        <DeleteBrandDialog brand={deleting} onClose={() => setDeleting(null)} />
-      )}
+      {dialog.kind === "create" && <BrandFormModal onClose={close} />}
+      {editId !== null &&
+        (editing ? (
+          <BrandFormModal brand={editing} onClose={close} />
+        ) : (
+          <RowGoneDialog
+            title="Edit Brand"
+            message={BRAND_GONE_MESSAGE}
+            onClose={close}
+          />
+        ))}
+      {deleteId !== null &&
+        (deleting ? (
+          <DeleteBrandDialog brand={deleting} onClose={close} />
+        ) : (
+          <RowGoneDialog
+            title="Delete Brand"
+            message={BRAND_GONE_MESSAGE}
+            onClose={close}
+          />
+        ))}
       <QueryStateView
         isLoading={isLoading}
         isError={isError}
@@ -195,7 +224,7 @@ function MedicationBrandsBasePage() {
                 {brand.activeStock !== undefined ? (
                   <p className="shrink-0 text-right text-sm whitespace-nowrap tabular-nums">
                     <span className="block text-xs text-muted-foreground">
-                      Active stock
+                      Available
                     </span>
                     {formatQuantity(brand.activeStock, brand.unitOfMeasurement)}
                   </p>

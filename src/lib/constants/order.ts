@@ -9,8 +9,5 @@ export const RESOLVED_ORDER_STATUSES = ["APPROVED", "CANCELLED"] as const;
 
 export type ResolvedOrderStatus = (typeof RESOLVED_ORDER_STATUSES)[number];
 
-/** Stock status the order's reserved stock moves to when the order is resolved. */
-export const RESOLVED_STOCK_STATUS = {
-  APPROVED: "dispensed",
-  CANCELLED: "active",
-} as const satisfies Record<ResolvedOrderStatus, string>;
+// The lifecycle (which status follows which, and what it does to the
+// reserved stock) lives in src/lib/domain/order.ts.

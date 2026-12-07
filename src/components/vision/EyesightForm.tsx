@@ -6,7 +6,7 @@ import type { Eyesight } from "@/db/schema/vitals";
 import { visualAcuitySchema, pinholeSchema } from "@/lib/validation/eyesight";
 import { toEyesightPayload } from "@/lib/mappers/eyesight.mapper";
 import { trpc } from "@/utils/trpc";
-import LoadingSpinner from "@/components/LoadingSpinner";
+import QueryStateView from "@/components/interactive/QueryStateView";
 import { AppPanel } from "@/components/app/AppPanel";
 import { Button } from "@/components/ui/button";
 import { SnellenGuide } from "@/components/vision/SnellenGuide";
@@ -17,6 +17,10 @@ import {
   SaveButton,
   useAppForm,
 } from "@/components/form/app-form";
+import {
+  useFormChanged,
+  useStationRecord,
+} from "@/components/form/use-station-record";
 import toast from "react-hot-toast";
 import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
 
@@ -81,77 +85,86 @@ const EYE_SECTIONS: {
   },
 ];
 
+const toFormValues = (record: Eyesight | null): EyesightFormValues => ({
+  ...BLANK_EYESIGHT,
+  ...record,
+});
+
 export function EyesightForm({ visitId }: { visitId: number }) {
-  const { data: eyesightData, isLoading } =
-    trpc.eyesightRouter.getByVisitId.useQuery(
-      { visitId },
-      { enabled: !!visitId },
-    );
+  const query = trpc.eyesightRouter.getByVisitId.useQuery(
+    { visitId },
+    { enabled: !!visitId },
+  );
 
-  if (isLoading) return <LoadingSpinner message="Loading vision data" />;
-
+  // A failed load is an error, never a blank form: saving a blank form would
+  // overwrite the record it failed to load.
   return (
-    <EyesightFormBody
-      key={visitId}
-      visitId={visitId}
-      eyesightData={eyesightData ?? null}
-    />
+    <QueryStateView
+      query={query}
+      // `null` is "no vision record yet": a blank form that creates it.
+      isEmpty={() => false}
+      emptyMessage=""
+      loadingMessage="Loading vision data"
+      errorMessage="The vision record for this visit could not be loaded. Check the connection and try again."
+      onRetry={() => void query.refetch()}
+    >
+      {(eyesight) => (
+        <EyesightFormBody key={visitId} visitId={visitId} loaded={eyesight} />
+      )}
+    </QueryStateView>
   );
 }
 
 function EyesightFormBody({
   visitId,
-  eyesightData,
+  loaded,
 }: {
   visitId: number;
-  eyesightData: Eyesight | null;
+  loaded: Eyesight | null;
 }) {
-  const defaultValues: EyesightFormValues = useMemo(
-    () => ({ ...BLANK_EYESIGHT, ...eyesightData }),
-    [eyesightData],
-  );
-
   const utils = trpc.useUtils();
-
-  const mutationOptions = {
-    onSuccess: (saved: Eyesight) => {
+  const station = useStationRecord<Eyesight, EyesightFormValues>({
+    loaded,
+    toFormValues,
+    onSaved: (saved) => {
       // Seed the cache so a second save updates instead of creating a duplicate
       // while the refetch is pending.
       utils.eyesightRouter.getByVisitId.setData({ visitId }, saved);
-      utils.eyesightRouter.getByVisitId.invalidate({ visitId });
+      void utils.eyesightRouter.getByVisitId.invalidate({ visitId });
       toast.success("Vision record saved successfully!");
-      form.reset({ ...BLANK_EYESIGHT, ...saved });
     },
-    onError: () => toast.error("Failed to save vision record."),
-  };
+    errorMessage: "Failed to save vision record.",
+    reload: () =>
+      void utils.eyesightRouter.getByVisitId.invalidate({ visitId }),
+  });
+  const defaultValues = useMemo(
+    () => toFormValues(station.record),
+    [station.record],
+  );
 
-  const createEyesightMutation =
-    trpc.eyesightRouter.create.useMutation(mutationOptions);
+  const createEyesightMutation = trpc.eyesightRouter.create.useMutation(
+    station.mutationOptions,
+  );
   const updateEyesightMutation =
-    trpc.eyesightRouter.updateByVisitId.useMutation(mutationOptions);
+    trpc.eyesightRouter.updateByVisitId.useMutation(station.mutationOptions);
 
   const form = useAppForm({
     defaultValues,
     validators: { onChange: eyesightFormSchema },
-    onSubmit: ({ value, formApi }) => {
-      if (!formApi.state.isDirty) {
-        toast.error("No form field changed!");
-        return;
-      }
-
-      const payload = { visitId, ...toEyesightPayload(value) };
-
-      if (!eyesightData) {
-        createEyesightMutation.mutate(payload);
-      } else {
-        updateEyesightMutation.mutate(payload);
-      }
-    },
+    onSubmit: ({ value, formApi }) =>
+      station.submit({
+        form: formApi,
+        values: value,
+        baseline: defaultValues,
+        save: (record) => {
+          const payload = { visitId, ...toEyesightPayload(value) };
+          if (record) updateEyesightMutation.mutate(payload);
+          else createEyesightMutation.mutate(payload);
+        },
+      }),
   });
 
-  const isSubmitting =
-    createEyesightMutation.isPending || updateEyesightMutation.isPending;
-  const isDirty = useSelector(form.store, (state) => state.isDirty);
+  const isDirty = useFormChanged(form, defaultValues);
   const [guideOpen, setGuideOpen] = useState(false);
   const currentAcuity = useSelector(form.store, (state): GuideResults => ({
     rightEyeDegree: state.values.rightEyeDegree ?? "",
@@ -171,7 +184,11 @@ function EyesightFormBody({
   }
 
   return (
-    <KeyboardForm onSubmit={form.handleSubmit} aria-label="Vision record">
+    <KeyboardForm
+      onSubmit={form.handleSubmit}
+      busy={station.saving}
+      aria-label="Vision record"
+    >
       <AppPanel
         title="Eyesight"
         description="Right eye first. VA: 6/9, 6/9+2, CF, HM, LP, NLP; pinhole also NI."
@@ -222,8 +239,8 @@ function EyesightFormBody({
         </div>
       </AppPanel>
 
-      <SaveBar dirty={isDirty}>
-        <SaveButton label="Save Records" saving={isSubmitting} />
+      <SaveBar dirty={isDirty} status={station.status}>
+        <SaveButton label="Save Records" saving={station.saving} />
       </SaveBar>
       {guideOpen ? (
         <SnellenGuide

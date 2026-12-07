@@ -4,10 +4,10 @@ import { ScanFace } from "lucide-react";
 import { AppPanel } from "@/components/app/AppPanel";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
-import { Mode } from "@/types/scan";
 import useDebounce from "@/hooks/useDebounce";
 import { createPatientSearch } from "@/lib/utils/patient-search";
-import { useRecentVisitGuard } from "./useRecentVisitGuard";
+import type { ScanFaceEvent } from "@/lib/machines/scanFaceFlow";
+import { useGuardedVisit } from "./useRecentVisitGuard";
 import DuplicateVisitModal from "./DuplicateVisitModal";
 import { useRequiredVillageCode } from "./useRequiredVillageCode";
 import {
@@ -21,41 +21,76 @@ const MAX_RESULTS = 20;
 /**
  * Attach the captured photo to a patient the face search missed: replaces
  * their photo and faceprint, and starts a visit.
+ *
+ * Reports to the page's flow (`src/lib/machines/scanFaceFlow.ts`): the flow is
+ * busy from "Update Face" until the request settles or the duplicate-visit
+ * prompt is cancelled, so the photo cannot be retaken and the mode cannot be
+ * left while the face is being linked.
  */
 export default function LinkExistingPatient({
-  imgDetails,
-  setImgDetails,
-  setMode,
+  photo,
+  busy,
+  send,
 }: {
-  imgDetails: string;
-  setImgDetails: React.Dispatch<React.SetStateAction<string | null>>;
-  setMode: React.Dispatch<React.SetStateAction<Mode>>;
+  photo: string;
+  /** The flow's request is in flight (from the page's flow state). */
+  busy: boolean;
+  send: (event: ScanFaceEvent) => void;
 }) {
   const [searchText, setSearchText] = useState("");
   const debouncedSearchText = useDebounce(searchText, 300);
 
   const { selectedVillageCodeId, ensureVillageCode } = useRequiredVillageCode();
-  const {
-    duplicateVisitConfirmation,
-    isCheckingDuplicate,
-    checkingPatientId,
-    requestConfirmation,
-    confirm,
-    dismiss,
-  } = useRecentVisitGuard();
   const utils = trpc.useUtils();
   const {
     data: patients,
     isLoading,
     isError,
   } = trpc.patientsRouter.listWithLatestVisit.useQuery();
-  const updateFaceMutation = trpc.patientsRouter.updateFace.useMutation();
 
-  const isUpdating = updateFaceMutation.isPending;
-  const isBusy = isCheckingDuplicate || isUpdating;
+  const guard = useGuardedVisit({
+    perform: (patientId) => {
+      if (!ensureVillageCode() || selectedVillageCodeId === null) return false;
+      updateFaceMutation.mutate({
+        id: patientId,
+        patientImage: photo,
+        villageCodeId: selectedVillageCodeId,
+      });
+      return true;
+    },
+    onStopped: () => send({ type: "requestEnded" }),
+  });
+
+  // Outcome handlers on the hook, not the call: they must run even if this
+  // panel is gone by the time the server answers.
+  const updateFaceMutation = trpc.patientsRouter.updateFace.useMutation({
+    onSuccess() {
+      toast.success("Face updated and visit created successfully!");
+      void utils.patientsRouter.invalidate();
+      void utils.visitsRouter.invalidate();
+      guard.succeeded();
+      send({ type: "linked" });
+    },
+    onError(error) {
+      console.error("Error updating patient face:", error);
+      // A missing face needs a retake, not a retry, so surface it directly.
+      toast.error(
+        error.data?.code === "UNPROCESSABLE_CONTENT"
+          ? error.message
+          : "Failed to update face. Please try again.",
+      );
+      guard.failed();
+      send({ type: "requestEnded" });
+    },
+  });
+
+  const isUpdating = updateFaceMutation.isPending || guard.isCreating;
+  const isBusy = busy || guard.busy || updateFaceMutation.isPending;
   const busyPatientId =
-    checkingPatientId ??
-    (isUpdating ? (updateFaceMutation.variables?.id ?? null) : null);
+    guard.activePatientId ??
+    (updateFaceMutation.isPending
+      ? (updateFaceMutation.variables?.id ?? null)
+      : null);
 
   const searchPatients = useMemo(
     () => createPatientSearch(patients ?? []),
@@ -67,52 +102,8 @@ export default function LinkExistingPatient({
   );
 
   function handleUpdateFace(patientId: number) {
-    if (isBusy) {
-      return;
-    }
-
-    if (!ensureVillageCode()) {
-      return;
-    }
-
-    void requestConfirmation(patientId, () => submitUpdateFace(patientId));
-  }
-
-  function submitUpdateFace(patientId: number) {
-    if (updateFaceMutation.isPending) {
-      return;
-    }
-
-    if (!ensureVillageCode() || selectedVillageCodeId === null) {
-      return;
-    }
-
-    updateFaceMutation.mutate(
-      {
-        id: patientId,
-        patientImage: imgDetails,
-        villageCodeId: selectedVillageCodeId,
-      },
-      {
-        onSuccess() {
-          toast.success("Face updated and visit created successfully!");
-          void utils.patientsRouter.invalidate();
-          void utils.visitsRouter.invalidate();
-          dismiss();
-          setImgDetails(null);
-          setMode(Mode.MATCHING);
-        },
-        onError(error) {
-          console.error("Error updating patient face:", error);
-          // A missing face needs a retake, not a retry, so surface it directly.
-          toast.error(
-            error.data?.code === "UNPROCESSABLE_CONTENT"
-              ? error.message
-              : "Failed to update face. Please try again.",
-          );
-        },
-      },
-    );
+    if (isBusy || !ensureVillageCode()) return;
+    if (guard.start(patientId)) send({ type: "requestStarted" });
   }
 
   function renderResults() {
@@ -125,7 +116,7 @@ export default function LinkExistingPatient({
       return <ResultMessage>Loading patients…</ResultMessage>;
     }
 
-    if (isError) {
+    if (isError && !patients) {
       return (
         <ResultMessage tone="error">
           Could not load patients. Please try again.
@@ -163,7 +154,7 @@ export default function LinkExistingPatient({
 
   const results = renderResults();
   const confirmationName = patients?.find(
-    (patient) => patient.id === duplicateVisitConfirmation?.patientId,
+    (patient) => patient.id === guard.confirmation?.patientId,
   )?.name;
 
   return (
@@ -174,7 +165,7 @@ export default function LinkExistingPatient({
         <Button
           variant="outline"
           disabled={isBusy}
-          onClick={() => setMode(Mode.MATCHING)}
+          onClick={() => send({ type: "matchInstead" })}
         >
           Match Instead
         </Button>
@@ -191,18 +182,14 @@ export default function LinkExistingPatient({
       </div>
       {results ? <div className="border-t border-border">{results}</div> : null}
       <DuplicateVisitModal
-        confirmation={duplicateVisitConfirmation}
+        confirmation={guard.confirmation}
         patientName={confirmationName}
         prompt="Updating their face will also start another visit. Continue?"
-        onCancel={() => {
-          if (!updateFaceMutation.isPending) {
-            dismiss();
-          }
-        }}
-        onConfirm={confirm}
+        onCancel={guard.cancel}
+        onConfirm={guard.confirm}
         confirmLabel={isUpdating ? "Updating…" : "Update Face"}
         confirmDisabled={isUpdating}
-        cancelDisabled={isUpdating}
+        cancelDisabled={!guard.canCancel}
       />
     </AppPanel>
   );

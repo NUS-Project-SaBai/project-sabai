@@ -494,6 +494,34 @@ describe("MedicationStockPage", () => {
       expect(shownLocations()).toEqual(["Expired shelf"]);
     });
 
+    it("does not raise expiry alerts for stock that has left the shelf", async () => {
+      const user = userEvent.setup();
+      mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+        {
+          data: stockPage([
+            ...mixedStock,
+            {
+              ...mixedStock[0],
+              id: 4,
+              location: "Discarded shelf",
+              stockStatus: "discarded",
+              isLowStock: false,
+            },
+          ]),
+          isLoading: false,
+        },
+      );
+      renderPage();
+
+      const filters = within(screen.getByRole("group", { name: "Show" }));
+      // Only the live expired batch counts; the discarded one does not.
+      expect(
+        filters.getByRole("button", { name: /Expired/ }),
+      ).toHaveTextContent("Expired1");
+      await user.click(filters.getByRole("button", { name: /Expired/ }));
+      expect(shownLocations()).toEqual(["Expired shelf"]);
+    });
+
     it("offers to clear filters when nothing matches", async () => {
       const user = userEvent.setup();
       renderPage();
@@ -806,6 +834,84 @@ describe("MedicationStockPage", () => {
 
     const toastEl = await screen.findByRole("status");
     expect(toastEl).toHaveTextContent("No fields changed!");
+  });
+
+  it("treats a change that was typed and then undone as no change", async () => {
+    const user = userEvent.setup();
+    const screen = renderPage();
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
+
+    const dialog = await screen.findByRole("dialog");
+    const location = dialog.querySelector('input[name="location"]')!;
+    await user.type(location, "X");
+    await user.type(location, "{Backspace}");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "No fields changed!",
+    );
+    expect(updateMockMutation).not.toHaveBeenCalled();
+  });
+
+  it("tells the user to reopen when the row being edited is split away", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPage();
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    // An order took part of the row: the list now holds only its children.
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: [{ ...MOCK_STOCK[0], id: 99, quantity: 170 }],
+        isLoading: false,
+      },
+    );
+    rerender(
+      <>
+        <MedicationStockBasePage />
+        <Toaster />
+      </>,
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      /split since you opened it/,
+    );
+    expect(
+      within(dialog).queryByRole("button", { name: "Save" }),
+    ).not.toBeInTheDocument();
+    // The header's close button and the footer's both close it.
+    const [, closeButton] = within(dialog).getAllByRole("button", {
+      name: "Close",
+    });
+    await user.click(closeButton);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("disables Save with the reason when the row is reserved while editing", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPage();
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
+    await screen.findByRole("dialog");
+
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: stockPage([{ ...MOCK_STOCK[0], stockStatus: "reserved" }]),
+        isLoading: false,
+      },
+    );
+    rerender(
+      <>
+        <MedicationStockBasePage />
+        <Toaster />
+      </>,
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      /reserved for a pending order/,
+    );
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("saves when location field has been dirtied and saved", async () => {

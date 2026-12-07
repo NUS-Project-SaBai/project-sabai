@@ -1,10 +1,9 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/router";
 import { History, LogOut, Search, type LucideIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { cn } from "cn";
 import { trpc } from "@/utils/trpc";
-import useDebounce from "@/hooks/useDebounce";
 import { useRecentPatients } from "@/hooks/useRecentPatients";
 import { useSignOut } from "@/hooks/useSignOut";
 import {
@@ -16,6 +15,14 @@ import { calculateAge, genderInitial } from "@/lib/utils/patient";
 import { allNavItems, type NavItem } from "@/utils/navigation";
 import { searchPages } from "@/lib/utils/page-search";
 import { PatientCode } from "@/components/PatientCode";
+import { StaleDataNotice } from "@/components/interactive/QueryStateView";
+import { useMachine } from "@/lib/machines/machine";
+import { queryView } from "@/lib/machines/queryView";
+import {
+  activeKey,
+  searchMachine,
+  settledQuery,
+} from "@/lib/machines/universalSearch";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { AllergyFlag } from "@/components/patient/AllergyFlag";
 import type { PatientsRouterListWithLatestVisitItem } from "@/utils/trpc-types";
@@ -36,6 +43,8 @@ interface Group {
   icon?: LucideIcon;
   items: Item[];
 }
+
+const NO_PATIENTS: Patient[] = [];
 
 /** Cap the patient list so typing never blocks on a huge roster. */
 export const MAX_PATIENT_RESULTS = 25;
@@ -92,22 +101,32 @@ function SearchBody({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const listId = useId();
   const optionId = (index: number) => `${listId}-option-${index}`;
-  const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
-  const debounced = useDebounce(query, 120);
+  const [search, send] = useMachine(searchMachine);
+  const query = search.query;
+  const settled = settledQuery(search);
   const signOut = useSignOut();
   const { recentIds, remember } = useRecentPatients();
   const { getPatientLink, target, openLabel } = usePatientSearchLink();
 
-  const {
-    data: patients = [],
-    isLoading,
-    isError,
-    refetch,
-  } = trpc.patientsRouter.listWithLatestVisit.useQuery(undefined, {
-    // Edits invalidate this query, so a recent copy is good enough.
-    staleTime: 60_000,
-  });
+  // Results follow the text once typing pauses (Enter and the arrows don't wait).
+  useEffect(() => {
+    if (search.kind !== "typing") return;
+    const id = window.setTimeout(() => send({ type: "settled" }), 120);
+    return () => window.clearTimeout(id);
+  }, [search, send]);
+
+  const patientsQuery = trpc.patientsRouter.listWithLatestVisit.useQuery(
+    undefined,
+    {
+      // Edits invalidate this query, so a recent copy is good enough.
+      staleTime: 60_000,
+    },
+  );
+  const { refetch } = patientsQuery;
+  // A failed refresh keeps the last list (with a notice), never "no matches".
+  const patientView = queryView(patientsQuery);
+  const patients =
+    patientView.status === "ready" ? patientView.data : NO_PATIENTS;
   const searchPatients = useMemo(
     () => createPatientSearch(patients),
     [patients],
@@ -117,89 +136,106 @@ function SearchBody({ onClose }: { onClose: () => void }) {
     [patients],
   );
 
-  const groups = useMemo<Group[]>(() => {
-    const go = (href: string) => {
-      onClose();
-      void router.push(href);
-    };
-    const openPatient = (patient: Patient, href: string) => {
-      remember(patient.id);
-      go(href);
-    };
-    const patientItem = (patient: Patient): Item => ({
-      key: `patient-${patient.id}`,
-      label: patient.name,
-      patient,
-      run: (record) =>
-        openPatient(
-          patient,
-          record ? `/patient/${patient.id}` : getPatientLink(patient.id),
-        ),
-    });
-    const pageItem = (page: NavItem): Item => ({
-      key: `page-${page.href}`,
-      label: page.name,
-      icon: page.icon,
-      run: () => go(page.href),
-    });
-    const actions: Item[] = [
-      {
-        key: "sign-out",
-        label: "Sign out",
-        icon: LogOut,
-        run: () => {
-          onClose();
-          void signOut();
-        },
-      },
-    ];
-
-    const text = debounced.trim();
-    if (!text) {
-      const recent = recentIds.flatMap((id) => {
-        const patient = patientsById.get(id);
-        return patient ? [patientItem(patient)] : [];
+  const buildGroups = useCallback(
+    (raw: string): Group[] => {
+      const go = (href: string) => {
+        onClose();
+        void router.push(href);
+      };
+      const openPatient = (patient: Patient, href: string) => {
+        remember(patient.id);
+        go(href);
+      };
+      const patientItem = (patient: Patient): Item => ({
+        key: `patient-${patient.id}`,
+        label: patient.name,
+        patient,
+        run: (record) =>
+          openPatient(
+            patient,
+            record ? `/patient/${patient.id}` : getPatientLink(patient.id),
+          ),
       });
+      const pageItem = (page: NavItem): Item => ({
+        key: `page-${page.href}`,
+        label: page.name,
+        icon: page.icon,
+        run: () => go(page.href),
+      });
+      const actions: Item[] = [
+        {
+          key: "sign-out",
+          label: "Sign out",
+          icon: LogOut,
+          run: () => {
+            onClose();
+            signOut();
+          },
+        },
+      ];
+
+      const text = raw.trim();
+      if (!text) {
+        const recent = recentIds.flatMap((id) => {
+          const patient = patientsById.get(id);
+          return patient ? [patientItem(patient)] : [];
+        });
+        return [
+          { title: "Recent patients", icon: History, items: recent },
+          { title: "Go to", items: allNavItems.map(pageItem) },
+        ].filter((group) => group.items.length > 0);
+      }
+
+      const lower = text.toLowerCase();
       return [
-        { title: "Recent patients", icon: History, items: recent },
-        { title: "Go to", items: allNavItems.map(pageItem) },
+        { title: "Go to", items: searchPages(text).map(pageItem) },
+        {
+          title: "Patients",
+          items: searchPatients(text)
+            .slice(0, MAX_PATIENT_RESULTS)
+            .map(patientItem),
+        },
+        {
+          title: "Actions",
+          items: actions.filter(
+            (action) =>
+              action.label.toLowerCase().includes(lower) ||
+              (lower.length >= 3 && "log out logout".includes(lower)),
+          ),
+        },
       ].filter((group) => group.items.length > 0);
-    }
+    },
+    [
+      recentIds,
+      patientsById,
+      searchPatients,
+      getPatientLink,
+      remember,
+      router,
+      onClose,
+      signOut,
+    ],
+  );
 
-    const lower = text.toLowerCase();
-    return [
-      { title: "Go to", items: searchPages(text).map(pageItem) },
-      {
-        title: "Patients",
-        items: searchPatients(text)
-          .slice(0, MAX_PATIENT_RESULTS)
-          .map(patientItem),
-      },
-      {
-        title: "Actions",
-        items: actions.filter(
-          (action) =>
-            action.label.toLowerCase().includes(lower) ||
-            (lower.length >= 3 && "log out logout".includes(lower)),
-        ),
-      },
-    ].filter((group) => group.items.length > 0);
-  }, [
-    debounced,
-    recentIds,
-    patientsById,
-    searchPatients,
-    getPatientLink,
-    remember,
-    router,
-    onClose,
-    signOut,
-  ]);
-
+  const groups = useMemo(() => buildGroups(settled), [buildGroups, settled]);
   const flat = groups.flatMap((group) => group.items);
-  const highlighted = Math.min(activeIndex, Math.max(flat.length - 1, 0));
+
+  // With an empty box the recent patients come first; until they can be
+  // shown, nothing is highlighted, so Enter can't open a section instead.
+  const recentUnavailable = (text: string) =>
+    text.trim() === "" &&
+    recentIds.length > 0 &&
+    (patientView.status === "pending" || patientView.status === "error");
+
+  const highlightedKey = activeKey(
+    search,
+    flat.map((item) => item.key),
+    !recentUnavailable(settled),
+  );
+  const highlighted = flat.findIndex((item) => item.key === highlightedKey);
 
   useEffect(() => {
+    if (highlighted < 0) return;
     document
       .getElementById(optionId(highlighted))
       ?.scrollIntoView?.({ block: "nearest" });
@@ -208,20 +244,35 @@ function SearchBody({ onClose }: { onClose: () => void }) {
   }, [highlighted]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    const count = flat.length;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (count) setActiveIndex((highlighted + 1) % count);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (count) setActiveIndex((highlighted - 1 + count) % count);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      flat[highlighted]?.run(event.shiftKey);
+    if (
+      event.key !== "ArrowDown" &&
+      event.key !== "ArrowUp" &&
+      event.key !== "Enter"
+    ) {
+      return;
     }
+    event.preventDefault();
+    // The keys act on the text in the box, even before the list catches up.
+    const items =
+      search.kind === "typing"
+        ? buildGroups(query).flatMap((group) => group.items)
+        : flat;
+    const keys = items.map((item) => item.key);
+    const current = activeKey(search, keys, !recentUnavailable(query));
+    if (event.key === "Enter") {
+      send({ type: "settled" });
+      items.find((item) => item.key === current)?.run(event.shiftKey);
+      return;
+    }
+    send({
+      type: "moved",
+      delta: event.key === "ArrowDown" ? 1 : -1,
+      keys,
+      active: current,
+    });
   };
 
-  const searching = debounced.trim() !== "";
+  const searching = settled.trim() !== "";
   const summary = searching
     ? flat.length
       ? `${flat.length} result${flat.length === 1 ? "" : "s"}`
@@ -242,7 +293,7 @@ function SearchBody({ onClose }: { onClose: () => void }) {
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={
-            flat.length ? optionId(highlighted) : undefined
+            highlighted >= 0 ? optionId(highlighted) : undefined
           }
           autoComplete="off"
           autoCapitalize="off"
@@ -251,10 +302,9 @@ function SearchBody({ onClose }: { onClose: () => void }) {
           placeholder="Patient name, ID, phone, or a section…"
           className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground touch:text-base"
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setActiveIndex(0);
-          }}
+          onChange={(event) =>
+            send({ type: "typed", query: event.target.value })
+          }
           onKeyDown={onKeyDown}
         />
         <DialogPrimitive.Close className="flex size-9 shrink-0 items-center justify-center text-sm text-muted-foreground hover:bg-accent touch:size-11">
@@ -264,7 +314,7 @@ function SearchBody({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {isError && patients.length === 0 ? (
+        {patientView.status === "error" ? (
           <p className="flex items-center justify-center gap-2 px-3 py-4 text-sm text-destructive">
             Patients could not be loaded.
             <button
@@ -276,11 +326,26 @@ function SearchBody({ onClose }: { onClose: () => void }) {
             </button>
           </p>
         ) : null}
-        {searching && flat.length === 0 && !isError ? (
+        {"refreshError" in patientView &&
+        patientView.refreshError !== undefined ? (
+          <StaleDataNotice onRetry={() => void refetch()} />
+        ) : null}
+        {searching && flat.length === 0 && patientView.status !== "error" ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-            {isLoading
+            {patientView.status === "pending"
               ? "Loading patients…"
-              : `Nothing matches “${debounced.trim()}”.`}
+              : `Nothing matches “${settled.trim()}”.`}
+          </p>
+        ) : null}
+        {!searching &&
+        recentUnavailable(settled) &&
+        patientView.status === "pending" ? (
+          <p
+            role="status"
+            className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs text-muted-foreground"
+          >
+            <History aria-hidden className="size-3.5" />
+            Loading recent patients…
           </p>
         ) : null}
         <ul
@@ -314,7 +379,8 @@ function SearchBody({ onClose }: { onClose: () => void }) {
                       data-patient-id={item.patient?.id}
                       onClick={() => item.run(false)}
                       onMouseMove={() => {
-                        if (!active) setActiveIndex(index);
+                        if (!active)
+                          send({ type: "highlighted", key: item.key });
                       }}
                       className={cn(
                         "flex cursor-pointer items-center gap-2.5 px-3 py-1.5 touch:min-h-12 touch:py-2",

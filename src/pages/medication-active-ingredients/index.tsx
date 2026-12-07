@@ -10,13 +10,20 @@ import IngredientFormModal from "@/components/medication-active-ingredients/Ingr
 import DeleteIngredientDialog from "@/components/medication-active-ingredients/DeleteIngredientDialog";
 import { StockArea } from "@/components/medication-stock/StockArea";
 import { formatQuantity } from "@/components/medication-stock/quantity";
+import { RowGoneDialog } from "@/components/medication-stock/RowGoneDialog";
 import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
+import { availableQuantityBy, stockLevel } from "@/lib/domain/medicationStock";
+import { useMachine } from "@/lib/machines/machine";
+import { openRowId, rowDialogMachine } from "@/lib/machines/rowDialog";
 import { trpc } from "@/utils/trpc";
 import type { MedicationActiveIngredientsRouterListItem } from "@/utils/trpc-types";
 
 type Ingredient = MedicationActiveIngredientsRouterListItem;
 type IngredientView = Ingredient & {
-  /** Active stock across brands; undefined until the stock list loads. */
+  /**
+   * Available stock across brands (active, unexpired: see
+   * `isAvailableStock`); undefined until the stock list loads.
+   */
   activeStock: number | undefined;
   brandCount: number | undefined;
 };
@@ -26,10 +33,19 @@ const EMPTY_MESSAGE =
 
 const columnHelper = createColumnHelper<IngredientView>();
 
-/** "Out" at zero, "Low" at or below the threshold (as the stock list flags it). */
+const dialogMachine = rowDialogMachine<"edit" | "delete">();
+
+const INGREDIENT_GONE_MESSAGE =
+  "This active ingredient is no longer in the list. It may have been deleted; close this and check the list again.";
+
+/**
+ * "Out" at zero, "Low" at or below the threshold: the same `stockLevel` of
+ * available stock the stock list flags and orders can take.
+ */
 function StockLevelBadge({ ingredient }: { ingredient: IngredientView }) {
   if (ingredient.activeStock === undefined) return null;
-  if (ingredient.activeStock === 0) {
+  const level = stockLevel(ingredient.activeStock, ingredient.fallBelow);
+  if (level === "out") {
     return (
       <Badge variant="destructive">
         <TriangleAlert aria-hidden />
@@ -37,7 +53,7 @@ function StockLevelBadge({ ingredient }: { ingredient: IngredientView }) {
       </Badge>
     );
   }
-  if (ingredient.activeStock <= ingredient.fallBelow) {
+  if (level === "low") {
     return (
       <Badge variant="warning">
         <TriangleAlert aria-hidden />
@@ -106,19 +122,18 @@ function MedicationActiveIngredientsBasePage() {
   const { data: brands } =
     trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
 
-  const [isCreating, setIsCreating] = useState(false);
-  const [editing, setEditing] = useState<Ingredient | null>(null);
-  const [deleting, setDeleting] = useState<Ingredient | null>(null);
+  const [dialog, send] = useMachine(dialogMachine);
+  const close = () => send({ type: "close" });
 
+  // Expiry is judged against when the page opened, read once so rendering
+  // stays pure.
+  const [now] = useState(() => new Date());
   const rows = useMemo<IngredientView[]>(() => {
-    const totals = new Map<number, number>();
-    for (const item of stock ?? []) {
-      if (item.stockStatus !== "active") continue;
-      totals.set(
-        item.medicationActiveIngredientId,
-        (totals.get(item.medicationActiveIngredientId) ?? 0) + item.quantity,
-      );
-    }
+    const totals = availableQuantityBy(
+      stock ?? [],
+      (item) => item.medicationActiveIngredientId,
+      now,
+    );
     const brandCounts = new Map<number, number>();
     for (const brand of brands ?? []) {
       brandCounts.set(
@@ -131,13 +146,21 @@ function MedicationActiveIngredientsBasePage() {
       activeStock: stock ? (totals.get(ingredient.id) ?? 0) : undefined,
       brandCount: brands ? (brandCounts.get(ingredient.id) ?? 0) : undefined,
     }));
-  }, [ingredients, stock, brands]);
+  }, [ingredients, stock, brands, now]);
+
+  // Dialogs read the live row by id, never a copy taken when they opened.
+  const editId = openRowId(dialog, "edit");
+  const deleteId = openRowId(dialog, "delete");
+  const editing = ingredients?.find((ingredient) => ingredient.id === editId);
+  const deleting = ingredients?.find(
+    (ingredient) => ingredient.id === deleteId,
+  );
 
   const actionsFor = (ingredient: Ingredient, className?: string) => (
     <IngredientActions
       ingredient={ingredient}
-      onEdit={() => setEditing(ingredient)}
-      onDelete={() => setDeleting(ingredient)}
+      onEdit={() => send({ type: "open", mode: "edit", id: ingredient.id })}
+      onDelete={() => send({ type: "open", mode: "delete", id: ingredient.id })}
       className={className}
     />
   );
@@ -165,7 +188,7 @@ function MedicationActiveIngredientsBasePage() {
     }),
     columnHelper.accessor((ingredient) => ingredient.activeStock ?? -1, {
       id: "activeStock",
-      header: "Active stock",
+      header: "Available",
       cell: ({ row }) => (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap tabular-nums">
           {formatQuantity(
@@ -207,27 +230,33 @@ function MedicationActiveIngredientsBasePage() {
     <StockArea
       tab="ingredients"
       actions={
-        <Button onClick={() => setIsCreating(true)}>
+        <Button onClick={() => send({ type: "create" })}>
           <Plus aria-hidden />
           Add Active Ingredient
         </Button>
       }
     >
-      {isCreating && (
-        <IngredientFormModal onClose={() => setIsCreating(false)} />
-      )}
-      {editing && (
-        <IngredientFormModal
-          ingredient={editing}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {deleting && (
-        <DeleteIngredientDialog
-          ingredient={deleting}
-          onClose={() => setDeleting(null)}
-        />
-      )}
+      {dialog.kind === "create" && <IngredientFormModal onClose={close} />}
+      {editId !== null &&
+        (editing ? (
+          <IngredientFormModal ingredient={editing} onClose={close} />
+        ) : (
+          <RowGoneDialog
+            title="Edit Active Ingredient"
+            message={INGREDIENT_GONE_MESSAGE}
+            onClose={close}
+          />
+        ))}
+      {deleteId !== null &&
+        (deleting ? (
+          <DeleteIngredientDialog ingredient={deleting} onClose={close} />
+        ) : (
+          <RowGoneDialog
+            title="Delete Active Ingredient"
+            message={INGREDIENT_GONE_MESSAGE}
+            onClose={close}
+          />
+        ))}
       <QueryStateView
         isLoading={isLoading}
         isError={isError}
@@ -260,7 +289,7 @@ function MedicationActiveIngredientsBasePage() {
                 {ingredient.activeStock !== undefined ? (
                   <div className="flex shrink-0 flex-col items-end text-sm whitespace-nowrap tabular-nums">
                     <span className="text-xs text-muted-foreground">
-                      Active stock
+                      Available
                     </span>
                     <span className="flex items-center gap-1.5">
                       <StockLevelBadge ingredient={ingredient} />

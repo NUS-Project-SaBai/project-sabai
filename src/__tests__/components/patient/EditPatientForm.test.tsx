@@ -58,7 +58,6 @@ it("prefills and submits unchanged DOB as ISO while preserving the contact", asy
       dateOfBirth: "1985-03-15",
       contactNo: " +65 123-456 ",
     }),
-    expect.anything(),
   );
 });
 it("allows saving without an identification number", async () => {
@@ -69,7 +68,6 @@ it("allows saving without an identification number", async () => {
   await user.click(screen.getByRole("button", { name: "Save Changes" }));
   expect(mutate).toHaveBeenCalledWith(
     expect.objectContaining({ identificationNumber: "" }),
-    expect.anything(),
   );
 });
 it("requires DOB and contact before submitting a changed ISO DOB", async () => {
@@ -89,7 +87,6 @@ it("requires DOB and contact before submitting a changed ISO DOB", async () => {
   await user.click(screen.getByRole("button", { name: "Save Changes" }));
   expect(mutate).toHaveBeenCalledWith(
     expect.objectContaining({ dateOfBirth: "2024-02-29", contactNo: "0123" }),
-    expect.anything(),
   );
 });
 

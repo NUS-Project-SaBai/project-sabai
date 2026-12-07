@@ -231,14 +231,7 @@ describe("MedicationBrandsBasePage", () => {
     render(<MedicationBrandsBasePage />);
 
     assertTableContents(screen.getByRole("table"), [
-      [
-        "Brand",
-        "Active Ingredient",
-        "Unit",
-        "Active stock",
-        "Remarks",
-        "Actions",
-      ],
+      ["Brand", "Active Ingredient", "Unit", "Available", "Remarks", "Actions"],
       ["Panadol", "Paracetamol", "mg", "500 mg", "test", "EditDelete"],
     ]);
   });
@@ -329,6 +322,33 @@ describe("MedicationBrandsBasePage", () => {
     );
 
     await user.click(inTable().getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "No form field changed!",
+    );
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("treats an edit that was typed and then undone as no change", async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn();
+
+    mockTrpc.medicationBrandRouter.update.useMutation.mockReturnValue({
+      mutate,
+    });
+
+    render(
+      <>
+        <MedicationBrandsBasePage />
+        <Toaster />
+      </>,
+    );
+
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
+    const nameInput = document.querySelector('input[name="name"]')!;
+    await user.type(nameInput, "X");
+    await user.type(nameInput, "{Backspace}");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -450,7 +470,7 @@ describe("MedicationBrandsBasePage", () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it("shows a dependency error toast and closes the deletion modal", async () => {
+  it("shows a dependency error toast and keeps the deletion modal open", async () => {
     const user = userEvent.setup();
     const mutate = vi.fn();
 
@@ -476,10 +496,14 @@ describe("MedicationBrandsBasePage", () => {
     );
 
     expect(mutate).toHaveBeenCalledWith({ id: 1 });
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    // The open dialog aria-hides the page's toaster, hence `hidden`.
+    expect(
+      await screen.findByRole("status", { hidden: true }),
+    ).toHaveTextContent(
       "Error! Check that there are no stock records that depend on this brand.",
     );
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    // Stays open on error so the user sees what failed; Cancel closes it.
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     expect(invalidate).not.toHaveBeenCalled();
   });
 

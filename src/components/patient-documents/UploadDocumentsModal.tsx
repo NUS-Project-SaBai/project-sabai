@@ -68,9 +68,10 @@ export default function UploadDocumentsModal({
 
   return (
     <Modal
-      title={title}
-      // Closing mid-upload would hide any failure message.
-      onClose={() => !isUploading && onClose()}
+      title="Upload Document"
+      onClose={onClose}
+      // Closing mid-upload would hide its outcome (and the failed files).
+      canClose={!isUploading}
       maxWidthClassName="max-w-2xl"
     >
       <ModalToast />

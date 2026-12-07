@@ -205,7 +205,7 @@ describe("MedicationActiveIngredientsPage", () => {
         "Active Ingredient",
         "Unit",
         "Low at",
-        "Active stock",
+        "Available",
         "Brands",
         "Remarks",
         "Actions",
@@ -220,6 +220,27 @@ describe("MedicationActiveIngredientsPage", () => {
   it("flags an ingredient with no active stock as out", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       { data: stockPage([]), isLoading: false },
+    );
+
+    render(<MedicationActiveIngredientsBasePage />);
+
+    const cell = inTable().getByRole("cell", { name: /^0 mg/ });
+    expect(within(cell).getByText("Out")).toBeInTheDocument();
+  });
+
+  it("flags an ingredient whose only active stock has expired as out", () => {
+    // Expired stock cannot be ordered, so it is not available.
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: stockPage([
+          {
+            ...mockStock[0],
+            quantity: 5000,
+            expiry: new Date(Date.now() - 2 * 86_400_000),
+          },
+        ]),
+        isLoading: false,
+      },
     );
 
     render(<MedicationActiveIngredientsBasePage />);
@@ -466,7 +487,7 @@ describe("MedicationActiveIngredientsPage", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("rejects deletion of active ingredients that are in use by medication brands with a toast and closes the modal", async () => {
+  it("rejects deletion of active ingredients that are in use by medication brands with a toast and keeps the modal open", async () => {
     const user = userEvent.setup();
 
     const mockDBError = new Error(
@@ -504,11 +525,15 @@ describe("MedicationActiveIngredientsPage", () => {
     });
     await user.click(confirmButton);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    // The open dialog aria-hides the page's toaster, hence `hidden`.
+    expect(
+      await screen.findByRole("status", { hidden: true }),
+    ).toHaveTextContent(
       "Error! Check that there are no brands that depend on this active ingredient.",
     );
 
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    // Stays open on error so the user sees what failed; Cancel closes it.
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
   it("displays a toast confirmation if an active ingredient has been deleted", async () => {

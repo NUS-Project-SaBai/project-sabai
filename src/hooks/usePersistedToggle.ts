@@ -12,18 +12,22 @@ function read(key: string | undefined): boolean | null {
 
 /**
  * An open/closed flag remembered on this device under `key` (not remembered
- * without one). Falls back to `defaultOpen` until the user toggles it.
+ * without one). Until the user toggles it (here or on an earlier visit) it
+ * follows `defaultOpen`, including later changes, e.g. a notes panel that
+ * opens once its saved note has loaded.
  */
 export function usePersistedToggle(
   key: string | undefined,
   defaultOpen: boolean,
 ) {
   const storageKey = key ? `sabai.panel.${key}` : undefined;
-  const [open, setOpen] = useState(() => read(storageKey) ?? defaultOpen);
+  /** The user's choice; `null` until they make one. */
+  const [choice, setChoice] = useState<boolean | null>(() => read(storageKey));
+  const open = choice ?? defaultOpen;
 
   const toggle = useCallback(() => {
     const next = !open;
-    setOpen(next);
+    setChoice(next);
     if (storageKey) {
       try {
         window.localStorage.setItem(storageKey, next ? "1" : "0");

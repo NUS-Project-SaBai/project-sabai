@@ -37,8 +37,8 @@ export const absentPresentRadioOptions: TypedRadioOption<boolean>[] = [
  * A single-choice answer as a row of segmented chips that stores each
  * option's typed value (e.g. booleans), unlike the string-only
  * `RadioGroupField`. Native radios underneath, so arrow keys move between
- * options. With `clearable`, choosing the selected option again clears the
- * answer to `null`.
+ * options. With `clearable`, clicking or tapping the selected option again
+ * clears the answer to `null`; Space on it keeps it (Space selects).
  */
 export function TypedRadioField<T extends TypedRadioValue>({
   field,
@@ -89,9 +89,11 @@ export function TypedRadioField<T extends TypedRadioValue>({
                 value={String(option.value)}
                 checked={isSelected}
                 onChange={() => field.handleChange(option.value)}
-                onClick={() => {
-                  // A click on the checked radio fires no change event.
-                  if (clearable && isSelected) field.handleChange(null);
+                onClick={(event) => {
+                  // A click on the checked radio fires no change event. Space
+                  // also "clicks" it, with `detail` 0: only a pointer clears.
+                  if (clearable && isSelected && event.detail > 0)
+                    field.handleChange(null);
                 }}
                 onBlur={field.handleBlur}
                 className="sr-only"
