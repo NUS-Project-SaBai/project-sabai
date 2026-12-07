@@ -10,6 +10,11 @@ import IngredientFormModal from "@/components/medication-active-ingredients/Ingr
 import DeleteIngredientDialog from "@/components/medication-active-ingredients/DeleteIngredientDialog";
 import { StockArea } from "@/components/medication-stock/StockArea";
 import { formatQuantity } from "@/components/medication-stock/quantity";
+import { RowGoneDialog } from "@/components/medication-stock/RowGoneDialog";
+import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
+import { availableQuantityBy, stockLevel } from "@/lib/domain/medicationStock";
+import { useMachine } from "@/lib/machines/machine";
+import { openRowId, rowDialogMachine } from "@/lib/machines/rowDialog";
 import { trpc } from "@/utils/trpc";
 import type { MedicationActiveIngredientsRouterListItem } from "@/utils/trpc-types";
 
@@ -96,8 +101,12 @@ function MedicationActiveIngredientsBasePage() {
     isError,
     refetch,
   } = trpc.medicationActiveIngredientsRouter.list.useQuery();
-  const { data: stock } =
-    trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery();
+  const { data: stockPage } =
+    trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery({
+      page: 1,
+      pageSize: MAX_STOCK_PAGE_SIZE,
+    });
+  const stock = stockPage?.items;
   const { data: brands } =
     trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
 

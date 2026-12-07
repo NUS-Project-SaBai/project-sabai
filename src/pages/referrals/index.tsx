@@ -16,7 +16,9 @@ import { ReferralStatusFilter } from "@/components/referrals/ReferralStatusFilte
 import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
 import type { ReferralState } from "@/lib/constants/referralStates";
 import { formatShortVisitDate } from "@/lib/utils/visit";
+import { paths } from "@/utils/paths";
 import { trpc } from "@/utils/trpc";
+import type { ReferralRouterListItem } from "@/utils/trpc-types";
 
 type Referral = ReferralRouterListItem;
 

@@ -55,12 +55,15 @@ export function StockArea({
 }) {
   // React Query shares these with the tab's own list; they feed the counts.
   const stock =
-    trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery();
+    trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery({
+      page: 1,
+      pageSize: 1,
+    });
   const brands =
     trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
   const ingredients = trpc.medicationActiveIngredientsRouter.list.useQuery();
   const counts: Record<StockTab, number | undefined> = {
-    stock: stock.data?.length,
+    stock: stock.data?.total,
     brands: brands.data?.length,
     ingredients: ingredients.data?.length,
   };

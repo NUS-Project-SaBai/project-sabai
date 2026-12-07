@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, ChevronRight, MapPin } from "lucide-react";
+import { Building2, Bus, ChevronRight, MapPin } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
 import { AppPanel } from "@/components/app/AppPanel";
@@ -21,7 +21,7 @@ const settingsItems = [
   {
     name: "Referral Runs",
     href: paths.settingsReferralRuns(),
-    icon: MdOutlineDirectionsBus,
+    icon: Bus,
     description: "Manage bus run dates and times.",
   },
 ];

@@ -33,7 +33,9 @@ export const stockPageStatusValues = MEDICATION_STATUS_VALUES.filter(
     !isStockLocked(status),
 );
 
-/** Sort order for the stock list: active first, then reserved, then the rest. */
+// Position of each status on the medication stock page, top to bottom.
+// Statuses sharing a rank are interleaved. Typed against the status enum so a new
+// status fails to compile until it is given a rank.
 export const STOCK_STATUS_DISPLAY_RANK = {
   active: 0,
   reserved: 1,
