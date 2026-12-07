@@ -46,6 +46,7 @@ vi.mock("@/utils/trpc", () => ({
       create: { useMutation: vi.fn() },
       update: { useMutation: vi.fn() },
     },
+    filesRouter: { listByVisitId: { useQuery: vi.fn() } },
   },
 }));
 
@@ -55,6 +56,7 @@ const visitsQuery = vi.mocked(trpc.visitsRouter.getByPatientId.useQuery);
 const dentalQuery = vi.mocked(trpc.dentalRouter.getByVisitId.useQuery);
 const createMutation = vi.mocked(trpc.dentalRouter.create.useMutation);
 const updateMutation = vi.mocked(trpc.dentalRouter.update.useMutation);
+const attachmentsQuery = vi.mocked(trpc.filesRouter.listByVisitId.useQuery);
 const latest = { id: 20, date: new Date("2025-06-15T10:30:00") };
 const older = { id: 10, date: new Date("2024-06-15T10:30:00") };
 
@@ -107,6 +109,11 @@ beforeEach(() => {
     mutate: updateMutate,
     isPending: false,
   } as unknown as ReturnType<typeof updateMutation>);
+  attachmentsQuery.mockReturnValue({
+    data: [],
+    isLoading: false,
+    isError: false,
+  } as unknown as ReturnType<typeof attachmentsQuery>);
   router.mockReturnValue({
     query: { id: "1" },
     isReady: true,
@@ -126,6 +133,12 @@ beforeEach(() => {
 test("selects the newest visit and preserves a manual choice on refetch, then resets for a different patient", async () => {
   const user = userEvent.setup();
   const { rerender } = render(<PatientDentalPage />);
+  expect(
+    screen.getByText("No attachments for this consultation."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Upload Document" }),
+  ).toBeInTheDocument();
   const latestDate = formatVisitDate(latest.date);
   const olderDate = formatVisitDate(older.date);
   await waitFor(() =>

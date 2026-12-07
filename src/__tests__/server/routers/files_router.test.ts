@@ -16,7 +16,7 @@ import { appRouter } from "@/server/routers/_app";
 import { db } from "@/db/drizzle";
 import type { Context } from "@/server/context";
 import { getLinkedTestUser } from "./testUsers";
-import { files, patients } from "@/db/schema";
+import { files, patients, visits, villageCodes } from "@/db/schema";
 import { patientKeyPrefix } from "@/server/utils/s3";
 
 // No S3 here: every key reads back as an uploaded JPEG.
@@ -27,6 +27,7 @@ vi.mock("@/server/utils/s3", async (importOriginal) => ({
       size: 100,
       contentType: "image/jpeg",
     })),
+    getViewUrl: vi.fn(async (key: string) => `https://view.example/${key}`),
     delete: vi.fn(async () => {}),
   },
 }));
@@ -47,6 +48,8 @@ let caller: ReturnType<typeof appRouter.createCaller>;
 
 describe("filesRouter (integration)", () => {
   let patientId: number;
+  let villageCodeId: number;
+  let visitId: number;
 
   beforeAll(async () => {
     const { authUserId } = await getLinkedTestUser();
@@ -58,6 +61,18 @@ describe("filesRouter (integration)", () => {
       .insert(patients)
       .values(SEED_PATIENT)
       .returning({ id: patients.id });
+    [{ id: villageCodeId }] = await db
+      .insert(villageCodes)
+      .values({
+        code: "FILETEST",
+        name: "Files Test Village",
+        colorHex: "#16A085",
+      })
+      .returning({ id: villageCodes.id });
+    [{ id: visitId }] = await db
+      .insert(visits)
+      .values({ patientId, villageCodeId })
+      .returning({ id: visits.id });
   });
 
   afterEach(async () => {
@@ -66,7 +81,9 @@ describe("filesRouter (integration)", () => {
 
   afterAll(async () => {
     await db.delete(files).where(eq(files.patientId, patientId));
+    await db.delete(visits).where(eq(visits.id, visitId));
     await db.delete(patients).where(eq(patients.id, patientId));
+    await db.delete(villageCodes).where(eq(villageCodes.id, villageCodeId));
   });
 
   describe("confirmUpload()", () => {
@@ -111,6 +128,27 @@ describe("filesRouter (integration)", () => {
         id: first.id,
         fileName: "first.jpg",
         description: "First attempt",
+      });
+    });
+
+    it("links consultation uploads to their visit and lists them with view links", async () => {
+      const key = `${patientKeyPrefix(patientId)}${randomUUID()}`;
+      const { id } = await caller.filesRouter.confirmUpload({
+        patientId,
+        visitId,
+        key,
+        fileName: "xray.jpg",
+        description: "Dental X-ray",
+      });
+
+      const attachments = await caller.filesRouter.listByVisitId({ visitId });
+      expect(attachments).toHaveLength(1);
+      expect(attachments[0]).toMatchObject({
+        id,
+        patientId,
+        fileName: "xray.jpg",
+        description: "Dental X-ray",
+        fileUrl: `https://view.example/${key}`,
       });
     });
   });
