@@ -174,8 +174,8 @@ function DentalConsultationFormBody({
       <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-6">
         <DentalHistorySection />
         <ChiefComplaintSection />
-        <DentalAttachments patientId={patientId} visitId={visitId} />
         <MouthPhotoSection patientId={patientId} saved={record} />
+        <DentalAttachments patientId={patientId} visitId={visitId} />
         <ClinicalExaminationSection />
         <DentalDiagnosisSection />
         <TreatmentProvidedSection />

@@ -130,6 +130,16 @@ beforeEach(() => {
   } as unknown as ReturnType<typeof visitsQuery>);
 });
 
+test("places the dental upload button under the mouth photo", () => {
+  render(<PatientDentalPage />);
+  const mouthPhoto = screen.getByRole("heading", { name: "Mouth Photo" });
+  const upload = screen.getByRole("button", { name: "Upload Document" });
+  expect(
+    mouthPhoto.compareDocumentPosition(upload) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
 test("selects the newest visit and preserves a manual choice on refetch, then resets for a different patient", async () => {
   const user = userEvent.setup();
   const { rerender } = render(<PatientDentalPage />);
