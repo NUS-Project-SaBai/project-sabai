@@ -28,7 +28,6 @@ import { paths } from "@/utils/paths";
 import { Badge } from "@/components/ui/badge";
 import {
   ExpiredBadge,
-  isExpired,
 } from "@/components/medication-stock/ExpiryStatus";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
