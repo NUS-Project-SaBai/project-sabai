@@ -52,9 +52,7 @@ export async function proxy(request: NextRequest) {
     "Supabase/Auth/refresh",
     () => supabase.auth.getClaims(),
   );
-  const user = claimsData?.claims?.sub
-    ? { id: claimsData.claims.sub }
-    : null;
+  const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null;
 
   // Use request.nextUrl (NextURL object) throughout — never request.url (plain string)
   const { pathname } = request.nextUrl;

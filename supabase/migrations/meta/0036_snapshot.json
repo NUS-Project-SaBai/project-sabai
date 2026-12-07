@@ -86,12 +86,8 @@
           "name": "broadcasts_created_by_users_id_fk",
           "tableFrom": "broadcasts",
           "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -162,12 +158,8 @@
           "name": "consults_doctor_id_users_id_fk",
           "tableFrom": "consults",
           "tableTo": "users",
-          "columnsFrom": [
-            "doctor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["doctor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -175,12 +167,8 @@
           "name": "consults_visit_id_visits_id_fk",
           "tableFrom": "consults",
           "tableTo": "visits",
-          "columnsFrom": [
-            "visit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["visit_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -226,12 +214,8 @@
           "name": "diagnosis_consult_id_consults_id_fk",
           "tableFrom": "diagnosis",
           "tableTo": "consults",
-          "columnsFrom": [
-            "consult_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["consult_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -529,12 +513,8 @@
           "name": "dental_visit_id_visits_id_fk",
           "tableFrom": "dental",
           "tableTo": "visits",
-          "columnsFrom": [
-            "visit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["visit_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -544,9 +524,7 @@
         "dental_visit_id_unique": {
           "name": "dental_visit_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "visit_id"
-          ]
+          "columns": ["visit_id"]
         }
       },
       "policies": {},
@@ -582,12 +560,8 @@
           "name": "dental_diagnosis_dental_id_dental_id_fk",
           "tableFrom": "dental_diagnosis",
           "tableTo": "dental",
-          "columnsFrom": [
-            "dental_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["dental_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -682,12 +656,8 @@
           "name": "files_patient_id_patients_id_fk",
           "tableFrom": "files",
           "tableTo": "patients",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["patient_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -697,9 +667,7 @@
         "files_s3_key_unique": {
           "name": "files_s3_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "s3_key"
-          ]
+          "columns": ["s3_key"]
         }
       },
       "policies": {},
@@ -850,12 +818,8 @@
           "name": "visits_patient_id_patients_id_fk",
           "tableFrom": "visits",
           "tableTo": "patients",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["patient_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -863,12 +827,8 @@
           "name": "visits_village_code_id_village_codes_id_fk",
           "tableFrom": "visits",
           "tableTo": "village_codes",
-          "columnsFrom": [
-            "village_code_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["village_code_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -957,12 +917,8 @@
           "name": "medication_brands_active_ingredient_id_medication_active_ingredients_id_fk",
           "tableFrom": "medication_brands",
           "tableTo": "medication_active_ingredients",
-          "columnsFrom": [
-            "active_ingredient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["active_ingredient_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1029,12 +985,8 @@
           "name": "medication_stock_medication_brand_id_medication_brands_id_fk",
           "tableFrom": "medication_stock",
           "tableTo": "medication_brands",
-          "columnsFrom": [
-            "medication_brand_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["medication_brand_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1068,12 +1020,8 @@
           "name": "order_items_order_id_orders_id_fk",
           "tableFrom": "order_items",
           "tableTo": "orders",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1081,12 +1029,8 @@
           "name": "order_items_stock_id_medication_stock_id_fk",
           "tableFrom": "order_items",
           "tableTo": "medication_stock",
-          "columnsFrom": [
-            "stock_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["stock_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1094,10 +1038,7 @@
       "compositePrimaryKeys": {
         "order_items_order_id_stock_id_pk": {
           "name": "order_items_order_id_stock_id_pk",
-          "columns": [
-            "order_id",
-            "stock_id"
-          ]
+          "columns": ["order_id", "stock_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1148,12 +1089,8 @@
           "name": "orders_consult_id_consults_id_fk",
           "tableFrom": "orders",
           "tableTo": "consults",
-          "columnsFrom": [
-            "consult_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["consult_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1246,12 +1183,8 @@
           "name": "stock_changes_stock_id_medication_stock_id_fk",
           "tableFrom": "stock_changes",
           "tableTo": "medication_stock",
-          "columnsFrom": [
-            "stock_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["stock_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1259,12 +1192,8 @@
           "name": "stock_changes_user_id_users_id_fk",
           "tableFrom": "stock_changes",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1379,10 +1308,7 @@
         "referral_runs_date_time_unique": {
           "name": "referral_runs_date_time_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "date",
-            "time"
-          ]
+          "columns": ["date", "time"]
         }
       },
       "policies": {},
@@ -1547,12 +1473,8 @@
           "name": "referrals_referred_to_id_referral_partners_id_fk",
           "tableFrom": "referrals",
           "tableTo": "referral_partners",
-          "columnsFrom": [
-            "referred_to_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["referred_to_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1560,12 +1482,8 @@
           "name": "referrals_consult_id_consults_id_fk",
           "tableFrom": "referrals",
           "tableTo": "consults",
-          "columnsFrom": [
-            "consult_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["consult_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1573,12 +1491,8 @@
           "name": "referrals_member_in_charge_id_users_id_fk",
           "tableFrom": "referrals",
           "tableTo": "users",
-          "columnsFrom": [
-            "member_in_charge_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["member_in_charge_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1586,12 +1500,8 @@
           "name": "referrals_referral_run_id_referral_runs_id_fk",
           "tableFrom": "referrals",
           "tableTo": "referral_runs",
-          "columnsFrom": [
-            "referral_run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["referral_run_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1599,12 +1509,8 @@
           "name": "referrals_member_on_run_id_users_id_fk",
           "tableFrom": "referrals",
           "tableTo": "users",
-          "columnsFrom": [
-            "member_on_run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["member_on_run_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1612,12 +1518,8 @@
           "name": "referrals_member_who_paid_id_users_id_fk",
           "tableFrom": "referrals",
           "tableTo": "users",
-          "columnsFrom": [
-            "member_who_paid_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["member_who_paid_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1698,12 +1600,8 @@
           "tableFrom": "users",
           "tableTo": "users",
           "schemaTo": "auth",
-          "columnsFrom": [
-            "auth_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["auth_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1713,9 +1611,7 @@
         "users_auth_user_id_unique": {
           "name": "users_auth_user_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "auth_user_id"
-          ]
+          "columns": ["auth_user_id"]
         }
       },
       "policies": {},
@@ -1779,9 +1675,7 @@
         "village_codes_code_unique": {
           "name": "village_codes_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -1865,12 +1759,8 @@
           "name": "child_vitals_vital_id_vitals_id_fk",
           "tableFrom": "child_vitals",
           "tableTo": "vitals",
-          "columnsFrom": [
-            "vital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vital_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1880,9 +1770,7 @@
         "child_vitals_vital_id_unique": {
           "name": "child_vitals_vital_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "vital_id"
-          ]
+          "columns": ["vital_id"]
         }
       },
       "policies": {},
@@ -1966,12 +1854,8 @@
           "name": "eyesight_visit_id_visits_id_fk",
           "tableFrom": "eyesight",
           "tableTo": "visits",
-          "columnsFrom": [
-            "visit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["visit_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1981,9 +1865,7 @@
         "eyesight_visit_id_unique": {
           "name": "eyesight_visit_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "visit_id"
-          ]
+          "columns": ["visit_id"]
         }
       },
       "policies": {},
@@ -2079,12 +1961,8 @@
           "name": "puberty_vital_id_vitals_id_fk",
           "tableFrom": "puberty",
           "tableTo": "vitals",
-          "columnsFrom": [
-            "vital_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vital_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2094,9 +1972,7 @@
         "puberty_vital_id_unique": {
           "name": "puberty_vital_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "vital_id"
-          ]
+          "columns": ["vital_id"]
         }
       },
       "policies": {},
@@ -2204,12 +2080,8 @@
           "name": "vitals_visit_id_visits_id_fk",
           "tableFrom": "vitals",
           "tableTo": "visits",
-          "columnsFrom": [
-            "visit_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["visit_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2219,9 +2091,7 @@
         "vitals_visit_id_unique": {
           "name": "vitals_visit_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "visit_id"
-          ]
+          "columns": ["visit_id"]
         }
       },
       "policies": {},
@@ -2233,165 +2103,92 @@
     "public.broadcast_severity": {
       "name": "broadcast_severity",
       "schema": "public",
-      "values": [
-        "info",
-        "warning",
-        "critical"
-      ]
+      "values": ["info", "warning", "critical"]
     },
     "public.dental_absent_present_not_assessed": {
       "name": "dental_absent_present_not_assessed",
       "schema": "public",
-      "values": [
-        "absent",
-        "present",
-        "not assessed"
-      ]
+      "values": ["absent", "present", "not assessed"]
     },
     "public.dental_brushing_frequency": {
       "name": "dental_brushing_frequency",
       "schema": "public",
-      "values": [
-        "once",
-        "twice",
-        "3+ times",
-        "occasionally",
-        "never"
-      ]
+      "values": ["once", "twice", "3+ times", "occasionally", "never"]
     },
     "public.dental_caries": {
       "name": "dental_caries",
       "schema": "public",
-      "values": [
-        "absent",
-        "non-cavitated",
-        "cavitated"
-      ]
+      "values": ["absent", "non-cavitated", "cavitated"]
     },
     "public.dental_done_not_done": {
       "name": "dental_done_not_done",
       "schema": "public",
-      "values": [
-        "done",
-        "not done"
-      ]
+      "values": ["done", "not done"]
     },
     "public.dental_facial_symmetry": {
       "name": "dental_facial_symmetry",
       "schema": "public",
-      "values": [
-        "normal",
-        "asymmetrical"
-      ]
+      "values": ["normal", "asymmetrical"]
     },
     "public.dental_gingival_condition": {
       "name": "dental_gingival_condition",
       "schema": "public",
-      "values": [
-        "healthy",
-        "inflamed",
-        "bleeding"
-      ]
+      "values": ["healthy", "inflamed", "bleeding"]
     },
     "public.dental_malocclusion": {
       "name": "dental_malocclusion",
       "schema": "public",
-      "values": [
-        "not suspected",
-        "suspected"
-      ]
+      "values": ["not suspected", "suspected"]
     },
     "public.dental_normal_limited": {
       "name": "dental_normal_limited",
       "schema": "public",
-      "values": [
-        "normal",
-        "limited"
-      ]
+      "values": ["normal", "limited"]
     },
     "public.dental_oral_hygiene": {
       "name": "dental_oral_hygiene",
       "schema": "public",
-      "values": [
-        "good",
-        "fair",
-        "poor"
-      ]
+      "values": ["good", "fair", "poor"]
     },
     "public.dental_plaque": {
       "name": "dental_plaque",
       "schema": "public",
-      "values": [
-        "none",
-        "mild",
-        "moderate",
-        "heavy"
-      ]
+      "values": ["none", "mild", "moderate", "heavy"]
     },
     "public.dental_sugar_consumption": {
       "name": "dental_sugar_consumption",
       "schema": "public",
-      "values": [
-        "low",
-        "moderate",
-        "high"
-      ]
+      "values": ["low", "moderate", "high"]
     },
     "public.dental_yes_no_unknown": {
       "name": "dental_yes_no_unknown",
       "schema": "public",
-      "values": [
-        "yes",
-        "no",
-        "unknown"
-      ]
+      "values": ["yes", "no", "unknown"]
     },
     "public.gender": {
       "name": "gender",
       "schema": "public",
-      "values": [
-        "male",
-        "female"
-      ]
+      "values": ["male", "female"]
     },
     "public.medication_status": {
       "name": "medication_status",
       "schema": "public",
-      "values": [
-        "active",
-        "discarded",
-        "donated",
-        "dispensed",
-        "reserved"
-      ]
+      "values": ["active", "discarded", "donated", "dispensed", "reserved"]
     },
     "public.order_status": {
       "name": "order_status",
       "schema": "public",
-      "values": [
-        "APPROVED",
-        "CANCELLED",
-        "PENDING"
-      ]
+      "values": ["APPROVED", "CANCELLED", "PENDING"]
     },
     "public.stock_change_field_enum": {
       "name": "stock_change_field_enum",
       "schema": "public",
-      "values": [
-        "location",
-        "quantity",
-        "stock_status",
-        "remarks"
-      ]
+      "values": ["location", "quantity", "stock_status", "remarks"]
     },
     "public.guardians_contacted": {
       "name": "guardians_contacted",
       "schema": "public",
-      "values": [
-        "Yes",
-        "No",
-        "NotApplicable"
-      ]
+      "values": ["Yes", "No", "NotApplicable"]
     },
     "public.referral_service_class": {
       "name": "referral_service_class",
@@ -2406,23 +2203,12 @@
     "public.referral_state": {
       "name": "referral_state",
       "schema": "public",
-      "values": [
-        "New",
-        "Seen",
-        "Completed"
-      ]
+      "values": ["New", "Seen", "Completed"]
     },
     "public.users_team": {
       "name": "users_team",
       "schema": "public",
-      "values": [
-        "PN",
-        "PL",
-        "Computing",
-        "HE",
-        "PR",
-        "Other"
-      ]
+      "values": ["PN", "PL", "Computing", "HE", "PR", "Other"]
     }
   },
   "schemas": {},

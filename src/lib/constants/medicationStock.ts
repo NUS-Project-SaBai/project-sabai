@@ -1,6 +1,9 @@
 export const MAX_SPLITS = 10;
 export const MIN_SPLITS = 2;
 
+export const STOCK_PAGE_SIZE = 25;
+export const MAX_STOCK_PAGE_SIZE = 100;
+
 /**
  * Values of the `medication_status` Postgres enum, kept client-safe so pages
  * do not import the Drizzle schema just for the union type.
@@ -40,3 +43,14 @@ function isStockPageStatus(
  */
 export const stockPageStatusValues =
   MEDICATION_STATUS_VALUES.filter(isStockPageStatus);
+
+// Position of each status on the medication stock page, top to bottom.
+// Statuses sharing a rank are interleaved. Typed against the status enum so a new
+// status fails to compile until it is given a rank.
+export const STOCK_STATUS_DISPLAY_RANK = {
+  active: 0,
+  reserved: 1,
+  discarded: 2,
+  donated: 2,
+  dispensed: 3,
+} as const satisfies Record<MedicationStatus, number>;
