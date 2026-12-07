@@ -24,3 +24,16 @@ export const healthyInflamedBleedingValues = [
 export const cariesValues = ["absent", "non-cavitated", "cavitated"] as const;
 export const malocclusionValues = ["not suspected", "suspected"] as const;
 export const doneNotDoneValues = ["done", "not done"] as const;
+
+export const dentalReferralReasonValues = [
+  "restorative",
+  "extraction",
+  "perio",
+  "other",
+  "not referred",
+] as const;
+export const dentalReferralPriorityValues = [
+  "urgent",
+  "early",
+  "routine",
+] as const;

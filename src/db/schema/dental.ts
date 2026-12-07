@@ -18,6 +18,8 @@ import {
   brushingFrequencyValues,
   cariesValues,
   doneNotDoneValues,
+  dentalReferralReasonValues,
+  dentalReferralPriorityValues,
   facialSymmetryValues,
   healthyInflamedBleedingValues,
   malocclusionValues,
@@ -66,6 +68,15 @@ export const malocclusionEnum = pgEnum(
 export const doneNotDoneEnum = pgEnum(
   "dental_done_not_done",
   doneNotDoneValues,
+);
+
+export const dentalReferralReasonEnum = pgEnum(
+  "dental_referral_reason",
+  dentalReferralReasonValues,
+);
+export const dentalReferralPriorityEnum = pgEnum(
+  "dental_referral_priority",
+  dentalReferralPriorityValues,
 );
 
 export const dental = pgTable("dental", {
@@ -118,6 +129,12 @@ export const dental = pgTable("dental", {
   scalingStatus: doneNotDoneEnum("scaling_status"),
   scalingOperator: varchar("scaling_operator", { length: 255 }),
   scalingToothNumber: varchar("scaling_tooth_number", { length: 255 }),
+
+  // Referral
+  referredFor: dentalReferralReasonEnum("referred_for"),
+  referralPriority: dentalReferralPriorityEnum("referral_priority"),
+  referralNotes: varchar("referral_notes", { length: 255 }),
+  recommendedFacility: varchar("recommended_facility", { length: 255 }),
 
   // Remarks
   remarks: varchar("remarks", { length: 255 }),
