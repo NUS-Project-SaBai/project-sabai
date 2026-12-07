@@ -1,17 +1,17 @@
+import { createColumnHelper } from "@tanstack/react-table";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { PatientCode } from "@/components/PatientCode";
+import DataTable from "@/components/data-table/DataTable";
 import QueryStateView from "@/components/interactive/QueryStateView";
-import TableHeader from "@/components/TableHeader";
-import TableRow from "@/components/TableRow";
-import TableCell from "@/components/TableCell";
 import {
   PendingOrderItem,
   type PendingVisit,
 } from "@/components/orders/PendingOrderItem";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
+import type { OrdersRouterListPendingItem } from "@/utils/trpc-types";
 
 function Diagnoses({ diagnoses }: { diagnoses: PendingVisit["diagnoses"] }) {
   if (diagnoses.length === 0) {
@@ -30,6 +30,62 @@ function Diagnoses({ diagnoses }: { diagnoses: PendingVisit["diagnoses"] }) {
     </ol>
   );
 }
+
+const columnHelper = createColumnHelper<OrdersRouterListPendingItem>();
+
+const columns = [
+  columnHelper.accessor((visit) => visit.patientName, {
+    id: "patient",
+    header: "Patient",
+    cell: ({ row }) => (
+      <div className="flex w-32 flex-col items-center gap-1 text-center text-sm">
+        <PatientCode
+          villageCode={row.original.villageCode}
+          villageColorHex={row.original.villageColorHex}
+          id={row.original.patientId}
+          className="font-medium text-slate-900"
+        />
+        <p className="whitespace-normal text-slate-900">
+          {row.original.patientName}
+        </p>
+        <PatientPhoto
+          pictureUrl={row.original.patientImageUrl}
+          className="h-20 w-20 rounded-lg border border-slate-200 object-cover"
+        />
+      </div>
+    ),
+  }),
+  columnHelper.accessor("visitDate", {
+    header: "Visit On",
+    cell: ({ row }) => (
+      <span className="text-sm text-slate-700">
+        {formatVisitDate(row.original.visitDate)}
+      </span>
+    ),
+  }),
+  columnHelper.display({
+    id: "diagnoses",
+    header: "Diagnoses",
+    enableSorting: false,
+    cell: ({ row }) => (
+      <div className="w-48 sm:w-64">
+        <Diagnoses diagnoses={row.original.diagnoses} />
+      </div>
+    ),
+  }),
+  columnHelper.display({
+    id: "prescriptions",
+    header: "Prescriptions",
+    enableSorting: false,
+    cell: ({ row }) => (
+      <ul className="w-80 divide-y divide-slate-200 sm:w-96">
+        {row.original.orders.map((order) => (
+          <PendingOrderItem key={order.id} order={order} />
+        ))}
+      </ul>
+    ),
+  }),
+];
 
 function OrdersBasePage() {
   const {
@@ -51,49 +107,13 @@ function OrdersBasePage() {
       >
         {visits ? (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <TableHeader
-                headers={["Patient", "Visit On", "Diagnoses", "Prescriptions"]}
-              />
-              <tbody className="divide-y divide-slate-200 bg-white">
-                {visits.map((visit) => (
-                  <TableRow key={visit.visitId} className="align-top">
-                    <TableCell>
-                      <div className="flex w-32 flex-col items-center gap-1 text-center text-sm">
-                        <PatientCode
-                          villageCode={visit.villageCode}
-                          villageColorHex={visit.villageColorHex}
-                          id={visit.patientId}
-                          className="font-medium text-slate-900"
-                        />
-                        <p className="whitespace-normal text-slate-900">
-                          {visit.patientName}
-                        </p>
-                        <PatientPhoto
-                          pictureUrl={visit.patientImageUrl}
-                          className="h-20 w-20 rounded-lg border border-slate-200 object-cover"
-                        />
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-sm text-slate-700">
-                      {formatVisitDate(visit.visitDate)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="w-48 sm:w-64">
-                        <Diagnoses diagnoses={visit.diagnoses} />
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <ul className="w-80 divide-y divide-slate-200 sm:w-96">
-                        {visit.orders.map((order) => (
-                          <PendingOrderItem key={order.id} order={order} />
-                        ))}
-                      </ul>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              columns={columns}
+              data={visits}
+              getRowId={(visit) => String(visit.visitId)}
+              emptyMessage="No pending orders. Orders placed during consults will appear here."
+              rowClassName={() => "align-top"}
+            />
           </div>
         ) : null}
       </QueryStateView>

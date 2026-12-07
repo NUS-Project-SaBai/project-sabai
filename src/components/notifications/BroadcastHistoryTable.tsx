@@ -1,18 +1,51 @@
+import { createColumnHelper } from "@tanstack/react-table";
 import { trpc } from "@/utils/trpc";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import TableHeader from "@/components/TableHeader";
-import TableRow from "@/components/TableRow";
-import TableCell from "@/components/TableCell";
+import DataTable from "@/components/data-table/DataTable";
 import SeverityPill from "@/components/notifications/SeverityPill";
 import ExpandableText from "@/components/notifications/ExpandableText";
 import { formatVisitDate } from "@/lib/utils/visit";
-import type { RouterOutput } from "@/utils/trpc";
+import type { BroadcastsRouterListItem } from "@/utils/trpc-types";
 
-type BroadcastRow = RouterOutput["broadcastsRouter"]["list"][number];
+type BroadcastRow = BroadcastsRouterListItem;
 
 function senderLabel(broadcast: BroadcastRow) {
   return broadcast.senderName ?? "Unknown";
 }
+
+const columnHelper = createColumnHelper<BroadcastRow>();
+
+const columns = [
+  columnHelper.accessor("severity", {
+    header: "Severity",
+    cell: ({ row }) => <SeverityPill severity={row.original.severity} />,
+  }),
+  columnHelper.accessor("title", {
+    header: "Title",
+    cell: ({ row }) => (
+      // Titles can be up to 255 chars; wrap them like bodies.
+      <p className="max-w-xs whitespace-normal break-words font-medium">
+        {row.original.title}
+      </p>
+    ),
+  }),
+  columnHelper.accessor("body", {
+    header: "Body",
+    enableSorting: false,
+    // Bodies can be long; let them wrap instead of widening the table.
+    cell: ({ row }) => (
+      <ExpandableText text={row.original.body} className="min-w-64 max-w-md" />
+    ),
+  }),
+  columnHelper.accessor(senderLabel, {
+    id: "sender",
+    header: "Sent by",
+  }),
+  columnHelper.accessor("createdAt", {
+    header: "Sent at",
+    cell: ({ row }) => formatVisitDate(row.original.createdAt),
+  }),
+];
 
 export default function BroadcastHistoryTable() {
   // The router already returns the newest broadcasts first.
@@ -41,50 +74,14 @@ export default function BroadcastHistoryTable() {
   }
 
   return (
-    <>
-      {/* Mobile screens: stacked cards, so nothing is cut off or scrolled. */}
-      <ul
-        aria-label="Broadcast history"
-        className="divide-y divide-slate-200 md:hidden"
-      >
-        {broadcasts.map((broadcast) => (
-          <BroadcastCard key={broadcast.id} broadcast={broadcast} />
-        ))}
-      </ul>
-
-      {/* Larger screens: table */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="min-w-full divide-y divide-slate-200">
-          <TableHeader
-            headers={["Severity", "Title", "Body", "Sent by", "Sent at"]}
-          />
-          <tbody className="divide-y divide-slate-200 bg-white">
-            {broadcasts.map((broadcast) => (
-              <TableRow key={broadcast.id}>
-                <TableCell>
-                  <SeverityPill severity={broadcast.severity} />
-                </TableCell>
-                <TableCell className="font-medium">
-                  {/* Titles can be up to 255 chars; wrap them like bodies. */}
-                  <p className="max-w-xs whitespace-normal break-words">
-                    {broadcast.title}
-                  </p>
-                </TableCell>
-                <TableCell>
-                  {/* Bodies can be long; let them wrap instead of widening the table. */}
-                  <ExpandableText
-                    text={broadcast.body}
-                    className="min-w-64 max-w-md"
-                  />
-                </TableCell>
-                <TableCell>{senderLabel(broadcast)}</TableCell>
-                <TableCell>{formatVisitDate(broadcast.createdAt)}</TableCell>
-              </TableRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
+    <DataTable
+      columns={columns}
+      data={broadcasts}
+      getRowId={(broadcast) => String(broadcast.id)}
+      emptyMessage="No broadcasts yet"
+      mobileListLabel="Broadcast history"
+      mobileCard={(broadcast) => <BroadcastCard broadcast={broadcast} />}
+    />
   );
 }
 
