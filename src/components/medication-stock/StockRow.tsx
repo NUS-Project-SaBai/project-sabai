@@ -1,9 +1,11 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
+import clsx from "clsx";
 import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
 import EditableCell from "@/components/interactive/EditableCell";
+import TruncatedText from "@/components/interactive/TruncatedText";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { Button } from "@/components/interactive/Button/Button";
 import { trpc } from "@/utils/trpc";
@@ -45,6 +47,11 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
 
   const { isDirty } = form.formState;
 
+  // Same rule as stock allocation, which skips stock whose expiry has passed.
+  // The time is read once on mount, as render must not read the clock.
+  const [now] = useState(Date.now);
+  const isExpired = item.expiry.getTime() < now;
+
   const utils = trpc.useUtils();
 
   const updateMutation = useFormMutation<EditFormFields>(
@@ -75,12 +82,12 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
       <FormProvider {...form}>
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            {item.medicationActiveIngredientName}
+            <TruncatedText text={item.medicationActiveIngredientName} />
           </span>
         </TableCell>
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            {item.medicationBrandName}
+            <TruncatedText text={item.medicationBrandName} />
           </span>
         </TableCell>
         <TableCell>
@@ -94,17 +101,29 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
               registerOptions={{
                 required: true,
               }}
+              truncate
             />
           </span>
         </TableCell>
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            {item.quantity}
+            <TruncatedText text={String(item.quantity)} />
           </span>
         </TableCell>
-        <TableCell>
-          <span className="text-sm font-medium text-slate-900">
-            {formatDate(item.expiry)}
+        {/* `relative` keeps the absolutely positioned sr-only text inside the
+            cell; otherwise it is placed against the page and makes the
+            document scroll past the bottom. */}
+        <TableCell className="relative">
+          <span
+            className={clsx(
+              "text-sm",
+              isExpired
+                ? "font-bold text-red-700"
+                : "font-medium text-slate-900",
+            )}
+          >
+            <TruncatedText text={formatDate(item.expiry)} />
+            {isExpired && <span className="sr-only"> (expired)</span>}
           </span>
         </TableCell>
         <TableCell>
@@ -116,11 +135,11 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
                 dropdownOptions={stockStatusDropdown}
               />
             ) : (
-              form.getValues().stockStatus
+              <TruncatedText text={form.getValues().stockStatus} />
             )}
           </span>
         </TableCell>
-        <TableCell className="!whitespace-normal max-w-xs break-words">
+        <TableCell>
           <span className="text-sm font-medium text-slate-900">
             <EditableCell
               isEditing={isEditing}
@@ -129,14 +148,17 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
               value={form.getValues().remarks}
               label=""
               multiline
+              truncate
             />
           </span>
         </TableCell>
-        <TableCell>
+        {/* Small buttons and tight padding keep editable rows as short as
+            the rest. */}
+        <TableCell className="py-2!">
           {isStockLocked(item.stockStatus) ? (
             item.stockStatus === "reserved" ? (
               <span className="text-sm font-medium text-slate-900">
-                Manage in Orders page
+                <TruncatedText text="Manage in Orders page" />
               </span>
             ) : null
           ) : (
@@ -148,13 +170,17 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
                   }}
                   colour="emerald"
                   title="Save"
-                  loading={updateMutation.isPending}
+                  size="small"
+                  // Disabled rather than `loading`: the spinner widens the
+                  // button past the fixed Actions column.
+                  disabled={updateMutation.isPending}
                 />
               ) : (
                 <Button
                   onClick={() => setIsEditing(true)}
                   colour="emerald"
                   title="Edit"
+                  size="small"
                 />
               )}
               {isEditing ? (
@@ -165,12 +191,14 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
                   }}
                   colour="red"
                   title="Cancel"
+                  size="small"
                 />
               ) : (
                 <Button
                   onClick={() => setSplittingStock(item)}
                   colour="indigo"
                   title="Split"
+                  size="small"
                 />
               )}
             </span>

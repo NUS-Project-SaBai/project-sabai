@@ -78,43 +78,54 @@ function MedicationStockBasePage() {
       >
         {stock ? (
           <>
-            <div className="overflow-x-auto">
-              {splittingStock && (
-                <SplittingModal
-                  onClose={() => setSplittingStock(null)}
-                  stock={splittingStock}
-                />
+            {splittingStock && (
+              <SplittingModal
+                onClose={() => setSplittingStock(null)}
+                stock={splittingStock}
+              />
+            )}
+            {/* Halved cell padding leaves room for remarks. Qty, Expiry, State
+                and Actions (Save + Cancel side by side) fit their content;
+                Remarks takes what is left. */}
+            <table
+              className={clsx(
+                "w-full table-fixed divide-y divide-slate-200 [&_td]:px-3 [&_th]:px-3",
+                isPlaceholderData && "opacity-60",
               )}
-              <table
-                className={clsx(
-                  "min-w-full divide-y divide-slate-200",
-                  isPlaceholderData && "opacity-60",
-                )}
-                aria-busy={isPlaceholderData}
-              >
-                <TableHeader
-                  headers={[
-                    "Active Ingredient",
-                    "Brand",
-                    "Location",
-                    "Quantity",
-                    "Expiry",
-                    "State",
-                    "Remarks",
-                    "Actions",
-                  ]}
-                />
-                <tbody className="bg-white divide-y divide-slate-200">
-                  {stock.items.map((item) => (
-                    <StockRow
-                      key={item.id}
-                      setSplittingStock={setSplittingStock}
-                      item={item}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+              aria-busy={isPlaceholderData}
+            >
+              <colgroup>
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                <col className="w-18" />
+                <col className="w-28" />
+                <col className="w-23" />
+                <col />
+                <col className="w-39" />
+              </colgroup>
+              <TableHeader
+                headers={[
+                  "Active Ingredient",
+                  "Brand",
+                  "Location",
+                  "Qty",
+                  "Expiry",
+                  "State",
+                  "Remarks",
+                  "Actions",
+                ]}
+              />
+              <tbody className="bg-white divide-y divide-slate-200">
+                {stock.items.map((item) => (
+                  <StockRow
+                    key={item.id}
+                    setSplittingStock={setSplittingStock}
+                    item={item}
+                  />
+                ))}
+              </tbody>
+            </table>
             <Pagination
               page={page}
               pageSize={STOCK_PAGE_SIZE}

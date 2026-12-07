@@ -165,7 +165,7 @@ describe("MedicationStockPage", () => {
         "Active Ingredient",
         "Brand",
         "Location",
-        "Quantity",
+        "Qty",
         "Expiry",
         "State",
         "Remarks",
@@ -242,6 +242,38 @@ describe("MedicationStockPage", () => {
       ).not.toBeInTheDocument();
     },
   );
+
+  it("shows an expired stock's expiry date in bold red", () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: stockPage([
+          { ...MOCK_STOCK[0], expiry: new Date("2000-01-01T00:00:00Z") },
+        ]),
+        isLoading: false,
+      },
+    );
+
+    renderPage();
+    expect(screen.getByText("01/01/2000").closest(".font-bold")).toHaveClass(
+      "text-red-700",
+    );
+    expect(screen.getByText("(expired)")).toHaveClass("sr-only");
+  });
+
+  it("does not highlight an expiry date that has not passed", () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: stockPage([
+          { ...MOCK_STOCK[0], expiry: new Date("2999-01-01T00:00:00Z") },
+        ]),
+        isLoading: false,
+      },
+    );
+
+    renderPage();
+    expect(screen.getByText("01/01/2999").closest(".font-bold")).toBeNull();
+    expect(screen.queryByText("(expired)")).not.toBeInTheDocument();
+  });
 
   it("highlights low stock rows in red", () => {
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(

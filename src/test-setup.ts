@@ -33,6 +33,13 @@ beforeAll(() => {
     this.removeAttribute("open");
   });
 
+  // Jsdom does not implement ResizeObserver (used by TruncatedText).
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+
   // Jsdom does not implement window.matchMedia by default, see below website for explanation:
   // https://rebeccamdeprey.com/blog/mock-windowmatchmedia-in-vitest
   Object.defineProperty(window, "matchMedia", {
