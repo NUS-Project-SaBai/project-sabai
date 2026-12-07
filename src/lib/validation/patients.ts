@@ -34,7 +34,6 @@ export const patientDemographicsSchema = z.object({
     .max(TEXT_MAX_LENGTH, "Name must be 255 characters or fewer."),
   identificationNumber: z
     .string()
-    .min(1, "Missing Identification Number!")
     .max(
       TEXT_MAX_LENGTH,
       "Identification Number must be 255 characters or fewer.",

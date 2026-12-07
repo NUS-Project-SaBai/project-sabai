@@ -45,6 +45,17 @@ it("prefills and submits unchanged DOB as ISO while preserving the contact", asy
     expect.anything(),
   );
 });
+it("allows saving without an identification number", async () => {
+  const user = userEvent.setup();
+  render(
+    <EditPatientForm patient={{ ...patient, identificationNumber: null }} />,
+  );
+  await user.click(screen.getByRole("button", { name: "Save Changes" }));
+  expect(mutate).toHaveBeenCalledWith(
+    expect.objectContaining({ identificationNumber: "" }),
+    expect.anything(),
+  );
+});
 it("requires DOB and contact before submitting a changed ISO DOB", async () => {
   const user = userEvent.setup();
   render(<EditPatientForm patient={patient} />);

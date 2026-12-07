@@ -16,7 +16,6 @@ export function PatientDemographicsFields() {
         name="identificationNumber"
         label="Identification Number"
         type="text"
-        isRequired
       />
       <RHFInput
         name="contactNo"

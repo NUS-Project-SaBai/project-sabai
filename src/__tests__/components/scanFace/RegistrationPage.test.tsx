@@ -381,13 +381,12 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
   });
 
   it("submits untouched child vitals as not assessed instead of empty strings or false", async () => {
-    // Given: a male pediatric patient with all required fields filled in
+    // Given: a male pediatric patient without an identification number
     const user = userEvent.setup();
     const { container } = renderPage();
     await setupPediatric(user, container, "male");
     for (const [name, value] of [
       ["name", "Test Child"],
-      ["identificationNumber", "ID123"],
       ["contactNo", "12345678"],
       ["drugAllergy", "None"],
     ]) {
@@ -402,6 +401,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
       mockTrpc.patientsRouter.create.useMutation.mock.results[0].value.mutate;
     await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
     const payload = mutate.mock.calls[0][0];
+    expect(payload.identificationNumber).toBeUndefined();
     for (const field of [
       "scoliosis",
       "pallor",
@@ -444,9 +444,6 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
 
     // Then: the same validation messages as the edit form are shown
     expect(await findByText("Missing Name!")).toBeInTheDocument();
-    expect(
-      await findByText("Missing Identification Number!"),
-    ).toBeInTheDocument();
     expect(await findByText("Missing Contact Number!")).toBeInTheDocument();
     expect(await findByText("Missing Gender!")).toBeInTheDocument();
     expect(await findByText("Missing Drug Allergy!")).toBeInTheDocument();
