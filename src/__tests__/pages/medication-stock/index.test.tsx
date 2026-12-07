@@ -580,12 +580,12 @@ describe("MedicationStockPage", () => {
     );
 
     const screen = renderPage();
-    expect(document.querySelectorAll("input").length).toBe(0);
+    expect(document.querySelectorAll("tbody input").length).toBe(0);
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
     // Location field (free text input) and remarks field (free text textarea)
-    expect(document.querySelectorAll("input").length).toBe(1);
+    expect(document.querySelectorAll("tbody input").length).toBe(1);
     expect(document.querySelectorAll('textarea[name="remarks"]').length).toBe(
       1,
     );
@@ -1262,6 +1262,49 @@ describe("MedicationStockPage", () => {
     );
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  describe("search", () => {
+    it("searches all stock and resets pagination when changed or cleared", async () => {
+      const user = userEvent.setup();
+      const query =
+        mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient
+          .useQuery;
+      query.mockImplementation(({ search }: { search?: string }) => ({
+        data: stockPage(
+          search ? [] : MOCK_STOCK,
+          search ? 0 : STOCK_PAGE_SIZE * 3,
+        ),
+        isLoading: false,
+      }));
+      renderPage();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(query.mock.lastCall[0].page).toBe(2);
+
+      const search = screen.getByRole("textbox", {
+        name: "Search medication stock",
+      });
+      await user.type(search, "  panadol  ");
+      expect(query.mock.lastCall[0]).toEqual({
+        page: 1,
+        pageSize: STOCK_PAGE_SIZE,
+        search: "panadol",
+      });
+      expect(
+        screen.getByText("No stock matches your search."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Panadol")).not.toBeInTheDocument();
+      expect(updateMockMutation).not.toHaveBeenCalled();
+      expect(createSplitsMockMutation).not.toHaveBeenCalled();
+
+      await user.keyboard("{Escape}");
+      expect(search).toHaveValue("");
+      expect(query.mock.lastCall[0]).toEqual({
+        page: 1,
+        pageSize: STOCK_PAGE_SIZE,
+      });
+      expect(screen.getByText("Panadol")).toBeInTheDocument();
+    });
   });
 
   describe("pagination", () => {
