@@ -1,8 +1,8 @@
+import { Pencil, Trash2 } from "lucide-react";
 import { useAppForm } from "@/components/form/app-form";
-import TableRow from "@/components/TableRow";
-import TableCell from "@/components/TableCell";
-import { Button } from "@/components/interactive/Button/Button";
 import { ConfirmDialog } from "@/components/interactive/ConfirmDialog";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 import type { ReferralRun } from "@/db/schema";
 import { useInlineEntityForm } from "@/hooks/useInlineEntityForm";
 import {
@@ -54,49 +54,47 @@ export default function RunRow(run: ReferralRun) {
   });
 
   return (
-    <TableRow>
-      <TableCell>
-        <span className="text-sm font-medium text-slate-900">
-          {editor.isEditing ? (
-            <form.AppField name="date">
-              {(field) => (
-                <field.TextField
-                  label=""
-                  type="date"
-                  aria-label={`${label} date`}
-                />
-              )}
-            </form.AppField>
-          ) : (
-            formatRunDate(run.date)
-          )}
-        </span>
+    <TableRow className="border-border/70 hover:bg-accent/50">
+      <TableCell className="px-3 py-1.5 text-sm font-medium">
+        {editor.isEditing ? (
+          <form.AppField name="date">
+            {(field) => (
+              <field.TextField
+                label=""
+                type="date"
+                aria-label={`${label} date`}
+                labelClassName="sr-only"
+              />
+            )}
+          </form.AppField>
+        ) : (
+          formatRunDate(run.date)
+        )}
       </TableCell>
-      <TableCell>
-        <span className="text-sm font-medium text-slate-900">
-          {editor.isEditing ? (
-            <form.AppField name="time">
-              {(field) => (
-                <field.TextField
-                  label=""
-                  type="time"
-                  aria-label={`${label} time`}
-                />
-              )}
-            </form.AppField>
-          ) : (
-            formatRunTime(run.time)
-          )}
-        </span>
+      <TableCell className="px-3 py-1.5 text-sm font-medium">
+        {editor.isEditing ? (
+          <form.AppField name="time">
+            {(field) => (
+              <field.TextField
+                label=""
+                type="time"
+                aria-label={`${label} time`}
+                labelClassName="sr-only"
+              />
+            )}
+          </form.AppField>
+        ) : (
+          formatRunTime(run.time)
+        )}
       </TableCell>
-      <TableCell>
+      <TableCell className="px-3 py-1.5">
         {editor.isEditing ? (
           <form.AppField name="isAcceptingNewReferrals">
             {(field) => (
               <input
                 type="checkbox"
                 aria-label={`${label} is active`}
-                className="h-4 w-4 accent-blue-500 cursor-pointer"
+                className="size-4 cursor-pointer accent-primary touch:size-5"
                 checked={field.state.value === true}
                 onChange={(e) => field.handleChange(e.target.checked)}
                 onBlur={field.handleBlur}
@@ -111,37 +109,37 @@ export default function RunRow(run: ReferralRun) {
             checked={run.isAcceptingNewReferrals}
             disabled
             readOnly
-            className="h-4 w-4 accent-blue-500"
+            className="size-4 accent-primary"
           />
         )}
       </TableCell>
-      <TableCell>
+      <TableCell className="px-3 py-1.5">
         <div className="flex gap-2">
           {editor.isEditing ? (
             <>
+              <Button disabled={editor.isUpdatePending} onClick={editor.save}>
+                {editor.isUpdatePending ? "Saving..." : "Save"}
+              </Button>
               <Button
-                colour="emerald"
-                disabled={editor.isUpdatePending}
-                onClick={editor.save}
-                title={editor.isUpdatePending ? "Saving..." : "Save"}
-              />
-              <Button colour="red" onClick={editor.cancelEdit} title="Cancel" />
+                variant="outline"
+                disabled={!editor.canCancel}
+                onClick={editor.cancelEdit}
+              >
+                Cancel
+              </Button>
             </>
           ) : (
             <>
-              <Button
-                colour="emerald"
-                onClick={editor.startEdit}
-                title="Edit"
-              />
-              <Button
-                colour="red"
-                onClick={editor.requestDelete}
-                title="Delete"
-              />
+              <Button variant="outline" onClick={editor.startEdit}>
+                <Pencil aria-hidden />
+                Edit
+              </Button>
+              <Button variant="destructive" onClick={editor.requestDelete}>
+                <Trash2 aria-hidden />
+                Delete
+              </Button>
             </>
           )}
-
           {editor.isDeleting ? (
             <ConfirmDialog
               title="Confirm Deletion?"

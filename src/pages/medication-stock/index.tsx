@@ -19,6 +19,7 @@ import {
   type ExpiryFlag,
 } from "@/components/medication-stock/ExpiryStatus";
 import { formatQuantity } from "@/components/medication-stock/quantity";
+import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
 import { trpc } from "@/utils/trpc";
 import type { MedicationStockWithBrandAndActiveIngredient } from "@/types/medication-stock";
 
@@ -74,16 +75,17 @@ function passesFilter(item: StockView, filter: Filter) {
 
 /** Every stock row, by active ingredient and earliest expiry. */
 function MedicationStockBasePage() {
-  const [page, setPage] = useState(1);
-  const [searchText, setSearchText] = useState("");
-  const search = searchText.trim();
   const {
-    data: stock,
+    data: stockPage,
     isLoading,
     isError,
     isPlaceholderData,
     refetch,
-  } = trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery();
+  } = trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery({
+    page: 1,
+    pageSize: MAX_STOCK_PAGE_SIZE,
+  });
+  const stock = stockPage?.items;
   // Stock rows carry the brand, whose ingredient has the unit.
   const { data: brands } =
     trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
@@ -327,7 +329,7 @@ function MedicationStockBasePage() {
       <QueryStateView
         isLoading={isLoading}
         isError={isError}
-        isEmpty={!stock || stock.total === 0}
+        isEmpty={!stock || stock.length === 0}
         loadingMessage="Loading stock..."
         emptyMessage={EMPTY_MESSAGE}
         onRetry={refetch}

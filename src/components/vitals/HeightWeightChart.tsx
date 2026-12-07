@@ -6,6 +6,7 @@ import {
   GROWTH_CHART_MIN_WEIGHT_KG,
 } from "@/lib/constants/vitals";
 
+// Lowest values printed on the chart axes; anything below plots off-chart.
 const MIN_HEIGHT_CM = GROWTH_CHART_MIN_HEIGHT_CM;
 const MIN_WEIGHT_KG = GROWTH_CHART_MIN_WEIGHT_KG;
 
