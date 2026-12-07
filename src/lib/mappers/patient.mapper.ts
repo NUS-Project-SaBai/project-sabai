@@ -66,6 +66,7 @@ export function toPatientCreateInput(
     hasSabaiCard: values.hasSabaiCard,
     patientImage,
     villageCodeId,
+    registrationRemarks: values.registrationRemarks?.trim() || undefined,
     ...(pediatric && {
       scoliosis: values.scoliosis || undefined,
       pallor: values.pallor ?? undefined,

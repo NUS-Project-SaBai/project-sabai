@@ -11,6 +11,7 @@ import { createPatientSearch } from "@/lib/utils/patient-search";
 import { useRecentVisitGuard } from "./useRecentVisitGuard";
 import DuplicateVisitModal from "./DuplicateVisitModal";
 import { useRequiredVillageCode } from "./useRequiredVillageCode";
+import { RegistrationRemarksField } from "./RegistrationRemarksField";
 
 export default function LinkExistingPatient({
   imgDetails,
@@ -22,6 +23,7 @@ export default function LinkExistingPatient({
   setMode: React.Dispatch<React.SetStateAction<Mode>>;
 }) {
   const [searchText, setSearchText] = useState("");
+  const [registrationRemarks, setRegistrationRemarks] = useState("");
   const debouncedSearchText = useDebounce(searchText, 300);
 
   const { selectedVillageCodeId, ensureVillageCode } = useRequiredVillageCode();
@@ -77,6 +79,7 @@ export default function LinkExistingPatient({
         id: patientId,
         patientImage: imgDetails,
         villageCodeId: selectedVillageCodeId,
+        registrationRemarks: registrationRemarks.trim() || undefined,
       },
       {
         onSuccess() {
@@ -84,6 +87,7 @@ export default function LinkExistingPatient({
           void utils.patientsRouter.invalidate();
           void utils.visitsRouter.invalidate();
           dismiss();
+          setRegistrationRemarks("");
           setImgDetails(null);
           setMode(Mode.MATCHING);
         },
@@ -176,13 +180,18 @@ export default function LinkExistingPatient({
         Search by patient name or ID. Updating a face replaces their photo and
         creates a visit.
       </p>
-      <div className="max-w-xl">
+      <div className="max-w-xl space-y-4">
         <SearchInput
           searchText={searchText}
           setSearchText={setSearchText}
           placeholder="Search by name or ID"
           className="w-full"
           inputClassName="w-full px-3 py-2"
+        />
+        <RegistrationRemarksField
+          value={registrationRemarks}
+          onChange={setRegistrationRemarks}
+          disabled={isBusy}
         />
       </div>
       {renderResults()}

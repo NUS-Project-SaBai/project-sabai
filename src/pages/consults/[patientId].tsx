@@ -85,7 +85,10 @@ function ConsultContent({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 lg:h-[calc(100vh-280px)]">
       <aside className="min-w-0 overflow-y-auto p-6 lg:border-r lg:border-slate-100">
-        <VisitSummaryPanel visitId={selectedVisitId} />
+        <VisitSummaryPanel
+          visitId={selectedVisitId}
+          registrationRemarks={selectedVisit.registrationRemarks}
+        />
         <PreviousConsults
           visitId={selectedVisitId}
           editingId={editingConsult?.id ?? null}

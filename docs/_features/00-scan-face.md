@@ -34,6 +34,9 @@ If no patient is found, the page displays **No matches found**. Click
 If patients are found, the page displays **Found matches:** and a table with
 each patient's ID, photo and full name.
 
+Optional **Registration Remarks** can be entered above the matches table; they
+are saved on the visit when **Create Visit** is clicked.
+
 To create a visit for a matching patient, click **Create Visit** in their row.
 The visit uses the currently selected village code.
 
@@ -65,6 +68,7 @@ are required.
 - Has POOR Card? (optional checkbox, initially unchecked)
 - Has BS2 Card? (optional checkbox, initially unchecked)
 - Has Sabai Card? (optional checkbox, initially unchecked)
+- Registration Remarks (optional free-text notes for this visit)
 
 ### Child vitals
 
@@ -106,7 +110,8 @@ example a child whose face has changed since their last visit.
    **Register New Patient** when there are no matches, and on the error page if
    the search fails.
 2. Search by name, patient ID or identification number.
-3. Click **Update face** beside the correct patient.
+3. Optionally enter **Registration Remarks** for the new visit.
+4. Click **Update face** beside the correct patient.
 
 This replaces the patient's stored photo with the one just captured and creates
 a visit using the selected village code. The buttons are disabled while it

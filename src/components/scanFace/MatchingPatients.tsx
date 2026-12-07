@@ -1,5 +1,5 @@
 import { trpc } from "@/utils/trpc";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import TableHeader from "@/components/TableHeader";
 import TableRow from "@/components/TableRow";
 import TableCell from "@/components/TableCell";
@@ -13,6 +13,7 @@ import toast from "react-hot-toast";
 import { useRecentVisitGuard } from "./useRecentVisitGuard";
 import DuplicateVisitModal from "./DuplicateVisitModal";
 import { useRequiredVillageCode } from "./useRequiredVillageCode";
+import { RegistrationRemarksField } from "./RegistrationRemarksField";
 
 export default function MatchingPatients({
   imgDetails,
@@ -21,6 +22,7 @@ export default function MatchingPatients({
   imgDetails: string;
   setMode: React.Dispatch<React.SetStateAction<Mode>>;
 }) {
+  const [registrationRemarks, setRegistrationRemarks] = useState("");
   const { selectedVillageCodeId, ensureVillageCode } = useRequiredVillageCode();
   const {
     duplicateVisitConfirmation,
@@ -53,10 +55,15 @@ export default function MatchingPatients({
     }
 
     createVisitMutation.mutate(
-      { patientId, villageCodeId: selectedVillageCodeId },
+      {
+        patientId,
+        villageCodeId: selectedVillageCodeId,
+        registrationRemarks: registrationRemarks.trim() || undefined,
+      },
       {
         onSuccess() {
           toast.success("Visit created successfully!");
+          setRegistrationRemarks("");
           dismiss();
         },
         onError(error) {
@@ -125,6 +132,13 @@ export default function MatchingPatients({
   return (
     <div>
       <h2 className="text-xl font-bold mb-4">Found matches:</h2>
+      <div className="mb-4 max-w-xl">
+        <RegistrationRemarksField
+          value={registrationRemarks}
+          onChange={setRegistrationRemarks}
+          disabled={isCheckingDuplicate || createVisitMutation.isPending}
+        />
+      </div>
       <table className="min-w-full divide-y divide-slate-200">
         <TableHeader headers={["ID", "Photo", "Full Name", "Actions"]} />
         <tbody className="bg-white divide-y divide-slate-200">

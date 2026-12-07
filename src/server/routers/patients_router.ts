@@ -23,7 +23,7 @@ import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import { openVisitForPatient } from "@/server/utils/visits";
 import { ALL_PUBERTY_ITEMS, refinePubertyAges } from "@/lib/constants/puberty";
 import { throwNotFound } from "@/server/utils/dbErrors";
-import { blankToOmitted } from "@/lib/validation/text";
+import { blankToNull, blankToOmitted } from "@/lib/validation/text";
 
 // Gender-scoped puberty milestones, derived from the shared table so the
 // registration UI, request validation, and mappers cannot drift apart.
@@ -240,6 +240,7 @@ export const patientsRouter = router({
           menarcheAge: z.number().int().positive().optional(),
           thelarche: z.boolean().optional(),
           thelarcheAge: z.number().int().positive().optional(),
+          registrationRemarks: z.string().nullish().transform(blankToNull),
         })
         .superRefine((data, ctx) =>
           refinePubertyAges(data, ctx, {
@@ -263,6 +264,7 @@ export const patientsRouter = router({
         thelarche,
         thelarcheAge,
         dateOfBirth,
+        registrationRemarks,
         ...patientData
       } = input;
 
@@ -341,6 +343,7 @@ export const patientsRouter = router({
         db,
         newPatient.id,
         villageCodeId,
+        registrationRemarks,
       );
 
       // Only persist child vitals when the patient is actually pediatric
@@ -460,6 +463,7 @@ export const patientsRouter = router({
         id: z.number().int(),
         patientImage: z.string().min(1),
         villageCodeId: z.number().int(),
+        registrationRemarks: z.string().nullish().transform(blankToNull),
       }),
     )
     .mutation(async ({ input }) => {
@@ -503,6 +507,7 @@ export const patientsRouter = router({
           tx,
           input.id,
           input.villageCodeId,
+          input.registrationRemarks,
         );
 
         return {

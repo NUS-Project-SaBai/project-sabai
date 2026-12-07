@@ -63,6 +63,7 @@ Visits Table:
 - date: Date and time of the visit.
 - patientId: Foreign key referencing the patient.
 - villageCodeId: Foreign key referencing the village code.
+- registrationRemarks: Free-text remarks captured at registration / check-in.
  */
 export const visits = pgTable(
   "visits",
@@ -75,6 +76,7 @@ export const visits = pgTable(
     villageCodeId: integer("village_code_id")
       .notNull()
       .references(() => villageCodes.id),
+    registrationRemarks: text("registration_remarks"),
   },
   // Per-patient visit lookups filter by patient and sort newest first;
   // listWithLatestVisit's DISTINCT ON uses the same ordering.

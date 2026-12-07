@@ -6,13 +6,14 @@ import { trpc } from "@/utils/trpc";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import { RHFRadio, yesNoOptions } from "@/components/interactive/RHF/RHFRadio";
+import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import { Mode } from "@/types/scan";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
 import { Button } from "@/components/interactive/Button/Button";
 import { calculateAge } from "@/lib/utils/patient";
 import {
   patientRegistrationSchema,
-  blankPatientDemographics,
+  blankPatientRegistration,
   type PatientRegistrationValues,
 } from "@/lib/validation/patients";
 import { toPatientCreateInput } from "@/lib/mappers/patient.mapper";
@@ -35,7 +36,7 @@ export default function RegistrationPage({
 }) {
   const form = useForm<PatientRegistrationValues>({
     resolver: zodResolver(patientRegistrationSchema),
-    defaultValues: blankPatientDemographics,
+    defaultValues: blankPatientRegistration,
   });
 
   const utils = trpc.useUtils();
@@ -125,6 +126,11 @@ export default function RegistrationPage({
           className="space-y-4"
         >
           <PatientDemographicsFields />
+          <RHFTextArea
+            name="registrationRemarks"
+            label="Registration Remarks"
+            textAreaRows={3}
+          />
           {isPediatric && (
             <div className="rounded-lg border border-gray-500 p-4 space-y-4">
               <p className="text-sm font-semibold">Child Vitals</p>

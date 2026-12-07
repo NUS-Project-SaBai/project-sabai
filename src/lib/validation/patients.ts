@@ -87,6 +87,7 @@ export const patientRegistrationSchema = patientDemographicsSchema
     menarcheAge: z.string().optional(),
     thelarche: z.boolean().nullish(),
     thelarcheAge: z.string().optional(),
+    registrationRemarks: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     const dob = new Date(`${data.dateOfBirth}T00:00:00`);
@@ -117,3 +118,9 @@ export const patientRegistrationSchema = patientDemographicsSchema
 export type PatientRegistrationValues = z.infer<
   typeof patientRegistrationSchema
 >;
+
+/** Defaults for a blank registration form, including optional visit remarks. */
+export const blankPatientRegistration: Partial<PatientRegistrationValues> = {
+  ...blankPatientDemographics,
+  registrationRemarks: "",
+};
