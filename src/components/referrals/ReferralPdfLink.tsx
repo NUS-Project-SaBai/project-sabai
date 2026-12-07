@@ -1,38 +1,39 @@
-import clsx from "clsx";
-import { HiOutlineDocumentText } from "react-icons/hi2";
-import {
-  ButtonSize,
-  getButtonTwClassName,
-} from "@/components/interactive/Button/buttonStyles";
+import { FileText } from "lucide-react";
+import { cn } from "cn";
+import { Button } from "@/components/ui/button";
 import { paths } from "@/utils/paths";
 
 /**
- * Opens the referral's PDF report in a new tab, styled as an indigo outline button.
- * A plain <a> rather than next/link: the target is an API route, not a page.
- *
- * @param size - A Button size; leave it out to size the link through className instead.
+ * Opens the referral letter PDF in a new tab. `compact` is an icon button for
+ * list rows; the label stays its accessible name and tooltip.
  */
 export function ReferralPdfLink({
   referralId,
-  size,
+  compact = false,
   className,
 }: {
   referralId: number;
-  size?: ButtonSize;
+  compact?: boolean;
   className?: string;
 }) {
+  // A plain <a> rather than next/link: the target is an API route.
   return (
-    <a
-      href={paths.referralPdf(referralId)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={clsx(
-        getButtonTwClassName("indigo", "outline", size),
-        className,
-      )}
+    <Button
+      asChild
+      variant="outline"
+      size={compact ? "icon" : "default"}
+      className={cn(compact && "touch:size-11", className)}
     >
-      <HiOutlineDocumentText className="h-5 w-5 shrink-0" />
-      View Referral PDF
-    </a>
+      <a
+        href={paths.referralPdf(referralId)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={compact ? "View Referral PDF" : undefined}
+        aria-label={compact ? "View Referral PDF" : undefined}
+      >
+        <FileText aria-hidden />
+        {compact ? null : "Referral PDF"}
+      </a>
+    </Button>
   );
 }

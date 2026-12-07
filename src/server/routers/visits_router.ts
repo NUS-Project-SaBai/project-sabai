@@ -5,32 +5,24 @@ import { visits, patients } from "@/db/schema/patients";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc, and, gte } from "drizzle-orm";
 import { mapDrizzleError } from "@/server/utils/dbErrors";
+import { assertVillageCodeAssignable } from "@/server/utils/assignments";
 
-/**
- * Common select fields for visits joined to the village code, to ensure
- * consistency and reduce code duplication across procedures.
- */
+export const VISIT_IN_USE_MESSAGE =
+  "This visit has consults or dental records and cannot be deleted.";
+
 const selectVisitFields = {
   id: visits.id,
   date: visits.date,
   patientId: visits.patientId,
   villageCodeId: visits.villageCodeId,
+  villageCode: villageCodes.code,
   villageCodeName: villageCodes.name,
   villageCodeColor: villageCodes.colorHex,
 };
 
-/**
- * `list` and `getById` also expose the patient's name; `getByPatientId` omits
- * it because the caller already knows which patient it asked for.
- */
 const selectVisitWithPatientNameFields = {
-  id: selectVisitFields.id,
-  date: selectVisitFields.date,
-  patientId: selectVisitFields.patientId,
-  villageCodeId: selectVisitFields.villageCodeId,
+  ...selectVisitFields,
   patientName: patients.name,
-  villageCodeName: selectVisitFields.villageCodeName,
-  villageCodeColor: selectVisitFields.villageCodeColor,
 };
 
 export const visitsRouter = router({
@@ -46,7 +38,6 @@ export const visitsRouter = router({
     return result;
   }),
 
-  // Get single visit by ID with patient and village code details
   getById: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
@@ -61,7 +52,6 @@ export const visitsRouter = router({
       return result || null;
     }),
 
-  // Get visits by patient ID
   getByPatientId: protectedProcedure
     .input(z.object({ patientId: z.number().int() }))
     .query(async ({ input }) => {
@@ -100,7 +90,6 @@ export const visitsRouter = router({
       };
     }),
 
-  // Create new visit
   create: protectedProcedure
     .input(
       z.object({
@@ -110,6 +99,9 @@ export const visitsRouter = router({
       }),
     )
     .mutation(async ({ input }) => {
+      // A hidden village is kept for old visits but not offered for new ones.
+      await assertVillageCodeAssignable(db, input.villageCodeId);
+
       try {
         const [newVisit] = await db.insert(visits).values(input).returning();
 
@@ -122,7 +114,6 @@ export const visitsRouter = router({
       }
     }),
 
-  // Update visit
   update: protectedProcedure
     .input(
       z.object({
@@ -134,6 +125,20 @@ export const visitsRouter = router({
     )
     .mutation(async ({ input }) => {
       const { id, ...updateData } = input;
+
+      // Moving a visit to another village is a new assignment; keeping its
+      // current (possibly now hidden) village is not.
+      if (updateData.villageCodeId !== undefined) {
+        const [current] = await db
+          .select({ villageCodeId: visits.villageCodeId })
+          .from(visits)
+          .where(eq(visits.id, id))
+          .limit(1);
+        if (current && current.villageCodeId !== updateData.villageCodeId) {
+          await assertVillageCodeAssignable(db, updateData.villageCodeId);
+        }
+      }
+
       const [result] = await db
         .update(visits)
         .set(updateData)
@@ -143,14 +148,19 @@ export const visitsRouter = router({
       return result || null;
     }),
 
-  // Delete visit
   delete: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .mutation(async ({ input }) => {
-      const [result] = await db
-        .delete(visits)
-        .where(eq(visits.id, input.id))
-        .returning({ id: visits.id });
+      // Vitals and eyesight cascade with the visit; consults and dental block it.
+      let result;
+      try {
+        [result] = await db
+          .delete(visits)
+          .where(eq(visits.id, input.id))
+          .returning({ id: visits.id });
+      } catch (error) {
+        mapDrizzleError(error, { fkMessage: VISIT_IN_USE_MESSAGE });
+      }
 
       return { success: !!result };
     }),

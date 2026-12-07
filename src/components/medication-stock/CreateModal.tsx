@@ -1,37 +1,40 @@
 import { trpc } from "@/utils/trpc";
-import { useForm, FormProvider, SubmitHandler } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
 import QueryStateView from "@/components/interactive/QueryStateView";
 import {
   createStockFormSchema,
-  CreateStockFormInput,
   CreateFormFields,
+  CreateStockFormInput,
   stockStatusDropdown,
 } from "@/types/medication-stock";
-import { Button } from "@/components/interactive/Button/Button";
+import { Button } from "@/components/ui/button";
 import ModalToast from "@/components/interactive/ModalToast";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
-export default function CreateModal({
-  setModalIsOpen,
-}: {
-  setModalIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
-}) {
+export default function CreateModal({ onClose }: { onClose: () => void }) {
   const utils = trpc.useUtils();
 
-  const form = useForm<CreateStockFormInput, unknown, CreateFormFields>({
-    resolver: zodResolver(createStockFormSchema),
+  // The controls start blank; the zod schema coerces and validates them.
+  const defaultValues: CreateStockFormInput = {
+    medicationBrandId: "",
+    quantity: "",
+    expiry: "",
+    location: "",
+    stockStatus: "",
+    remarks: "",
+  };
+
+  const form = useAppForm({
+    defaultValues,
+    validators: { onChange: createStockFormSchema },
+    onSubmit: ({ value }) => {
+      createMutation.mutate(createStockFormSchema.parse(value));
+    },
   });
 
-  const {
-    data: brandWithActiveIngredientData,
-    isLoading: brandWithActiveIngredientIsLoading,
-    isError: brandWithActiveIngredientIsError,
-    refetch: refetchBrandsWithActiveIngredient,
-  } = trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
+  const brandsQuery =
+    trpc.medicationBrandRouter.listWithActiveIngredientName.useQuery();
 
   const createMutation = useFormMutation<CreateFormFields>(
     trpc.medicationStockRouter.create.useMutation,
@@ -43,100 +46,94 @@ export default function CreateModal({
         utils.medicationStockRouter.listWithBrandAndActiveIngredient.invalidate(),
       onSuccess: () => {
         form.reset();
-        setModalIsOpen(false);
+        onClose();
       },
     },
   );
 
-  const handleSubmit: SubmitHandler<CreateFormFields> = async (data) => {
-    createMutation.mutate(data);
-  };
-
   return (
-    <Modal title="Add New Stock" onClose={() => setModalIsOpen(false)}>
+    <Modal title="Add New Stock" onClose={onClose}>
       <ModalToast />
-      <FormProvider {...form}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            form.handleSubmit(handleSubmit)(e);
-          }}
-        >
-          <RHFInput
-            name="location"
-            label="Location"
-            type="text"
-            className="mb-4"
-            isRequired
-          />
-          <RHFInput
-            name="quantity"
-            label="Quantity"
-            type="number"
-            className="mb-4"
-            isRequired
-          />
-          <RHFInput
-            name="expiry"
-            label="Expiry Date"
-            type="date"
-            className="mb-4"
-            isRequired
-          />
-
-          <QueryStateView
-            isLoading={brandWithActiveIngredientIsLoading}
-            isError={brandWithActiveIngredientIsError}
-            isEmpty={false}
-            emptyMessage=""
-            loadingMessage="Loading brands with active ingredients..."
-            onRetry={refetchBrandsWithActiveIngredient}
-          >
-            <RHFDropdown
-              name="medicationBrandId"
-              label="Brand + Active Ingredient"
-              dropdownOptions={(brandWithActiveIngredientData ?? []).map(
-                (elem) => ({
-                  value: elem.id.toString(),
-                  label: `${elem.activeIngredientName} (${elem.name})`,
-                }),
-              )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.AppField name="location">
+          {(field) => (
+            <field.TextField label="Location" className="mb-4" isRequired />
+          )}
+        </form.AppField>
+        <form.AppField name="quantity">
+          {(field) => (
+            <field.NumberField label="Quantity" className="mb-4" isRequired />
+          )}
+        </form.AppField>
+        <form.AppField name="expiry">
+          {(field) => (
+            <field.TextField
+              label="Expiry Date"
+              type="date"
               className="mb-4"
               isRequired
             />
-          </QueryStateView>
+          )}
+        </form.AppField>
 
-          <RHFDropdown
-            name="stockStatus"
-            label="Status"
-            dropdownOptions={stockStatusDropdown}
-            className="mb-4"
-            isRequired
-          />
-          <RHFInput
-            name="remarks"
-            label="Remarks"
-            type="text"
-            className="mb-8"
-          />
-          <div className="flex flex-row gap-2">
-            <Button
-              colour="emerald"
-              disabled={createMutation.isPending}
-              type="submit"
-              title={createMutation.isPending ? "Saving..." : "Save"}
+        <QueryStateView
+          isLoading={brandsQuery.isLoading}
+          isError={brandsQuery.isError}
+          isEmpty={false}
+          emptyMessage=""
+          loadingMessage="Loading brands with active ingredients..."
+          onRetry={brandsQuery.refetch}
+        >
+          <form.AppField name="medicationBrandId">
+            {(field) => (
+              <field.SelectField
+                label="Brand + Active Ingredient"
+                searchPlaceholder="Search brands or ingredients…"
+                dropdownOptions={(brandsQuery.data ?? []).map((brand) => ({
+                  value: brand.id.toString(),
+                  label: `${brand.activeIngredientName} (${brand.name})`,
+                }))}
+                className="mb-4"
+                isRequired
+              />
+            )}
+          </form.AppField>
+        </QueryStateView>
+
+        <form.AppField name="stockStatus">
+          {(field) => (
+            <field.SelectField
+              label="Status"
+              dropdownOptions={stockStatusDropdown}
+              className="mb-4"
+              isRequired
             />
-            <Button
-              title="Cancel"
-              colour="red"
-              onClick={() => {
-                form.reset();
-                setModalIsOpen(false);
-              }}
-            />
-          </div>
-        </form>
-      </FormProvider>
+          )}
+        </form.AppField>
+        <form.AppField name="remarks">
+          {(field) => <field.TextField label="Remarks" className="mb-6" />}
+        </form.AppField>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              form.reset();
+              onClose();
+            }}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={createMutation.isPending}>
+            {createMutation.isPending ? "Saving..." : "Save"}
+          </Button>
+        </div>
+      </form>
     </Modal>
   );
 }

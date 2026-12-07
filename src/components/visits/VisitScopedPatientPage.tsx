@@ -1,10 +1,19 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { rememberPatient } from "@/hooks/useRecentPatients";
 import { useRouter } from "next/router";
-import { FormProvider, useForm, useWatch } from "react-hook-form";
-import LoadingSpinner from "@/components/LoadingSpinner";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
+import PageHeader from "@/components/PageHeader";
+import PageTitle from "@/components/PageTitle";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StaleDataNotice } from "@/components/interactive/QueryStateView";
+import { queryView } from "@/lib/machines/queryView";
+import { Combobox } from "@/components/interactive/Combobox";
+import { PatientBanner } from "@/components/patient/PatientBanner";
+import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc, type RouterOutput } from "@/utils/trpc";
+import { paths } from "@/utils/paths";
 
 export type VisitScopedPatient = NonNullable<
   RouterOutput["patientsRouter"]["getById"]
@@ -14,71 +23,95 @@ export type VisitScopedVisit =
 
 export interface VisitScopedPatientPageProps {
   patientId: number;
+  /** The station, e.g. "Vitals", and its worklist for the breadcrumbs. */
+  station: { name: string; href: string };
   /**
-   * How the visit dropdown is seeded:
-   * - `"single"` auto-selects only when the patient has exactly one visit.
-   * - `"first"` selects the first (newest) visit whenever none is selected,
-   *   while keeping a manual choice that still exists across refetches.
+   * `"single"` selects the visit only when there is exactly one; `"first"`
+   * selects the newest visit unless a still-existing visit is already chosen.
    */
   autoSelect: "single" | "first";
-  /**
-   * The page body. Receives the loaded patient and the selected visit, or
-   * `null` when the patient has visits but none is selected yet.
-   */
+  /** Receives `null` while no visit is selected. */
   children: (
     patient: VisitScopedPatient,
     selectedVisit: VisitScopedVisit | null,
   ) => ReactNode;
-  /** Amber message shown when the patient has no visits. */
-  emptyVisitsMessage?: string;
-  /** Page breadcrumbs/title, rendered above the visit card. */
-  header?: (patient: VisitScopedPatient) => ReactNode;
-  /** Override the container width (defaults to the chart-aware max width). */
-  containerClassName?: string;
+  emptyVisitsMessage: string;
+  /** Extra buttons for the patient banner (Edit details is always there). */
+  actions?: (patient: VisitScopedPatient) => ReactNode;
+  /**
+   * Asked before switching to another visit, e.g. to keep an unsaved form:
+   * return `false` to stay on the current visit.
+   */
+  confirmVisitChange?: () => boolean;
+}
+
+function LoadingState() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading patient and visits..."
+      className="flex flex-col gap-2"
+    >
+      <Skeleton className="h-4 w-48" />
+      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  );
+}
+
+function ErrorState({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-3 border border-destructive/40 bg-destructive/5 p-4 text-sm font-semibold text-destructive"
+    >
+      {message}
+      {onRetry ? (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          <RefreshCw aria-hidden />
+          Try again
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
 /**
- * Shared scaffold for the visit-scoped clinical pages (`consults`, `dental`,
- * `vitals`, `vision`). Owns the patient/visit queries, the visit dropdown and
- * its auto-selection, the loading/not-found/error states and the "no visits"
- * message. Pages supply their breadcrumbs/title via `header` and their form (or
- * a "choose a visit" placeholder) via `children`.
+ * The frame of the consult, dental, vitals and vision screens: breadcrumbs,
+ * the patient banner (with the drug allergy band), and a one-line visit
+ * picker above the station's form.
  */
 export function VisitScopedPatientPage(props: VisitScopedPatientPageProps) {
   const router = useRouter();
 
-  // Wait for the router before mounting the content so the queries are not
-  // called with a placeholder patient id.
-  if (!router.isReady) {
-    return (
-      <LoadingSpinner
-        message="Loading patient and visits..."
-        className="p-12"
-      />
-    );
-  }
+  // Don't query with the placeholder id from before the router is ready.
+  if (!router.isReady) return <LoadingState />;
 
   return <VisitScopedPatientPageContent {...props} />;
 }
 
 function VisitScopedPatientPageContent({
   patientId,
+  station,
   autoSelect,
   children,
-  emptyVisitsMessage = "No visits found for this patient. Please create a visit first.",
-  header,
-  containerClassName = "w-full max-w-5xl has-[[data-growth-chart]]:max-w-7xl",
+  emptyVisitsMessage,
+  actions,
+  confirmVisitChange,
 }: VisitScopedPatientPageProps) {
-  // A small form just for the visit selector so it can use `RHFDropdown`.
-  const visitForm = useForm<{ visitSelect: string }>({
-    defaultValues: { visitSelect: "" },
-  });
-  const { setValue, getValues } = visitForm;
-
-  const selectedVisitValue = useWatch({
-    control: visitForm.control,
-    name: "visitSelect",
-  });
+  // The user's pick for this patient, while that visit still exists;
+  // otherwise the default. Another patient starts from the default again.
+  const [chosen, setChosen] = useState<{
+    patientId: number;
+    visitValue: string;
+  } | null>(null);
 
   const patientQuery = trpc.patientsRouter.getById.useQuery(
     { id: patientId },
@@ -89,105 +122,146 @@ function VisitScopedPatientPageContent({
     { enabled: !!patientId },
   );
 
-  const visits = visitsQuery.data;
+  // Loaded data stays on screen when a background refetch fails, so an
+  // unsaved form below is never replaced by an error.
+  const patientView = queryView(patientQuery, (data) => data === null);
+  const visitsView = queryView(visitsQuery);
+  const visits = visitsView.status === "ready" ? visitsView.data : undefined;
+  const chosenVisitValue =
+    chosen?.patientId === patientId ? chosen.visitValue : null;
+  const defaultVisitValue =
+    autoSelect === "single"
+      ? visits?.length === 1
+        ? visits[0].id.toString()
+        : ""
+      : (visits?.[0]?.id.toString() ?? "");
+  const selectedVisitValue =
+    chosenVisitValue !== null &&
+    visits?.some((visit) => visit.id.toString() === chosenVisitValue)
+      ? chosenVisitValue
+      : defaultVisitValue;
 
+  const foundId = patientQuery.data?.id;
   useEffect(() => {
-    if (!visits) return;
+    // Listed under "Recent patients" in the search.
+    if (foundId) rememberPatient(foundId);
+  }, [foundId]);
 
-    if (autoSelect === "single") {
-      if (visits.length === 1) {
-        setValue("visitSelect", visits[0].id.toString());
-      }
-      return;
-    }
+  const retry = () => {
+    void patientQuery.refetch();
+    void visitsQuery.refetch();
+  };
 
-    // "first": keep a manual choice that is still valid, otherwise pick the
-    // newest visit.
-    const current = getValues("visitSelect");
-    if (!visits.some((visit) => visit.id.toString() === current)) {
-      setValue("visitSelect", visits[0]?.id.toString() ?? "");
-    }
-  }, [visits, autoSelect, getValues, setValue]);
-
-  if (patientQuery.isLoading || visitsQuery.isLoading) {
+  // A malformed id never loads (the queries stay disabled).
+  if (!patientId) return <ErrorState message="Patient not found" />;
+  if (patientView.status === "error" || visitsView.status === "error") {
     return (
-      <LoadingSpinner
-        message="Loading patient and visits..."
-        className="p-12"
+      <ErrorState
+        message="Unable to load patient and visits. Please try again."
+        onRetry={retry}
       />
     );
   }
-
-  if (patientQuery.isError || visitsQuery.isError) {
-    return (
-      <div className="p-8 text-center font-semibold text-red-500">
-        Unable to load patient and visits. Please try again.
-      </div>
-    );
+  if (patientView.status === "pending" || visitsView.status === "pending") {
+    return <LoadingState />;
   }
-
-  const patient = patientQuery.data;
-  if (!patient) {
-    return (
-      <div className="p-8 text-center font-semibold text-red-500">
-        Patient not found
-      </div>
-    );
-  }
+  const patient = patientView.status === "ready" ? patientView.data : null;
+  if (!patient) return <ErrorState message="Patient not found" />;
+  const refreshFailed =
+    patientView.refreshError !== undefined ||
+    visitsView.refreshError !== undefined;
 
   const selectedVisit =
     visits?.find((visit) => visit.id.toString() === selectedVisitValue) ?? null;
   const hasVisits = !!visits && visits.length > 0;
 
+  const chooseVisit = (visitValue: string) => {
+    if (visitValue === selectedVisitValue) return;
+    if (confirmVisitChange && !confirmVisitChange()) return;
+    setChosen({ patientId, visitValue });
+  };
+
   return (
-    <div className="min-h-screen flex-1 bg-slate-50 p-8">
-      <div className={containerClassName}>
-        {header?.(patient)}
-
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 bg-slate-50/50 p-6">
-            {hasVisits ? (
-              <FormProvider {...visitForm}>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-center">
-                  <div className="w-full max-w-md">
-                    <RHFDropdown
-                      name="visitSelect"
-                      label="Choose visit"
-                      placeholder="Select a visit"
-                      dropdownOptions={(visits ?? []).map((visit) => ({
-                        label: formatVisitDate(visit.date),
-                        value: visit.id.toString(),
-                      }))}
-                    />
-                  </div>
-                  <div className="text-center text-sm text-slate-600">
-                    Filling up record for visit on{" "}
-                    <span className="font-semibold text-slate-900">
-                      {selectedVisit
-                        ? formatVisitDate(selectedVisit.date)
-                        : "-"}
-                    </span>
-                  </div>
-                </div>
-              </FormProvider>
-            ) : (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-700">
-                {emptyVisitsMessage}
-              </div>
-            )}
-          </div>
-
-          {hasVisits && children(patient, selectedVisit)}
+    <div className="flex flex-col">
+      {refreshFailed ? (
+        <div className="mb-2 border border-warning-border">
+          <StaleDataNotice onRetry={retry} />
         </div>
-      </div>
+      ) : null}
+      {/* No patient name in the tab title: it shows in history and on shared screens. */}
+      <PageTitle title={station.name} />
+      <PageHeader
+        hideTitle
+        title={`${station.name}: ${patient.name}`}
+        className="mb-2"
+        breadcrumbs={[
+          { label: "Home", href: paths.home() },
+          { label: station.name, href: station.href },
+          { label: patient.name },
+        ]}
+      />
+      <PatientBanner
+        patient={patient}
+        villageCode={visits?.[0]?.villageCode ?? null}
+        linkToRecord
+        actions={
+          <>
+            {actions?.(patient)}
+            <EditPatientDetailsButton patient={patient} />
+          </>
+        }
+      />
+
+      {hasVisits ? (
+        <div className="mb-3 flex items-center gap-x-3 border border-border bg-card px-3 py-1.5">
+          <label
+            htmlFor="visit-select"
+            className="text-xs font-bold text-chrome touch:text-sm"
+          >
+            Visit
+          </label>
+          <Combobox
+            id="visit-select"
+            aria-label="Choose visit"
+            className="h-8 min-w-0 flex-1 sm:max-w-sm"
+            placeholder="Select a visit"
+            searchPlaceholder="Search visits by date or village…"
+            value={selectedVisitValue}
+            onChange={chooseVisit}
+            options={visits.map((visit, index) => ({
+              value: visit.id.toString(),
+              label: formatVisitDate(visit.date),
+              keywords: [visit.villageCodeName],
+              leading: (
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: visit.villageCodeColor }}
+                />
+              ),
+              detail: `${visit.villageCodeName}${index === 0 ? " · latest" : ""}`,
+            }))}
+          />
+          {visits.length > 1 ? (
+            <span className="shrink-0 text-xs text-muted-foreground touch:text-sm">
+              {visits.length} visits
+            </span>
+          ) : null}
+        </div>
+      ) : (
+        <p className="mb-3 border border-warning-border bg-warning-subtle px-3 py-2 text-sm font-semibold text-warning">
+          {emptyVisitsMessage}
+        </p>
+      )}
+
+      {hasVisits && children(patient, selectedVisit)}
     </div>
   );
 }
 
-/** Dashed placeholder shown when a patient has visits but none is selected. */
 export function VisitPlaceholder({ message }: { message: string }) {
   return (
-    <div className="text-center py-12 text-slate-400 font-medium border-2 border-dashed border-slate-200 rounded-xl">
+    <div className="border-2 border-dashed border-border py-12 text-center text-sm font-medium text-muted-foreground">
       {message}
     </div>
   );

@@ -5,6 +5,12 @@ import {
   BROADCAST_TOPIC,
 } from "@/lib/constants/broadcasts";
 import { supabase } from "@/lib/supabaseClient";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  realtimeChannelMachine,
+  retryDelayMs,
+  type RealtimeChannelState,
+} from "@/lib/machines/realtimeChannel";
 import {
   parseBroadcastNotification,
   type BroadcastNotification,
@@ -15,16 +21,25 @@ interface UseBroadcastListenerOptions {
   accessToken: string | null;
   /** Called for every valid `new` broadcast. */
   onBroadcast: (broadcast: BroadcastNotification) => void;
+  /**
+   * Called each time the channel is (re)subscribed. Broadcasts sent while it
+   * was down never arrive, so this is the moment to backfill.
+   */
+  onSubscribed?: () => void;
 }
 
 /**
  * Subscribes to the private `notifications` Realtime channel while a user is
- * signed in, and removes the channel on sign-out or unmount.
+ * signed in, and removes the channel on sign-out or unmount. Returns the
+ * channel's state (see `realtimeChannelMachine`); a failed setup is retried
+ * with a growing delay.
  */
 export function useBroadcastListener({
   accessToken,
   onBroadcast,
-}: UseBroadcastListenerOptions) {
+  onSubscribed,
+}: UseBroadcastListenerOptions): RealtimeChannelState {
+  const [state, send] = useMachine(realtimeChannelMachine);
   // Realtime payloads are network input: validate before passing them on.
   const handleBroadcast = useEffectEvent((rawPayload: unknown) => {
     const parsed = parseBroadcastNotification(rawPayload);
@@ -34,14 +49,32 @@ export function useBroadcastListener({
     }
     onBroadcast(parsed);
   });
+  const handleSubscribed = useEffectEvent(() => onSubscribed?.());
   const getAccessToken = useEffectEvent(() => accessToken);
 
   const enabled = accessToken !== null;
+  const attempt = "attempt" in state ? state.attempt : 0;
 
-  // Keyed on `enabled` only, so a refreshed token or new callback doesn't
-  // remove and re-add the channel.
+  // Signing in and out starts and ends the channel's lifecycle.
   useEffect(() => {
-    if (!enabled) return undefined;
+    send(enabled ? { type: "enabled" } : { type: "disabled" });
+  }, [enabled, send]);
+
+  // A failed setup (e.g. setAuth offline) is retried after a delay.
+  const retryAfter =
+    state.status === "error" && state.phase === "prepare"
+      ? retryDelayMs(state.attempt)
+      : null;
+  useEffect(() => {
+    if (retryAfter === null) return;
+    const id = window.setTimeout(() => send({ type: "retry" }), retryAfter);
+    return () => window.clearTimeout(id);
+  }, [retryAfter, send]);
+
+  // Keyed on `enabled` and the retry attempt only, so a refreshed token or
+  // new callback doesn't remove and re-add the channel.
+  useEffect(() => {
+    if (!enabled) return;
 
     let cancelled = false;
     let channel: RealtimeChannel | null = null;
@@ -64,6 +97,7 @@ export function useBroadcastListener({
         );
       } catch (error) {
         console.error("Failed to prepare the notifications channel:", error);
+        if (!cancelled) send({ type: "prepareFailed" });
         return;
       }
       if (cancelled) return;
@@ -74,10 +108,16 @@ export function useBroadcastListener({
           handleBroadcast(payload),
         )
         .subscribe((status, error) => {
-          // supabase-js retries on its own; this is the only trace of why
-          // broadcasts are not arriving.
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          if (cancelled) return;
+          if (status === "SUBSCRIBED") {
+            send({ type: "subscribed" });
+            handleSubscribed();
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            // supabase-js rejoins on its own; log why broadcasts stopped.
             console.error(`Notifications channel ${status}:`, error);
+            send({ type: "channelFailed" });
+          } else if (status === "CLOSED") {
+            send({ type: "closed" });
           }
         });
     }
@@ -91,5 +131,7 @@ export function useBroadcastListener({
         channel = null;
       }
     };
-  }, [enabled]);
+  }, [enabled, attempt, send]);
+
+  return state;
 }

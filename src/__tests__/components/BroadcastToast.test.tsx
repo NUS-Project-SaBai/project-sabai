@@ -1,15 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { showBroadcastToast } from "@/components/BroadcastToast";
 import type { BroadcastNotification } from "@/lib/validation/broadcasts";
-
-vi.mock("react-hot-toast", () => ({
-  default: Object.assign(vi.fn(), { dismiss: vi.fn() }),
-}));
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const mockToast = toast as any;
+import { findToast } from "@/__tests__/utils/helper-functions";
 
 function broadcast(
   severity: BroadcastNotification["severity"],
@@ -29,55 +24,72 @@ function broadcast(
   };
 }
 
-/** Renders the content passed to toast() and returns its options. */
-function show(payload: BroadcastNotification) {
-  showBroadcastToast(payload);
-  const [content, options] = mockToast.mock.calls[0];
-  render(content({ id: options.id }));
-  return options;
+function renderToaster() {
+  render(<Toaster closeButton richColors />);
 }
 
 describe("showBroadcastToast", () => {
-  it.each([
-    ["info", "border-2 border-info", undefined],
-    ["warning", "border-2 border-warning", 8000],
-    ["critical", "border-2 border-danger", Infinity],
-  ] as const)(
-    "gives %s toasts their outline class and display time",
-    (severity, className, duration) => {
-      const options = show(broadcast(severity));
-
-      expect(options).toMatchObject({
-        id: "broadcast-11",
-        className,
-        duration,
-      });
-    },
-  );
-
-  it("shows severity, title, body and sender as plain text", () => {
-    show(broadcast("info", { title: "<b>Evacuate</b>" }));
-
-    expect(screen.getByText("info")).toBeInTheDocument();
-    expect(screen.getByText("<b>Evacuate</b>")).toBeInTheDocument();
-    expect(screen.getByText("Pack up by 3pm.")).toBeInTheDocument();
-    expect(screen.getByText("From Dr Lim")).toBeInTheDocument();
+  beforeEach(() => {
+    act(() => toast.dismiss());
   });
 
-  it("only critical toasts have a dismiss button, and it dismisses", async () => {
-    show(broadcast("critical"));
+  it.each([
+    ["info", "info"],
+    ["warning", "warning"],
+    ["critical", "error"],
+  ] as const)("shows %s broadcasts as %s toasts", async (severity, type) => {
+    renderToaster();
+    act(() => showBroadcastToast(broadcast(severity)));
+
+    const shown = await findToast();
+    expect(shown).toHaveAttribute("data-type", type);
+    expect(shown).toHaveTextContent("Clinic closes early");
+  });
+
+  it("shows the title, body and sender as plain text", async () => {
+    renderToaster();
+    act(() =>
+      showBroadcastToast(broadcast("info", { title: "<b>Evacuate</b>" })),
+    );
+
+    const shown = await findToast();
+    expect(shown).toHaveTextContent("<b>Evacuate</b>");
+    expect(shown).toHaveTextContent("Pack up by 3pm.");
+    expect(shown).toHaveTextContent("Dr Lim");
+  });
+
+  it("keeps critical broadcasts until they are dismissed", () => {
+    const error = vi.spyOn(toast, "error");
+    showBroadcastToast(broadcast("critical"));
+
+    expect(error).toHaveBeenCalledWith(
+      "Clinic closes early",
+      expect.objectContaining({ id: "broadcast-11", duration: Infinity }),
+    );
+    error.mockRestore();
+  });
+
+  it("times out other broadcasts after 10 seconds", () => {
+    const warning = vi.spyOn(toast, "warning");
+    showBroadcastToast(broadcast("warning"));
+
+    expect(warning).toHaveBeenCalledWith(
+      "Clinic closes early",
+      expect.objectContaining({ id: "broadcast-11", duration: 10_000 }),
+    );
+    warning.mockRestore();
+  });
+
+  it("can be dismissed with the close button", async () => {
+    renderToaster();
+    act(() => showBroadcastToast(broadcast("critical")));
+    const shown = await findToast();
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Dismiss notification" }),
+      shown.querySelector<HTMLButtonElement>("[data-close-button]")!,
     );
-    expect(mockToast.dismiss).toHaveBeenCalledWith("broadcast-11");
-  });
-
-  it("non-critical toasts have no dismiss button", () => {
-    show(broadcast("warning"));
-
-    expect(
-      screen.queryByRole("button", { name: "Dismiss notification" }),
-    ).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-sonner-toast]")).toBeNull(),
+    );
   });
 });

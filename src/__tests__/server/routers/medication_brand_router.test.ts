@@ -6,8 +6,15 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { randomInt, randomUUID } from "crypto";
 import { eq, inArray } from "drizzle-orm";
 import { appRouter } from "@/server/routers/_app";
+import {
+  BRAND_HAS_RESERVED_STOCK_MESSAGE,
+  BRAND_IN_USE_MESSAGE,
+} from "@/server/routers/medication_brand_router";
+import { INGREDIENT_IN_USE_MESSAGE } from "@/server/routers/medication_active_ingredient_router";
 import type { Context } from "@/server/context";
 import { db } from "@/db/drizzle";
+import { withUserTransaction } from "@/db/withUserTransaction";
+import { getLinkedTestUser } from "./testUsers";
 import { authUsers } from "@/db/schema";
 import {
   medicationActiveIngredients,
@@ -176,8 +183,10 @@ describe("medicationBrandRouter (integration)", () => {
           activeIngredientId: removed.id,
         }),
       ).rejects.toMatchObject({
-        code: "INTERNAL_SERVER_ERROR",
-        cause: { cause: { code: "23503" } },
+        code: "CONFLICT",
+        message: expect.stringMatching(
+          /selected active ingredient no longer exists/,
+        ),
       });
       expect(await testBrands()).toHaveLength(0);
     });
@@ -235,10 +244,79 @@ describe("medicationBrandRouter (integration)", () => {
           remarks: "Should not persist",
         }),
       ).rejects.toMatchObject({
-        code: "INTERNAL_SERVER_ERROR",
-        cause: { cause: { code: "23503" } },
+        code: "CONFLICT",
+        message: expect.stringMatching(
+          /selected active ingredient no longer exists/,
+        ),
       });
       expect(await testBrands()).toEqual([brand]);
+    });
+
+    async function addStock(
+      brandId: number,
+      stockStatus: "active" | "reserved",
+    ) {
+      // Reserved stock is only set by orders; write it directly here, as a
+      // linked user so the stock audit trigger accepts it.
+      const { userId } = await getLinkedTestUser();
+      return withUserTransaction(userId, async (tx) => {
+        const [stock] = await tx
+          .insert(medicationStock)
+          .values({
+            medicationBrandId: brandId,
+            quantity: 10,
+            expiry: new Date("2099-12-31"),
+            location: "Brand integration test shelf",
+            stockStatus,
+          })
+          .returning();
+        return stock;
+      });
+    }
+
+    it("refuses to change the active ingredient while stock is reserved for pending orders", async () => {
+      const brand = await createBrand();
+      await addStock(brand.id, "reserved");
+
+      await expect(
+        caller.medicationBrandRouter.update({
+          id: brand.id,
+          name: brand.name,
+          activeIngredientId: ingredients[1].id,
+        }),
+      ).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: BRAND_HAS_RESERVED_STOCK_MESSAGE,
+      });
+      expect(await testBrands()).toEqual([brand]);
+    });
+
+    it("still allows other edits while stock is reserved", async () => {
+      const brand = await createBrand();
+      await addStock(brand.id, "reserved");
+
+      const updated = await caller.medicationBrandRouter.update({
+        id: brand.id,
+        name: `${prefix}-renamed`,
+        activeIngredientId: brand.activeIngredientId,
+        remarks: brand.remarks ?? undefined,
+      });
+
+      expect(updated.name).toBe(`${prefix}-renamed`);
+    });
+
+    it("allows changing the active ingredient when the brand only has active stock", async () => {
+      // Current policy: only reserved stock (pending orders) blocks it.
+      const brand = await createBrand();
+      await addStock(brand.id, "active");
+
+      const updated = await caller.medicationBrandRouter.update({
+        id: brand.id,
+        name: brand.name,
+        activeIngredientId: ingredients[1].id,
+      });
+
+      expect(updated.activeIngredientId).toBe(ingredients[1].id);
     });
   });
 
@@ -272,8 +350,8 @@ describe("medicationBrandRouter (integration)", () => {
       await expect(
         caller.medicationBrandRouter.delete({ id: brand.id }),
       ).rejects.toMatchObject({
-        code: "INTERNAL_SERVER_ERROR",
-        cause: { cause: { code: "23503" } },
+        code: "CONFLICT",
+        message: BRAND_IN_USE_MESSAGE,
       });
       expect(await testBrands()).toEqual([brand]);
       expect(
@@ -291,8 +369,8 @@ describe("medicationBrandRouter (integration)", () => {
           id: ingredients[0].id,
         }),
       ).rejects.toMatchObject({
-        code: "INTERNAL_SERVER_ERROR",
-        cause: { cause: { code: "23503" } },
+        code: "CONFLICT",
+        message: INGREDIENT_IN_USE_MESSAGE,
       });
       expect(await testBrands()).toEqual([brand]);
       expect(

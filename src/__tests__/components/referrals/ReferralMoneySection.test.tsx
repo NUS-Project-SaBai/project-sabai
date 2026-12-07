@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   RIELS_AMOUNT_ERROR,
@@ -23,6 +23,13 @@ const mockTrpc = vi.hoisted(() => ({
 
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
 
+// Radix Select observes pointer capture and scrolls items, which jsdom lacks.
+beforeAll(() => {
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
+
 const PN_MEMBER = "44444444-4444-4444-8444-444444444444";
 const PL_MEMBER = "55555555-5555-4555-8555-555555555555";
 
@@ -44,18 +51,30 @@ function renderMoney(referral: ReferralMoney) {
 
 const MEMBER_WHO_PAID = "PN member who paid";
 
-// RHFDropdown is a native <select> labelled by its label prop.
+// Radix Select is a button trigger with the label as its accessible name.
 function dropdown(label: string) {
   return screen.getByRole("combobox", { name: label });
 }
 
-// The options a user can pick. An empty dropdown also shows a disabled
-// placeholder, which is left out here.
-function dropdownOptionLabels(label: string) {
-  return within(dropdown(label))
-    .getAllByRole<HTMLOptionElement>("option")
-    .filter((option) => !option.disabled)
-    .map((option) => option.textContent);
+async function selectOption(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  option: string,
+) {
+  await user.click(dropdown(label));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+async function dropdownOptionLabels(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+) {
+  await user.click(dropdown(label));
+  const labels = (await screen.findAllByRole("option")).map(
+    (option) => option.textContent,
+  );
+  await user.keyboard("{Escape}");
+  return labels;
 }
 
 describe("ReferralMoneySection", () => {
@@ -86,9 +105,10 @@ describe("ReferralMoneySection", () => {
 
   it("offers only PN members as the member who paid", async () => {
     // Given - the money section
+    const user = userEvent.setup();
     renderMoney(BLANK_MONEY);
     // Then - only PN members are offered
-    expect(dropdownOptionLabels(MEMBER_WHO_PAID)).toEqual([
+    expect(await dropdownOptionLabels(user, MEMBER_WHO_PAID)).toEqual([
       "Not selected",
       "Pat Nguyen",
     ]);
@@ -101,8 +121,10 @@ describe("ReferralMoneySection", () => {
     // When - both amounts and the member are filled in and saved
     await user.type(screen.getByLabelText("Amount paid (USD)"), "1234.56");
     await user.type(screen.getByLabelText("Amount paid (Riels)"), "40000");
-    await user.selectOptions(dropdown(MEMBER_WHO_PAID), "Pat Nguyen");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await selectOption(user, MEMBER_WHO_PAID, "Pat Nguyen");
+    await user.click(
+      screen.getByRole("button", { name: "Save payment details" }),
+    );
     // Then - the money fields are sent
     expect(mockMutate).toHaveBeenCalledWith({
       id: 11,
@@ -124,8 +146,10 @@ describe("ReferralMoneySection", () => {
     // When - everything is cleared and saved
     await user.clear(screen.getByLabelText("Amount paid (USD)"));
     await user.clear(screen.getByLabelText("Amount paid (Riels)"));
-    await user.selectOptions(dropdown(MEMBER_WHO_PAID), "Not selected");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await selectOption(user, MEMBER_WHO_PAID, "Not selected");
+    await user.click(
+      screen.getByRole("button", { name: "Save payment details" }),
+    );
     // Then - every money field is null
     expect(mockMutate).toHaveBeenCalledWith({
       id: 11,
@@ -141,7 +165,9 @@ describe("ReferralMoneySection", () => {
     renderMoney(BLANK_MONEY);
     // When - a USD amount with 3 decimals is saved
     await user.type(screen.getByLabelText("Amount paid (USD)"), "12.345");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      screen.getByRole("button", { name: "Save payment details" }),
+    );
     // Then - an error shows and nothing is saved
     expect(await screen.findByText(USD_AMOUNT_ERROR)).toBeInTheDocument();
     expect(mockMutate).not.toHaveBeenCalled();
@@ -153,7 +179,9 @@ describe("ReferralMoneySection", () => {
     renderMoney(BLANK_MONEY);
     // When - a fractional riels amount is saved
     await user.type(screen.getByLabelText("Amount paid (Riels)"), "100.5");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      screen.getByRole("button", { name: "Save payment details" }),
+    );
     // Then - an error shows and nothing is saved
     expect(await screen.findByText(RIELS_AMOUNT_ERROR)).toBeInTheDocument();
     expect(mockMutate).not.toHaveBeenCalled();

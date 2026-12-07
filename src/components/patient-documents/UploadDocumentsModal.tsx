@@ -1,8 +1,10 @@
 import { useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";
-import { Button } from "@/components/interactive/Button/Button";
+import { Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { getFileError } from "@/lib/utils/files";
 import FileDropzone from "./FileDropzone";
 import SelectedFileRow from "./SelectedFileRow";
@@ -13,7 +15,6 @@ type SelectedFile = { file: File; description: string };
 const isSameFile = (a: File, b: File) =>
   a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
-/** Picks files with descriptions and uploads them. Failed files stay in the list to retry. */
 export default function UploadDocumentsModal({
   patientId,
   visitId,
@@ -29,7 +30,6 @@ export default function UploadDocumentsModal({
   const upload = useUploadPatientFiles(patientId, visitId);
   const isUploading = upload.isPending;
 
-  // Rejects invalid files before they reach S3, and skips files already in the list.
   const addFiles = (files: FileList) => {
     const valid = Array.from(files).filter((file) => {
       const error = getFileError(file.size, file.type);
@@ -68,15 +68,16 @@ export default function UploadDocumentsModal({
 
   return (
     <Modal
-      title={title}
-      // Closing mid-upload would hide any failure message.
-      onClose={() => !isUploading && onClose()}
+      title="Upload Document"
+      onClose={onClose}
+      // Closing mid-upload would hide its outcome (and the failed files).
+      canClose={!isUploading}
       maxWidthClassName="max-w-2xl"
     >
       <ModalToast />
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         {selected.length > 0 && (
-          <ul className="flex max-h-[50vh] flex-col divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+          <ul className="flex flex-col divide-y divide-border border border-border">
             {selected.map((item, index) => (
               <SelectedFileRow
                 // Unique, since the same file can't be added twice.
@@ -94,13 +95,18 @@ export default function UploadDocumentsModal({
         <FileDropzone onFiles={addFiles} disabled={isUploading} />
 
         <Button
-          colour="emerald"
-          title={isUploading ? "Uploading…" : "Upload"}
-          loading={isUploading}
-          disabled={selected.length === 0}
+          type="button"
+          disabled={isUploading || selected.length === 0}
           onClick={handleUpload}
-          className="w-full"
-        />
+          className="w-full font-semibold"
+        >
+          {isUploading ? (
+            <Spinner aria-hidden="true" />
+          ) : (
+            <Upload aria-hidden="true" />
+          )}
+          {isUploading ? "Uploading…" : "Upload"}
+        </Button>
       </div>
     </Modal>
   );

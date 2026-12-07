@@ -1,12 +1,13 @@
-import FormSection from "@/components/interactive/inputs/FormSection";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { nullableTextOptions } from "@/components/interactive/RHF/useRHFRegister";
+import { AppPanel } from "@/components/app/AppPanel";
+import { dentalSection } from "@/components/dental/sections";
 import {
-  RHFRadio,
-  type RadioOption,
-  toOptions,
-  yesNoOptions,
-} from "@/components/interactive/RHF/RHFRadio";
+  TypedRadioField,
+  toRadioOptions,
+  yesNoRadioOptions,
+  type TypedRadioOption,
+  type TypedRadioValue,
+} from "@/components/form/typed-radio-field";
+import type { DentalConsultationFormApi } from "@/components/dental/DentalConsultationForm";
 import {
   brushingFrequencyValues,
   sugarConsumptionValues,
@@ -21,13 +22,13 @@ import {
 
 export const dentalHistoryDefaultValues = nullDefaults(dentalHistorySchema);
 
-const yesNoUnknownOptions = toOptions(yesNoUnknownValues);
+const yesNoUnknownOptions = toRadioOptions(yesNoUnknownValues);
 
 // Ordered to match the mockup's row-by-row reading order.
 const historyFields: {
   name: Exclude<keyof DentalHistory, "otherDentalHistory">;
   label: string;
-  options: RadioOption[];
+  options: TypedRadioOption<TypedRadioValue>[];
 }[] = [
   {
     name: "previousDentalVisit",
@@ -39,24 +40,32 @@ const historyFields: {
     label: "Previous dental treatment",
     options: yesNoUnknownOptions,
   },
-  { name: "toothache", label: "Toothache", options: yesNoOptions },
-  { name: "extraction", label: "Extraction", options: yesNoOptions },
-  { name: "dentalTrauma", label: "Dental trauma", options: yesNoOptions },
+  { name: "toothache", label: "Toothache", options: yesNoRadioOptions },
+  { name: "extraction", label: "Extraction", options: yesNoRadioOptions },
+  {
+    name: "dentalTrauma",
+    label: "Dental trauma",
+    options: yesNoRadioOptions,
+  },
   {
     name: "currentToothache",
     label: "Current toothache",
-    options: yesNoOptions,
+    options: yesNoRadioOptions,
   },
   {
     name: "toothSensitivity",
     label: "Tooth sensitivity",
-    options: yesNoOptions,
+    options: yesNoRadioOptions,
   },
-  { name: "bleedingGums", label: "Bleeding gums", options: yesNoOptions },
+  {
+    name: "bleedingGums",
+    label: "Bleeding gums",
+    options: yesNoRadioOptions,
+  },
   {
     name: "brushingFrequency",
     label: "Brushing frequency",
-    options: toOptions(brushingFrequencyValues),
+    options: toRadioOptions(brushingFrequencyValues),
   },
   {
     name: "fluorideToothpaste",
@@ -66,39 +75,41 @@ const historyFields: {
   {
     name: "sugarConsumption",
     label: "Sugar consumption",
-    options: toOptions(sugarConsumptionValues),
+    options: toRadioOptions(sugarConsumptionValues),
   },
 ];
 
-/**
- * **Important:** Must be rendered inside a `FormProvider` whose values include
- * `DentalHistory`.
- */
-export function DentalHistorySection() {
+export function DentalHistorySection({
+  form,
+}: {
+  form: DentalConsultationFormApi;
+}) {
   return (
-    <FormSection
-      title="Dental History"
-      description="Past dental care, current symptoms and oral habits."
-    >
-      <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2 lg:grid-cols-3">
+    <AppPanel id="dental-history" title={dentalSection("dental-history").title}>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
         {historyFields.map((field) => (
-          <RHFRadio
-            key={field.name}
-            name={field.name}
-            label={field.label}
-            radioOptions={field.options}
-            inline
-          />
+          <form.AppField key={field.name} name={field.name}>
+            {(subField) => (
+              <TypedRadioField
+                field={subField}
+                label={field.label}
+                options={field.options}
+                clearable
+              />
+            )}
+          </form.AppField>
         ))}
       </div>
-      <RHFInput
-        name="otherDentalHistory"
-        label="Other dental history (optional)"
-        type="text"
-        placeholder="e.g. braces, previous filling..."
-        maxLength={DENTAL_TEXT_MAX}
-        registerOptions={nullableTextOptions}
-      />
-    </FormSection>
+      <form.AppField name="otherDentalHistory">
+        {(field) => (
+          <field.TextField
+            label="Other dental history (optional)"
+            placeholder="e.g. braces, previous filling..."
+            maxLength={DENTAL_TEXT_MAX}
+            className="mt-3"
+          />
+        )}
+      </form.AppField>
+    </AppPanel>
   );
 }

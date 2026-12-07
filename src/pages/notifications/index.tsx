@@ -1,43 +1,31 @@
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
+import { AppPanel } from "@/components/app/AppPanel";
 import BroadcastHistoryTable from "@/components/notifications/BroadcastHistoryTable";
 import ComposeBroadcastForm from "@/components/notifications/ComposeBroadcastForm";
+import { paths } from "@/utils/paths";
 
 function NotificationsPage() {
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+    <div className="flex flex-col">
       <PageTitle title="Notifications" />
-      <div className="max-w-5xl">
-        <PageHeader
-          breadcrumbs={[
-            { label: "Home", href: "/" },
-            { label: "Notifications" },
-          ]}
-          title="Notifications"
-          description="Send a broadcast to everyone signed in, and see past broadcasts."
-        />
-        <section aria-labelledby="compose-heading" className="mb-8">
-          <h2
-            id="compose-heading"
-            className="mb-4 text-xl font-semibold text-slate-900"
-          >
-            New broadcast
-          </h2>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow md:p-6">
-            <ComposeBroadcastForm />
-          </div>
-        </section>
-        <section aria-labelledby="history-heading">
-          <h2
-            id="history-heading"
-            className="mb-4 text-xl font-semibold text-slate-900"
-          >
-            History
-          </h2>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow">
-            <BroadcastHistoryTable />
-          </div>
-        </section>
+      <PageHeader
+        breadcrumbs={[
+          { label: "Home", href: paths.home() },
+          { label: "Notifications" },
+        ]}
+        title="Notifications"
+      />
+      <div className="grid gap-3 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start">
+        <AppPanel
+          title="New broadcast"
+          description="Shown to everyone signed in"
+        >
+          <ComposeBroadcastForm />
+        </AppPanel>
+        <AppPanel title="History" flush>
+          <BroadcastHistoryTable />
+        </AppPanel>
       </div>
     </div>
   );

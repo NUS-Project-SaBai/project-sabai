@@ -3,6 +3,22 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mutate = vi.fn();
+
+// Radix Select observes layout; jsdom lacks the API.
+beforeAll(() => {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
+
 vi.mock("@/components/interactive/inputs/WebcamInput", () => ({
   WebcamInput: () => null,
 }));
@@ -42,7 +58,6 @@ it("prefills and submits unchanged DOB as ISO while preserving the contact", asy
       dateOfBirth: "1985-03-15",
       contactNo: " +65 123-456 ",
     }),
-    expect.anything(),
   );
 });
 it("allows saving without an identification number", async () => {
@@ -53,7 +68,6 @@ it("allows saving without an identification number", async () => {
   await user.click(screen.getByRole("button", { name: "Save Changes" }));
   expect(mutate).toHaveBeenCalledWith(
     expect.objectContaining({ identificationNumber: "" }),
-    expect.anything(),
   );
 });
 it("requires DOB and contact before submitting a changed ISO DOB", async () => {
@@ -73,7 +87,6 @@ it("requires DOB and contact before submitting a changed ISO DOB", async () => {
   await user.click(screen.getByRole("button", { name: "Save Changes" }));
   expect(mutate).toHaveBeenCalledWith(
     expect.objectContaining({ dateOfBirth: "2024-02-29", contactNo: "0123" }),
-    expect.anything(),
   );
 });
 

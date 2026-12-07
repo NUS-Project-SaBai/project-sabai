@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ReferralPartnersPage from "@/pages/settings/referral-partners";
 import { trpc } from "@/utils/trpc";
@@ -6,8 +6,10 @@ import {
   assertBreadcrumbs,
   assertLoadingSpinner,
   assertTableContents,
+  findToast,
 } from "@/__tests__/utils/helper-functions";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 
 const ACTIVE_PARTNER = {
   id: "8f14e45f-ceea-4e7a-9b1c-1a2b3c4d5e6f",
@@ -80,7 +82,7 @@ function renderPage() {
 
 describe("ReferralPartnersPage", () => {
   beforeEach(() => {
-    toast.dismissAll();
+    toast.dismiss();
 
     for (const hook of ["create", "update", "delete"] as const) {
       mockTrpc.referralPartnersRouter[hook].useMutation.mockReturnValue({
@@ -134,30 +136,55 @@ describe("ReferralPartnersPage", () => {
     render(<ReferralPartnersPage />);
 
     assertTableContents(screen.getByRole("table"), [
-      ["Name", "Remarks", "Active", "Actions"],
-      ["Angkor Hospital", "Paediatrics only", "", "EditDelete"],
-      ["Battambang Clinic", "", "", "EditDelete"],
+      ["Name", "Remarks", "Status", "Actions"],
+      ["Angkor Hospital", "Paediatrics only", "Active", "EditDelete"],
+      ["Battambang Clinic", "–", "Inactive", "EditDelete"],
     ]);
   });
 
-  it("shows is_active as a read-only checkbox", async () => {
-    const user = userEvent.setup();
+  it("shows whether each partner is active as a status, not a control", () => {
     render(<ReferralPartnersPage />);
 
-    const activeBox = screen.getByRole("checkbox", {
-      name: "Angkor Hospital is active",
-    });
-    const inactiveBox = screen.getByRole("checkbox", {
-      name: "Battambang Clinic is active",
-    });
+    const [activeRow, inactiveRow] = within(screen.getByRole("table"))
+      .getAllByRole("row")
+      .slice(1);
+    expect(within(activeRow).getByText("Active")).toBeInTheDocument();
+    expect(within(inactiveRow).getByText("Inactive")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
 
-    expect(activeBox).toBeChecked();
-    expect(activeBox).toBeDisabled();
-    expect(inactiveBox).not.toBeChecked();
-    expect(inactiveBox).toBeDisabled();
+  it("shows a phone card per partner that can be edited in place", async () => {
+    const user = userEvent.setup();
+    const mutate = mockMutationCalling("update", "onSuccess");
+    renderPage();
 
-    await user.click(activeBox);
-    expect(activeBox).toBeChecked();
+    const [firstCard] = within(
+      screen.getByRole("list", { name: "Referral partners" }),
+    ).getAllByRole("listitem");
+    expect(within(firstCard).getByText("Angkor Hospital")).toBeInTheDocument();
+    expect(within(firstCard).getByText("Paediatrics only")).toBeInTheDocument();
+    expect(within(firstCard).getByText("Active")).toBeInTheDocument();
+
+    await user.click(within(firstCard).getByRole("button", { name: "Edit" }));
+    const [editingCard] = within(
+      screen.getByRole("list", { name: "Referral partners" }),
+    ).getAllByRole("listitem");
+    const name = within(editingCard).getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Angkor Children's Hospital");
+    await user.click(
+      within(editingCard).getByRole("checkbox", {
+        name: "Angkor Hospital is active",
+      }),
+    );
+    await user.click(within(editingCard).getByRole("button", { name: "Save" }));
+
+    expect(mutate).toHaveBeenCalledWith({
+      id: ACTIVE_PARTNER.id,
+      name: "Angkor Children's Hospital",
+      remarks: "Paediatrics only",
+      isActive: false,
+    });
   });
 
   it("switches only the selected row to edit mode, and back on cancel", async () => {
@@ -178,7 +205,9 @@ describe("ReferralPartnersPage", () => {
     await user.click(within(firstRow).getByRole("button", { name: "Cancel" }));
 
     expect(container.querySelector('input[name="name"]')).toBeNull();
-    expect(screen.getByText("Angkor Hospital")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("Angkor Hospital"),
+    ).toBeInTheDocument();
   });
 
   it("rejects a save when nothing has changed", async () => {
@@ -189,9 +218,7 @@ describe("ReferralPartnersPage", () => {
     await user.click(within(firstRow).getByRole("button", { name: "Edit" }));
     await user.click(within(firstRow).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "No form field changed!",
-    );
+    expect(await findToast()).toHaveTextContent("No form field changed!");
   });
 
   it("shows a validation error when the name is cleared", async () => {
@@ -232,9 +259,7 @@ describe("ReferralPartnersPage", () => {
       remarks: "All departments",
       isActive: false,
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully updated!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully updated!");
     expect(container.querySelector('input[name="name"]')).toBeNull();
   });
 
@@ -245,13 +270,13 @@ describe("ReferralPartnersPage", () => {
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Angkor Hospital")).toBeInTheDocument();
     expect(within(dialog).getByText("Paediatrics only")).toBeInTheDocument();
     expect(within(dialog).getByText("Yes")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("deletes the partner on confirm and shows a success toast", async () => {
@@ -261,16 +286,14 @@ describe("ReferralPartnersPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     await user.click(
       within(dialog).getByRole("button", { name: "Delete Partner" }),
     );
 
     expect(mutate).toHaveBeenCalledWith({ id: ACTIVE_PARTNER.id });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully deleted.",
-    );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await findToast()).toHaveTextContent("Successfully deleted.");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("shows an error toast and closes the modal when deletion fails", async () => {
@@ -280,15 +303,15 @@ describe("ReferralPartnersPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     await user.click(
       within(dialog).getByRole("button", { name: "Delete Partner" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Unable to delete referral partner.",
     );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("creates a new referral partner from the add modal", async () => {
@@ -315,9 +338,7 @@ describe("ReferralPartnersPage", () => {
       remarks: "",
       isActive: true,
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully created!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully created!");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -336,5 +357,90 @@ describe("ReferralPartnersPage", () => {
       await within(dialog).findByText("Please input a name."),
     ).toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
+  });
+
+  // --- Regressions: one request per action, nothing lost mid-request ---
+
+  function mockPendingMutation(hook: "create" | "update" | "delete") {
+    const mutate = vi.fn();
+    let options: { onSuccess?: () => void; onError?: (err: Error) => void };
+    mockTrpc.referralPartnersRouter[hook].useMutation.mockImplementation(
+      (opts: typeof options) => {
+        options = opts;
+        return { mutate, isPending: false };
+      },
+    );
+    return {
+      mutate,
+      fail: () => options.onError?.(new Error("db error")),
+    };
+  }
+
+  it("sends one update for a double-clicked Save and keeps Cancel off while saving", async () => {
+    const user = userEvent.setup();
+    const update = mockPendingMutation("update");
+    const { container } = renderPage();
+    const [firstRow] = screen.getAllByRole("row").slice(1);
+    await user.click(within(firstRow).getByRole("button", { name: "Edit" }));
+    const name = container.querySelector(
+      'input[name="name"]',
+    ) as HTMLInputElement;
+    await user.clear(name);
+    await user.type(name, "Angkor Children's Hospital");
+
+    await user.dblClick(within(firstRow).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(update.mutate).toHaveBeenCalledTimes(1));
+    expect(
+      within(firstRow).getByRole("button", { name: "Saving..." }),
+    ).toBeDisabled();
+    expect(
+      within(firstRow).getByRole("button", { name: "Cancel" }),
+    ).toBeDisabled();
+
+    // A failed save keeps the edits for a retry.
+    act(() => update.fail());
+    expect(
+      await within(firstRow).findByRole("button", { name: "Save" }),
+    ).toBeEnabled();
+    expect(name).toHaveValue("Angkor Children's Hospital");
+  });
+
+  it("keeps the delete confirmation open, and Cancel off, while deleting", async () => {
+    const user = userEvent.setup();
+    const remove = mockPendingMutation("delete");
+    renderPage();
+    const [firstRow] = screen.getAllByRole("row").slice(1);
+    await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Partner" }),
+    );
+
+    expect(remove.mutate).toHaveBeenCalledTimes(1);
+    expect(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    ).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("cannot close the add dialog while the partner is being created", async () => {
+    const user = userEvent.setup();
+    const create = mockPendingMutation("create");
+    const { container } = renderPage();
+    await user.click(
+      screen.getByRole("button", { name: "Add Referral Partner" }),
+    );
+    await user.type(
+      container.ownerDocument.querySelector('input[name="name"]')!,
+      "Siem Reap Clinic",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(create.mutate).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

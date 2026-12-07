@@ -26,7 +26,6 @@ export const medicationStatusEnum = pgEnum(
   MEDICATION_STATUS_VALUES,
 );
 
-export const medicationStatusValues = medicationStatusEnum.enumValues;
 export const orderStatusEnum = pgEnum("order_status", ORDER_STATUSES);
 export const stockChangeFieldEnum = pgEnum("stock_change_field_enum", [
   "location",

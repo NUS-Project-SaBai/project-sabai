@@ -1,11 +1,15 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import VillageCodesPage from "@/pages/settings/village-codes";
 import { trpc } from "@/utils/trpc";
-import { toast, Toaster } from "react-hot-toast";
-import { assertLoadingSpinner } from "@/__tests__/utils/helper-functions";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import {
+  assertLoadingSpinner,
+  getToast,
+  queryToast,
+} from "@/__tests__/utils/helper-functions";
 
-// Mock tRPC
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
@@ -76,10 +80,10 @@ const mockVillageCodes = [
 describe("VillageCodesPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    toast.remove(); // remove actually removes everything immediately.
-    //dismiss might cause conflicts if multiple testcases are using toasts.
+    // remove() clears immediately; dismiss() animates out and can leak into
+    // the next test.
+    toast.dismiss();
 
-    // Mock the mutations with default implementations
     mockTrpc.villageCodesRouter.create.useMutation.mockReturnValue({
       mutate: vi.fn(),
     });
@@ -132,12 +136,32 @@ describe("VillageCodesPage", () => {
 
     render(<VillageCodesPage />);
 
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.TK.name)).toBeInTheDocument();
+    const table = within(screen.getByRole("table"));
+
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.TK.name)).toBeInTheDocument();
+  });
+
+  it("renders a compact mobile card per village code from the row model", () => {
+    render(<VillageCodesPage />);
+
+    const list = screen.getByRole("list", { name: "Village codes" });
+    const [firstCard] = within(list).getAllByRole("listitem");
+
+    expect(within(firstCard).getByText("PC")).toBeInTheDocument();
+    expect(within(firstCard).getByText("PC Village")).toBeInTheDocument();
+    expect(within(firstCard).getByText("Status")).toBeInTheDocument();
+    expect(within(firstCard).getByText("Active")).toBeInTheDocument();
+    expect(
+      within(firstCard).getByRole("button", { name: "Edit" }),
+    ).toBeInTheDocument();
+    expect(
+      within(firstCard).getByRole("button", { name: "Delete" }),
+    ).toBeInTheDocument();
   });
 
   it("opens new village code form when button is clicked", async () => {
@@ -220,10 +244,11 @@ describe("VillageCodesPage", () => {
     expect(codeInput).toBeInTheDocument();
     await user.type(codeInput!, "1111");
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(queryToast()).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
+    // The dialog is still mounted, so Radix aria-hides the toast region.
+    const toastEl = getToast();
 
     expect(toastEl).toBeInTheDocument();
     expect(toastEl).toHaveTextContent("Village code updated!");
@@ -273,10 +298,9 @@ describe("VillageCodesPage", () => {
       ).toBeInTheDocument();
     });
 
-    await user.type(
-      screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE),
-      MOCK_VILLAGE_CODES.SC.code,
-    );
+    const codeInput = screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE);
+    await user.click(codeInput);
+    await user.type(codeInput, MOCK_VILLAGE_CODES.SC.code);
     await user.type(
       screen.getByPlaceholderText(FORM_PLACEHOLDERS.NAME),
       MOCK_VILLAGE_CODES.SC.name,
@@ -326,10 +350,9 @@ describe("VillageCodesPage", () => {
       ).toBeInTheDocument();
     });
 
-    await user.type(
-      screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE),
-      MOCK_VILLAGE_CODES.SC.code,
-    );
+    const codeInput = screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE);
+    await user.click(codeInput);
+    await user.type(codeInput, MOCK_VILLAGE_CODES.SC.code);
     await user.type(
       screen.getByPlaceholderText(FORM_PLACEHOLDERS.NAME),
       MOCK_VILLAGE_CODES.SC.name,
@@ -337,7 +360,7 @@ describe("VillageCodesPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
+    const toastEl = getToast();
 
     expect(toastEl).toBeInTheDocument();
     expect(toastEl.textContent).toBe("Village code created!");
@@ -431,7 +454,7 @@ describe("VillageCodesPage", () => {
 
     await user.click(confirmButton);
 
-    const toastEl = screen.getByRole("status");
+    const toastEl = getToast();
     expect(toastEl).toBeInTheDocument();
     expect(toastEl).toHaveTextContent("Village code deleted!");
   });
@@ -496,7 +519,7 @@ describe("VillageCodesPage", () => {
 
     await user.click(confirmButton);
 
-    const toastEl = screen.getByRole("status");
+    const toastEl = getToast();
     expect(toastEl).toBeInTheDocument();
     expect(toastEl).toHaveTextContent(
       "Unable to delete village code. Check that there are no visits with this village code before deleting.",
@@ -506,13 +529,12 @@ describe("VillageCodesPage", () => {
   it("shows only visible village codes by default (hidden checkbox unchecked)", () => {
     render(<VillageCodesPage />);
 
-    // Should show visible village codes (PC and CA)
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
 
-    // Should NOT show hidden village code (TK)
     expect(
       screen.queryByText(MOCK_VILLAGE_CODES.TK.code),
     ).not.toBeInTheDocument();
@@ -521,7 +543,6 @@ describe("VillageCodesPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  // IncludeHidden = true
   it("shows all village codes when hidden checkbox is checked", async () => {
     const user = userEvent.setup();
 
@@ -531,17 +552,16 @@ describe("VillageCodesPage", () => {
     await user.click(showHiddenCheckbox);
 
     await waitFor(() => {
-      // Should show all village codes including hidden ones
-      expect(screen.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
-      expect(screen.getByText(MOCK_VILLAGE_CODES.TK.name)).toBeInTheDocument();
+      const table = within(screen.getByRole("table"));
+      expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.PC.name)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.CA.name)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
+      expect(table.getByText(MOCK_VILLAGE_CODES.TK.name)).toBeInTheDocument();
     });
   });
 
-  // IncludeHidden = false
   it("hides village codes again when hidden checkbox is unchecked", async () => {
     const user = userEvent.setup();
 
@@ -551,7 +571,9 @@ describe("VillageCodesPage", () => {
 
     await user.click(showHiddenCheckbox);
     await waitFor(() => {
-      expect(screen.getByText(MOCK_VILLAGE_CODES.TK.code)).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("table")).getByText(MOCK_VILLAGE_CODES.TK.code),
+      ).toBeInTheDocument();
     });
 
     await user.click(showHiddenCheckbox);
@@ -564,8 +586,8 @@ describe("VillageCodesPage", () => {
       ).not.toBeInTheDocument();
     });
 
-    // Visible ones should still be there
-    expect(screen.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
-    expect(screen.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText(MOCK_VILLAGE_CODES.PC.code)).toBeInTheDocument();
+    expect(table.getByText(MOCK_VILLAGE_CODES.CA.code)).toBeInTheDocument();
   });
 });

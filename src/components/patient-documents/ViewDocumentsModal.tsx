@@ -1,4 +1,5 @@
-import clsx from "clsx";
+import { ExternalLink } from "lucide-react";
+import { cn } from "cn";
 import Modal from "@/components/interactive/Modal";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { trpc, type RouterOutput } from "@/utils/trpc";
@@ -14,27 +15,30 @@ function formatUploadedAt(createdAt: PatientDocument["createdAt"]) {
 
 function DocumentRow({ doc }: { doc: PatientDocument }) {
   return (
-    <li className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+    <li className="flex flex-col gap-0.5 px-2 py-1.5 odd:bg-card even:bg-stripe sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
         <a
           href={doc.fileUrl}
           target="_blank"
           rel="noopener noreferrer"
           title="Open document in new tab"
-          className="break-all text-indigo-600 underline"
+          className="inline-flex items-center gap-1 font-medium break-all text-primary underline-offset-2 hover:underline touch:min-h-11"
         >
           {doc.fileName}
+          <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
         </a>
         <p
-          className={clsx(
-            "text-sm",
-            doc.description ? "text-slate-600" : "italic text-slate-400",
+          className={cn(
+            "text-xs touch:text-sm",
+            doc.description
+              ? "text-foreground"
+              : "text-muted-foreground italic",
           )}
         >
           {doc.description || "No description"}
         </p>
       </div>
-      <p className="shrink-0 text-sm text-slate-500">
+      <p className="shrink-0 text-xs text-muted-foreground tabular-nums touch:text-sm">
         {formatUploadedAt(doc.createdAt)}
       </p>
     </li>
@@ -56,18 +60,22 @@ function DocumentList({ patientId }: { patientId: number }) {
 
   if (isError) {
     return (
-      <p className="py-4 text-center text-red-700">Could not load documents.</p>
+      <p role="alert" className="py-4 text-center text-destructive">
+        Could not load documents.
+      </p>
     );
   }
 
   if (!documents?.length) {
     return (
-      <p className="py-4 text-center text-slate-500">No documents found.</p>
+      <p className="py-4 text-center text-muted-foreground">
+        No documents found.
+      </p>
     );
   }
 
   return (
-    <ul className="flex max-h-[60vh] flex-col divide-y divide-slate-100 overflow-y-auto">
+    <ul className="flex flex-col divide-y divide-border border border-border">
       {documents.map((doc) => (
         <DocumentRow key={doc.id} doc={doc} />
       ))}
@@ -75,7 +83,6 @@ function DocumentList({ patientId }: { patientId: number }) {
   );
 }
 
-/** Lists a patient's documents, each linking to the file in a new tab. */
 export default function ViewDocumentsModal({
   patientId,
   onClose,

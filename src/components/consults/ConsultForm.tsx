@@ -1,358 +1,458 @@
-import { useState } from "react";
-import { FormProvider, useFieldArray, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import toast from "react-hot-toast";
-import { HiOutlineTrash } from "react-icons/hi2";
-import { trpc } from "@/utils/trpc";
+import { useImperativeHandle, useMemo, useState } from "react";
+import { useSelector } from "@tanstack/react-form";
+import { toast } from "sonner";
+import { Plus, Trash2 } from "lucide-react";
+import { cn } from "cn";
+import { trpc, type RouterOutput } from "@/utils/trpc";
+import { AppPanel } from "@/components/app/AppPanel";
+import { Button } from "@/components/ui/button";
+import {
+  KeyboardForm,
+  SaveBar,
+  SaveButton,
+  useAppForm,
+} from "@/components/form/app-form";
+import {
+  useFormChanged,
+  useStationRecord,
+} from "@/components/form/use-station-record";
+import { RequiredMark, fieldLabelClassName } from "@/components/form/fields";
 import { consultFormSchema } from "@/lib/validation/consults";
-import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
-import { Button } from "@/components/interactive/Button/Button";
-import { IsRequiredStar } from "@/components/IsRequiredStar";
 import { DIAGNOSIS_CATEGORY_OPTIONS } from "@/lib/constants/consults";
 import { REFERRAL_CATEGORY_OPTIONS } from "@/lib/constants/referralCategories";
 import {
+  toConsultFormValues,
   toCreateConsultInput,
   toUpdateConsultInput,
 } from "@/lib/mappers/consult.mapper";
+import type { DraftStatus } from "@/lib/machines/consultEditor";
+import { sameFormValue } from "@/lib/machines/stationRecord";
 import OrderModal from "./OrderModal";
 import { BLANK_CONSULT, ConsultFormValues } from "@/types/consults";
 import type { ConsultWithDiagnoses } from "@/types/consults";
+import { TEXT_MAX_LENGTH } from "@/lib/validation/text";
+
+/** A new consult, or a saved one being edited (orders and referral locked). */
+export type ConsultFormMode =
+  | { kind: "new" }
+  | {
+      kind: "edit";
+      consult: ConsultWithDiagnoses;
+      /** The edit was saved or cancelled: go back to a new consult. */
+      onDone: () => void;
+    };
+
+/** Lets the page ask whether leaving the form would lose work. */
+export interface ConsultFormHandle {
+  draftStatus: () => DraftStatus;
+}
 
 type ConsultFormProps = {
   visitId: number;
   drugAllergy: string;
-  defaultValues?: ConsultFormValues;
-  editingConsult?: ConsultWithDiagnoses | null;
-  onCancelEdit?: () => void;
+  mode?: ConsultFormMode;
+  ref?: React.Ref<ConsultFormHandle>;
 };
 
+type SavedConsult =
+  | RouterOutput["consultsRouter"]["create"]
+  | RouterOutput["consultsRouter"]["update"];
+
+const NEW_CONSULT: ConsultFormMode = { kind: "new" };
+
+const toFormValues = (consult: ConsultWithDiagnoses | null) =>
+  consult ? toConsultFormValues(consult) : BLANK_CONSULT;
+
 /**
- * The consultation form for a single visit.
- *
- * @param visitId - The visit this consult belongs to.
- * @param drugAllergy - The patient's drug allergies, shown when ordering medication.
- * @param editingConsult - When set, the form edits this consult instead of creating one.
- * @param onCancelEdit - Called when editing is cancelled or the update succeeds.
+ * The doctor's consult form. Render with a `key` per visit and mode, so
+ * switching starts a fresh form; the page asks `draftStatus` (via `ref`)
+ * before switching. While saving, the fields are locked: after a save the
+ * form leaves this consult (blank for the next one, or back from editing),
+ * so anything typed meanwhile would be lost.
  */
 export function ConsultForm({
   visitId,
   drugAllergy,
-  defaultValues = BLANK_CONSULT,
-  editingConsult,
-  onCancelEdit,
+  mode = NEW_CONSULT,
+  ref,
 }: ConsultFormProps) {
-  const isEditing = !!editingConsult;
-
-  const methods = useForm<ConsultFormValues>({
-    resolver: zodResolver(consultFormSchema),
-    defaultValues,
-  });
-  const { control, handleSubmit, watch, reset } = methods;
-
-  const referredFor = watch("referredFor");
-  const showReferralFields = referredFor !== "Not Referred";
-
-  const {
-    fields: diagnosisFields,
-    append: appendDiagnosis,
-    remove: removeDiagnosis,
-  } = useFieldArray({
-    control,
-    name: "diagnoses",
-  });
-
-  const {
-    fields: orderFields,
-    append: appendOrder,
-    remove: removeOrder,
-  } = useFieldArray({
-    control,
-    name: "orders",
-  });
-
-  const [orderModalIsOpen, setOrderModalIsOpen] = useState<boolean>(false);
-
+  const editingConsult = mode.kind === "edit" ? mode.consult : null;
+  const isEditing = editingConsult !== null;
   const utils = trpc.useUtils();
-  const createConsult = trpc.consultsRouter.create.useMutation();
-  const updateConsult = trpc.consultsRouter.update.useMutation();
-  const [isSaving, setIsSaving] = useState<boolean>(false);
 
-  const onInvalid = () =>
-    toast.error("Please fill in all required fields before saving.");
+  const station = useStationRecord<
+    ConsultWithDiagnoses,
+    ConsultFormValues,
+    SavedConsult
+  >({
+    loaded: editingConsult,
+    toFormValues,
+    // After creating, the form is a blank new consult again.
+    toRecord: () => editingConsult,
+    onSaved: (saved, submitted) => {
+      // Runs from the mutation hook, so it still runs if the form unmounted.
+      void utils.consultsRouter.getByVisitId.invalidate({ visitId });
+      if (mode.kind === "edit") {
+        toast.success("Consult updated successfully!");
+        mode.onDone();
+        return;
+      }
+      onCreated(saved as RouterOutput["consultsRouter"]["create"], submitted);
+    },
+    errorMessage: isEditing
+      ? "Failed to update consult."
+      : "Failed to save consult.",
+    errorMessages: isEditing
+      ? {
+          FORBIDDEN:
+            "This consult can no longer be edited: only its doctor can, within 24 hours.",
+          NOT_FOUND: "This consult no longer exists.",
+        }
+      : undefined,
+  });
 
-  const onSubmit = (data: ConsultFormValues) => {
-    // Editing only updates the consult and its diagnoses; orders and referrals
-    // are not editable here.
-    if (isEditing && editingConsult) {
-      updateConsult.mutate(toUpdateConsultInput(data, editingConsult.id), {
-        onSuccess: () => {
-          utils.consultsRouter.getByVisitId.invalidate({ visitId });
-          toast.success("Consult updated successfully!");
-          onCancelEdit?.();
-        },
-        onError: (err) =>
-          toast.error(err.message ?? "Failed to update consult."),
-      });
-      return;
+  function onCreated(
+    consult: RouterOutput["consultsRouter"]["create"],
+    data: ConsultFormValues,
+  ) {
+    if (data.referredFor !== "Not Referred") {
+      toast.success("Referral submitted!");
     }
 
-    setIsSaving(true);
+    // Placing an order reserves and splits medication_stock rows.
+    if (data.orders.length > 0) {
+      void utils.medicationStockRouter.invalidate();
+    }
 
-    createConsult.mutate(toCreateConsultInput(data, visitId), {
-      onSuccess: (consult) => {
-        if (data.referredFor !== "Not Referred") {
-          utils.referralRouter.list.invalidate();
-          toast.success("Referral submitted!");
-        }
+    const unfilled = (consult.failedOrders ?? []).map(
+      ({ index, message }) =>
+        `${data.orders[index]?.activeIngredientName ?? "Medication"} (${message})`,
+    );
+    if (unfilled.length > 0) {
+      toast.error(
+        `Consult saved, but ${unfilled.length} order(s) could not be filled: ${unfilled.join(", ")}. Please re-order from the pharmacy.`,
+        { duration: 10000 },
+      );
+    } else {
+      toast.success("Consult has been saved successfully!");
+    }
+  }
 
-        const unfilled = (consult.failedOrders ?? []).map(
-          ({ index, message }) =>
-            `${data.orders[index]?.activeIngredientName ?? "Medication"} (${message})`,
-        );
+  const createConsult = trpc.consultsRouter.create.useMutation(
+    station.mutationOptions,
+  );
+  const updateConsult = trpc.consultsRouter.update.useMutation(
+    station.mutationOptions,
+  );
 
-        utils.consultsRouter.getByVisitId.invalidate({ visitId });
-        // Placing an order reserves and splits medication_stock rows, so invalidate the stock page
-        if (data.orders.length > 0) {
-          utils.medicationStockRouter.invalidate();
-        }
+  const defaultValues = useMemo(
+    () => toFormValues(editingConsult),
+    [editingConsult],
+  );
+  const form = useAppForm({
+    defaultValues,
+    validators: { onChange: consultFormSchema },
+    onSubmit: ({ value, formApi }) =>
+      station.submit({
+        form: formApi,
+        values: value,
+        baseline: defaultValues,
+        save: () => {
+          // Orders and referrals are not editable.
+          if (editingConsult) {
+            updateConsult.mutate(
+              toUpdateConsultInput(value, editingConsult.id),
+            );
+          } else {
+            createConsult.mutate(toCreateConsultInput(value, visitId));
+          }
+        },
+      }),
+    onSubmitInvalid: () =>
+      toast.error("Please fill in all required fields before saving."),
+  });
 
-        if (unfilled.length > 0) {
-          toast.error(
-            `Consult saved, but ${unfilled.length} order(s) could not be filled: ${unfilled.join(", ")}. Please re-order from the pharmacy.`,
-            { duration: 10000 },
-          );
-        } else {
-          toast.success("Consult has been saved successfully!");
-        }
+  useImperativeHandle(ref, () => ({
+    draftStatus: () =>
+      station.isSaving()
+        ? "saving"
+        : sameFormValue(form.state.values, defaultValues)
+          ? "clean"
+          : "dirty",
+  }));
 
-        methods.reset(BLANK_CONSULT);
-        setIsSaving(false);
-      },
-      onError: () => {
-        setIsSaving(false);
-        toast.error("Failed to save consult.");
-      },
-    });
-  };
+  const referredFor = useSelector(
+    form.store,
+    (state) => state.values.referredFor,
+  );
+  const showReferralNotes = referredFor !== "Not Referred";
+  const stagedOrders = useSelector(form.store, (state) => state.values.orders);
+  const isDirty = useFormChanged(form, defaultValues);
 
-  const handleCancel = () => {
-    reset(BLANK_CONSULT);
-    onCancelEdit?.();
-  };
+  const [orderModalIsOpen, setOrderModalIsOpen] = useState(false);
 
   return (
-    <FormProvider {...methods}>
+    <>
       {orderModalIsOpen && (
         <OrderModal
-          setOrderModalIsOpen={setOrderModalIsOpen}
-          onSave={appendOrder}
-          stagedOrders={orderFields}
+          onClose={() => setOrderModalIsOpen(false)}
+          onSave={(order) => form.pushFieldValue("orders", order)}
+          stagedOrders={stagedOrders}
           drugAllergy={drugAllergy}
         />
       )}
-      <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-8">
-        <h2 className="text-lg font-semibold text-slate-900">
-          {isEditing ? "Edit Consult" : "Doctor's Consult Form"}
-        </h2>
-
-        {/* History & Consultation */}
-        <section className="space-y-4">
-          <RHFTextArea
-            name="pastMedicalHistory"
-            label="Past Medical History"
-            rows={3}
-            placeholder="Type the patient's past medical history here..."
-          />
-          <RHFTextArea
-            name="consultation"
-            label="Consultation"
-            textAreaRows={8}
-            placeholder="Type your consultation here..."
-          />
-        </section>
-
-        {/* Diagnoses */}
-        <section className="space-y-4">
-          <div className="flex items-center gap-1">
-            <h3 className="text-sm font-semibold text-slate-700">Diagnoses</h3>
-            <IsRequiredStar isRequired />
-          </div>
-
-          <Button
-            type="button"
-            title="Add Diagnosis"
-            colour="emerald"
-            variant="filled"
-            onClick={() => appendDiagnosis({ details: "", category: "" })}
-            className="w-full"
-          />
-
-          {diagnosisFields.map((field, index) => (
-            <div
-              key={field.id}
-              className="space-y-4 rounded-lg border border-slate-200 p-4"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-600">
-                  Diagnosis {index + 1}
-                </p>
-                {diagnosisFields.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeDiagnosis(index)}
-                    title="Remove diagnosis"
-                    className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
-                  >
-                    <HiOutlineTrash className="h-4 w-4" />
-                    Remove
-                  </button>
-                )}
-              </div>
-              <RHFDropdown
-                name={`diagnoses.${index}.category`}
-                label="Category"
-                dropdownOptions={DIAGNOSIS_CATEGORY_OPTIONS}
-                isRequired
-                placeholder="Choose a category"
-              />
-              <RHFTextArea
-                name={`diagnoses.${index}.details`}
-                label="Details"
-                isRequired
-                rows={2}
-                placeholder="Describe the diagnosis..."
-              />
-            </div>
-          ))}
-        </section>
-
-        {/* Plan & Remarks */}
-        <section className="space-y-4">
-          <RHFTextArea
-            name="treatmentPlan"
-            label="Plan"
-            rows={3}
-            placeholder="Type your plan here..."
-          />
-          <RHFTextArea
-            name="remarks"
-            label="Remarks"
-            rows={2}
-            placeholder="Type your remarks here..."
-          />
-        </section>
-
-        {/* Orders */}
-        {!isEditing && (
-          <section className="space-y-4">
-            <div className="flex items-center gap-1">
-              <h3 className="text-sm font-semibold text-slate-700">Orders</h3>
-            </div>
-
-            <a
-              href="https://docs.google.com/spreadsheets/d/1QHbI5tw2V5VpFIkWcP5I2NOmz6mrcm3Ugtv2IQVDlRM/edit?gid=930643437#gid=930643437"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block text-sm text-indigo-600 underline"
-            >
-              Current Drug Stock by Class (Google Sheets)
-            </a>
-
-            <Button
-              title="Add Order"
-              colour="emerald"
-              variant="filled"
-              onClick={() => setOrderModalIsOpen(true)}
-              className="w-full"
-            />
-
-            {orderFields.map((field, index) => (
-              <div
-                key={field.id}
-                className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
-              >
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-slate-700">
-                    {field.activeIngredientName}
-                  </p>
-                  <p className="text-sm text-slate-600">
-                    Quantity: {field.quantity}
-                  </p>
-                  <p className="text-sm text-slate-600">
-                    {field.dosageInstructions}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removeOrder(index)}
-                  title="Remove order"
-                  className="inline-flex items-center gap-1 rounded p-1 text-sm text-red-600 transition hover:bg-red-50"
-                >
-                  <HiOutlineTrash className="h-4 w-4" />
-                  Remove
-                </button>
-              </div>
-            ))}
-          </section>
-        )}
-
-        {/* Referral */}
-        {!isEditing && (
-          <section className="space-y-4">
-            <h3 className="text-sm font-semibold text-slate-700">Referral</h3>
-            <RHFDropdown
-              name="referredFor"
-              label="Referred for"
-              dropdownOptions={REFERRAL_CATEGORY_OPTIONS}
-              placeholder="Not Referred"
-            />
-            {showReferralFields && (
-              <>
-                <RHFInput
-                  name="referralSummary"
-                  label="Referral Summary"
-                  type="text"
-                  maxLength={TEXT_MAX_LENGTH}
-                  placeholder="e.g. Chest X-ray"
-                />
-                <RHFTextArea
-                  name="referralNotes"
-                  label="Referral Notes"
+      <KeyboardForm
+        onSubmit={form.handleSubmit}
+        busy={station.saving}
+        aria-label={isEditing ? "Edit consult" : "Doctor's consult form"}
+        className="min-w-0"
+      >
+        <AppPanel
+          title={isEditing ? "Edit Consult" : "Doctor's Consult Form"}
+          description={
+            isEditing ? "Orders and referrals can't be changed." : undefined
+          }
+          className={isEditing ? "border-primary" : undefined}
+        >
+          <fieldset
+            disabled={station.saving}
+            className="flex min-w-0 flex-col gap-3"
+          >
+            <form.AppField name="pastMedicalHistory">
+              {(field) => (
+                <field.TextareaField
+                  label="Past Medical History"
                   rows={3}
-                  placeholder="Type your referral notes here..."
+                  placeholder="Type the patient's past medical history here..."
                 />
-              </>
-            )}
-          </section>
-        )}
+              )}
+            </form.AppField>
+            <form.AppField name="consultation">
+              {(field) => (
+                <field.TextareaField
+                  label="Consultation"
+                  rows={8}
+                  placeholder="Type your consultation here..."
+                />
+              )}
+            </form.AppField>
 
-        {/* Actions */}
-        <div className="flex flex-col gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
-          {isEditing && (
-            <div className="w-full sm:w-44">
-              <Button
-                type="button"
-                title="Cancel"
-                colour="red"
-                variant="outline"
-                onClick={handleCancel}
-              />
-            </div>
-          )}
-          <div className="w-full sm:w-44">
+            <fieldset className="flex min-w-0 flex-col gap-2">
+              <legend className={cn(fieldLabelClassName, "mb-1")}>
+                Diagnoses
+                <RequiredMark isRequired />
+              </legend>
+              <form.Field name="diagnoses" mode="array">
+                {(diagnoses) => (
+                  <>
+                    {diagnoses.state.value.map((_, index) => (
+                      <div
+                        key={index}
+                        className="flex flex-col gap-2 border border-border bg-stripe p-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold text-muted-foreground touch:text-sm">
+                            Diagnosis {index + 1}
+                          </p>
+                          {diagnoses.state.value.length > 1 && (
+                            <RemoveButton
+                              label={`Remove diagnosis ${index + 1}`}
+                              onClick={() => diagnoses.removeValue(index)}
+                            />
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                          <form.AppField name={`diagnoses[${index}].category`}>
+                            {(field) => (
+                              <field.SelectField
+                                label="Category"
+                                searchPlaceholder="Search categories…"
+                                dropdownOptions={DIAGNOSIS_CATEGORY_OPTIONS}
+                                isRequired
+                                placeholder="Choose a category"
+                              />
+                            )}
+                          </form.AppField>
+                          <form.AppField name={`diagnoses[${index}].details`}>
+                            {(field) => (
+                              <field.TextareaField
+                                label="Details"
+                                isRequired
+                                rows={2}
+                                placeholder="Describe the diagnosis..."
+                              />
+                            )}
+                          </form.AppField>
+                        </div>
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="self-start max-sm:w-full"
+                      onClick={() =>
+                        diagnoses.pushValue({ details: "", category: "" })
+                      }
+                    >
+                      <Plus aria-hidden="true" />
+                      Add Diagnosis
+                    </Button>
+                  </>
+                )}
+              </form.Field>
+            </fieldset>
+
+            <form.AppField name="treatmentPlan">
+              {(field) => (
+                <field.TextareaField
+                  label="Plan"
+                  rows={3}
+                  placeholder="Type your plan here..."
+                />
+              )}
+            </form.AppField>
+
+            {!isEditing && (
+              <fieldset className="flex min-w-0 flex-col gap-2">
+                <legend className={cn(fieldLabelClassName, "mb-1")}>
+                  Medication orders
+                </legend>
+                <form.Field name="orders" mode="array">
+                  {(orders) =>
+                    orders.state.value.length > 0 && (
+                      <ul className="flex flex-col border border-border">
+                        {orders.state.value.map((order, index) => (
+                          <li
+                            key={index}
+                            className="flex items-start justify-between gap-3 border-b border-border px-2 py-1.5 last:border-b-0 odd:bg-card even:bg-stripe"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-semibold break-words">
+                                {order.activeIngredientName}{" "}
+                                <span className="font-normal text-muted-foreground tabular-nums">
+                                  Qty {order.quantity}
+                                </span>
+                              </p>
+                              <p className="text-xs break-words text-muted-foreground touch:text-sm">
+                                {order.dosageInstructions}
+                              </p>
+                            </div>
+                            <RemoveButton
+                              label={`Remove order ${order.activeIngredientName}`}
+                              onClick={() => orders.removeValue(index)}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  }
+                </form.Field>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-start max-sm:w-full"
+                  onClick={() => setOrderModalIsOpen(true)}
+                >
+                  <Plus aria-hidden="true" />
+                  Add Order
+                </Button>
+              </fieldset>
+            )}
+
+            {!isEditing && (
+              <fieldset className="flex min-w-0 flex-col gap-2">
+                <legend className={cn(fieldLabelClassName, "mb-1")}>
+                  Referral
+                </legend>
+                <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                  <form.AppField name="referredFor">
+                    {(field) => (
+                      <field.SelectField
+                        label="Referred for"
+                        searchPlaceholder="Search referral reasons…"
+                        dropdownOptions={REFERRAL_CATEGORY_OPTIONS}
+                        placeholder="Not Referred"
+                      />
+                    )}
+                  </form.AppField>
+                  {showReferralNotes && (
+                    <>
+                      <form.AppField name="referralSummary">
+                        {(field) => (
+                          <field.TextField
+                            label="Referral Summary"
+                            type="text"
+                            maxLength={TEXT_MAX_LENGTH}
+                            placeholder="e.g. Chest X-ray"
+                          />
+                        )}
+                      </form.AppField>
+                      <form.AppField name="referralNotes">
+                        {(field) => (
+                          <field.TextareaField
+                            label="Referral Notes"
+                            rows={2}
+                            placeholder="Type your referral notes here..."
+                          />
+                        )}
+                      </form.AppField>
+                    </>
+                  )}
+                </div>
+              </fieldset>
+            )}
+
+            <form.AppField name="remarks">
+              {(field) => (
+                <field.TextareaField
+                  label="Remarks"
+                  rows={2}
+                  placeholder="Type your remarks here..."
+                />
+              )}
+            </form.AppField>
+          </fieldset>
+        </AppPanel>
+
+        <SaveBar dirty={isDirty} status={station.status}>
+          {mode.kind === "edit" && (
             <Button
-              type="submit"
-              title={isEditing ? "Save Changes" : "Save Consult"}
-              colour="emerald"
-              variant="filled"
-              loading={isSaving || updateConsult.isPending}
-            />
-          </div>
-        </div>
-      </form>
-    </FormProvider>
+              type="button"
+              variant="outline"
+              disabled={station.saving}
+              onClick={mode.onDone}
+            >
+              Cancel
+            </Button>
+          )}
+          <SaveButton
+            label={isEditing ? "Save Changes" : "Save Consult"}
+            saving={station.saving}
+          />
+        </SaveBar>
+      </KeyboardForm>
+    </>
+  );
+}
+
+function RemoveButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={onClick}
+      aria-label={label}
+      className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+    >
+      <Trash2 aria-hidden="true" />
+      Remove
+    </Button>
   );
 }

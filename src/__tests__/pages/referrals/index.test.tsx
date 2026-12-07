@@ -1,10 +1,13 @@
-import { render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { NextRouter } from "next/router";
 import { useRouter } from "next/router";
 import ReferralsPage from "@/pages/referrals";
 import {
   assertBreadcrumbs,
   assertLoadingSpinner,
+  pickOption,
 } from "@/__tests__/utils/helper-functions";
 
 vi.mock("next/router", () => ({
@@ -137,8 +140,32 @@ function mockList(result: Record<string, unknown>) {
   });
 }
 
-function getBodyRows(container: HTMLElement = document.body) {
-  const table = within(container).getByRole("table");
+/** The page with a router whose query follows `replace`, as in the app. */
+function RoutedPage({
+  initialQuery = {},
+}: {
+  initialQuery?: Record<string, string>;
+}) {
+  const [query, setQuery] = useState(initialQuery);
+  const router = {
+    pathname: "/referrals",
+    query,
+    isReady: true,
+    replace: async (url: {
+      pathname?: string;
+      query: Record<string, string>;
+    }) => {
+      setQuery(url.query);
+      return true;
+    },
+  } as unknown as NextRouter;
+  // The page reads `useRouter()`, not RouterContext — keep the mock in sync.
+  vi.mocked(useRouter).mockReturnValue(router);
+  return <ReferralsPage />;
+}
+
+function getBodyRows() {
+  const table = screen.getByRole("table");
   return within(table).getAllByRole("row").slice(1);
 }
 
@@ -160,7 +187,7 @@ describe("ReferralsPage", () => {
 
   it("renders the title and breadcrumbs", () => {
     // Given - the referrals page is opened
-    render(<ReferralsPage />);
+    render(<RoutedPage />);
     // Then - the title and Home / Referrals breadcrumbs show
     expect(
       screen.getByRole("heading", { name: "Referrals" }),
@@ -171,7 +198,7 @@ describe("ReferralsPage", () => {
   it("shows a loading spinner while referrals load", () => {
     // Given - the referral list is still loading
     mockList({ isLoading: true });
-    render(<ReferralsPage />);
+    render(<RoutedPage />);
     // Then - a loading spinner shows
     assertLoadingSpinner("Loading referrals...");
   });
@@ -179,15 +206,17 @@ describe("ReferralsPage", () => {
   it("shows an error message when loading fails", () => {
     // Given - the referral list failed to load
     mockList({ isError: true });
-    render(<ReferralsPage />);
+    render(<RoutedPage />);
     // Then - an error message shows
-    expect(screen.getByText("An error has occurred!")).toBeInTheDocument();
+    expect(
+      screen.getByText("Referrals could not be loaded."),
+    ).toBeInTheDocument();
   });
 
   it("explains where referrals come from when there are none", () => {
     // Given - there are no referrals yet
     mockList({ data: [] });
-    render(<ReferralsPage />);
+    render(<RoutedPage />);
     // Then - the empty state says referrals come from consults
     expect(
       screen.getByText(
@@ -196,178 +225,150 @@ describe("ReferralsPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists each referral with its patient summary and actions", () => {
+  it("lists each referral as a row that opens the referral", () => {
     // Given - two referrals exist
-    render(<ReferralsPage />);
-    // Then - each gets a row with patient code, name, referral reason, partner, links, status and bus run
+    render(<RoutedPage />);
+    // Then - each gets a row with patient code, name and referral reason, and
+    // the row itself links to the referral's details
     const rows = getBodyRows();
     expect(rows).toHaveLength(2);
 
     const first = within(rows[0]);
     expect(first.getByText("SB0012")).toBeInTheDocument();
     expect(first.getByText("Alice Tan")).toBeInTheDocument();
-    expect(first.getByText("Chest X-ray")).toBeInTheDocument();
-    expect(first.getByText("Referred for: Chronic")).toBeInTheDocument();
-    // The first partner created gets the first hue, red
-    expect(first.getByText("Calmette Hospital")).toHaveStyle({
-      backgroundColor: "hsl(0, 80%, 93%)",
-    });
+    expect(first.getByText("Chronic")).toBeInTheDocument();
+    expect(first.getByText("Follow up")).toBeInTheDocument();
     expect(
-      first.getByRole("link", { name: "Referral Details" }),
+      first.getByRole("link", { name: /^Open referral for\s*Alice Tan/ }),
     ).toHaveAttribute("href", "/referrals/11");
     expect(
-      first.getByRole("link", { name: "Go to patient's consults" }),
-    ).toHaveAttribute("href", "/consults/12");
+      first.queryByRole("link", { name: "Referral Details" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a PDF link and a status dropdown on each row", () => {
+    // Given - two referrals exist
+    render(<RoutedPage />);
+    // Then - the row's compact actions open the PDF and change the status
+    const first = within(getBodyRows()[0]);
     const pdfLink = first.getByRole("link", { name: "View Referral PDF" });
     expect(pdfLink).toHaveAttribute("href", "/api/referrals/11/pdf");
     expect(pdfLink).toHaveAttribute("target", "_blank");
     expect(
-      first.getByRole("combobox", { name: "Referral status" }),
-    ).toHaveValue("New");
-    expect(first.getByRole("combobox", { name: "Bus run" })).toHaveValue("");
-
-    // And - a referral not sent anywhere yet says so
-    expect(within(rows[1]).getByText("Not chosen yet")).toBeInTheDocument();
+      first.getByRole("combobox", {
+        name: "Referral status for Alice Tan",
+      }),
+    ).toHaveTextContent("New");
+    expect(
+      within(getBodyRows()[1]).getByRole("combobox", {
+        name: "Referral status for Bob Lim",
+      }),
+    ).toHaveTextContent("Seen");
   });
 
-  describe("view toggle", () => {
-    it("shows the list view by default", () => {
-      // Given - the page is opened with no view in the URL
-      render(<ReferralsPage />);
-      // Then - List is pressed and no run groups show
-      expect(screen.getByRole("button", { name: "List" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      expect(
-        screen.getByRole("button", { name: "By bus run" }),
-      ).toHaveAttribute("aria-pressed", "false");
-      expect(screen.queryByRole("region")).not.toBeInTheDocument();
-    });
-
-    it("puts the bus run view in the URL", async () => {
-      // Given - the list view
-      render(<ReferralsPage />);
-      // When - By bus run is clicked
-      await userEvent.click(screen.getByRole("button", { name: "By bus run" }));
-      // Then - the URL is updated without a full navigation
-      expect(replace).toHaveBeenCalledWith(
-        { pathname: "/referrals", query: { view: "runs" } },
-        undefined,
-        { shallow: true },
-      );
-    });
-
-    it("drops the view from the URL when going back to the list", async () => {
-      // Given - the bus run view
-      mockRouter({ view: "runs" });
-      render(<ReferralsPage />);
-      // When - List is clicked
-      await userEvent.click(screen.getByRole("button", { name: "List" }));
-      // Then - the view is removed from the URL
-      expect(replace).toHaveBeenCalledWith(
-        { pathname: "/referrals", query: {} },
-        undefined,
-        { shallow: true },
-      );
-    });
+  it("shows a phone card per referral that links to it", () => {
+    // Given - two referrals exist
+    render(<RoutedPage />);
+    // Then - the phone list has a card per referral with the same link and actions
+    const cards = within(
+      screen.getByRole("list", { name: "Referrals" }),
+    ).getAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+    const second = within(cards[1]);
+    expect(
+      second.getByRole("link", { name: /^Open referral for\s*Bob Lim/ }),
+    ).toHaveAttribute("href", "/referrals/10");
+    expect(
+      second.getByRole("combobox", { name: "Referral status for Bob Lim" }),
+    ).toHaveTextContent("Seen");
+    expect(
+      second.getByRole("link", { name: "View Referral PDF" }),
+    ).toHaveAttribute("href", "/api/referrals/10/pdf");
   });
 
-  describe("bus run view", () => {
-    beforeEach(() => {
-      mockRouter({ view: "runs" });
-      mockList({ data: SCHEDULED_REFERRALS });
+  it("counts referrals by status and filters the list by one", async () => {
+    // Given - one New and one Seen referral
+    const user = userEvent.setup();
+    render(<RoutedPage />);
+    const filter = within(
+      screen.getByRole("group", { name: "Filter by status" }),
+    );
+    expect(filter.getByRole("button", { name: /^All/ })).toHaveTextContent(
+      "All22 not completed",
+    );
+    expect(filter.getByRole("button", { name: /^New/ })).toHaveTextContent(
+      "New1",
+    );
+    expect(
+      filter.getByRole("button", { name: /^Completed/ }),
+    ).toHaveTextContent("Completed0");
+
+    // When - the Seen cell is picked
+    await user.click(filter.getByRole("button", { name: /^Seen/ }));
+
+    // Then - only the Seen referral is listed
+    expect(filter.getByRole("button", { name: /^Seen/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Seen referrals" }),
+    ).toBeInTheDocument();
+    const rows = getBodyRows();
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByText("Bob Lim")).toBeInTheDocument();
+
+    // When - a status with no referrals is picked
+    await user.click(filter.getByRole("button", { name: /^Completed/ }));
+
+    // Then - the list says there are none
+    expect(
+      within(screen.getByRole("table")).getByText("No completed referrals."),
+    ).toBeInTheDocument();
+  });
+
+  it("reads the status filter from the URL, so it survives navigation", () => {
+    render(<RoutedPage initialQuery={{ status: "Seen" }} />);
+
+    expect(
+      screen.getByRole("heading", { name: "Seen referrals" }),
+    ).toBeInTheDocument();
+    const rows = getBodyRows();
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByText("Bob Lim")).toBeInTheDocument();
+  });
+
+  it("keeps a row whose status was just changed under the current filter", async () => {
+    // Given - the New filter, and a status change that succeeds
+    let onSuccess: (() => void) | undefined;
+    mockTrpc.referralRouter.updateState.useMutation.mockImplementation(
+      (options: { onSuccess: () => void }) => {
+        onSuccess = options.onSuccess;
+        return { mutate: vi.fn(), isPending: false };
+      },
+    );
+    const user = userEvent.setup();
+    render(<RoutedPage initialQuery={{ status: "New" }} />);
+    const [row] = getBodyRows();
+
+    // When - Alice's referral is marked Seen and the list refreshes
+    await pickOption(
+      user,
+      within(row).getByRole("combobox", {
+        name: "Referral status for Alice Tan",
+      }),
+      "Seen",
+    );
+    mockList({
+      data: MOCK_REFERRALS.map((referral) =>
+        referral.id === 11 ? { ...referral, referralState: "Seen" } : referral,
+      ),
     });
+    await act(async () => onSuccess?.());
 
-    it("groups referrals by day, then by run time, in the order they leave", () => {
-      // Given - referrals on three runs over two days, and one with no run
-      render(<ReferralsPage />);
-      // Then - days, then runs within them, then the unscheduled group
-      expect(
-        screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
-      ).toEqual([
-        "Tue 8 Dec 2026",
-        "Wed 9 Dec 2026",
-        "Not scheduled · 1 referral",
-      ]);
-      expect(
-        screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-      ).toEqual([
-        "9:00 AM · 1 referral",
-        "1:00 PM · 1 referral",
-        "9:00 AM · 1 referral",
-      ]);
-    });
-
-    it("shows a patient once for each referral, under its own run", () => {
-      // Given - Alice has a referral on each of the three runs
-      render(<ReferralsPage />);
-      // Then - she appears under every run, with that run's referral
-      const firstDay = screen.getByRole("region", { name: "Tue 8 Dec 2026" });
-      const runs = within(firstDay).getAllByRole("region");
-
-      expect(
-        within(getBodyRows(runs[0])[0]).getByText("Referred for: Chronic"),
-      ).toBeInTheDocument();
-      expect(
-        within(getBodyRows(runs[1])[0]).getByText("Referred for: Ears"),
-      ).toBeInTheDocument();
-
-      const secondDay = screen.getByRole("region", { name: "Wed 9 Dec 2026" });
-      const [aliceOnDayTwo] = getBodyRows(secondDay);
-      expect(within(aliceOnDayTwo).getByText("Alice Tan")).toBeInTheDocument();
-      expect(
-        within(aliceOnDayTwo).getByText("Referred for: Eyes"),
-      ).toBeInTheDocument();
-    });
-
-    it("lists referrals with no run under not scheduled", () => {
-      // Given - Bob has no run
-      render(<ReferralsPage />);
-      // Then - he is the only one under Not scheduled
-      const unscheduled = screen.getByRole("region", {
-        name: "Not scheduled · 1 referral",
-      });
-      const rows = getBodyRows(unscheduled);
-      expect(rows).toHaveLength(1);
-      expect(within(rows[0]).getByText("Bob Lim")).toBeInTheDocument();
-    });
-
-    it("leaves out completed referrals", () => {
-      // Given - Bob's dental referral on the 9am run is completed
-      render(<ReferralsPage />);
-      // Then - only Alice is on the 9am run
-      const firstDay = screen.getByRole("region", { name: "Tue 8 Dec 2026" });
-      const [morningRun] = within(firstDay).getAllByRole("region");
-      const rows = getBodyRows(morningRun);
-      expect(rows).toHaveLength(1);
-      expect(within(rows[0]).getByText("Alice Tan")).toBeInTheDocument();
-      expect(
-        screen.queryByText("Referred for: Dental"),
-      ).not.toBeInTheDocument();
-    });
-
-    it("says so when every referral is completed", () => {
-      // Given - the only referral is completed
-      mockList({
-        data: [{ ...ALICE, referralState: "Completed", ...MORNING_RUN }],
-      });
-      render(<ReferralsPage />);
-      // Then - no groups show, only a message
-      expect(
-        screen.getByText("Every referral is completed. None need a bus run."),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("region")).not.toBeInTheDocument();
-    });
-
-    it("still shows completed referrals in the list view", () => {
-      // Given - the list view, with Bob's completed referral
-      mockRouter();
-      render(<ReferralsPage />);
-      // Then - the completed referral is listed
-      expect(
-        within(screen.getByRole("table")).getByText("Referred for: Dental"),
-      ).toBeInTheDocument();
-    });
+    // Then - the row stays on screen (showing Seen) until the filter changes
+    const rows = getBodyRows();
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByText("Alice Tan")).toBeInTheDocument();
   });
 });

@@ -1,10 +1,15 @@
-import FormSection from "@/components/interactive/inputs/FormSection";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFRadio, toOptions } from "@/components/interactive/RHF/RHFRadio";
-import { nullableTextOptions } from "@/components/interactive/RHF/useRHFRegister";
+import { cn } from "cn";
+import { AppPanel } from "@/components/app/AppPanel";
+import { dentalSection } from "@/components/dental/sections";
+import {
+  TypedRadioField,
+  toRadioOptions,
+} from "@/components/form/typed-radio-field";
+import type { DentalConsultationFormApi } from "@/components/dental/DentalConsultationForm";
 import { doneNotDoneValues } from "@/lib/constants/dental";
 import {
   type DentalTreatment,
+  DENTAL_TEXT_MAX,
   dentalTreatmentSchema,
   nullDefaults,
 } from "@/lib/validation/dental";
@@ -30,51 +35,84 @@ const treatments = [
   { prefix: "scaling", label: "Scaling" },
 ] satisfies { prefix: TreatmentPrefix; label: string }[];
 
-const doneNotDoneOptions = toOptions(doneNotDoneValues);
+const doneNotDoneOptions = toRadioOptions(doneNotDoneValues);
+
+const ROW_GRID =
+  "md:grid-cols-[7rem_auto_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-x-3";
 
 /**
- * **Important:** Must be rendered inside a `FormProvider` whose values include
- * `DentalTreatment`.
- *
- * One row per treatment: status pills, then free-text operator and tooth
- * number. The text inputs keep visible labels so a filled-in value still says
- * what it is once its placeholder is gone.
+ * One row per treatment: a table on wide screens (column headers, labels for
+ * screen readers only), stacked with visible labels on phones so a filled
+ * value still says what it is.
  */
-export function TreatmentProvidedSection() {
+export function TreatmentProvidedSection({
+  form,
+}: {
+  form: DentalConsultationFormApi;
+}) {
   return (
-    <FormSection title="Treatment Provided">
-      <div className="divide-y divide-slate-100">
-        {treatments.map(({ prefix, label }) => (
-          <div
-            key={prefix}
-            className="grid grid-cols-1 gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,1.2fr)_1fr_1fr] md:items-end"
-          >
-            <RHFRadio
-              name={`${prefix}Status`}
-              label={label}
-              radioOptions={doneNotDoneOptions}
-              inline
-              className="flex flex-wrap items-center gap-x-3 [&>label]:w-20 [&>label]:font-semibold [&>p]:hidden"
-            />
-            <RHFInput
-              name={`${prefix}Operator`}
-              label={`${label} operator`}
-              type="text"
-              placeholder="e.g. Dr Lim"
-              maxLength={255}
-              registerOptions={nullableTextOptions}
-            />
-            <RHFInput
-              name={`${prefix}ToothNumber`}
-              label={`${label} tooth no.`}
-              type="text"
-              placeholder="e.g. 36, 46"
-              maxLength={255}
-              registerOptions={nullableTextOptions}
-            />
-          </div>
-        ))}
+    <AppPanel
+      id="treatment-provided"
+      title={dentalSection("treatment-provided").title}
+      flush
+    >
+      <div
+        aria-hidden
+        className={cn(
+          ROW_GRID,
+          "hidden border-b border-border bg-stripe px-3 py-1 text-xs font-semibold text-muted-foreground md:grid",
+        )}
+      >
+        <span>Treatment</span>
+        <span>Status</span>
+        <span>Operator</span>
+        <span>Tooth no.</span>
       </div>
-    </FormSection>
+      {treatments.map(({ prefix, label }) => (
+        <div
+          key={prefix}
+          className={cn(
+            ROW_GRID,
+            "grid grid-cols-1 gap-2 border-b border-border px-3 py-2 last:border-b-0 sm:grid-cols-2",
+          )}
+        >
+          <form.AppField name={`${prefix}Status`}>
+            {(field) => (
+              <TypedRadioField
+                field={field}
+                label={label}
+                options={doneNotDoneOptions}
+                clearable
+                // The label and chips become the row's first two cells.
+                className="sm:col-span-2 md:contents"
+                labelClassName="text-sm font-bold md:self-center"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name={`${prefix}Operator`}>
+            {(field) => (
+              <field.TextField
+                label={`${label} operator`}
+                labelClassName="md:sr-only"
+                type="text"
+                placeholder="e.g. Dr Lim"
+                maxLength={DENTAL_TEXT_MAX}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name={`${prefix}ToothNumber`}>
+            {(field) => (
+              <field.TextField
+                label={`${label} tooth no.`}
+                labelClassName="md:sr-only"
+                type="text"
+                placeholder="e.g. 36, 46"
+                maxLength={DENTAL_TEXT_MAX}
+              />
+            )}
+          </form.AppField>
+        </div>
+      ))}
+    </AppPanel>
   );
 }

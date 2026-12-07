@@ -2,26 +2,18 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import env from "./lib/envVariables";
 import { traceExternalCall } from "./server/newRelicTracing";
+import { safeRedirectPath } from "./lib/machines/authRedirect";
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 /**
- * Proxy to refresh Supabase auth session and enforce route protection.
+ * Refreshes the Supabase session on page requests, redirects signed-out users
+ * to /login (keeping the return path) and signed-in users away from /login.
  *
- * Ensures on every matched page request:
- * 1. Expired access tokens are refreshed via the refresh token
- * 2. Updated cookies are set on both request and response
- * 3. Unauthenticated users are redirected to /login (with return path)
- * 4. Authenticated users are bounced away from /login to the main app
- *
- * API routes and `/_next/data` are excluded by the matcher below:
- * - tRPC authenticates every procedure itself via `createContext`/`isAuthed`,
- *   so running `getUser()` again in the proxy would double the auth latency of
- *   every data request.
- * - `/_next/data` only carries the static page shell (all page data is fetched
- *   client-side through tRPC), so validating it adds a round-trip to every
- *   client-side navigation without protecting any data.
+ * API routes and `/_next/data` are excluded by the matcher: tRPC authenticates
+ * every procedure itself, and page data is only ever fetched through tRPC, so
+ * checking them here would just add an auth round-trip.
  */
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -45,34 +37,34 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // getClaims() verifies the JWT locally for projects using asymmetric
-  // signing keys, falling back to the Auth server for legacy symmetric keys.
-  // It also refreshes an expiring session and updates the response cookies.
+  // getClaims() verifies the JWT locally for asymmetric signing keys (falling
+  // back to the Auth server for legacy symmetric keys) and refreshes an
+  // expiring session, updating the response cookies.
   const { data: claimsData } = await traceExternalCall(
     "Supabase/Auth/refresh",
     () => supabase.auth.getClaims(),
   );
-  const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null;
+  const isSignedIn = Boolean(claimsData?.claims?.sub);
 
   // Use request.nextUrl (NextURL object) throughout — never request.url (plain string)
   const { pathname } = request.nextUrl;
   const isLoginRoute = pathname === "/login";
 
-  // Unauthenticated: redirect to /login, preserving the intended destination
-  if (!user && !isLoginRoute) {
+  if (!isSignedIn && !isLoginRoute) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.search = ""; // clear current route's params before setting redirectTo
-    loginUrl.searchParams.set("redirectTo", pathname + request.nextUrl.search); // preserve full intended destination (including query)
+    loginUrl.search = "";
+    loginUrl.searchParams.set("redirectTo", pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
   }
 
-  // Authenticated: bounce away from /login straight to the first data page.
-  if (user && isLoginRoute) {
-    const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = "/patient";
-    homeUrl.search = "";
-    return NextResponse.redirect(homeUrl);
+  if (isSignedIn && isLoginRoute) {
+    // Already signed in: go where the login would have gone (same-site paths
+    // only), or home.
+    const target = safeRedirectPath(
+      request.nextUrl.searchParams.get("redirectTo"),
+    );
+    return NextResponse.redirect(new URL(target, request.nextUrl.origin));
   }
 
   return supabaseResponse;
@@ -80,19 +72,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match page requests only, skipping:
-     * - _next/static (JS/CSS bundles)
-     * - _next/image (image optimisation)
-     * - _next/data (client-side page shell)
-     * - api (tRPC and API routes authenticate themselves)
-     * - favicon.ico
-     * - Public assets (images, SVGs, etc.)
-     *
-     * This prevents the proxy from adding a Supabase auth round-trip to data
-     * requests and client-side navigation, which would otherwise slow down
-     * every page load twice over.
-     */
+    // Page requests only: skips _next/static, _next/image, _next/data, api/,
+    // favicon.ico and public image assets.
     "/((?!_next/static|_next/image|_next/data|api/|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

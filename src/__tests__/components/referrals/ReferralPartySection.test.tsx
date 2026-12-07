@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   ReferralPartySection,
@@ -20,6 +20,12 @@ const mockTrpc = vi.hoisted(() => ({
 }));
 
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
+
+beforeAll(() => {
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
 
 const PN_MEMBER = "44444444-4444-4444-8444-444444444444";
 const PL_MEMBER = "55555555-5555-4555-8555-555555555555";
@@ -46,18 +52,29 @@ function renderParty(referral: ReferralParty) {
 
 const MEMBER_ON_RUN = "PN member on run";
 
-// RHFDropdown is a native <select> labelled by its label prop.
 function dropdown(label: string) {
   return screen.getByRole("combobox", { name: label });
 }
 
-// The options a user can pick. An empty dropdown also shows a disabled
-// placeholder, which is left out here.
-function dropdownOptionLabels(label: string) {
-  return within(dropdown(label))
-    .getAllByRole<HTMLOptionElement>("option")
-    .filter((option) => !option.disabled)
-    .map((option) => option.textContent);
+async function selectOption(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  option: string,
+) {
+  await user.click(dropdown(label));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+async function dropdownOptionLabels(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+) {
+  await user.click(dropdown(label));
+  const labels = (await screen.findAllByRole("option")).map(
+    (option) => option.textContent,
+  );
+  await user.keyboard("{Escape}");
+  return labels;
 }
 
 const CHECKBOXES = [
@@ -73,6 +90,7 @@ describe("ReferralPartySection", () => {
       isPending: false,
     });
     mockTrpc.usersRouter.list.useQuery.mockReturnValue({ data: USERS });
+    mockMutate.mockClear();
   });
 
   it("shows the checkboxes unticked and the outcome empty for a new referral", () => {
@@ -103,14 +121,15 @@ describe("ReferralPartySection", () => {
     );
   });
 
-  it("offers only PN members on run, plus the one already saved", () => {
+  it("offers only PN members on run, plus the one already saved", async () => {
     // Given - a referral saved against someone who has since left PN
+    const user = userEvent.setup();
     renderParty({
       ...BLANK_PARTY,
       memberOnRunId: FORMER_PN_MEMBER,
     });
     // Then - only PN members and the saved member show
-    expect(dropdownOptionLabels(MEMBER_ON_RUN)).toEqual([
+    expect(await dropdownOptionLabels(user, MEMBER_ON_RUN)).toEqual([
       "Not selected",
       "Pat Nguyen",
       "Sam Former",
@@ -122,7 +141,7 @@ describe("ReferralPartySection", () => {
     const user = userEvent.setup();
     renderParty(BLANK_PARTY);
     // When - every field is filled in and saved
-    await user.selectOptions(dropdown(MEMBER_ON_RUN), "Pat Nguyen");
+    await selectOption(user, MEMBER_ON_RUN, "Pat Nguyen");
     for (const name of CHECKBOXES) {
       await user.click(screen.getByRole("checkbox", { name }));
     }
@@ -130,7 +149,9 @@ describe("ReferralPartySection", () => {
       screen.getByLabelText("Referral outcome"),
       "Seen by surgeon",
     );
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(
+      screen.getByRole("button", { name: "Save party details" }),
+    );
     // Then - the party fields are sent
     expect(mockMutate).toHaveBeenCalledWith({
       id: 11,
@@ -156,8 +177,10 @@ describe("ReferralPartySection", () => {
     for (const name of CHECKBOXES) {
       await user.click(screen.getByRole("checkbox", { name }));
     }
-    await user.selectOptions(dropdown(MEMBER_ON_RUN), "Not selected");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await selectOption(user, MEMBER_ON_RUN, "Not selected");
+    await user.click(
+      screen.getByRole("button", { name: "Save party details" }),
+    );
     // Then - the checkboxes are false and the member is null
     expect(mockMutate).toHaveBeenCalledWith({
       id: 11,

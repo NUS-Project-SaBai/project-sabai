@@ -1,12 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast, Toaster } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import NotificationsPage from "@/pages/notifications";
 import {
   assertLoadingSpinner,
   assertTableContents,
 } from "@/__tests__/utils/helper-functions";
-import { formatVisitDate } from "@/lib/utils/visit";
+import { formatShortVisitDate, formatVisitDate } from "@/lib/utils/visit";
 import { renderWithTrpc } from "@/__tests__/utils/trpc-harness";
 
 // As returned by broadcasts.list: newest first.
@@ -101,7 +102,7 @@ async function fillForm({
 describe("NotificationsPage", () => {
   beforeEach(() => {
     sent = [];
-    toast.remove();
+    toast.dismiss();
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -118,29 +119,39 @@ describe("NotificationsPage", () => {
       renderNotifications();
 
       assertTableContents(await screen.findByRole("table"), [
-        ["Severity", "Title", "Body", "Sent by", "Sent at"],
+        ["Severity", "Broadcast", "Sent by", "Sent"],
         [
           "Critical",
-          "Clinic closing",
-          "Pack up by 5pm",
+          "Clinic closingPack up by 5pm",
           "Alice",
-          formatVisitDate(MOCK_BROADCASTS[0].createdAt),
+          formatShortVisitDate(MOCK_BROADCASTS[0].createdAt),
         ],
         [
           "Warning",
-          "Low stock",
-          "Paracetamol is running low",
+          "Low stockParacetamol is running low",
           "Unknown",
-          formatVisitDate(MOCK_BROADCASTS[1].createdAt),
+          formatShortVisitDate(MOCK_BROADCASTS[1].createdAt),
         ],
         [
           "Info",
-          "Welcome",
-          "Have a good trip",
+          "WelcomeHave a good trip",
           "Bob",
-          formatVisitDate(MOCK_BROADCASTS[2].createdAt),
+          formatShortVisitDate(MOCK_BROADCASTS[2].createdAt),
         ],
       ]);
+    });
+
+    it("shows the full send date and time on hover", async () => {
+      renderNotifications();
+
+      const [firstRow] = within(await screen.findByRole("table"))
+        .getAllByRole("row")
+        .slice(1);
+      expect(
+        within(firstRow).getByText(
+          formatShortVisitDate(MOCK_BROADCASTS[0].createdAt),
+        ),
+      ).toHaveAttribute("title", formatVisitDate(MOCK_BROADCASTS[0].createdAt));
     });
 
     it("renders every field of each broadcast as a card for mobile", async () => {
@@ -151,9 +162,9 @@ describe("NotificationsPage", () => {
       ).getAllByRole("listitem");
 
       expect(cards.map((card) => card.textContent)).toEqual([
-        `Clinic closingCriticalPack up by 5pmAlice · ${formatVisitDate(MOCK_BROADCASTS[0].createdAt)}`,
-        `Low stockWarningParacetamol is running lowUnknown · ${formatVisitDate(MOCK_BROADCASTS[1].createdAt)}`,
-        `WelcomeInfoHave a good tripBob · ${formatVisitDate(MOCK_BROADCASTS[2].createdAt)}`,
+        `Clinic closingCriticalPack up by 5pmAlice · ${formatShortVisitDate(MOCK_BROADCASTS[0].createdAt)}`,
+        `Low stockWarningParacetamol is running lowUnknown · ${formatShortVisitDate(MOCK_BROADCASTS[1].createdAt)}`,
+        `WelcomeInfoHave a good tripBob · ${formatShortVisitDate(MOCK_BROADCASTS[2].createdAt)}`,
       ]);
     });
 
@@ -196,7 +207,9 @@ describe("NotificationsPage", () => {
 
       expect(await screen.findByText("No broadcasts yet")).toBeInTheDocument();
       expect(screen.queryByRole("table")).not.toBeInTheDocument();
-      expect(screen.queryByRole("list")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("list", { name: "Broadcast history" }),
+      ).not.toBeInTheDocument();
     });
 
     it("shows an error state", async () => {

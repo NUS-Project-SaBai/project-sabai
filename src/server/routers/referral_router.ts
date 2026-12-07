@@ -30,6 +30,8 @@ import {
 } from "@/server/schemas/referrals";
 import { referralSummarySchema } from "@/lib/validation/consults";
 import { throwNotFound } from "@/server/utils/dbErrors";
+import { assertReferralPartnerAssignable } from "@/server/utils/assignments";
+import { referralTransitionError } from "@/lib/domain/referral";
 
 const referralStateSchema = z.enum(referralStateEnum.enumValues);
 
@@ -108,9 +110,8 @@ const enrichedReferralQuery = () =>
     .$dynamic();
 
 /**
- * One referral with what the PDF prints from its consult (and that consult's
- * doctor), patient, village and partner, grouped by table, or undefined if
- * there is no such referral.
+ * A referral with what its PDF prints from the consult, doctor, patient,
+ * village and partner, grouped by table; undefined if there is no such referral.
  */
 async function fetchReferralForPdf(id: number) {
   const [row] = await db
@@ -180,7 +181,6 @@ export const referralRouter = router({
     return result.map(getPatientWithImageUrl);
   }),
 
-  // Get a single referral by ID with full enrichment
   getById: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
@@ -191,9 +191,7 @@ export const referralRouter = router({
       return result ? getPatientWithImageUrl(result) : null;
     }),
 
-  // Everything the referral PDF prints: the referral, the consult it came
-  // from (with doctor and diagnoses), the patient, and the partner it went to.
-  // Rendering happens in /api/referrals/[id]/pdf, which calls this.
+  // Everything /api/referrals/[id]/pdf prints for a referral.
   getPdfData: protectedProcedure
     // Bounded to the id column, so an out-of-range id from the PDF URL is a
     // 400 instead of a Postgres error.
@@ -201,10 +199,7 @@ export const referralRouter = router({
     .query(async ({ input }) => {
       const row = await fetchReferralForPdf(input.id);
       if (!row) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
+        throwNotFound("Referral not found");
       }
 
       const diagnoses = await fetchConsultDiagnoses(row.consult.id);
@@ -212,9 +207,8 @@ export const referralRouter = router({
     }),
 
   /**
-   * Compact patientId -> newest referral id map, used by the referral search
-   * layout. The full `list` query includes long text fields and every joined
-   * patient/village column, which is far too much to load just to build links.
+   * patientId -> newest referral id, so the referral search layout can build
+   * links without loading the full `list`.
    */
   latestByPatient: protectedProcedure.query(async () => {
     return db
@@ -227,7 +221,7 @@ export const referralRouter = router({
       .innerJoin(visits, eq(consults.visitId, visits.id))
       .orderBy(visits.patientId, desc(referrals.createdAt), desc(referrals.id));
   }),
-  // Get all referrals for a consult
+
   getByConsultId: protectedProcedure
     .input(z.object({ consultId: z.number().int() }))
     .query(async ({ input }) => {
@@ -240,9 +234,8 @@ export const referralRouter = router({
       return result;
     }),
 
-  // Standalone/internal create path used by tests and tooling. Normal flows
-  // create the referral through the consult-embedded path; this one keeps the
-  // same category validation and initial state.
+  // Standalone create for tests and tooling; the app creates referrals as
+  // part of a consult.
   create: protectedProcedure
     .input(
       z.object({
@@ -252,11 +245,8 @@ export const referralRouter = router({
         referralNotes: z.string().optional(),
       }),
     )
-    .mutation(async ({ input }) => {
-      return insertReferral(db, input);
-    }),
+    .mutation(({ input }) => insertReferral(db, input)),
 
-  // Update referral state
   updateState: protectedProcedure
     .input(
       z.object({
@@ -264,33 +254,58 @@ export const referralRouter = router({
         referralState: referralStateSchema,
       }),
     )
-    .mutation(({ input }) => {
-      const { id, ...updateData } = input;
-      return updateReferralFields(id, updateData);
+    .mutation(async ({ input }) => {
+      const { id, referralState } = input;
+
+      // Checked against the state it is in now, under a row lock, so two
+      // concurrent changes are judged one after the other.
+      return db.transaction(async (tx) => {
+        const [current] = await tx
+          .select({ referralState: referrals.referralState })
+          .from(referrals)
+          .where(eq(referrals.id, id))
+          .for("update")
+          .limit(1);
+
+        if (!current) {
+          throwNotFound("Referral not found");
+        }
+
+        const refusal = referralTransitionError(
+          current.referralState,
+          referralState,
+        );
+        if (refusal) {
+          throw new TRPCError({ code: "CONFLICT", message: refusal });
+        }
+
+        const [result] = await tx
+          .update(referrals)
+          .set({ referralState })
+          .where(eq(referrals.id, id))
+          .returning();
+        return result;
+      });
     }),
 
-  // Update only the referral booth fields, so saving the booth section can
-  // never overwrite other sections that changed since the caller loaded it.
-  // The "Not applicable" guardians rule is re-derived here from the patient's
-  // age on the referral date so the server does not trust the client.
+  // Updates only the booth fields, so saving the booth section never
+  // overwrites other sections that changed since the caller loaded it. The
+  // guardians rule is checked against the patient's age on the referral date.
   updateBooth: protectedProcedure
     .input(updateReferralBoothInput)
     .mutation(async ({ input }) => {
       const { id, ...boothData } = input;
 
-      const [context] = await enrichedReferralQuery()
+      const [referral] = await enrichedReferralQuery()
         .where(eq(referrals.id, id))
         .limit(1);
 
-      if (!context) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
+      if (!referral) {
+        throwNotFound("Referral not found");
       }
 
       const isAdult =
-        calculateAge(context.patientDateOfBirth, context.createdAt) >=
+        calculateAge(referral.patientDateOfBirth, referral.createdAt) >=
         PEDIATRIC_AGE_THRESHOLD;
 
       if (isAdult && boothData.guardiansContacted !== "NotApplicable") {
@@ -307,11 +322,19 @@ export const referralRouter = router({
         });
       }
 
+      // Choosing a partner must pick an active one; a referral already sent
+      // to a now-inactive partner still saves while it is unchanged.
+      if (
+        boothData.referredToId !== null &&
+        boothData.referredToId !== referral.referredToId
+      ) {
+        await assertReferralPartnerAssignable(db, boothData.referredToId);
+      }
+
       return updateReferralFields(id, boothData);
     }),
 
-  // Update only the referral party fields, so saving the party section can
-  // never overwrite other sections that changed since the caller loaded it
+  // Updates only the party fields, like updateBooth.
   updateParty: protectedProcedure
     .input(updateReferralPartyInput)
     .mutation(({ input }) => {
@@ -323,21 +346,9 @@ export const referralRouter = router({
   // overwrite other sections that changed since the caller loaded it
   updateMoney: protectedProcedure
     .input(updateReferralMoneyInput)
-    .mutation(async ({ input }) => {
+    .mutation(({ input }) => {
       const { id, ...moneyData } = input;
-      const [result] = await db
-        .update(referrals)
-        .set(moneyData)
-        .where(eq(referrals.id, id))
-        .returning();
-
-      if (!result) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Referral not found",
-        });
-      }
-      return result;
+      return updateReferralFields(id, moneyData);
     }),
 
   // Schedule a referral on a bus run, or unschedule it with null. Only the run

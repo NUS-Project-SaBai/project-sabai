@@ -1,31 +1,39 @@
 import { ReactNode } from "react";
-import { Button } from "@/components/interactive/Button/Button";
-import Modal from "@/components/interactive/Modal";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatShortVisitDate } from "@/lib/utils/visit";
 import type { DuplicateVisitConfirmation } from "./useRecentVisitGuard";
 
 export interface DuplicateVisitModalProps {
-  /** Confirmation data to show; when null the modal is not rendered. */
+  /** Renders nothing when null. */
   confirmation: DuplicateVisitConfirmation | null;
+  /** Who the visit is for; "This patient" when unknown. */
+  patientName?: string;
   /** What the action will do, shown after the existing-visit sentence. */
   prompt: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
-  /** Pending label for the Confirm button, e.g. "Creating...". */
   confirmLabel?: string;
   confirmDisabled?: boolean;
+  /** While the request is in flight: Cancel, Esc and the close button do nothing. */
   cancelDisabled?: boolean;
 }
 
-/**
- * Shared "Duplicate Visit" confirmation shown when a patient already has a
- * recent visit. The caller owns the action that runs on confirm.
- */
+/** Asks before opening a second visit for someone who already has one. */
 export default function DuplicateVisitModal({
   confirmation,
+  patientName,
   prompt,
   onCancel,
   onConfirm,
-  confirmLabel = "Confirm",
+  confirmLabel = "Start Another Visit",
   confirmDisabled = false,
   cancelDisabled = false,
 }: DuplicateVisitModalProps) {
@@ -33,29 +41,39 @@ export default function DuplicateVisitModal({
     return null;
   }
 
+  const date = confirmation.existingVisitDate;
+
   return (
-    <Modal title="Duplicate Visit" onClose={onCancel}>
-      <p className="mb-6 text-slate-700">
-        A visit already exists for this patient
-        {confirmation.existingVisitDate && (
-          <> at {confirmation.existingVisitDate.toLocaleTimeString()}</>
-        )}
-        . {prompt}
-      </p>
-      <div className="flex justify-end gap-3">
-        <Button
-          colour="red"
-          title="Cancel"
-          disabled={cancelDisabled}
-          onClick={onCancel}
-        />
-        <Button
-          colour="emerald"
-          title={confirmLabel}
-          disabled={confirmDisabled}
-          onClick={onConfirm}
-        />
-      </div>
-    </Modal>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !cancelDisabled) onCancel();
+      }}
+    >
+      <DialogContent
+        className="gap-3 sm:max-w-md"
+        showCloseButton={!cancelDisabled}
+      >
+        <DialogHeader className="pr-10">
+          <DialogTitle className="font-bold">Visit already started</DialogTitle>
+          <DialogDescription className="text-foreground">
+            {patientName ?? "This patient"} already has a visit
+            {date ? <> from {formatShortVisitDate(date)}</> : null}. {prompt}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="mt-1">
+          <Button
+            variant="outline"
+            disabled={cancelDisabled}
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+          <Button disabled={confirmDisabled} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

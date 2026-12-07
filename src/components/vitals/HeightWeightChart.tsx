@@ -1,10 +1,19 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { RefreshCw } from "lucide-react";
 import type { Gender } from "@/types/patient";
+import { Button } from "@/components/ui/button";
+import { useMachine } from "@/lib/machines/machine";
+import { imageLoadMachine } from "@/lib/machines/imageLoad";
+
 import {
   GROWTH_CHART_MIN_HEIGHT_CM,
   GROWTH_CHART_MIN_WEIGHT_KG,
 } from "@/lib/constants/vitals";
+
+// Lowest values printed on the chart axes; anything below plots off-chart.
+const MIN_HEIGHT_CM = GROWTH_CHART_MIN_HEIGHT_CM;
+const MIN_WEIGHT_KG = GROWTH_CHART_MIN_WEIGHT_KG;
 
 type ChartConfig = {
   src: string;
@@ -16,8 +25,7 @@ type ChartConfig = {
   heightScale: number;
 };
 
-// Pixel offsets are calibrated to each printed chart. Typing this record
-// exhaustively ensures a future gender is configured before it can compile.
+// Pixel offsets calibrated to each printed chart.
 const CHART_CONFIG = {
   male: {
     src: "/boyhwgraph.png",
@@ -110,7 +118,8 @@ type Props = {
 
 export function HeightWeightChart({ age, height, weight, gender }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [imageError, setImageError] = useState(false);
+  const [image, send] = useMachine(imageLoadMachine);
+  const attempt = image.attempt;
 
   const hasValues =
     height !== null && weight !== null && !isNaN(height) && !isNaN(weight);
@@ -125,37 +134,38 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
     if (!canvas || !ctx || !inRange) return;
 
     const config = CHART_CONFIG[gender];
-    // age axis starts at 2, weight axis at 10 kg, height axis at 80 cm
+    // The age axis starts at 2.
     const xPixel = config.xOrigin + (age - 2) * config.xStep;
     const weightPixel =
-      config.weightOrigin - (weight - 10) * config.weightScale;
+      config.weightOrigin - (weight - MIN_WEIGHT_KG) * config.weightScale;
     const heightPixel =
-      config.heightOrigin - (height - 80) * config.heightScale;
+      config.heightOrigin - (height - MIN_HEIGHT_CM) * config.heightScale;
 
-    const image = new Image();
+    const chartImage = new Image();
     // Required so drawImage doesn't taint the canvas if the asset moves to a CDN.
-    image.crossOrigin = "anonymous";
-    image.src = config.src;
-    image.onload = () => {
-      setImageError(false);
+    chartImage.crossOrigin = "anonymous";
+    // A retry asks again rather than reusing a failed response.
+    chartImage.src = attempt ? `${config.src}?retry=${attempt}` : config.src;
+    chartImage.onload = () => {
+      send({ type: "loaded", attempt });
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(image, 0, 0);
+      ctx.drawImage(chartImage, 0, 0);
       drawCross(ctx, xPixel, weightPixel, "red");
       drawLabel(ctx, xPixel, weightPixel, `${weight} kg`, "red");
       drawCross(ctx, xPixel, heightPixel, "blue");
       drawLabel(ctx, xPixel, heightPixel, `${height} cm`, "blue");
     };
-    image.onerror = () => setImageError(true);
+    chartImage.onerror = () => send({ type: "failed", attempt });
 
     return () => {
-      image.onload = null;
-      image.onerror = null;
+      chartImage.onload = null;
+      chartImage.onerror = null;
     };
-  }, [age, weight, height, gender, inRange]);
+  }, [age, weight, height, gender, inRange, attempt, send]);
 
   if (!hasValues) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-muted-foreground">
         Enter height and weight to plot the growth chart.
       </p>
     );
@@ -170,23 +180,33 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
     );
   }
 
-  if (imageError) {
-    return (
-      <p className="text-sm text-slate-500">
-        Growth chart could not be loaded.
-      </p>
-    );
-  }
-
   return (
-    // Dimensions must match the PNG size so drawImage fills the canvas exactly.
-    <canvas
-      ref={canvasRef}
-      role="img"
-      aria-label={`Growth chart: ${height} cm and ${weight} kg at age ${age}`}
-      width={600}
-      height={800}
-      className="w-full h-auto"
-    />
+    <>
+      {image.status === "failed" ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          Growth chart could not be loaded.
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => send({ type: "retry" })}
+          >
+            <RefreshCw aria-hidden />
+            Try again
+          </Button>
+        </p>
+      ) : null}
+      {/* Kept mounted while failed so a retry has a canvas to draw on.
+          Dimensions must match the PNG so drawImage fills it exactly. */}
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={`Growth chart: ${height} cm and ${weight} kg at age ${age}`}
+        width={600}
+        height={800}
+        hidden={image.status === "failed"}
+        className="w-full h-auto"
+      />
+    </>
   );
 }

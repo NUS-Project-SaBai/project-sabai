@@ -1,73 +1,77 @@
+import { createColumnHelper } from "@tanstack/react-table";
 import { trpc } from "@/utils/trpc";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
-import LoadingSpinner from "@/components/LoadingSpinner";
-import TableHeader from "@/components/TableHeader";
+import { AppPanel } from "@/components/app/AppPanel";
+import QueryStateView from "@/components/interactive/QueryStateView";
+import DataTable from "@/components/data-table/DataTable";
 import AddPartnerModal from "@/components/referral-partners/AddPartnerModal";
-import PartnerRow from "@/components/referral-partners/PartnerRow";
+import PartnerRow, {
+  PartnerCard,
+} from "@/components/referral-partners/PartnerRow";
 import { paths } from "@/utils/paths";
+import type { ReferralPartnersRouterListItem } from "@/utils/trpc-types";
+
+const EMPTY_MESSAGE =
+  "No referral partner found. Add a new record to get started.";
+
+const columnHelper = createColumnHelper<ReferralPartnersRouterListItem>();
+
+const columns = [
+  columnHelper.accessor("name", {
+    header: "Name",
+  }),
+  columnHelper.accessor((partner) => partner.remarks ?? "", {
+    id: "remarks",
+    header: "Remarks",
+    enableSorting: false,
+  }),
+  columnHelper.accessor("isActive", {
+    header: "Status",
+  }),
+  columnHelper.display({
+    id: "actions",
+    header: () => <span className="sr-only">Actions</span>,
+    enableSorting: false,
+  }),
+];
 
 function ReferralPartnersPage() {
-  const {
-    data: partners,
-    isLoading,
-    isError,
-  } = trpc.referralPartnersRouter.list.useQuery();
-
-  function renderContent() {
-    if (isError) {
-      return <h1 className="text-red-500">An error has occurred!</h1>;
-    }
-
-    if (isLoading) {
-      return (
-        <LoadingSpinner
-          message="Loading referral partners..."
-          className="p-12"
-        />
-      );
-    }
-
-    if (!partners || partners.length === 0) {
-      return (
-        <div className="p-12 text-center text-slate-500">
-          No referral partner found. Add a new record to get started.
-        </div>
-      );
-    }
-
-    return (
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
-          <TableHeader headers={["Name", "Remarks", "Active", "Actions"]} />
-          <tbody className="bg-white divide-y divide-slate-200">
-            {partners.map((partner) => (
-              <PartnerRow key={partner.id} {...partner} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
+  const partnersQuery = trpc.referralPartnersRouter.list.useQuery();
 
   return (
-    <div className="min-h-screen bg-slate-50 p-8">
+    <div className="flex max-w-5xl flex-col">
       <PageTitle title="Referral Partners" />
-      <div className="max-w-5xl">
-        <PageHeader
-          breadcrumbs={[
-            { label: "Home", href: "/" },
-            { label: "Settings", href: paths.settings() },
-            { label: "Referral Partners" },
-          ]}
-          title="Referral Partners"
-          description="Manage referral partners."
-          actions={<AddPartnerModal />}
-        />
-        <div className="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
-          {renderContent()}
-        </div>
-      </div>
+      <PageHeader
+        breadcrumbs={[
+          { label: "Home", href: paths.home() },
+          { label: "Settings", href: paths.settings() },
+          { label: "Referral Partners" },
+        ]}
+        title="Referral Partners"
+        actions={<AddPartnerModal />}
+      />
+      <AppPanel flush>
+        <QueryStateView
+          query={partnersQuery}
+          loadingMessage="Loading referral partners..."
+          errorMessage="Referral partners could not be loaded."
+          emptyMessage={EMPTY_MESSAGE}
+          onRetry={() => void partnersQuery.refetch()}
+        >
+          {(partners) => (
+            <DataTable
+              columns={columns}
+              data={partners}
+              getRowId={(partner) => partner.id}
+              emptyMessage={EMPTY_MESSAGE}
+              mobileListLabel="Referral partners"
+              mobileCard={(partner) => <PartnerCard {...partner} />}
+              renderRow={(partner) => <PartnerRow {...partner} />}
+            />
+          )}
+        </QueryStateView>
+      </AppPanel>
     </div>
   );
 }

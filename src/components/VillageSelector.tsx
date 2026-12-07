@@ -1,116 +1,158 @@
-import { useId, useState } from "react";
+import Link from "next/link";
+import { ChevronDown, MapPin, RefreshCw, Settings } from "lucide-react";
+import { cn } from "cn";
 import { useVillageCode } from "@/lib/context/VillageCodeContext";
-import { useClickOutside } from "@/hooks/useClickOutside";
-import { HiChevronDown } from "react-icons/hi2";
-import { clsx } from "clsx";
+import { queryView } from "@/lib/machines/queryView";
+import { paths } from "@/utils/paths";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
-export default function VillageSelector() {
+/**
+ * The village new patients and visits are recorded against, in the app bar.
+ * `compact` (phones) shows just the colour swatch and village code.
+ */
+export default function VillageSelector({
+  compact = false,
+}: {
+  compact?: boolean;
+}) {
   const {
     selectedVillageCodeId,
     setSelectedVillageCodeId,
     villageCodes,
-    isLoading,
+    isError,
+    error,
+    refetch,
   } = useVillageCode();
+  const view = queryView({
+    data: villageCodes ?? undefined,
+    isError: Boolean(isError),
+    error,
+  });
 
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useClickOutside<HTMLDivElement>(() => setIsOpen(false));
-  const listboxId = useId();
-
-  const selectedVillage = villageCodes?.find(
-    (v) => v.id === selectedVillageCodeId,
-  );
-
-  if (isLoading) {
+  if (view.status === "pending") {
     return (
-      <div className="relative w-full max-w-52">
-        <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200">
-          <span className="text-sm text-slate-600">Loading…</span>
-        </div>
-      </div>
+      <span role="status" className="px-2 text-xs opacity-80 touch:text-sm">
+        Loading villages…
+      </span>
     );
   }
 
-  if (!villageCodes || villageCodes.length === 0) {
+  // A failed load is not "no villages": offer a retry instead of settings.
+  if (view.status === "error") {
     return (
-      <div className="relative w-full max-w-52">
-        <div className="px-3 py-2 bg-amber-50 text-amber-700 rounded-lg border border-amber-200 text-sm">
-          No villages available
-        </div>
-      </div>
-    );
-  }
-
-  const handleVillageSelect = (villageId: number) => {
-    setSelectedVillageCodeId(villageId);
-    setIsOpen(false);
-  };
-
-  return (
-    <div className="relative w-full max-w-52" ref={dropdownRef}>
-      <div className="text-xs text-slate-500 mb-3 px-1 text-white">
-        Village for new patients & visits
-      </div>
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        aria-expanded={isOpen}
-        aria-controls={listboxId}
-        aria-haspopup="listbox"
-        className="w-full flex items-center gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200 hover:border-slate-300 transition-colors field-focus"
+        onClick={() => refetch?.()}
+        aria-label="Villages could not be loaded. Retry"
+        title="Villages could not be loaded. Retry"
+        className="flex items-center gap-1.5 border border-warning-border bg-warning-subtle px-2 py-1 text-xs text-warning hover:underline touch:text-sm"
       >
-        {selectedVillage ? (
-          <>
-            <div
-              className="w-3 h-3 shrink-0 rounded-full"
-              style={{ backgroundColor: selectedVillage.colorHex }}
-            />
-            <span className="truncate text-sm font-medium text-slate-700">
-              {selectedVillage.name}
-            </span>
-          </>
-        ) : (
-          <span className="truncate text-sm text-slate-500">
-            Select Village
-          </span>
-        )}
-        <HiChevronDown
-          className={clsx(
-            "w-4 h-4 shrink-0 text-slate-500 transition-transform ml-auto",
-            isOpen && "rotate-180",
-          )}
-        />
+        <RefreshCw aria-hidden className="size-3.5 shrink-0" />
+        {compact ? "Retry" : "Villages unavailable · Retry"}
       </button>
+    );
+  }
 
-      {isOpen && (
-        <div
-          id={listboxId}
-          role="listbox"
-          className="absolute top-full left-0 w-full bg-white rounded-lg border shadow-lg z-50 p-1"
+  if (view.status === "empty") {
+    return (
+      <Link
+        href={paths.settingsVillageCodes()}
+        title="Manage village codes"
+        className="border border-warning-border bg-warning-subtle px-2 py-1 text-xs text-warning hover:underline touch:text-sm"
+      >
+        No villages available
+      </Link>
+    );
+  }
+
+  const villages = view.data;
+  const selectedVillage = villages.find(
+    (village) => village.id === selectedVillageCodeId,
+  );
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Village for new patients and visits"
+          className={cn(
+            "flex h-9 items-center gap-2 border border-chrome-hover bg-chrome-hover px-2 text-sm text-chrome-foreground hover:bg-chrome-hover/80 hover:text-white touch:h-11",
+            compact ? "w-auto" : "w-48 xl:w-56",
+          )}
         >
-          {villageCodes.map((village) => (
-            <button
-              key={village.id}
-              type="button"
-              role="option"
-              aria-selected={selectedVillageCodeId === village.id}
-              onClick={() => handleVillageSelect(village.id)}
-              className={clsx(
-                "w-full flex items-center gap-2 px-3 py-2 rounded-md hover:bg-slate-50 field-focus",
-                selectedVillageCodeId === village.id && "bg-slate-50",
-              )}
-            >
-              <div
-                className="w-3 h-3 rounded-full"
+          {!compact || !selectedVillage ? (
+            <MapPin aria-hidden className="size-4 shrink-0" />
+          ) : null}
+          {selectedVillage ? (
+            <>
+              <span
+                aria-hidden
+                className="size-2.5 shrink-0"
+                style={{ backgroundColor: selectedVillage.colorHex }}
+              />
+              <span
+                className={cn(
+                  "max-w-24 truncate",
+                  compact && "font-mono font-semibold",
+                )}
+              >
+                {compact ? selectedVillage.code : selectedVillage.name}
+              </span>
+            </>
+          ) : (
+            <span className="font-bold text-amber-200">
+              {compact ? "Village" : "Select village"}
+            </span>
+          )}
+          <ChevronDown aria-hidden className="ml-auto size-4 shrink-0" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel>
+          Village for new patients &amp; visits
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuRadioGroup
+          value={
+            selectedVillageCodeId === null ? "" : String(selectedVillageCodeId)
+          }
+          onValueChange={(value) => setSelectedVillageCodeId(Number(value))}
+        >
+          {villages.map((village) => (
+            <DropdownMenuRadioItem key={village.id} value={String(village.id)}>
+              <span
+                aria-hidden
+                className="size-2.5 shrink-0"
                 style={{ backgroundColor: village.colorHex }}
               />
-              <span className="text-sm font-medium">{village.name}</span>
-              <span className="text-xs text-slate-500 ml-auto">
+              <span className="flex-1">{village.name}</span>
+              <span className="font-mono text-muted-foreground">
                 {village.code}
               </span>
-            </button>
+            </DropdownMenuRadioItem>
           ))}
-        </div>
-      )}
-    </div>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link
+            href={paths.settingsVillageCodes()}
+            className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+          >
+            <Settings aria-hidden className="size-3.5" />
+            Manage village codes…
+          </Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

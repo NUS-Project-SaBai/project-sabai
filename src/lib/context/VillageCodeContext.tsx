@@ -15,8 +15,27 @@ interface VillageCodeContextValue {
   setSelectedVillageCodeId: (id: number | null) => void;
   villageCodes: VillageCode[] | undefined;
   isLoading: boolean;
+  /** The list failed to load (with `villageCodes` kept if it loaded before). */
   isError: boolean;
   error: unknown;
+  refetch: () => void;
+}
+
+const STORAGE_KEY = "villageCodeState";
+const forgetListeners = new Set<() => void>();
+
+/**
+ * Forgets the selected village (on sign-out: devices are shared, and the
+ * next user picks their own village).
+ */
+export function forgetSelectedVillage() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Nothing stored.
+  }
+  forgetListeners.forEach((listener) => listener());
 }
 
 const VillageCodeContext = createContext<VillageCodeContextValue | undefined>(
@@ -29,13 +48,19 @@ export function VillageCodeProvider({ children }: { children: ReactNode }) {
     isLoading,
     isError,
     error,
-  } = trpc.villageCodesRouter.list.useQuery({
-    includeHidden: false,
-  });
+    refetch,
+  } = trpc.villageCodesRouter.list.useQuery({ includeHidden: false });
 
-  const [villageState, setVillageState] = useSaveOnWrite<{
+  const [villageState, setVillageState, clearVillageState] = useSaveOnWrite<{
     selectedVillageCodeId: number | null;
-  }>("villageCodeState", { selectedVillageCodeId: null }, [], 0);
+  }>(STORAGE_KEY, { selectedVillageCodeId: null }, [], 0);
+
+  useEffect(() => {
+    forgetListeners.add(clearVillageState);
+    return () => {
+      forgetListeners.delete(clearVillageState);
+    };
+  }, [clearVillageState]);
 
   const selectedVillageCodeId = villageState.selectedVillageCodeId;
 
@@ -46,7 +71,7 @@ export function VillageCodeProvider({ children }: { children: ReactNode }) {
     [setVillageState],
   );
 
-  // A hidden/deleted village drops out of the (visible-only) list, so clear it from storage
+  // Clear a stored village that has since been hidden or deleted.
   useEffect(() => {
     if (
       villageCodes &&
@@ -65,6 +90,7 @@ export function VillageCodeProvider({ children }: { children: ReactNode }) {
       isLoading,
       isError,
       error,
+      refetch: () => void refetch(),
     }),
     [
       selectedVillageCodeId,
@@ -73,6 +99,7 @@ export function VillageCodeProvider({ children }: { children: ReactNode }) {
       isLoading,
       isError,
       error,
+      refetch,
     ],
   );
 

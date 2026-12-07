@@ -12,8 +12,10 @@ import {
   assertBreadcrumbs,
   assertLoadingSpinner,
   assertTableContents,
+  findToast,
 } from "@/__tests__/utils/helper-functions";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 
 const MORNING_RUN = {
   id: 1,
@@ -37,10 +39,22 @@ const mockRuns = [MORNING_RUN, AFTERNOON_RUN];
 
 const MORNING_LABEL = "Tue 8 Dec 2026 9:00 AM";
 
-// Today, for the past-date checks: a week before the runs above. Only Date is
-// faked, so toasts and user events still run on real timers.
-const TODAY = new Date(2026, 11, 1, 12, 0);
+// Today, for the past-date checks: a week before the runs above.
+const TODAY_ISO = "2026-12-01";
 const YESTERDAY = "2026-11-30";
+
+const { mockTodayIso } = vi.hoisted(() => ({
+  mockTodayIso: vi.fn(() => "2026-12-01"),
+}));
+
+vi.mock("@/lib/utils/date", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/utils/date")>();
+  return {
+    ...actual,
+    todayIso: () => mockTodayIso(),
+    isPastDate: (iso: string) => iso < mockTodayIso(),
+  };
+});
 
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -105,10 +119,8 @@ async function startEditingFirstRow(user: ReturnType<typeof userEvent.setup>) {
 
 describe("ReferralRunsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    toast.dismissAll();
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(TODAY);
+    toast.dismiss();
+    mockTodayIso.mockReturnValue(TODAY_ISO);
 
     for (const hook of ["createDay", "update", "delete"] as const) {
       mockTrpc.referralRunsRouter[hook].useMutation.mockReturnValue({
@@ -125,7 +137,6 @@ describe("ReferralRunsPage", () => {
 
   afterEach(() => {
     cleanup();
-    vi.useRealTimers();
   });
 
   it("renders page title and breadcrumbs", () => {
@@ -204,8 +215,7 @@ describe("ReferralRunsPage", () => {
       time: "09:30",
       isAcceptingNewReferrals: false,
     });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully updated!",
+    expect(await findToast()).toHaveTextContent("Successfully updated!",
     );
   });
 
@@ -217,8 +227,7 @@ describe("ReferralRunsPage", () => {
     const row = await startEditingFirstRow(user);
     await user.click(within(row).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "No form field changed!",
+    expect(await findToast()).toHaveTextContent("No form field changed!",
     );
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -242,7 +251,7 @@ describe("ReferralRunsPage", () => {
 
   it("still edits a run that has already left, keeping its date", async () => {
     // The morning run left yesterday
-    vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
+    mockTodayIso.mockReturnValue("2026-12-09");
     const user = userEvent.setup();
     const mutate = mockMutationCalling("update", "onSuccess");
     renderPage();
@@ -275,8 +284,7 @@ describe("ReferralRunsPage", () => {
     });
     await user.click(within(row).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "A run already exists at this date and time.",
+    expect(await findToast()).toHaveTextContent("A run already exists at this date and time.",
     );
   });
 
@@ -287,16 +295,17 @@ describe("ReferralRunsPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Tue 8 Dec 2026")).toBeInTheDocument();
     expect(within(dialog).getByText("9:00 AM")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Run" }),
+    );
 
     expect(mutate).toHaveBeenCalledWith({ id: MORNING_RUN.id });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully deleted.",
+    expect(await findToast()).toHaveTextContent("Successfully deleted.",
     );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("tells the user to deactivate a run that still has referrals", async () => {
@@ -311,11 +320,13 @@ describe("ReferralRunsPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Run" }),
+    );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(message);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await findToast()).toHaveTextContent(message);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("shows a generic message for unexpected delete errors", async () => {
@@ -325,11 +336,12 @@ describe("ReferralRunsPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete Run" }),
+    );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Unable to delete referral run.",
+    expect(await findToast()).toHaveTextContent("Unable to delete referral run.",
     );
   });
 
@@ -350,8 +362,7 @@ describe("ReferralRunsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(mutate).toHaveBeenCalledWith({ date: "2026-12-10" });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Clinic day added!",
+    expect(await findToast()).toHaveTextContent("Clinic day added!",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -366,7 +377,7 @@ describe("ReferralRunsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(
-      await within(dialog).findByText("Enter a valid date"),
+      await within(dialog).findByText(/Enter a valid date/),
     ).toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -406,8 +417,7 @@ describe("ReferralRunsPage", () => {
     });
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "This day already has all of its runs.",
+    expect(await findToast()).toHaveTextContent("This day already has all of its runs.",
     );
   });
 });

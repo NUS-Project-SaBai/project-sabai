@@ -1,32 +1,39 @@
 import type { ReactNode } from "react";
-import Modal from "@/components/interactive/Modal";
-import { Button } from "@/components/interactive/Button/Button";
-import type { ButtonColour } from "@/components/interactive/Button/buttonStyles";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Button,
+  type ButtonColour,
+} from "@/components/interactive/Button/Button";
 
 export type ConfirmDialogRow = [label: string, value: ReactNode];
 
 export type ConfirmDialogProps = {
-  /** Header text, e.g. "Confirm Deletion?" or "Confirm Rejection?". */
   title: string;
   /** Label/value pairs shown in the summary table. */
   rows: ConfirmDialogRow[];
   onConfirm: () => void;
   onCancel: () => void;
-  /** Disables Confirm and swaps its label to `pendingTitle` while true. */
+  /**
+   * The confirmed action is running: Confirm shows `pendingTitle`, and the
+   * dialog cannot be dismissed (Cancel, Esc) until it settles, so the outcome
+   * is never hidden behind a closed dialog.
+   */
   isPending?: boolean;
   confirmTitle?: string;
   pendingTitle?: string;
-  /** Colour of the Confirm button; use "red" for destructive actions. */
+  /** Use "red" for destructive actions. */
   confirmColour?: ButtonColour;
 };
 
 /**
- * Shared confirmation dialog: a titled `Modal`, a label/value summary table and
- * Cancel/Confirm actions. Used for deletes, rejections and other "are you sure"
- * prompts so every confirmation looks and behaves the same.
- *
- * While `isPending` is true the Confirm button is disabled, which prevents a
- * second submit from being fired before the request settles.
+ * An "are you sure" dialog summarising what is about to change. Open while
+ * mounted; `onCancel` is never called while `isPending`.
  */
 export function ConfirmDialog({
   title,
@@ -38,35 +45,57 @@ export function ConfirmDialog({
   pendingTitle = confirmTitle,
   confirmColour = "emerald",
 }: ConfirmDialogProps) {
+  const destructive = confirmColour === "red";
+
   return (
-    <Modal title={title} onClose={onCancel}>
-      <table>
-        <tbody>
-          {rows.map(([label, value]) => (
-            <tr key={label}>
-              <td className="pr-4 align-top">{label}</td>
-              <td className="whitespace-normal wrap-anywhere">{value}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="mt-4 flex flex-row gap-2">
-        <Button
-          onClick={onCancel}
-          colour="red"
-          title="Cancel"
-          className="w-full"
-        />
-        <Button
-          onClick={onConfirm}
-          colour={confirmColour}
-          disabled={isPending}
-          title={isPending ? pendingTitle : confirmTitle}
-          className="w-full"
-        />
-      </div>
-    </Modal>
+    <AlertDialog
+      open
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !isPending) onCancel();
+      }}
+    >
+      <AlertDialogContent
+        aria-describedby={undefined}
+        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-xl bg-background p-4 text-foreground shadow-xl sm:p-6 data-[size=default]:max-w-md data-[size=default]:sm:max-w-md"
+      >
+        <AlertDialogHeader className="mb-4 shrink-0 text-left">
+          <AlertDialogTitle className="text-lg font-semibold tracking-tight text-balance sm:text-xl">
+            {title}
+          </AlertDialogTitle>
+        </AlertDialogHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <table className="w-full text-sm">
+            <tbody className="divide-y divide-border">
+              {rows.map(([label, value]) => (
+                <tr key={label}>
+                  <td className="py-2 pr-4 align-top text-muted-foreground">
+                    {label}
+                  </td>
+                  <td className="py-2 align-top font-medium whitespace-normal wrap-anywhere">
+                    {value}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <AlertDialogFooter className="-mx-4 -mb-4 mt-4 flex shrink-0 flex-col-reverse gap-2 rounded-b-xl border-t bg-transparent p-4 sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end sm:p-6">
+          <Button
+            onClick={onCancel}
+            disabled={isPending}
+            colour="white"
+            title="Cancel"
+            className="w-full sm:w-auto"
+          />
+          <Button
+            onClick={onConfirm}
+            colour={destructive ? "red" : "emerald"}
+            disabled={isPending}
+            title={isPending ? pendingTitle : confirmTitle}
+            className="w-full sm:w-auto"
+          />
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
-
-export default ConfirmDialog;

@@ -1,12 +1,16 @@
-import { useState } from "react";
-import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { Button } from "@/components/interactive/Button/Button";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
 import { useFormMutation } from "@/hooks/useFormMutation";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  canCloseDialog,
+  canSubmitDialog,
+  saveDialogMachine,
+} from "@/lib/machines/saveDialog";
 import {
   PARTNER_DEFAULT_VALUES,
   REMARKS_MAX_LENGTH,
@@ -15,19 +19,27 @@ import {
   type AddFormFields,
 } from "@/lib/validation/referralPartners";
 
+/** "Add Referral Partner" and its dialog. States: `saveDialog` machine. */
 export default function AddPartnerModal() {
-  const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
+  const [dialog, send] = useMachine(saveDialogMachine);
+  const canClose = canCloseDialog(dialog);
 
-  const form = useForm<AddFormFields>({
-    resolver: zodResolver(partnerFormSchema),
+  const form = useAppForm({
     defaultValues: PARTNER_DEFAULT_VALUES,
+    validators: { onChange: partnerFormSchema },
+    onSubmit: ({ value }) => {
+      if (!canSubmitDialog(dialog)) return;
+      send({ type: "submit" });
+      createMutation.mutate(toPartnerPayload(partnerFormSchema.parse(value)));
+    },
   });
 
   const utils = trpc.useUtils();
 
   const closeModal = () => {
+    if (!canClose) return;
     form.reset();
-    setModalIsOpen(false);
+    send({ type: "close" });
   };
 
   const createMutation = useFormMutation<AddFormFields>(
@@ -37,59 +49,65 @@ export default function AddPartnerModal() {
       errorMessage: "An error has occurred.",
       errorToast: { toasterId: "modal" },
       invalidate: () => utils.referralPartnersRouter.list.invalidate(),
-      onSuccess: closeModal,
+      onSuccess: () => {
+        form.reset();
+        send({ type: "succeeded" });
+      },
+      onError: () => send({ type: "failed" }),
     },
   );
 
-  const handleSubmit: SubmitHandler<AddFormFields> = (data) => {
-    createMutation.mutate(toPartnerPayload(data));
-  };
-
   return (
     <>
-      {modalIsOpen && (
-        <Modal title="Add New Referral Partner" onClose={closeModal}>
+      {dialog.kind !== "closed" && (
+        <Modal
+          title="Add New Referral Partner"
+          onClose={closeModal}
+          canClose={canClose}
+        >
           <ModalToast />
-          <FormProvider {...form}>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                form.handleSubmit(handleSubmit)(e);
-              }}
-            >
-              <RHFInput name="name" label="Name" type="text" isRequired />
-              <RHFInput
-                name="remarks"
-                label="Remarks"
-                type="text"
-                maxLength={REMARKS_MAX_LENGTH}
-              />
-              <RHFInput name="isActive" label="Is Active?" type="checkbox" />
-              <div className="flex flex-row gap-2">
-                <Button
-                  colour="emerald"
-                  type="submit"
-                  className="w-full"
-                  title={createMutation.isPending ? "Saving..." : "Save"}
-                  disabled={createMutation.isPending}
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void form.handleSubmit();
+            }}
+          >
+            <form.AppField name="name">
+              {(field) => <field.TextField label="Name" isRequired />}
+            </form.AppField>
+            <form.AppField name="remarks">
+              {(field) => (
+                <field.TextField
+                  label="Remarks"
+                  maxLength={REMARKS_MAX_LENGTH}
                 />
-                <Button
-                  colour="red"
-                  title="Cancel"
-                  className="w-full"
-                  onClick={closeModal}
-                />
-              </div>
-            </form>
-          </FormProvider>
+              )}
+            </form.AppField>
+            <form.AppField name="isActive">
+              {(field) => <field.CheckboxField label="Active" />}
+            </form.AppField>
+            <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!canClose}
+                onClick={closeModal}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!canSubmitDialog(dialog)}>
+                {dialog.kind === "saving" ? "Saving..." : "Save"}
+              </Button>
+            </div>
+          </form>
         </Modal>
       )}
 
-      <Button
-        colour="indigo"
-        onClick={() => setModalIsOpen(true)}
-        title="Add Referral Partner"
-      />
+      <Button onClick={() => send({ type: "open" })}>
+        <Plus aria-hidden />
+        Add Referral Partner
+      </Button>
     </>
   );
 }

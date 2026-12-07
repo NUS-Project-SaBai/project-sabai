@@ -4,18 +4,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/router";
 
-// Mock data
 vi.mock("next/router", () => ({
-  // returns id
   useRouter: vi.fn(),
 }));
 
 vi.mock("@/components/layouts/withDefaultLayout", () => ({
   default: (page: React.ReactNode) => page,
-}));
-
-vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 vi.mock("@/components/PageTitle", () => ({
@@ -24,13 +18,12 @@ vi.mock("@/components/PageTitle", () => ({
   ),
 }));
 
-// The real skeleton has no text to query, so swap in a marker we can look for.
-vi.mock("@/components/PatientDetailSkeleton", () => ({
-  default: () => <div data-testid="patient-detail-skeleton" />,
+// Documents have their own tests and queries.
+vi.mock("@/components/patient-documents/PatientDocuments", () => ({
+  default: () => <button type="button">Documents</button>,
 }));
 
-// The form is rendered by EditPatientDetailsButton; these tests only cover opening
-// and closing it from this page, not the form's own logic (see EditPatientForm.test.tsx).
+// EditPatientForm has its own tests; these only cover opening and closing it.
 vi.mock("@/components/patient/EditPatientForm", () => ({
   default: ({ onSuccess }: { onSuccess: () => void }) => (
     <div data-testid="edit-patient-form">
@@ -84,10 +77,10 @@ const MOCK_VISITS = [
   },
 ];
 
-// Each detail is rendered as <p>{label}</p><p>{value}</p>, so the value is the
-// label's next sibling.
+// The banner renders each detail as <dt>{label}</dt><dd>{value}</dd>.
 function detailValue(label: string) {
-  return screen.getByText(label).nextElementSibling;
+  const banner = screen.getByRole("region", { name: "Patient" });
+  return within(banner).getByText(label, { selector: "dt" }).nextElementSibling;
 }
 
 function mockPatientQuery(result: object) {
@@ -114,13 +107,16 @@ describe("PatientPage", () => {
 
     render(<PatientPage />);
 
-    expect(screen.getByTestId("patient-detail-skeleton")).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading patient" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Patient not found")).not.toBeInTheDocument();
   });
 
   test("shows 'Patient not found' when the query returns no patient", () => {
+    // The router answers null for an id with no patient.
     mockPatientQuery({
-      data: undefined,
+      data: null,
       isLoading: false,
       isRefetching: false,
     });
@@ -134,10 +130,74 @@ describe("PatientPage", () => {
     expect(screen.getByText("No patient exists for ID: 1")).toBeInTheDocument();
   });
 
+  describe("a URL that is not a patient id", () => {
+    test.each(["abc", "0", "-1", "12abc", "1e3", "1.5"])(
+      "explains /patient/%s instead of loading forever",
+      (id) => {
+        mockUseRouter.mockReturnValue({ query: { id }, isReady: true });
+        mockPatientQuery({ data: undefined, isLoading: true });
+
+        render(<PatientPage />);
+
+        expect(
+          screen.getByRole("heading", { name: "Patient not found" }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText(
+            new RegExp(`“${id.replace(".", "\\.")}” is not a patient ID`),
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("status", { name: "Loading patient" }),
+        ).not.toBeInTheDocument();
+        // No request for some other patient ("12abc" is not patient 12).
+        expect(
+          mockTrpc.patientsRouter.getById.useQuery,
+        ).toHaveBeenLastCalledWith(expect.anything(), { enabled: false });
+      },
+    );
+  });
+
+  test("tells a failed load apart from a missing patient", async () => {
+    const refetch = vi.fn();
+    mockPatientQuery({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: { data: { code: "INTERNAL_SERVER_ERROR" } },
+      refetch,
+    });
+
+    render(<PatientPage />);
+
+    expect(
+      screen.getByRole("heading", { name: "Patient could not be loaded" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No patient exists/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  test("keeps the record on screen when a refresh fails", () => {
+    mockPatientQuery({
+      data: MOCK_PATIENT,
+      isLoading: false,
+      isError: true,
+      error: new Error("offline"),
+    });
+
+    render(<PatientPage />);
+
+    expect(
+      screen.getByRole("heading", { name: "John Doe" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Couldn.t refresh/)).toBeInTheDocument();
+  });
+
   test("formats DOB and visit dates", () => {
     mockVisitsQuery({ data: MOCK_VISITS, isLoading: false });
     render(<PatientPage />);
-    expect(detailValue("Date of Birth")).toHaveTextContent("15/03/1985");
+    expect(detailValue("DOB")).toHaveTextContent("15/03/1985");
     expect(screen.getByText("01/07/2024")).toBeInTheDocument();
     expect(screen.getByText("15/06/2024")).toBeInTheDocument();
   });
@@ -153,7 +213,8 @@ describe("PatientPage", () => {
       render(<PatientPage />);
       expect(screen.getByText("01/07/2024")).toBeInTheDocument();
       expect(
-        screen.getByText(new Date("2024-06-30T18:30:00Z").toLocaleTimeString()),
+        // 18:30 UTC is 02:30 the next day in Singapore.
+        screen.getByText("02:30"),
       ).toBeInTheDocument();
     } finally {
       if (previous === undefined) delete process.env.TZ;
@@ -203,22 +264,33 @@ describe("PatientPage", () => {
       expect(detailValue("ID")).toHaveTextContent(/^0001$/);
     });
 
-    test("capitalises the gender", () => {
+    test("prefixes the ID with the latest visit's village code", () => {
+      mockVisitsQuery({
+        data: [{ ...MOCK_VISITS[0], villageCode: "PC" }],
+        isLoading: false,
+      });
       render(<PatientPage />);
 
-      expect(detailValue("Gender")).toHaveTextContent(/^Male$/);
+      expect(detailValue("ID")).toHaveTextContent(/^PC0001$/);
     });
 
-    test("shows Yes or No for the POOR, BS2 and Sabai Card fields", () => {
+    test("shows age and sex, ID number and phone", () => {
+      render(<PatientPage />);
+
+      const banner = screen.getByRole("region", { name: "Patient" });
+      expect(within(banner).getByText(/^\d+ y/)).toHaveTextContent(/male/);
+      expect(detailValue("ID no.")).toHaveTextContent("ID001");
+      expect(detailValue("Phone")).toHaveTextContent("08-1234-5678");
+    });
+
+    test("lists only the cards the patient holds", () => {
       render(<PatientPage />);
 
       // MOCK_PATIENT: POOR card yes, BS2 card no, Sabai card yes
-      expect(detailValue("POOR")).toHaveTextContent(/^Yes$/);
-      expect(detailValue("BS2")).toHaveTextContent(/^No$/);
-      expect(detailValue("Sabai Card")).toHaveTextContent(/^Yes$/);
+      expect(detailValue("Cards")).toHaveTextContent(/^POOR, Sabai$/);
     });
 
-    test("shows No for every card when the patient has none", () => {
+    test("leaves out the cards line when the patient has none", () => {
       mockPatientQuery({
         data: {
           ...MOCK_PATIENT,
@@ -232,9 +304,30 @@ describe("PatientPage", () => {
 
       render(<PatientPage />);
 
-      expect(detailValue("POOR")).toHaveTextContent(/^No$/);
-      expect(detailValue("BS2")).toHaveTextContent(/^No$/);
-      expect(detailValue("Sabai Card")).toHaveTextContent(/^No$/);
+      expect(screen.queryByText("Cards")).not.toBeInTheDocument();
+    });
+
+    test("shows the drug allergy band", () => {
+      render(<PatientPage />);
+
+      const band = screen.getByRole("group", { name: "Drug allergy" });
+      expect(band).toHaveTextContent("Penicillin");
+    });
+
+    test("links to every station for this patient", () => {
+      render(<PatientPage />);
+
+      const stations = screen.getByRole("navigation", { name: "Stations" });
+      expect(
+        within(stations)
+          .getAllByRole("link")
+          .map((link) => link.getAttribute("href")),
+      ).toEqual([
+        "/vitals/1",
+        "/vision/update-vision/1",
+        "/consults/1",
+        "/dental/1",
+      ]);
     });
 
     test("does not show the raw patient image URL", () => {
@@ -303,6 +396,19 @@ describe("PatientPage", () => {
       render(<PatientPage />);
 
       expect(screen.getByText("Loading visits...")).toBeInTheDocument();
+    });
+
+    test("tells a failed visits load apart from no visits", () => {
+      mockVisitsQuery({ data: undefined, isLoading: false, isError: true });
+
+      render(<PatientPage />);
+
+      expect(
+        screen.getByText("Visits could not be loaded."),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("No visits recorded for this patient."),
+      ).not.toBeInTheDocument();
     });
 
     test("shows an empty message when the patient has no visits", () => {

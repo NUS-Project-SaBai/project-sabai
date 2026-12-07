@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "@testing-library/react";
 import UploadDocumentsModal from "@/components/patient-documents/UploadDocumentsModal";
@@ -39,27 +40,24 @@ function pdf(name: string, contents = "%PDF") {
   return new File([contents], name, { type: "application/pdf" });
 }
 
-// Modal opens the <dialog> inside a requestAnimationFrame; until then its contents are hidden
-// from role queries.
 async function renderModal() {
   const onClose = vi.fn();
-  const view = render(
+  render(
     <QueryClientProvider client={new QueryClient()}>
       <UploadDocumentsModal patientId={PATIENT_ID} onClose={onClose} />
       <Toaster />
     </QueryClientProvider>,
   );
-  const input =
-    view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
   // applyAccept: false so invalid types reach the component's own check.
   const user = userEvent.setup({ applyAccept: false });
   await screen.findByRole("button", { name: "Upload" });
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
   return { onClose, input, user };
 }
 
 describe("UploadDocumentsModal", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
     vi.stubGlobal("fetch", fetchMock);
     createUploadUrl.mockImplementation(async ({ fileName }) => ({
       key: `patients/${PATIENT_ID}/${fileName}`,

@@ -233,4 +233,31 @@ describe("createPatientSearch", () => {
   it("handles an empty patient list", () => {
     expect(createPatientSearch([])("Somchai")).toEqual([]);
   });
+
+  describe("phone numbers", () => {
+    const withPhone = {
+      ...patient,
+      id: 7,
+      name: "Nok",
+      contactNo: "012 345-678",
+    };
+    const searchPhones = createPatientSearch([patient, withPhone]);
+
+    it("matches a phone number typed with or without separators", () => {
+      expect(searchPhones("012345678")).toEqual([withPhone]);
+      expect(searchPhones("012-345 678")).toEqual([withPhone]);
+      expect(searchPhones("345678")).toEqual([withPhone]);
+    });
+
+    it("needs at least four digits so short IDs don't match phones", () => {
+      expect(searchPhones("678")).not.toContain(withPhone);
+    });
+
+    it("ranks an exact patient code ahead of a phone match", () => {
+      const phoneLikeCode = { ...withPhone, contactNo: "0001 999" };
+      const results = createPatientSearch([phoneLikeCode, patient])("0001");
+      expect(results[0]).toBe(patient);
+      expect(results).toContain(phoneLikeCode);
+    });
+  });
 });

@@ -1,13 +1,20 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MedicationActiveIngredientsBasePage from "@/pages/medication-active-ingredients";
 import { trpc } from "@/utils/trpc";
 import {
-  assertBreadcrumbs,
   assertLoadingSpinner,
   assertTableContents,
+  findToast,
 } from "@/__tests__/utils/helper-functions";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 
 const MOCK_ACTIVE_INGREDIENTS = {
   Paracetamol: {
@@ -21,7 +28,6 @@ const MOCK_ACTIVE_INGREDIENTS = {
 
 const mockActiveIngredients = [MOCK_ACTIVE_INGREDIENTS.Paracetamol];
 
-// Mock tRPC
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
@@ -45,17 +51,68 @@ vi.mock("@/utils/trpc", () => ({
         useMutation: vi.fn(),
       },
     },
+    medicationStockRouter: {
+      listWithBrandAndActiveIngredient: {
+        useQuery: vi.fn(),
+      },
+    },
+    medicationBrandRouter: {
+      listWithActiveIngredientName: {
+        useQuery: vi.fn(),
+      },
+    },
   },
 }));
+
+// 2500 mg of Paracetamol is active (at or below its 3000 mg level, so low);
+// reserved stock does not count.
+const mockStock = [
+  {
+    id: 1,
+    medicationBrandId: 1,
+    medicationActiveIngredientId: 1,
+    quantity: 2500,
+    stockStatus: "active",
+    expiry: new Date("2999-01-01T00:00:00Z"),
+  },
+  {
+    id: 2,
+    medicationBrandId: 1,
+    medicationActiveIngredientId: 1,
+    quantity: 900,
+    stockStatus: "reserved",
+    expiry: new Date("2999-01-01T00:00:00Z"),
+  },
+];
+
+/** Shapes stock like one page of the paginated list query (and feeds tab totals). */
+function stockPage<T>(items: T[], total = items.length) {
+  return { items, total };
+}
+
+const mockBrands = [
+  {
+    id: 1,
+    name: "Panadol",
+    activeIngredientId: 1,
+    activeIngredientName: "Paracetamol",
+    unitOfMeasurement: "mg",
+    remarks: null,
+  },
+];
+
+/** The desktop table; phone cards repeat each row's actions. */
+function inTable() {
+  return within(screen.getByRole("table"));
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
 
 describe("MedicationActiveIngredientsPage", () => {
   beforeEach(() => {
-    toast.dismissAll();
+    toast.dismiss();
 
-    // Mock the mutations with default implementations
     mockTrpc.medicationActiveIngredientsRouter.create.useMutation.mockReturnValue(
       {
         mutate: vi.fn(),
@@ -78,20 +135,35 @@ describe("MedicationActiveIngredientsPage", () => {
         isLoading: false,
       }),
     );
+
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      { data: stockPage(mockStock), isLoading: false },
+    );
+    mockTrpc.medicationBrandRouter.listWithActiveIngredientName.useQuery.mockReturnValue(
+      { data: mockBrands, isLoading: false },
+    );
   });
 
   it("renders page title and breadcrumbs", () => {
     render(<MedicationActiveIngredientsBasePage />);
 
     expect(
-      screen.getByRole("heading", { name: "Medication Active Ingredient" }),
+      screen.getByRole("heading", { name: "Medication Stock" }),
     ).toBeInTheDocument();
 
-    assertBreadcrumbs([
-      "Home",
-      "Medication Stock",
-      "Medication Active Ingredients",
-    ]);
+    const crumbs = within(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    );
+    expect(
+      crumbs.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual(["Home", "Medication Stock", "Active ingredients"]);
+
+    const tabs = within(
+      screen.getByRole("navigation", { name: "Stock sections" }),
+    );
+    expect(
+      tabs.getByRole("link", { name: /Active ingredients/ }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   it("displays loading state", () => {
@@ -132,63 +204,54 @@ describe("MedicationActiveIngredientsPage", () => {
     expect(table).toBeInTheDocument();
     assertTableContents(table, [
       [
-        "Active Ingredient ID",
-        "Active Ingredient Name",
-        "Unit of Measurement",
-        "Fall Below",
+        "Active Ingredient",
+        "Unit",
+        "Low at",
+        "Available",
+        "Brands",
         "Remarks",
         "Actions",
       ],
-      ["1", "Paracetamol", "mg", "3000", "test", "EditDelete"],
+      ["Paracetamol", "mg", "3000 mg", "2500 mg", "1", "test", "EditDelete"],
     ]);
+    expect(
+      within(screen.getByRole("cell", { name: /2500 mg/ })).getByText("Low"),
+    ).toBeInTheDocument();
   });
 
-  it("changes EditableCell to edit state for the correct ingredient when the Edit button is clicked", async () => {
-    const user = userEvent.setup();
-
-    mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
-      data: mockActiveIngredients,
-      isLoading: false,
-    });
-
-    const { container } = render(<MedicationActiveIngredientsBasePage />);
-
-    expect(screen.getByText("Paracetamol")).toContainHTML(
-      '<span class="text-sm font-medium text-slate-900">Paracetamol</span>',
+  it("flags an ingredient with no active stock as out", () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      { data: stockPage([]), isLoading: false },
     );
-    let nameInput = container.querySelector('input[name="name"]');
-    let unitInput = container.querySelector('input[name="unitOfMeasurement"]');
-    let fallBelowInput = container.querySelector('input[name="fallBelow"]');
 
-    expect(unitInput).not.toBeInTheDocument();
-    expect(fallBelowInput).not.toBeInTheDocument();
-    expect(nameInput).not.toBeInTheDocument();
+    render(<MedicationActiveIngredientsBasePage />);
 
-    const editButton = screen.getByRole("button", { name: "Edit" });
-    const deleteButton = screen.getByRole("button", { name: "Delete" });
-
-    expect(editButton).toBeInTheDocument();
-    expect(deleteButton).toBeInTheDocument();
-
-    await user.click(editButton);
-
-    // todo: our RHF forms aren't accessible directly by react testing library, need use html selectors
-    nameInput = container.querySelector('input[name="name"]');
-    unitInput = container.querySelector('input[name="unitOfMeasurement"]');
-    fallBelowInput = container.querySelector('input[name="fallBelow"]');
-
-    expect(nameInput).toBeInTheDocument();
-    expect(unitInput).toBeInTheDocument();
-    expect(fallBelowInput).toBeInTheDocument();
-
-    const saveButton = screen.getByRole("button", { name: "Save" });
-    const cancelButton = screen.getByRole("button", { name: "Cancel" });
-
-    expect(saveButton).toBeInTheDocument();
-    expect(cancelButton).toBeInTheDocument();
+    const cell = inTable().getByRole("cell", { name: /^0 mg/ });
+    expect(within(cell).getByText("Out")).toBeInTheDocument();
   });
 
-  it("changes back the EditableCell to normal state when the cancel button is clicked after being in edit state", async () => {
+  it("flags an ingredient whose only active stock has expired as out", () => {
+    // Expired stock cannot be ordered, so it is not available.
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: stockPage([
+          {
+            ...mockStock[0],
+            quantity: 5000,
+            expiry: new Date(Date.now() - 2 * 86_400_000),
+          },
+        ]),
+        isLoading: false,
+      },
+    );
+
+    render(<MedicationActiveIngredientsBasePage />);
+
+    const cell = inTable().getByRole("cell", { name: /^0 mg/ });
+    expect(within(cell).getByText("Out")).toBeInTheDocument();
+  });
+
+  it("opens the ingredient in an edit dialog when the Edit button is clicked", async () => {
     const user = userEvent.setup();
 
     mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
@@ -198,12 +261,64 @@ describe("MedicationActiveIngredientsPage", () => {
 
     render(<MedicationActiveIngredientsBasePage />);
 
-    expect(screen.getByText("Paracetamol")).toBeInTheDocument();
+    expect(inTable().getByText("Paracetamol")).toBeInTheDocument();
+    expect(
+      document.querySelector('input[name="name"]'),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('input[name="unitOfMeasurement"]'),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('input[name="fallBelow"]'),
+    ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(
+      inTable().getByRole("button", { name: "Delete" }),
+    ).toBeInTheDocument();
+
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("heading", { name: "Edit Active Ingredient" }),
+    ).toBeInTheDocument();
+    expect(dialog.querySelector('input[name="name"]')).toHaveValue(
+      "Paracetamol",
+    );
+    expect(dialog.querySelector('input[name="unitOfMeasurement"]')).toHaveValue(
+      "mg",
+    );
+    expect(dialog.querySelector('input[name="fallBelow"]')).toHaveValue(3000);
+
+    expect(
+      within(dialog).getByRole("button", { name: "Save" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    ).toBeInTheDocument();
+  });
+
+  it("changes back the edit form to normal state when the cancel button is clicked after being in edit state", async () => {
+    const user = userEvent.setup();
+
+    mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
+      data: mockActiveIngredients,
+      isLoading: false,
+    });
+
+    render(<MedicationActiveIngredientsBasePage />);
+
+    expect(
+      within(screen.getByRole("table")).getByText("Paracetamol"),
+    ).toBeInTheDocument();
+
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.getByText("Paracetamol")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(inTable().getByText("Paracetamol")).toBeInTheDocument();
     expect(screen.queryAllByRole("textbox", { name: "" }).length).toBe(0);
   });
 
@@ -222,14 +337,15 @@ describe("MedicationActiveIngredientsPage", () => {
       </>,
     );
 
-    expect(screen.getByText("Paracetamol")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("Paracetamol"),
+    ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toast = screen.getByRole("status");
+    const toast = await findToast();
 
-    expect(toast).toBeInTheDocument();
     expect(toast.textContent).toBe("No form field changed!");
   });
 
@@ -252,23 +368,23 @@ describe("MedicationActiveIngredientsPage", () => {
       isLoading: false,
     });
 
-    const { container } = render(
+    render(
       <>
         <MedicationActiveIngredientsBasePage />
         <Toaster toastOptions={{ duration: 100 }} />
       </>,
     );
 
-    expect(screen.getByText("3000")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(inTable().getByText("3000 mg")).toBeInTheDocument();
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     expect(screen.getByRole("spinbutton")).toBeInTheDocument();
 
     const fallBelowInput = screen.getByRole("spinbutton");
-    const nameInput = container.querySelector(
+    const nameInput = document.querySelector(
       'input[name="name"]',
     ) as HTMLInputElement;
-    const unitInput = container.querySelector(
+    const unitInput = document.querySelector(
       'input[name="unitOfMeasurement"]',
     ) as HTMLInputElement;
 
@@ -287,12 +403,10 @@ describe("MedicationActiveIngredientsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully updated!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully updated!");
   });
 
-  it("shows an error message for negative integers and zero in the fallBelow EditableCell when a save is attempted", async () => {
+  it("shows an error message for negative integers and zero in the fallBelow edit form when a save is attempted", async () => {
     const user = userEvent.setup();
 
     mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
@@ -302,16 +416,18 @@ describe("MedicationActiveIngredientsPage", () => {
 
     render(<MedicationActiveIngredientsBasePage />);
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(inTable().getByRole("button", { name: "Edit" }));
 
     const fallBelowInput = screen.getByRole("spinbutton");
 
     await user.clear(fallBelowInput);
-    await user.type(fallBelowInput, "-1");
+    // A controlled number input drops a leading "-" while typing; set the
+    // negative value directly to exercise the schema message.
+    fireEvent.change(fallBelowInput, { target: { value: "-1" } });
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(
-      screen.getByText("Please input only positive values."),
+      await screen.findByText("Please input only positive values."),
     ).toBeInTheDocument();
   });
 
@@ -325,8 +441,8 @@ describe("MedicationActiveIngredientsPage", () => {
 
     render(<MedicationActiveIngredientsBasePage />);
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
 
     const fallBelowText = await within(dialog).findByText(
       mockActiveIngredients[0].fallBelow,
@@ -343,7 +459,7 @@ describe("MedicationActiveIngredientsPage", () => {
     expect(unitText).toBeInTheDocument();
   });
 
-  it("closes the deletion confirmation modal when the cross button or the cancel button is clicked", async () => {
+  it("closes the deletion confirmation modal from the footer Cancel or with Escape", async () => {
     const user = userEvent.setup();
 
     mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
@@ -354,27 +470,24 @@ describe("MedicationActiveIngredientsPage", () => {
     render(<MedicationActiveIngredientsBasePage />);
 
     // test cancel button
-    await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
 
     const cancelButton = await within(dialog).findByRole("button", {
       name: "Cancel",
     });
     await user.click(cancelButton!);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
-    // test cross button
-    await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialogSecond = await screen.findByRole("dialog");
+    // test Escape key
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
+    await screen.findByRole("alertdialog");
 
-    const closeButton = within(dialogSecond).getByRole("button", {
-      name: "Close",
-    });
-    await user.click(closeButton);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("rejects deletion of active ingredients that are in use by medication brands with a toast and closes the modal", async () => {
+  it("rejects deletion of active ingredients that are in use by medication brands with a toast and keeps the modal open", async () => {
     const user = userEvent.setup();
 
     const mockDBError = new Error(
@@ -404,19 +517,21 @@ describe("MedicationActiveIngredientsPage", () => {
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     const confirmButton = within(dialog).getByRole("button", {
       name: "Delete Ingredient",
     });
     await user.click(confirmButton);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    // The open dialog aria-hides the page's toaster, hence `hidden`.
+    expect(await findToast()).toHaveTextContent(
       "Error! Check that there are no brands that depend on this active ingredient.",
     );
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // Stays open on error so the user sees what failed; Cancel closes it.
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
   it("displays a toast confirmation if an active ingredient has been deleted", async () => {
@@ -445,17 +560,15 @@ describe("MedicationActiveIngredientsPage", () => {
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(inTable().getByRole("button", { name: "Delete" }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     const confirmButton = within(dialog).getByRole("button", {
       name: "Delete Ingredient",
     });
     await user.click(confirmButton);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully deleted.",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully deleted.");
   });
 
   it("opens a modal to add new active ingredients when the Add Active Ingredient button is clicked", async () => {
@@ -631,16 +744,7 @@ describe("MedicationActiveIngredientsPage", () => {
     await user.type(fallBelowInput!, "1");
     await user.click(saveButton!);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully created!",
-    );
+    expect(await findToast()).toHaveTextContent("Successfully created!");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-    // This part doesn't work as expected because the mock invalidate function doesn't actually render the new component
-    // The actual app has been verified to work here, but the testing functions require some changes to pass
-    // TODO: Implement helper functions
-    // expect(screen.getByText("valid name")).toBeInTheDocument();
-    // expect(screen.getByText("valid units")).toBeInTheDocument();
-    // expect(screen.getByText("1")).toBeInTheDocument();
   });
 });

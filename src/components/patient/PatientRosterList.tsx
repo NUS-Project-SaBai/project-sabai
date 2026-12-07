@@ -1,135 +1,200 @@
-import { ReactNode } from "react";
-import { PatientCard, PatientCardList } from "@/components/PatientCard";
+import { useMemo } from "react";
+import Link from "next/link";
+import { createColumnHelper } from "@tanstack/react-table";
+import { ChevronRight } from "lucide-react";
+import { cn } from "cn";
 import { PatientCode } from "@/components/PatientCode";
 import { PatientPhoto } from "@/components/PatientPhoto";
-import QueryStateView from "@/components/interactive/QueryStateView";
-import TableCell from "@/components/TableCell";
-import TableHeader from "@/components/TableHeader";
-import TableRow from "@/components/TableRow";
-import { trpc } from "@/utils/trpc";
-import type {
-  PatientsRouterListWithLatestVisitItem,
-  PatientsRouterListWithLatestVisitOutput,
-} from "@/utils/trpc-types";
+import { AllergyFlag } from "@/components/patient/AllergyFlag";
+import DataTable from "@/components/data-table/DataTable";
+import {
+  calculateAge,
+  formatPatientCode,
+  genderInitial,
+  patientCards,
+} from "@/lib/utils/patient";
+import {
+  formatElapsed,
+  formatShortVisitDate,
+  isRecentVisit,
+} from "@/lib/utils/visit";
+import type { PatientsRouterListWithLatestVisitItem } from "@/utils/trpc-types";
 
 type Patient = PatientsRouterListWithLatestVisitItem;
 
-export interface PatientRosterColumn {
-  header: string;
-  renderCell: (patient: Patient) => ReactNode;
+const columnHelper = createColumnHelper<Patient>();
+
+function LastVisit({ date }: { date: Date | string | null }) {
+  if (!date) return <span className="text-muted-foreground">No visit</span>;
+  return (
+    <span className="whitespace-nowrap tabular-nums">
+      {formatShortVisitDate(date)}
+      {isRecentVisit(date) ? (
+        <span
+          className="text-muted-foreground"
+          title={`Arrived ${formatElapsed(date)} ago`}
+        >
+          {" "}
+          · {formatElapsed(date)}
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
+function Cards({ patient }: { patient: Patient }) {
+  const cards = patientCards(patient);
+  if (cards.length === 0)
+    return <span className="text-muted-foreground">–</span>;
+  return <span className="whitespace-nowrap">{cards.join(", ")}</span>;
+}
+
+const columns = [
+  columnHelper.accessor((patient) => patient.name, {
+    id: "patient",
+    header: "Patient",
+    cell: ({ row }) => (
+      <span className="flex min-w-0 items-center gap-2.5">
+        <PatientPhoto pictureUrl={row.original.patientImageUrl} size={32} />
+        <span className="min-w-0 truncate font-semibold">
+          {row.original.name}
+        </span>{" "}
+        <AllergyFlag
+          allergy={row.original.drugAllergy}
+          className="max-w-[45%] shrink-0 lg:hidden"
+        />
+      </span>
+    ),
+  }),
+  columnHelper.accessor(
+    (patient) => formatPatientCode(patient.villageCode, patient.id),
+    {
+      id: "id",
+      header: "ID",
+      cell: ({ row }) => (
+        <PatientCode
+          villageCode={row.original.villageCode}
+          villageColorHex={row.original.villageColorHex}
+          id={row.original.id}
+          className="text-xs"
+        />
+      ),
+    },
+  ),
+  columnHelper.accessor((patient) => new Date(patient.dateOfBirth).getTime(), {
+    id: "age",
+    header: "Age / sex",
+    // Older first when ascending would read backwards; youngest first.
+    sortDescFirst: false,
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap">
+        {calculateAge(row.original.dateOfBirth)} y{" "}
+        <span className="text-muted-foreground">
+          {genderInitial(row.original.gender)}
+        </span>
+      </span>
+    ),
+  }),
+  columnHelper.accessor("drugAllergy", {
+    id: "allergy",
+    header: "Allergies",
+    enableSorting: false,
+    meta: { className: "max-lg:hidden" },
+    cell: ({ getValue }) => <AllergyFlag allergy={getValue()} />,
+  }),
+  columnHelper.display({
+    id: "cards",
+    header: "Cards",
+    meta: { className: "max-xl:hidden" },
+    cell: ({ row }) => <Cards patient={row.original} />,
+  }),
+  columnHelper.accessor(
+    (patient) =>
+      patient.lastVisitDate ? new Date(patient.lastVisitDate).getTime() : 0,
+    {
+      id: "lastVisit",
+      header: "Last visit",
+      cell: ({ row }) => <LastVisit date={row.original.lastVisitDate} />,
+    },
+  ),
+];
+
 export interface PatientRosterListProps {
+  patients: Patient[];
   emptyMessage: string;
-  action: (patient: Patient) => ReactNode;
-  transform?: (
-    patients: PatientsRouterListWithLatestVisitOutput,
-  ) => PatientsRouterListWithLatestVisitOutput;
-  renderCardExtras?: (patient: Patient) => ReactNode;
-  extraColumns?: PatientRosterColumn[];
-  identityColumn?: PatientRosterColumn;
+  /** Where a row opens: the record, or a station's form. */
+  getRowHref: (patient: Patient) => string;
+  /** Screen-reader prefix for each row link, e.g. "Open vitals:". */
+  rowLinkLabel: string;
 }
 
 /**
- * Renders the patient roster as mobile cards and a desktop table. Owns the
- * shared `listWithLatestVisit` query, its loading/error/empty states, and the
- * table/card scaffolding so roster pages only supply their own copy and actions.
- *
- * @param emptyMessage - Copy shown when there are no patients.
- * @param action - Per-patient action rendered in the card and the table's Actions column.
- * @param transform - Optional transform applied to the fetched roster, e.g. sorting.
- * @param renderCardExtras - Optional extra content shown on each mobile card.
- * @param extraColumns - Optional extra desktop columns inserted before Actions.
- * @param identityColumn - Replaces the default ID and Photo columns with one combined column.
+ * Patients as a dense table (laptops) or one-line cards (phones). Each row is
+ * one link, with the drug allergy flagged in red.
  */
 export default function PatientRosterList({
+  patients,
   emptyMessage,
-  action,
-  transform,
-  renderCardExtras,
-  extraColumns = [],
-  identityColumn,
+  getRowHref,
+  rowLinkLabel,
 }: PatientRosterListProps) {
-  const { data, isLoading, isError, refetch } =
-    trpc.patientsRouter.listWithLatestVisit.useQuery();
-
-  const patients = data && transform ? transform(data) : data;
-  const headers = [
-    ...(identityColumn ? [identityColumn.header] : ["ID", "Photo"]),
-    "Name",
-    ...extraColumns.map((column) => column.header),
-    "Actions",
-  ];
+  const mobileCard = useMemo(
+    () =>
+      function PatientRow(patient: Patient) {
+        return (
+          <li className="relative flex items-center gap-3 px-3 py-2 hover:bg-accent/60 has-[a:focus-visible]:bg-accent">
+            <PatientPhoto pictureUrl={patient.patientImageUrl} size={40} />
+            <div className="min-w-0 flex-1">
+              <p className="flex min-w-0 items-center gap-1.5">
+                <Link
+                  href={getRowHref(patient)}
+                  className={cn(
+                    "min-w-0 shrink truncate text-base font-semibold",
+                    "after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring",
+                  )}
+                >
+                  <span className="sr-only">{rowLinkLabel}</span> {patient.name}
+                </Link>{" "}
+                <AllergyFlag
+                  allergy={patient.drugAllergy}
+                  className="max-w-[50%] shrink-0"
+                />
+              </p>
+              <p className="flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-muted-foreground">
+                <PatientCode
+                  villageCode={patient.villageCode}
+                  villageColorHex={patient.villageColorHex}
+                  id={patient.id}
+                />
+                <span>
+                  {calculateAge(patient.dateOfBirth)} y{" "}
+                  {genderInitial(patient.gender)}
+                </span>
+                {patient.lastVisitDate ? (
+                  <LastVisit date={patient.lastVisitDate} />
+                ) : null}
+              </p>
+            </div>
+            <ChevronRight
+              aria-hidden
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          </li>
+        );
+      },
+    [getRowHref, rowLinkLabel],
+  );
 
   return (
-    <QueryStateView
-      isLoading={isLoading}
-      isError={isError}
-      isEmpty={!patients || patients.length === 0}
+    <DataTable
+      columns={columns}
+      data={patients}
+      getRowId={(patient) => String(patient.id)}
       emptyMessage={emptyMessage}
-      onRetry={refetch}
-    >
-      {/* Mobile screens: stacked cards */}
-      <PatientCardList>
-        {patients?.map((patient) => (
-          <PatientCard
-            key={patient.id}
-            pictureUrl={patient.patientImageUrl}
-            patientCode={
-              <PatientCode
-                villageCode={patient.villageCode}
-                villageColorHex={patient.villageColorHex}
-                id={patient.id}
-              />
-            }
-            name={patient.name}
-          >
-            {renderCardExtras?.(patient)}
-            {action(patient)}
-          </PatientCard>
-        ))}
-      </PatientCardList>
-
-      {/* Tablet and desktop screens: full table */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="min-w-full divide-y divide-slate-200">
-          <TableHeader headers={headers} />
-          <tbody className="divide-y divide-slate-200 bg-white">
-            {patients?.map((patient) => (
-              <TableRow key={patient.id}>
-                {identityColumn ? (
-                  <TableCell>{identityColumn.renderCell(patient)}</TableCell>
-                ) : (
-                  <>
-                    <TableCell>
-                      <PatientCode
-                        villageCode={patient.villageCode}
-                        villageColorHex={patient.villageColorHex}
-                        id={patient.id}
-                        className="text-sm font-medium text-slate-900"
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <PatientPhoto pictureUrl={patient.patientImageUrl} />
-                    </TableCell>
-                  </>
-                )}
-                <TableCell>
-                  <span className="text-sm font-medium text-slate-900">
-                    {patient.name}
-                  </span>
-                </TableCell>
-                {extraColumns.map((column) => (
-                  <TableCell key={column.header}>
-                    {column.renderCell(patient)}
-                  </TableCell>
-                ))}
-                <TableCell>{action(patient)}</TableCell>
-              </TableRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </QueryStateView>
+      mobileCard={mobileCard}
+      mobileListLabel="Patients"
+      getRowHref={getRowHref}
+      rowLinkLabel={rowLinkLabel}
+    />
   );
 }

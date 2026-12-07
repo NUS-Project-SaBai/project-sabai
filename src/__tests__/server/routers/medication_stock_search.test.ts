@@ -35,7 +35,13 @@ it("uses the same case-insensitive search for rows and total before pagination",
     expect(query).toContain('"medication_brands"."name" ilike');
     expect(query).toContain('"medication_active_ingredients"."name" ilike');
     expect(
-      params.filter((p: unknown) => typeof p === "string" && p !== "active"),
+      params.filter(
+        (p: unknown) =>
+          typeof p === "string" &&
+          p !== "active" &&
+          // Available-batch totals also bind expiryCutoff() as an ISO date.
+          !/^\d{4}-\d{2}-\d{2}T/.test(p),
+      ),
     ).toEqual(Array(4).fill("%Pan\\_AD\\%\\\\ol%"));
     expect(query).not.toContain("Pan_AD");
   }

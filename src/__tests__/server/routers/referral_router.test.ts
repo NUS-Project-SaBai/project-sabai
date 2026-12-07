@@ -135,8 +135,6 @@ describe("referralRouter (integration)", () => {
       expect(created.consultId).toBe(consultId);
     });
 
-    // The standalone path must validate against the same category SSOT as the
-    // consult-embedded path, not accept any non-empty string.
     it("rejects a referredFor outside the category enum", async () => {
       await expect(
         caller.referralRouter.create({
@@ -412,6 +410,21 @@ describe("referralRouter (integration)", () => {
       ).rejects.toThrow();
     });
 
+    // Any state may follow any other (src/lib/domain/referral.ts).
+    it("moves back from Completed and accepts the current state again", async () => {
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Chronic",
+      });
+      for (const referralState of ["Completed", "New", "New"] as const) {
+        const updated = await caller.referralRouter.updateState({
+          id: created.id,
+          referralState,
+        });
+        expect(updated.referralState).toBe(referralState);
+      }
+    });
+
     it("rejects a referral that does not exist", async () => {
       // When - the status of a missing referral is updated
       const update = caller.referralRouter.updateState({
@@ -645,6 +658,111 @@ describe("referralRouter (integration)", () => {
       } finally {
         await minor.cleanup();
       }
+    });
+
+    describe("with an inactive partner", () => {
+      let inactivePartnerId: string;
+
+      beforeAll(async () => {
+        [{ id: inactivePartnerId }] = await db
+          .insert(referralPartners)
+          .values({ name: "Booth Inactive Hospital", isActive: false })
+          .returning({ id: referralPartners.id });
+      });
+
+      afterAll(async () => {
+        await db
+          .delete(referralPartners)
+          .where(eq(referralPartners.id, inactivePartnerId));
+      });
+
+      const boothWith = (id: number, referredToId: string | null) => ({
+        id,
+        referredToId,
+        memberInChargeId: null,
+        guardiansContacted: "NotApplicable" as const,
+        classOfService: null,
+      });
+
+      it("rejects choosing it", async () => {
+        const created = await caller.referralRouter.create({
+          consultId,
+          referredFor: "Chronic",
+        });
+
+        await expect(
+          caller.referralRouter.updateBooth(
+            boothWith(created.id, inactivePartnerId),
+          ),
+        ).rejects.toMatchObject({
+          code: "CONFLICT",
+          message: expect.stringContaining("inactive"),
+        });
+        const found = await caller.referralRouter.getById({ id: created.id });
+        expect(found!.referredToId).toBeNull();
+      });
+
+      it("still saves a referral already sent to it", async () => {
+        // Given - a referral sent to the partner before it was deactivated
+        const created = await caller.referralRouter.create({
+          consultId,
+          referredFor: "Chronic",
+        });
+        await db
+          .update(referrals)
+          .set({ referredToId: inactivePartnerId })
+          .where(eq(referrals.id, created.id));
+
+        // When - the booth is saved with the partner unchanged
+        const updated = await caller.referralRouter.updateBooth({
+          ...boothWith(created.id, inactivePartnerId),
+          remarksAtBooth: "Called ahead",
+        });
+
+        // Then - it saves
+        expect(updated).toMatchObject({
+          referredToId: inactivePartnerId,
+          remarksAtBooth: "Called ahead",
+        });
+      });
+
+      it("allows moving a referral off it", async () => {
+        const created = await caller.referralRouter.create({
+          consultId,
+          referredFor: "Chronic",
+        });
+        await db
+          .update(referrals)
+          .set({ referredToId: inactivePartnerId })
+          .where(eq(referrals.id, created.id));
+
+        const toActive = await caller.referralRouter.updateBooth(
+          boothWith(created.id, partnerId),
+        );
+        expect(toActive.referredToId).toBe(partnerId);
+
+        const cleared = await caller.referralRouter.updateBooth(
+          boothWith(created.id, null),
+        );
+        expect(cleared.referredToId).toBeNull();
+      });
+    });
+
+    it("rejects a partner that does not exist", async () => {
+      const created = await caller.referralRouter.create({
+        consultId,
+        referredFor: "Chronic",
+      });
+
+      await expect(
+        caller.referralRouter.updateBooth({
+          id: created.id,
+          referredToId: "00000000-0000-4000-8000-000000000000",
+          memberInChargeId: null,
+          guardiansContacted: "NotApplicable",
+          classOfService: null,
+        }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
     });
 
     it("rejects a referral that does not exist", async () => {

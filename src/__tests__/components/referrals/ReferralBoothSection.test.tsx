@@ -1,10 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   GUARDIANS_NOT_APPLICABLE_TOOLTIP,
   ReferralBoothSection,
   type ReferralBooth,
 } from "@/components/referrals/ReferralBoothSection";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 const mockMutate = vi.fn();
 
@@ -24,6 +25,12 @@ const mockTrpc = vi.hoisted(() => ({
 }));
 
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
+
+beforeAll(() => {
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
 
 const PARTNER_ACTIVE = "11111111-1111-4111-8111-111111111111";
 const PARTNER_INACTIVE = "22222222-2222-4222-8222-222222222222";
@@ -65,25 +72,41 @@ const ADULT_REFERRAL: ReferralBooth = {
 };
 
 function renderBooth(referral: ReferralBooth) {
-  return render(<ReferralBoothSection referral={referral} />);
+  return render(
+    <TooltipProvider>
+      <ReferralBoothSection referral={referral} />
+    </TooltipProvider>,
+  );
 }
 
 const CLINIC = "Clinic referred to";
 const SERVICE_CLASS = "Class of service";
 const MEMBER_IN_CHARGE = "PN member in charge";
 
-// RHFDropdown is a native <select> labelled by its label prop.
 function dropdown(label: string) {
   return screen.getByRole("combobox", { name: label });
 }
 
-// The options a user can pick. An empty dropdown also shows a disabled
-// placeholder, which is left out here.
-function dropdownOptionLabels(label: string) {
-  return within(dropdown(label))
-    .getAllByRole<HTMLOptionElement>("option")
-    .filter((option) => !option.disabled)
-    .map((option) => option.textContent);
+async function selectOption(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  option: string,
+) {
+  await user.click(dropdown(label));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+// The options a user can pick, read from the open Radix listbox.
+async function dropdownOptionLabels(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+) {
+  await user.click(dropdown(label));
+  const labels = (await screen.findAllByRole("option")).map(
+    (option) => option.textContent,
+  );
+  await user.keyboard("{Escape}");
+  return labels;
 }
 
 describe("ReferralBoothSection", () => {
@@ -96,6 +119,7 @@ describe("ReferralBoothSection", () => {
       data: PARTNERS,
     });
     mockTrpc.usersRouter.list.useQuery.mockReturnValue({ data: USERS });
+    mockMutate.mockClear();
   });
 
   describe("guardians contacted", () => {
@@ -151,15 +175,69 @@ describe("ReferralBoothSection", () => {
     });
   });
 
+  describe("guardians contacted, saved as recorded (regression)", () => {
+    it("keeps a minor's stored NotApplicable when saved untouched, and says so", async () => {
+      const user = userEvent.setup();
+      renderBooth({ ...MINOR_REFERRAL, guardiansContacted: "NotApplicable" });
+      expect(
+        screen.getByRole("checkbox", { name: "Guardians contacted" }),
+      ).not.toBeChecked();
+      expect(screen.getByText(/Saved as Not Applicable/)).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
+
+      expect(mockMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ guardiansContacted: "NotApplicable" }),
+      );
+    });
+
+    it("keeps an adult's stored Yes when saved", async () => {
+      const user = userEvent.setup();
+      renderBooth({ ...ADULT_REFERRAL, guardiansContacted: "Yes" });
+      expect(
+        screen.getByRole("checkbox", { name: "Guardians contacted" }),
+      ).toBeChecked();
+
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
+
+      expect(mockMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ guardiansContacted: "Yes" }),
+      );
+    });
+
+    it("records a minor's tick as Yes and an untick as No", async () => {
+      const user = userEvent.setup();
+      renderBooth({ ...MINOR_REFERRAL, guardiansContacted: "NotApplicable" });
+      const checkbox = screen.getByRole("checkbox", {
+        name: "Guardians contacted",
+      });
+      await user.click(checkbox);
+      await user.click(checkbox);
+
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
+
+      expect(mockMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ guardiansContacted: "No" }),
+      );
+    });
+  });
+
   describe("dropdowns", () => {
     it("offers only active clinics, plus the one already saved", async () => {
       // Given - a referral saved against a clinic that was since deactivated
+      const user = userEvent.setup();
       renderBooth({
         ...MINOR_REFERRAL,
         referredToId: PARTNER_SAVED_INACTIVE,
       });
       // Then - other inactive clinics are left out of the clinic dropdown
-      expect(dropdownOptionLabels(CLINIC)).toEqual([
+      expect(await dropdownOptionLabels(user, CLINIC)).toEqual([
         "Not selected",
         "Angkor Hospital",
         "Old Clinic (inactive)",
@@ -168,9 +246,10 @@ describe("ReferralBoothSection", () => {
 
     it("offers every class of service", async () => {
       // Given - the booth section is open
+      const user = userEvent.setup();
       renderBooth(MINOR_REFERRAL);
       // Then - all four classes are offered, Imaging/Diagnostics as one
-      expect(dropdownOptionLabels(SERVICE_CLASS)).toEqual([
+      expect(await dropdownOptionLabels(user, SERVICE_CLASS)).toEqual([
         "Not selected",
         "Chronic Management",
         "Imaging/Diagnostics",
@@ -181,12 +260,13 @@ describe("ReferralBoothSection", () => {
 
     it("offers only PN members, plus the one already saved", async () => {
       // Given - a referral saved against someone who has since left PN
+      const user = userEvent.setup();
       renderBooth({
         ...MINOR_REFERRAL,
         memberInChargeId: FORMER_PN_MEMBER,
       });
       // Then - only PN members and the saved member are offered
-      expect(dropdownOptionLabels(MEMBER_IN_CHARGE)).toEqual([
+      expect(await dropdownOptionLabels(user, MEMBER_IN_CHARGE)).toEqual([
         "Not selected",
         "Pat Nguyen",
         "Sam Former",
@@ -200,9 +280,9 @@ describe("ReferralBoothSection", () => {
       const user = userEvent.setup();
       renderBooth(MINOR_REFERRAL);
       // When - every field is filled in and saved
-      await user.selectOptions(dropdown(CLINIC), "Angkor Hospital");
-      await user.selectOptions(dropdown(SERVICE_CLASS), "Imaging/Diagnostics");
-      await user.selectOptions(dropdown(MEMBER_IN_CHARGE), "Pat Nguyen");
+      await selectOption(user, CLINIC, "Angkor Hospital");
+      await selectOption(user, SERVICE_CLASS, "Imaging/Diagnostics");
+      await selectOption(user, MEMBER_IN_CHARGE, "Pat Nguyen");
       await user.click(
         screen.getByRole("checkbox", { name: "Guardians contacted" }),
       );
@@ -215,7 +295,9 @@ describe("ReferralBoothSection", () => {
         "Fell from a tree",
       );
       await user.type(screen.getByLabelText("Remarks"), "Mother will attend");
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
       // Then - the booth fields are sent
       expect(mockMutate).toHaveBeenCalledWith({
         id: 11,
@@ -234,7 +316,9 @@ describe("ReferralBoothSection", () => {
       const user = userEvent.setup();
       renderBooth(MINOR_REFERRAL);
       // When - it is saved as is
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
       // Then - guardians is No and the dropdowns are cleared
       expect(mockMutate).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -251,7 +335,9 @@ describe("ReferralBoothSection", () => {
       const user = userEvent.setup();
       renderBooth(ADULT_REFERRAL);
       // When - it is saved
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
       // Then - guardians contacted is not applicable
       expect(mockMutate).toHaveBeenCalledWith(
         expect.objectContaining({ guardiansContacted: "NotApplicable" }),
@@ -266,8 +352,10 @@ describe("ReferralBoothSection", () => {
         referredToId: PARTNER_ACTIVE,
       });
       // When - the clinic is set back to Not selected and saved
-      await user.selectOptions(dropdown(CLINIC), "Not selected");
-      await user.click(screen.getByRole("button", { name: "Save" }));
+      await selectOption(user, CLINIC, "Not selected");
+      await user.click(
+        screen.getByRole("button", { name: "Save booth details" }),
+      );
       // Then - the clinic is cleared
       expect(mockMutate).toHaveBeenCalledWith(
         expect.objectContaining({ referredToId: null }),

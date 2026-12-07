@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TRPCClientError, type TRPCLink } from "@trpc/client";
 import { createTRPCReact, getQueryKey } from "@trpc/react-query";
 import { observable } from "@trpc/server/observable";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   fireEvent,
   render,
@@ -10,10 +10,17 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
+import userEvent from "@testing-library/user-event";
+import UniversalSearch from "@/components/layouts/UniversalSearch";
 import EditPatientForm from "@/components/patient/EditPatientForm";
 import RegistrationPage from "@/components/scanFace/RegistrationPage";
 import MatchingPatients from "@/components/scanFace/MatchingPatients";
+import { useStartVisit } from "@/components/scanFace/useStartVisit";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  scanFaceFlowMachine,
+  type ScanFaceState,
+} from "@/lib/machines/scanFaceFlow";
 import PatientsBasePage from "@/pages/patient";
 import type { AppRouter } from "@/server/routers/_app";
 import type {
@@ -21,12 +28,31 @@ import type {
   PatientsRouterListWithLatestVisitOutput,
 } from "@/utils/trpc-types";
 
+vi.mock("next/router", () => ({
+  useRouter: () => ({ pathname: "/patient", push: vi.fn() }),
+}));
+vi.mock("@/hooks/useSignOut", () => ({ useSignOut: () => vi.fn() }));
 vi.mock("@/lib/context/VillageCodeContext", () => ({
   useVillageCode: () => ({ selectedVillageCodeId: 2 }),
 }));
 vi.mock("@/components/interactive/inputs/WebcamInput", () => ({
   WebcamInput: () => null,
 }));
+
+// Radix Select observes layout and captures pointers; jsdom lacks the APIs.
+beforeAll(() => {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
 
 const testTrpc = createTRPCReact<AppRouter>();
 const patient: PatientsRouterListWithLatestVisitItem = {
@@ -43,6 +69,7 @@ const patient: PatientsRouterListWithLatestVisitItem = {
   patientImagePublicId: "",
   patientImageUrl: null,
   rekognitionFaceId: null,
+  lastVisitDate: null,
   villageCode: "PC",
   villageColorHex: "#ff0000",
 };
@@ -88,37 +115,107 @@ function renderSharedPage(
   const view = render(
     <QueryClientProvider client={queryClient}>
       <testTrpc.Provider client={client} queryClient={queryClient}>
-        <PatientTopMenuLayout>
-          <PatientsBasePage />
-          {extraContent}
-        </PatientTopMenuLayout>
+        <SearchHarness />
+        <PatientsBasePage />
+        {extraContent}
       </testTrpc.Provider>
     </QueryClientProvider>,
   );
   return { ...view, requests, queryClient };
 }
 
+// The search is a modal dialog: the page behind it can't be used while it is
+// open, so tests close it to work with the page and reopen it to search again.
+function SearchHarness() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open search
+      </button>
+      <UniversalSearch open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+const PHOTO = "data:image/jpeg;base64,test";
+
+/** The registration form as the Scan Face flow shows it. */
+function RegistrationHarness() {
+  const [state, send] = useMachine(scanFaceFlowMachine, (): ScanFaceState => ({
+    kind: "registering",
+    photo: PHOTO,
+    busy: false,
+    lastCreated: null,
+  }));
+  return state.kind === "registering" ? (
+    <RegistrationPage state={state} send={send} />
+  ) : null;
+}
+
+/** Face matches for a captured photo, with the page's visit starter. */
+function MatchesHarness() {
+  const faceSearch =
+    testTrpc.patientsRouter.searchPatientsByPicture.useMutation();
+  const visit = useStartVisit();
+  const { mutate } = faceSearch;
+  // The page searches when the photo is captured.
+  useEffect(() => mutate({ picture: PHOTO }), [mutate]);
+  return (
+    <MatchingPatients
+      faceSearch={faceSearch}
+      visit={visit}
+      onLink={vi.fn()}
+      onRegister={vi.fn()}
+    />
+  );
+}
+
+async function closeSearch() {
+  fireEvent.keyDown(
+    screen.getByRole("combobox", {
+      name: "Search patients, sections and actions",
+    }),
+    { key: "Escape" },
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
+  );
+}
+
+async function openSearch() {
+  fireEvent.click(screen.getByRole("button", { name: "Open search" }));
+  await screen.findByRole("listbox");
+}
+
 function searchFor(query: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search patients…"), {
-    target: { value: query },
-  });
+  fireEvent.change(
+    screen.getByRole("combobox", {
+      name: "Search patients, sections and actions",
+    }),
+    { target: { value: query } },
+  );
 }
 
-// Search result links only; the table and mobile card list View buttons also
-// link to patients.
+// Patients listed by the search (an empty box lists recent patients instead).
 function searchResultIds() {
-  return screen.queryAllByRole("link").flatMap((link) => {
-    if (link.closest("table, ul")) return [];
-    const match = link.getAttribute("href")?.match(/^\/patient\/(\d+)$/);
-    return match ? [Number(match[1])] : [];
-  });
+  return screen
+    .queryAllByRole("option")
+    .flatMap((option) =>
+      option.dataset.patientId ? [Number(option.dataset.patientId)] : [],
+    );
 }
 
+// The Patient cell's row link holds the photo and the name.
 function tableNames() {
   return within(screen.getByRole("table"))
     .getAllByRole("row")
     .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[1].textContent);
+    .map(
+      (row) =>
+        within(row).getAllByRole("cell")[0].querySelector(".font-semibold")
+          ?.textContent,
+    );
 }
 
 function PatientDetailName() {
@@ -141,7 +238,7 @@ afterEach(() => {
 });
 
 describe("shared patient query", () => {
-  it("shares one in-flight fetch and sorts only the table's copy", async () => {
+  it("shares one in-flight fetch and keeps the server's latest-visit order", async () => {
     const source = [
       { ...patient, id: 12, name: "Nok" },
       { ...patient, id: 2, name: "Niran" },
@@ -163,7 +260,7 @@ describe("shared patient query", () => {
     );
     resolvePatients(source);
     await waitFor(() => expect(searchResultIds()[0]).toBe(1));
-    expect(tableNames()).toEqual(["Somchai Phuket", "Niran", "Nok"]);
+    expect(tableNames()).toEqual(["Nok", "Niran", "Somchai Phuket"]);
     expect(
       queryClient
         .getQueryData<PatientsRouterListWithLatestVisitOutput>(patientListKey)
@@ -180,11 +277,17 @@ describe("shared patient query", () => {
     });
     searchFor("PC1");
     await waitFor(() => {
-      expect(screen.getAllByText("An error has occurred!")).toHaveLength(2);
+      // The page's error state and the search's own.
+      expect(
+        screen.getByText(
+          "Patients could not be loaded. Check the connection and try again.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Patients could not be loaded."),
+      ).toBeInTheDocument();
     });
-    expect(
-      screen.queryByText("No matching patients found."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Nothing matches/)).not.toBeInTheDocument();
     expect(requests).toEqual(["patientsRouter.listWithLatestVisit"]);
   });
 
@@ -193,12 +296,10 @@ describe("shared patient query", () => {
     searchFor("PC1");
     expect(
       await screen.findByText(
-        "No patients found. Seed the database or add a new record.",
+        "No patients yet. Register the first one from Scan face.",
       ),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText("No matching patients found."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
   });
 
   it("preserves all search modes when reading the shared cache", async () => {
@@ -230,13 +331,11 @@ describe("shared patient query", () => {
     for (const query of ["PD", "zzzzzyyyyyxxxx", "   "]) {
       searchFor(query);
       if (query.trim()) {
-        expect(
-          await screen.findByText("No matching patients found."),
-        ).toBeInTheDocument();
+        expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
       } else {
         await waitFor(() =>
           expect(
-            screen.queryByText("No matching patients found."),
+            screen.queryByText(/^Nothing matches/),
           ).not.toBeInTheDocument(),
         );
       }
@@ -264,6 +363,7 @@ describe("shared patient query", () => {
     await screen.findByRole("table");
     searchFor("Somchai");
     await waitFor(() => expect(searchResultIds()).toEqual([1]));
+    await closeSearch();
     fireEvent.change(container.querySelector('input[name="name"]')!, {
       target: { value: "Nok" },
     });
@@ -274,9 +374,9 @@ describe("shared patient query", () => {
         "Nok",
       ),
     );
-    expect(
-      await screen.findByText("No matching patients found."),
-    ).toBeInTheDocument();
+    await openSearch();
+    searchFor("Somchai");
+    expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
     expect(
       queryClient.getQueryData<PatientsRouterListWithLatestVisitOutput>(
         patientListKey,
@@ -302,15 +402,12 @@ describe("shared patient query", () => {
         }
         return patients;
       },
-      <RegistrationPage
-        imgDetails="data:image/jpeg;base64,test"
-        setImgDetails={vi.fn()}
-        setMode={vi.fn()}
-      />,
+      <RegistrationHarness />,
     );
     await screen.findByRole("table");
     searchFor("PC");
     await waitFor(() => expect(searchResultIds()).toEqual([1]));
+    await closeSearch();
     const values = {
       name: "New Patient",
       identificationNumber: "NEW20",
@@ -323,13 +420,16 @@ describe("shared patient query", () => {
         target: { value },
       });
     }
-    fireEvent.change(container.querySelector('select[name="gender"]')!, {
-      target: { value: "male" },
-    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: /Gender/ }));
+    await user.click(await screen.findByRole("option", { name: "Male" }));
     fireEvent.submit(container.querySelector("form")!);
     await waitFor(() =>
-      expect(tableNames()).toEqual(["Somchai Phuket", "New Patient"]),
+      // Newly registered (and just visited) patients come first.
+      expect(tableNames()).toEqual(["New Patient", "Somchai Phuket"]),
     );
+    await openSearch();
+    searchFor("PC");
     await waitFor(() => expect(searchResultIds()).toEqual([1, 20]));
   });
 
@@ -358,6 +458,7 @@ describe("shared patient query", () => {
     await screen.findByRole("table");
     searchFor("Somchai");
     await waitFor(() => expect(searchResultIds()).toEqual([1]));
+    await closeSearch();
     fireEvent.change(container.querySelector('input[name="name"]')!, {
       target: { value: "Nok" },
     });
@@ -372,9 +473,9 @@ describe("shared patient query", () => {
         "Nok",
       ),
     );
-    expect(
-      await screen.findByText("No matching patients found."),
-    ).toBeInTheDocument();
+    await openSearch();
+    searchFor("Somchai");
+    expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
   });
 
   it("updates village searches after a new visit changes the latest village", async () => {
@@ -390,18 +491,25 @@ describe("shared patient query", () => {
         }
         return patients;
       },
-      <MatchingPatients
-        imgDetails="data:image/jpeg;base64,test"
-        setMode={vi.fn()}
-      />,
+      <MatchesHarness />,
     );
-    await screen.findByRole("button", { name: "Create Visit" });
+    await closeSearch();
+    await screen.findByRole("button", { name: /^Start Visit for/ });
+    await openSearch();
     searchFor("PC");
     await waitFor(() => expect(searchResultIds()).toEqual([1]));
-    fireEvent.click(screen.getByRole("button", { name: "Create Visit" }));
-    expect(
-      await screen.findByText("No matching patients found."),
-    ).toBeInTheDocument();
+    await closeSearch();
+    fireEvent.click(screen.getByRole("button", { name: /^Start Visit for/ }));
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData<PatientsRouterListWithLatestVisitOutput>(
+          patientListKey,
+        )?.[0].villageCode,
+      ).toBe("CA"),
+    );
+    await openSearch();
+    searchFor("PC");
+    expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
     expect(
       queryClient.getQueryData<PatientsRouterListWithLatestVisitOutput>(
         patientListKey,

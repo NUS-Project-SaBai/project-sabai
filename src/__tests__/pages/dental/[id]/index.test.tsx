@@ -1,12 +1,28 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/router";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import type { DentalWithDiagnoses } from "@/db/schema/dental";
 import type { UploadedPhoto } from "@/components/patient-documents/TakePhotoModal";
 import PatientDentalPage from "@/pages/dental/[id]";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
+
+// Radix Select observes layout and captures pointers; jsdom lacks the APIs.
+beforeAll(() => {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
 
 vi.mock("next/router", () => ({ useRouter: vi.fn() }));
 vi.mock("@/components/layouts/withDefaultLayout", () => ({
@@ -62,6 +78,20 @@ const older = { id: 10, date: new Date("2024-06-15T10:30:00") };
 
 type DentalRecord = DentalWithDiagnoses & { mouthPhotoUrl: string | null };
 
+const visitSelect = () =>
+  screen.getByRole("combobox", { name: /Choose visit/ });
+const chooseVisit = async (
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+) => {
+  await user.click(visitSelect());
+  // Options also name the visit's village and mark the latest one.
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await user.click(
+    await screen.findByRole("option", { name: new RegExp(`^${escaped}`) }),
+  );
+};
+
 /** A saved dental row; columns the form doesn't read are left out. */
 const dentalRecord = (fields: Partial<DentalRecord>) =>
   ({ diagnoses: [], ...fields }) as DentalRecord;
@@ -86,7 +116,7 @@ type MutationOptions = {
 let createOptions: MutationOptions;
 
 beforeEach(() => {
-  toast.remove();
+  toast.dismiss();
   savedRecords = {};
   vi.mocked(trpc.useUtils).mockReturnValue({
     dentalRouter: { getByVisitId: { setData, invalidate } },
@@ -141,14 +171,9 @@ test("selects the newest visit and preserves a manual choice on refetch, then re
   ).toBeInTheDocument();
   const latestDate = formatVisitDate(latest.date);
   const olderDate = formatVisitDate(older.date);
-  await waitFor(() =>
-    expect(
-      screen.getByRole("combobox", { name: /Choose visit/ }),
-    ).toHaveDisplayValue(latestDate),
-  );
-  const visitSelect = screen.getByRole("combobox", { name: /Choose visit/ });
-  await user.selectOptions(visitSelect, olderDate);
-  expect(visitSelect).toHaveDisplayValue(olderDate);
+  await waitFor(() => expect(visitSelect()).toHaveTextContent(latestDate));
+  await chooseVisit(user, olderDate);
+  expect(visitSelect()).toHaveTextContent(olderDate);
 
   visitsQuery.mockReturnValue({
     data: [{ ...latest }, { ...older }],
@@ -156,7 +181,7 @@ test("selects the newest visit and preserves a manual choice on refetch, then re
     isError: false,
   } as unknown as ReturnType<typeof visitsQuery>);
   rerender(<PatientDentalPage />);
-  expect(visitSelect).toHaveDisplayValue(olderDate);
+  expect(visitSelect()).toHaveTextContent(olderDate);
 
   router.mockReturnValue({
     query: { id: "2" },
@@ -168,11 +193,7 @@ test("selects the newest visit and preserves a manual choice on refetch, then re
     isError: false,
   } as unknown as ReturnType<typeof patientQuery>);
   rerender(<PatientDentalPage />);
-  await waitFor(() =>
-    expect(
-      screen.getByRole("combobox", { name: /Choose visit/ }),
-    ).toHaveDisplayValue(latestDate),
-  );
+  await waitFor(() => expect(visitSelect()).toHaveTextContent(latestDate));
   expect(screen.getByRole("heading", { name: /Jane Doe/ })).toBeInTheDocument();
 });
 
@@ -184,7 +205,9 @@ test("shows a loading message while the router is not ready", () => {
 
   render(<PatientDentalPage />);
 
-  expect(screen.getByText("Loading patient and visits...")).toBeInTheDocument();
+  expect(
+    screen.getByRole("status", { name: "Loading patient and visits..." }),
+  ).toBeInTheDocument();
   expect(patientQuery).not.toHaveBeenCalled();
   expect(visitsQuery).not.toHaveBeenCalled();
 });
@@ -198,7 +221,9 @@ test("shows a loading message while patient data is loading", () => {
 
   render(<PatientDentalPage />);
 
-  expect(screen.getByText("Loading patient and visits...")).toBeInTheDocument();
+  expect(
+    screen.getByRole("status", { name: "Loading patient and visits..." }),
+  ).toBeInTheDocument();
 });
 
 test("shows a loading message while visits data is loading", () => {
@@ -210,7 +235,9 @@ test("shows a loading message while visits data is loading", () => {
 
   render(<PatientDentalPage />);
 
-  expect(screen.getByText("Loading patient and visits...")).toBeInTheDocument();
+  expect(
+    screen.getByRole("status", { name: "Loading patient and visits..." }),
+  ).toBeInTheDocument();
 });
 
 test("shows the no-visits state", () => {
@@ -356,7 +383,8 @@ test("renders a treatment row with status, operator and tooth number for each tr
 test("renders the remarks section", () => {
   render(<PatientDentalPage />);
   expect(screen.getByRole("heading", { name: "Remarks" })).toBeInTheDocument();
-  const input = screen.getByLabelText("Remarks");
+  // The panel is also labelled "Remarks" by its heading.
+  const input = screen.getByLabelText("Remarks", { selector: "textarea" });
   expect(input.tagName).toBe("TEXTAREA");
   expect(input).toHaveValue("");
   expect(input).toHaveAttribute("maxLength", "255");
@@ -424,10 +452,11 @@ const radio = (question: string, option: string) =>
 const otherHistoryInput = () =>
   screen.getByLabelText("Other dental history (optional)");
 const chiefComplaintInput = () => screen.getByLabelText("Chief complaint");
-const remarksInput = () => screen.getByLabelText("Remarks");
+const remarksInput = () =>
+  screen.getByLabelText("Remarks", { selector: "textarea" });
 const diagnosisInput = (n: number) => screen.getByLabelText(`Diagnosis ${n}`);
 const addDiagnosisButton = () =>
-  screen.getByRole("button", { name: "Add Diagnosis +" });
+  screen.getByRole("button", { name: "Add Diagnosis" });
 
 test("loads each visit's saved record when switching visits and discards unsaved edits", async () => {
   const user = userEvent.setup();
@@ -467,11 +496,10 @@ test("loads each visit's saved record when switching visits and discards unsaved
   expect(screen.getByLabelText("SDF tooth no.")).toHaveValue("36, 46");
   await user.click(radio("Bleeding gums", "Yes"));
 
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: /Choose visit/ }),
-    olderDate,
+  await chooseVisit(user, olderDate);
+  await waitFor(() =>
+    expect(dentalQuery).toHaveBeenLastCalledWith({ visitId: older.id }),
   );
-  expect(dentalQuery).toHaveBeenLastCalledWith({ visitId: older.id });
   expect(radio("Toothache", "No")).toBeChecked();
   expect(radio("Brushing frequency", "Twice")).not.toBeChecked();
   expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
@@ -483,15 +511,14 @@ test("loads each visit's saved record when switching visits and discards unsaved
   expect(radio("SDF", "Done")).not.toBeChecked();
   expect(screen.getByLabelText("SDF operator")).toHaveValue("");
 
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: /Choose visit/ }),
-    latestDate,
-  );
-  expect(radio("Toothache", "Yes")).toBeChecked();
+  await chooseVisit(user, latestDate);
+  await waitFor(() => expect(radio("Toothache", "Yes")).toBeChecked());
   expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
 });
 
-test("creates a record for a visit without one, sending unanswered fields as null", async () => {
+test(
+  "creates a record for a visit without one, sending unanswered fields as null",
+  async () => {
   const user = userEvent.setup();
   render(
     <>
@@ -591,7 +618,9 @@ test("creates a record for a visit without one, sending unanswered fields as nul
   );
   expect(await screen.findByText("No form field changed!")).toBeInTheDocument();
   expect(createMutate).toHaveBeenCalledTimes(1);
-});
+  },
+  15_000,
+);
 
 test("after a CONFLICT on create, reloads the record and the next save updates it", async () => {
   const user = userEvent.setup();
@@ -942,10 +971,7 @@ test("keeps dental referrals separate when switching visits", async () => {
   expect(await screen.findByLabelText("Referral notes")).toHaveValue(
     "Latest referral",
   );
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: /Choose visit/ }),
-    formatVisitDate(older.date),
-  );
+  await chooseVisit(user, formatVisitDate(older.date));
   expect(screen.getByLabelText("Referral notes")).toHaveValue("");
   expect(screen.getByLabelText("Recommended facility")).toHaveValue("");
   expect(

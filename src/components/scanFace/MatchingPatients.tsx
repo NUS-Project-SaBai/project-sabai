@@ -1,197 +1,162 @@
-import { trpc } from "@/utils/trpc";
-import { useEffect } from "react";
-import TableHeader from "@/components/TableHeader";
-import TableRow from "@/components/TableRow";
-import TableCell from "@/components/TableCell";
-import { PatientPhoto } from "@/components/PatientPhoto";
+import { useMemo } from "react";
+import { ScanFace, UserPlus, Link2 } from "lucide-react";
+import { trpc, type RouterOutput } from "@/utils/trpc";
+import { AppPanel } from "@/components/app/AppPanel";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { Mode } from "@/types/scan";
-import { Button } from "@/components/interactive/Button/Button";
-import { MdPersonSearch } from "react-icons/md";
-import { formatPatientId } from "@/lib/utils/patient";
-import toast from "react-hot-toast";
-import { useRecentVisitGuard } from "./useRecentVisitGuard";
-import DuplicateVisitModal from "./DuplicateVisitModal";
-import { useRequiredVillageCode } from "./useRequiredVillageCode";
+import { Button } from "@/components/ui/button";
+import {
+  PatientResultRow,
+  ResultMessage,
+  StartVisitButton,
+} from "./PatientResultList";
+import type { StartVisit } from "./useStartVisit";
 
-export default function MatchingPatients({
-  imgDetails,
-  setMode,
+type FaceMatch =
+  RouterOutput["patientsRouter"]["searchPatientsByPicture"][number];
+
+/** The face search request for the current photo, as the page holds it. */
+export interface FaceSearch {
+  data?: FaceMatch[];
+  isIdle?: boolean;
+  isPending: boolean;
+  isError: boolean;
+}
+
+/** "Register New Patient", the way out when the face is not on file. */
+export function RegisterPatientButton({
+  onClick,
+  variant = "outline",
 }: {
-  imgDetails: string;
-  setMode: React.Dispatch<React.SetStateAction<Mode>>;
+  onClick: () => void;
+  variant?: "outline" | "default";
 }) {
-  const { selectedVillageCodeId, ensureVillageCode } = useRequiredVillageCode();
-  const {
-    duplicateVisitConfirmation,
-    isCheckingDuplicate,
-    requestConfirmation,
-    confirm,
-    dismiss,
-  } = useRecentVisitGuard();
-  const utils = trpc.useUtils();
-  const searchPatientsByPictureQuery =
-    trpc.patientsRouter.searchPatientsByPicture.useMutation();
-  const createVisitMutation = trpc.visitsRouter.create.useMutation({
-    onSuccess() {
-      void utils.patientsRouter.invalidate();
-      void utils.visitsRouter.invalidate();
-    },
-  });
-
-  function handleCreateVisit(patientId: number) {
-    if (!ensureVillageCode()) {
-      return;
-    }
-
-    void requestConfirmation(patientId, () => submitCreateVisit(patientId));
-  }
-
-  function submitCreateVisit(patientId: number) {
-    if (!ensureVillageCode() || selectedVillageCodeId === null) {
-      return;
-    }
-
-    createVisitMutation.mutate(
-      { patientId, villageCodeId: selectedVillageCodeId },
-      {
-        onSuccess() {
-          toast.success("Visit created successfully!");
-          dismiss();
-        },
-        onError(error) {
-          console.error("Error creating visit:", error);
-          toast.error("Failed to create visit. Please try again.");
-        },
-      },
-    );
-  }
-
-  useEffect(() => {
-    searchPatientsByPictureQuery.mutate({ picture: imgDetails });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imgDetails]); // suppress warning about missing dependencies because we only want to run this effect when imgDetails changes
-
-  if (searchPatientsByPictureQuery.isError) {
-    return (
-      <div className="flex flex-col items-center gap-4">
-        <h2 className="text-xl font-bold mb-4 text-center py-10">
-          The server encountered an error while trying to find matches. Please
-          try again later.
-        </h2>
-        <LinkExistingPatientButton setMode={setMode} />
-      </div>
-    );
-  }
-
-  if (searchPatientsByPictureQuery.isIdle) {
-    return (
-      <div className="flex-col">
-        <h2 className="text-xl font-bold mb-4 text-center py-10">
-          Enter a face image to find matching patients.
-        </h2>
-      </div>
-    );
-  }
-
-  if (searchPatientsByPictureQuery.isPending) {
-    return (
-      <LoadingSpinner message="Finding face matches..." className="p-12" />
-    );
-  }
-
-  if (searchPatientsByPictureQuery.data.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <MdPersonSearch className="text-gray-300" size={64} />
-        <h2 className="text-lg font-semibold text-gray-700">
-          No matches found
-        </h2>
-        <p className="text-sm text-gray-400">
-          We couldn&apos;t find a patient matching this face.
-        </p>
-        <div className="flex gap-3 mt-4">
-          <LinkExistingPatientButton setMode={setMode} />
-          <Button
-            onClick={() => setMode(Mode.REGISTERING)}
-            colour="indigo"
-            title="Register New Patient"
-          />
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div>
-      <h2 className="text-xl font-bold mb-4">Found matches:</h2>
-      <table className="min-w-full divide-y divide-slate-200">
-        <TableHeader headers={["ID", "Photo", "Full Name", "Actions"]} />
-        <tbody className="bg-white divide-y divide-slate-200">
-          {searchPatientsByPictureQuery.data.map((patient) => (
-            <TableRow key={patient.id}>
-              <TableCell>
-                <div className="text-sm font-medium text-slate-900">
-                  {formatPatientId(patient.id)}
-                </div>
-              </TableCell>
-              <TableCell>
-                <PatientPhoto pictureUrl={patient.patientImageUrl} />
-              </TableCell>
-              <TableCell>
-                <div className="text-sm font-medium text-slate-900">
-                  {patient.name}
-                </div>
-              </TableCell>
-              <TableCell>
-                <Button
-                  colour="emerald"
-                  title={
-                    isCheckingDuplicate || createVisitMutation.isPending
-                      ? "Creating..."
-                      : "Create Visit"
-                  }
-                  disabled={
-                    isCheckingDuplicate || createVisitMutation.isPending
-                  }
-                  onClick={() => handleCreateVisit(patient.id)}
-                />
-              </TableCell>
-            </TableRow>
-          ))}
-        </tbody>
-      </table>
-      <div className="flex gap-3 mt-6 justify-center">
-        <LinkExistingPatientButton setMode={setMode} />
-        <Button
-          colour="indigo"
-          onClick={() => setMode(Mode.REGISTERING)}
-          title="Register New Patient Instead"
-        />
-      </div>
-      <DuplicateVisitModal
-        confirmation={duplicateVisitConfirmation}
-        prompt="Are you sure you want to create another?"
-        onCancel={dismiss}
-        onConfirm={confirm}
-        confirmLabel={createVisitMutation.isPending ? "Creating..." : undefined}
-        confirmDisabled={createVisitMutation.isPending}
-      />
-    </div>
+    <Button variant={variant} onClick={onClick}>
+      <UserPlus aria-hidden />
+      Register New Patient
+    </Button>
   );
 }
 
-function LinkExistingPatientButton({
-  setMode,
+/**
+ * Patients whose faceprint matches the photo, one row each with a single
+ * "Start Visit" action. The search runs when the photo is captured (on the
+ * page), so this panel never shows a stale or idle search for a new photo.
+ */
+export default function MatchingPatients({
+  faceSearch,
+  visit,
+  onLink,
+  onRegister,
 }: {
-  setMode: React.Dispatch<React.SetStateAction<Mode>>;
+  faceSearch: FaceSearch;
+  visit: StartVisit;
+  onLink: () => void;
+  onRegister: () => void;
 }) {
+  // The roster adds the village and last visit the face search lacks; it is
+  // usually cached already by the app bar search.
+  const { data: roster } = trpc.patientsRouter.listWithLatestVisit.useQuery();
+  // Captured and sent in the same click; until the request reports pending
+  // it is idle, which still means "searching".
+  const isSearching = faceSearch.isPending || faceSearch.isIdle === true;
+
+  const matches = useMemo(() => {
+    const byId = new Map(
+      (roster ?? []).map((patient) => [patient.id, patient]),
+    );
+    return (faceSearch.data ?? []).map((patient) => {
+      const listed = byId.get(patient.id);
+      return {
+        ...patient,
+        villageCode: listed?.villageCode ?? null,
+        villageColorHex: listed?.villageColorHex ?? null,
+        lastVisitDate: listed?.lastVisitDate ?? null,
+      };
+    });
+  }, [faceSearch.data, roster]);
+
+  const actions = (
+    <>
+      <Button variant="outline" onClick={onLink}>
+        <Link2 aria-hidden />
+        Link Existing Patient
+      </Button>
+      <RegisterPatientButton
+        onClick={onRegister}
+        variant={
+          !isSearching && !faceSearch.isError && matches.length === 0
+            ? "default"
+            : "outline"
+        }
+      />
+    </>
+  );
+
+  function renderBody() {
+    if (faceSearch.isError) {
+      return (
+        <ResultMessage tone="error">
+          The server encountered an error while searching for matches. Retake
+          the photo, find the patient by name, or register them.
+        </ResultMessage>
+      );
+    }
+
+    if (isSearching) {
+      return (
+        <LoadingSpinner message="Finding face matches..." className="p-8" />
+      );
+    }
+
+    if (matches.length === 0) {
+      return (
+        <div className="flex flex-col items-center gap-1 px-3 py-6 text-center">
+          <ScanFace
+            aria-hidden
+            className="mb-1 size-10 text-muted-foreground"
+          />
+          <p className="text-sm font-semibold">No matches found</p>
+          <p className="text-xs text-muted-foreground touch:text-sm">
+            Link this photo to an existing patient, or register a new one.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <ul aria-label="Matching patients" className="divide-y divide-border">
+        {matches.map((patient) => (
+          <PatientResultRow
+            key={patient.id}
+            patient={patient}
+            action={
+              <StartVisitButton
+                patient={patient}
+                onStart={() => visit.start(patient)}
+                disabled={visit.busy}
+                starting={visit.startingId === patient.id}
+                started={visit.isStarted(patient.id)}
+              />
+            }
+          />
+        ))}
+      </ul>
+    );
+  }
+
   return (
-    <Button
-      colour="white"
-      variant="outline"
-      title="Link Existing Patient"
-      onClick={() => setMode(Mode.MANUAL)}
-    />
+    <AppPanel
+      title="Face matches"
+      description={
+        !isSearching && matches.length > 0
+          ? `${matches.length} found`
+          : undefined
+      }
+      actions={actions}
+      flush
+    >
+      {renderBody()}
+    </AppPanel>
   );
 }

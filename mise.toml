@@ -1,0 +1,8 @@
+# Developer tools that are not npm packages. `mise install` sets them up and
+# installs the git hooks.
+[tools]
+hk = "2.14.0"
+pkl = "0.33.1"
+
+[hooks]
+postinstall = "hk install"

@@ -11,20 +11,24 @@ const mockTrpc = vi.hoisted(() => ({
 
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
 
-// EditPatientForm has its own tests; stand in for it so these tests only cover
-// opening the modal, loading the patient, and what happens after a save.
+// EditPatientForm has its own tests.
 vi.mock("@/components/patient/EditPatientForm", () => ({
   default: ({
     patient,
     onSuccess,
+    onSaving,
   }: {
     patient: { name: string };
     onSuccess?: () => void;
+    onSaving?: () => void;
   }) => (
     <div>
       <p>Editing {patient.name}</p>
       <button type="button" onClick={onSuccess}>
         Mock save
+      </button>
+      <button type="button" onClick={onSaving}>
+        Mock start saving
       </button>
     </div>
   ),
@@ -149,5 +153,39 @@ describe("EditPatientDetailsButton", () => {
     // Then - onSaved runs and the modal closes
     expect(onSaved).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Editing Alice Tan")).not.toBeInTheDocument();
+  });
+
+  it("cannot be closed while the save is running, then closes when it lands (regression)", async () => {
+    const onSaved = vi.fn();
+    const user = userEvent.setup();
+    render(<EditPatientDetailsButton patientId={12} onSaved={onSaved} />);
+    await user.click(
+      screen.getByRole("button", { name: "Edit Patient Details" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Mock start saving" }),
+    );
+
+    await user.keyboard("{Escape}");
+    expect(screen.getByText("Editing Alice Tan")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Mock save" }));
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Editing Alice Tan")).not.toBeInTheDocument();
+  });
+
+  it("shows a load error with a retry, not 'not found', when the fetch fails (regression)", async () => {
+    const refetch = vi.fn();
+    mockPatient({ isError: true, error: new Error("offline"), refetch });
+    const user = userEvent.setup();
+    render(<EditPatientDetailsButton patientId={12} />);
+    await user.click(
+      screen.getByRole("button", { name: "Edit Patient Details" }),
+    );
+
+    expect(screen.queryByText("Patient not found")).not.toBeInTheDocument();
+    expect(screen.getByText(/Couldn't load this patient/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalled();
   });
 });

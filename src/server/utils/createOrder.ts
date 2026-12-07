@@ -2,6 +2,11 @@ import { eq, and, gt, gte, asc, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { allocateStock } from "@/lib/utils/medication-stock";
 import {
+  expiryCutoff,
+  ORDERABLE_STOCK_STATUS,
+  stockStatusAfter,
+} from "@/lib/domain/medicationStock";
+import {
   medicationBrands,
   medicationStock,
   orders,
@@ -13,6 +18,9 @@ import type { z } from "zod";
 
 type CreateOrderInput = z.infer<typeof createOrderInput>;
 
+/** reserve: active -> reserved (see STOCK_TRANSITIONS). */
+const RESERVED = stockStatusAfter(ORDERABLE_STOCK_STATUS, "reserve");
+
 export async function createOrderInTransaction(
   tx: Tx,
   input: CreateOrderInput,
@@ -22,9 +30,10 @@ export async function createOrderInTransaction(
     .from(medicationStock)
     .where(
       and(
-        eq(medicationStock.stockStatus, "active"),
+        // Available stock: see isAvailableStock.
+        eq(medicationStock.stockStatus, ORDERABLE_STOCK_STATUS),
         gt(medicationStock.quantity, 0),
-        gte(medicationStock.expiry, new Date()),
+        gte(medicationStock.expiry, expiryCutoff()),
         // Keep FOR UPDATE off medication_brands by filtering through a subquery.
         inArray(
           medicationStock.medicationBrandId,
@@ -55,7 +64,7 @@ export async function createOrderInTransaction(
   if (wholeStockIds.length > 0) {
     await tx
       .update(medicationStock)
-      .set({ stockStatus: "reserved" })
+      .set({ stockStatus: RESERVED })
       .where(inArray(medicationStock.id, wholeStockIds));
 
     reservedStockIds.push(...wholeStockIds);
@@ -87,11 +96,10 @@ export async function createOrderInTransaction(
 
 /**
  * Splits `stock` into a reserved child for the amount taken by the order and
- * an active remainder, then zeroes the parent stock.
- *
- * The caller must already hold a row lock on `stock` (`.for("update")`).
+ * an active remainder, then zeroes the parent stock. The caller must already
+ * hold a row lock on `stock`.
  */
-export async function splitStockForReservation(
+async function splitStockForReservation(
   tx: Tx,
   stock: typeof medicationStock.$inferSelect,
   take: number,
@@ -104,7 +112,7 @@ export async function splitStockForReservation(
         expiry: stock.expiry,
         quantity: take,
         location: stock.location,
-        stockStatus: "reserved" as const,
+        stockStatus: RESERVED,
         remarks: stock.remarks,
       },
       {
@@ -112,7 +120,7 @@ export async function splitStockForReservation(
         expiry: stock.expiry,
         quantity: stock.quantity - take,
         location: stock.location,
-        stockStatus: "active" as const,
+        stockStatus: ORDERABLE_STOCK_STATUS,
         remarks: stock.remarks,
       },
     ])

@@ -1,10 +1,11 @@
-import { Toaster, toast } from "react-hot-toast";
+import { pickOption } from "@/__tests__/utils/helper-functions";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import userEvent from "@testing-library/user-event";
 import { act, render, screen } from "@testing-library/react";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
 import { REFERRAL_STATES } from "@/lib/constants/referralStates";
 
-// Hoisted so the mock factory and the tests share one typed object.
 const { mockTrpc, listInvalidate, getByIdInvalidate } = vi.hoisted(() => {
   const listInvalidate = vi.fn();
   const getByIdInvalidate = vi.fn();
@@ -55,27 +56,29 @@ function renderDropdown() {
 
 describe("ReferralStateDropdown", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
     mutate = vi.fn();
     mockMutation();
   });
 
-  it("shows every referral state with the current one selected", () => {
+  it("shows every referral state with the current one selected", async () => {
     // Given - a referral whose current state is New
     renderDropdown();
     // Then - every state is an option, in lifecycle order, with New selected
     const select = screen.getByRole("combobox", { name: "Referral status" });
-    expect(select).toHaveValue("New");
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-      ...REFERRAL_STATES,
-    ]);
+    expect(select).toHaveTextContent("New");
+    await userEvent.click(select);
+    const options = await screen.findAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual([...REFERRAL_STATES]);
+    expect(options[0]).toHaveAttribute("data-checked", "true");
   });
 
   it("saves the new state without sending an outcome", async () => {
     // Given - the dropdown for referral 7
     renderDropdown();
     // When - the user picks Seen
-    await userEvent.selectOptions(
+    await pickOption(
+      userEvent,
       screen.getByRole("combobox", { name: "Referral status" }),
       "Seen",
     );
@@ -115,5 +118,43 @@ describe("ReferralStateDropdown", () => {
     expect(
       await screen.findByText("Failed to update referral status"),
     ).toBeInTheDocument();
+  });
+
+  it("shows the picked status while it saves, until the referral is refreshed (regression)", async () => {
+    // Given - the list refresh has not come back yet
+    let finishRefresh!: () => void;
+    listInvalidate.mockReturnValueOnce(
+      new Promise<void>((resolve) => (finishRefresh = resolve)),
+    );
+    renderDropdown();
+    const select = screen.getByRole("combobox", { name: "Referral status" });
+
+    // When - Seen is picked
+    await pickOption(userEvent, select, "Seen");
+
+    // Then - Seen shows (not New) while saving, and after success until the refresh lands
+    expect(select).toHaveTextContent("Seen");
+    expect(select).toBeDisabled();
+    await act(async () => {
+      void mutationOptions.onSuccess();
+    });
+    expect(select).toHaveTextContent("Seen");
+    expect(select).toBeDisabled();
+
+    await act(async () => finishRefresh());
+    // The parent still passes New here; a real refresh would pass Seen.
+    expect(select).toBeEnabled();
+  });
+
+  it("goes back to the saved status when the update fails", async () => {
+    renderDropdown();
+    const select = screen.getByRole("combobox", { name: "Referral status" });
+    await pickOption(userEvent, select, "Completed");
+    expect(select).toHaveTextContent("Completed");
+
+    act(() => mutationOptions.onError());
+
+    expect(select).toHaveTextContent("New");
+    expect(select).toBeEnabled();
   });
 });

@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-/**
- * Values of the medication-brand create/edit form. Shared by the add modal and
- * the inline row. `activeIngredientId` is the numeric id because `RHFDropdown`
- * stores an option's value as-is.
- */
+/** Medication-brand create/edit form, used by the add modal and inline row. */
 export const brandFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(255),
   activeIngredientId: z
@@ -52,7 +48,5 @@ export const toBrandUpdatePayload = (
   values: EditFormFields,
 ): AddFormFields & { id: number } => ({
   id: values.id,
-  name: values.name,
-  activeIngredientId: values.activeIngredientId,
-  remarks: values.remarks,
+  ...toBrandPayload(values),
 });

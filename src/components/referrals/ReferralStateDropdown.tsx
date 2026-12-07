@@ -1,59 +1,92 @@
-import { HiChevronDown } from "react-icons/hi2";
+import { useRef } from "react";
+import { cn } from "cn";
 import { trpc } from "@/utils/trpc";
+import { Combobox } from "@/components/interactive/Combobox";
 import { useFormMutation } from "@/hooks/useFormMutation";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  displayedReferralState,
+  referralStatusChangeMachine,
+} from "@/lib/machines/referralStatusChange";
 import {
   REFERRAL_STATES,
   type ReferralState,
 } from "@/lib/constants/referralStates";
 
+/** New needs attention, Seen is in progress, Completed is done. */
+export const REFERRAL_STATE_CLASS: Record<ReferralState, string> = {
+  New: "border-warning-border bg-warning-subtle text-warning",
+  Seen: "border-band-border bg-accent text-accent-foreground",
+  Completed: "border-success/40 bg-success-subtle text-success",
+};
+
 /**
- * Status dropdown for a referral. Saves on change and refreshes the referral
- * list and detail queries so every view shows the new status.
+ * Changes a referral's status as soon as one is picked. Tinted by status so a
+ * list scans by colour.
+ * Shows the picked status while it saves (`referralStatusChange` machine).
  */
 export function ReferralStateDropdown({
   referralId,
   referralState,
+  label = "Referral status",
+  className,
+  onSaved,
 }: {
   referralId: number;
   referralState: ReferralState;
+  /** Accessible name; name the patient when there is one per row. */
+  label?: string;
+  className?: string;
+  /** After a change is saved and the referral refreshed. */
+  onSaved?: (referralState: ReferralState) => void;
 }) {
   const utils = trpc.useUtils();
+  const [change, send] = useMachine(referralStatusChangeMachine);
+  // The status being saved, for the outcome handler (which runs with the
+  // render from before the pick).
+  const picked = useRef<ReferralState | null>(null);
   const updateState = useFormMutation<{
     id: number;
     referralState: ReferralState;
   }>(trpc.referralRouter.updateState.useMutation, {
     successMessage: "Referral status updated",
     errorMessage: "Failed to update referral status",
-    // Refresh in the background; the select must not stay disabled while a
-    // potentially large referral list refetch runs.
-    invalidate: () =>
-      Promise.all([
+    onSuccess: () => {
+      // Keep showing the picked status until the refreshed referral is back.
+      void Promise.all([
         utils.referralRouter.getById.invalidate({ id: referralId }),
         utils.referralRouter.list.invalidate(),
-      ]),
+      ])
+        .catch(() => undefined)
+        .finally(() => {
+          if (picked.current) onSaved?.(picked.current);
+          send({ type: "settled" });
+        });
+    },
+    onError: () => send({ type: "settled" }),
   });
+  const shown = displayedReferralState(change, referralState);
+
+  const pick = (target: ReferralState) => {
+    if (change.kind !== "idle" || target === referralState) return;
+    picked.current = target;
+    send({ type: "pick", current: referralState, target });
+    updateState.mutate({ id: referralId, referralState: target });
+  };
 
   return (
-    <label className="relative block">
-      <span className="sr-only">Referral status</span>
-      <select
-        value={referralState}
-        disabled={updateState.isPending}
-        onChange={(e) =>
-          updateState.mutate({
-            id: referralId,
-            referralState: e.target.value as ReferralState,
-          })
-        }
-        className="w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-9 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:cursor-wait disabled:bg-slate-100 disabled:text-slate-500"
-      >
-        {REFERRAL_STATES.map((state) => (
-          <option key={state} value={state}>
-            {state}
-          </option>
-        ))}
-      </select>
-      <HiChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-    </label>
+    <div className={cn("relative z-[1] block font-normal", className)}>
+      <Combobox
+        aria-label={label}
+        options={REFERRAL_STATES.map((state) => ({
+          value: state,
+          label: state,
+        }))}
+        value={shown}
+        onChange={pick}
+        busy={updateState.isPending || change.kind === "saving"}
+        className={cn("font-semibold", REFERRAL_STATE_CLASS[shown])}
+      />
+    </div>
   );
 }

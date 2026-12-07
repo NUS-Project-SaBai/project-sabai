@@ -69,7 +69,8 @@ function DialogContent({
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-2 right-2"
+              // 44px touch target on the shared clinic phones and tablets.
+              className="absolute top-2 right-2 size-11"
               size="icon-sm"
             >
               <XIcon />

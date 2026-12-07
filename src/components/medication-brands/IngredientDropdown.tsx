@@ -1,4 +1,4 @@
-import { RHFDropdown } from "@/components/interactive/RHF/RHFDropdown";
+import { SelectField } from "@/components/form/fields";
 
 type IngredientDropdownProps = {
   ingredients?: { id: number; name: string }[];
@@ -16,26 +16,34 @@ export default function IngredientDropdown({
   isRequired = false,
 }: IngredientDropdownProps) {
   if (isLoading) {
-    return <span className="text-sm">Loading active ingredients...</span>;
+    return (
+      <span className="text-sm text-muted-foreground">
+        Loading active ingredients...
+      </span>
+    );
   }
 
   if (isError) {
     return (
-      <span className="text-sm text-red-500">
+      <span className="text-sm text-destructive">
         Unable to load active ingredients.
       </span>
     );
   }
 
   if (!ingredients?.length) {
-    return <span className="text-sm">No active ingredients available.</span>;
+    return (
+      <span className="text-sm text-muted-foreground">
+        No active ingredients available.
+      </span>
+    );
   }
 
   return (
-    <RHFDropdown<number>
-      name="activeIngredientId"
+    <SelectField<number>
       label={label}
       isRequired={isRequired}
+      searchPlaceholder="Search active ingredients…"
       dropdownOptions={ingredients.map((ingredient) => ({
         value: ingredient.id,
         label: ingredient.name,

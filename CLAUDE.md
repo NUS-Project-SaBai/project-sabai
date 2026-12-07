@@ -47,3 +47,9 @@
 - When the user asks you to tidy the history, use GitButler to squash commits, reword commits, and move changes between commits where appropriate.
 - Only tidy unpublished local history unless the user explicitly authorizes changing pushed or shared history.
 <!-- gitbutler-agent-setup:end -->
+
+## Code conventions
+
+- Behaviour with modes (dialogs that save, multi-step flows, record status) is an explicit state machine: a discriminated-union state, a pure `transition(state, event)`, `useMachine` from `src/lib/machines/machine.ts`. Domain lifecycles (stock, order, referral status) are transition tables in `src/lib/domain/`, enforced by the routers. Read `docs/_docs/06-state-machines.md` first; do not add new flag combinations (`isEditing` + `isSaving` + `selectedId`).
+- Render queries with `QueryStateView query={…}` or `queryView(query)`, not hand-written `isLoading`/`isError` branches.
+- UI rules: `docs/_docs/05-ui-guidelines.md`. Lint `pnpm lint` (oxlint), format `pnpm format` (oxfmt).

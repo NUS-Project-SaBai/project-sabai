@@ -1,11 +1,10 @@
-import { useForm, FormProvider } from "react-hook-form";
 import { useState } from "react";
 import { WebcamInput } from "@/components/interactive/inputs/WebcamInput";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 import { trpc, RouterOutput } from "@/utils/trpc";
-import { Button } from "@/components/interactive/Button/Button";
+import { Button } from "@/components/ui/button";
 import { toDateInputValue } from "@/lib/utils/date";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useAppForm } from "@/components/form/app-form";
 import {
   patientDemographicsSchema,
   type PatientDemographicsValues,
@@ -16,20 +15,22 @@ import { PatientDemographicsFields } from "@/components/patient/PatientDemograph
 type Patient = NonNullable<RouterOutput["patientsRouter"]["getById"]>;
 
 /**
- * Reusable form for editing an existing patient's  details. Prefills
- * from the given patient and persists via `patientsRouter.update`. Supports
- * re-capturing the patient's photo; the new image is only sent when the user
- * actually retakes it, otherwise the existing photo is left untouched.
+ * Edits a patient's demographics and (optionally) photo. Reports the save to
+ * its dialog: `onSaving` when the request is sent, then `onSuccess` or
+ * `onFailed`, so the dialog can stay open while saving.
  */
 export default function EditPatientForm({
   patient,
   onSuccess,
+  onSaving,
+  onFailed,
 }: {
   patient: Patient;
   onSuccess?: () => void;
+  onSaving?: () => void;
+  onFailed?: () => void;
 }) {
-  const form = useForm<PatientDemographicsValues>({
-    resolver: zodResolver(patientDemographicsSchema),
+  const form = useAppForm({
     defaultValues: {
       name: patient.name,
       identificationNumber: patient.identificationNumber ?? "",
@@ -41,6 +42,8 @@ export default function EditPatientForm({
       hasBS2Card: patient.hasBS2Card,
       hasSabaiCard: patient.hasSabaiCard,
     },
+    validators: { onChange: patientDemographicsSchema },
+    onSubmit: ({ value }) => handleSubmit(value),
   });
 
   const [imageDetails, setImageDetails] = useState<string | null>(
@@ -48,70 +51,74 @@ export default function EditPatientForm({
   );
 
   const utils = trpc.useUtils();
+  // Outcome handlers on the hook, not the call, so the toast and the
+  // dialog's update run even if the form is gone by the time it answers.
   const updateMutation = trpc.patientsRouter.update.useMutation({
     onSuccess() {
-      // The roster and this patient's detail view are the only consumers of an
-      // edit; refetch them instead of every patientsRouter query.
+      // Only the roster and this patient's page show edited details.
       void Promise.all([
         utils.patientsRouter.getById.invalidate({ id: patient.id }),
         utils.patientsRouter.listWithLatestVisit.invalidate(),
       ]);
+      toast.success("Patient details updated successfully!");
+      onSuccess?.();
+    },
+    onError(error) {
+      console.error("Error updating patient:", error);
+      // A CONFLICT (duplicate ID) message is safe to show.
+      toast.error(
+        error.data?.code === "CONFLICT"
+          ? error.message
+          : "Failed to update patient. Please try again.",
+      );
+      onFailed?.();
     },
   });
 
   const handleSubmit = (data: PatientDemographicsValues) => {
-    // A freshly captured photo is a base64 data URL; the prefilled value is a
-    // remote Cloudinary URL. Only send patientImage when it's a new capture.
+    if (updateMutation.isPending) return;
+    // A new capture is a data URL; the prefilled photo is a remote URL.
     const isNewPhoto = imageDetails?.startsWith("data:") ?? false;
 
-    updateMutation.mutate(
-      {
-        ...toPatientUpdateInput(data, patient.id),
-        ...(isNewPhoto ? { patientImage: imageDetails! } : {}),
-      },
-      {
-        onSuccess() {
-          toast.success("Patient details updated successfully!");
-          onSuccess?.();
-        },
-        onError(error) {
-          console.error("Error updating patient:", error);
-          // Surface a known conflict (duplicate ID) directly; fall back to a
-          // generic message otherwise.
-          toast.error(
-            error.data?.code === "CONFLICT"
-              ? error.message
-              : "Failed to update patient. Please try again.",
-          );
-        },
-      },
-    );
+    onSaving?.();
+    updateMutation.mutate({
+      ...toPatientUpdateInput(data, patient.id),
+      ...(isNewPhoto ? { patientImage: imageDetails! } : {}),
+    });
   };
 
   return (
-    <FormProvider {...form}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          form.handleSubmit(handleSubmit)(e);
-        }}
-        className="space-y-4"
-      >
-        <PatientDemographicsFields />
-        <WebcamInput
-          imageDetails={imageDetails}
-          setImageDetails={setImageDetails}
-        />
-
-        <div className="flex gap-3 mt-6 justify-center">
-          <Button
-            type="submit"
-            disabled={updateMutation.isPending}
-            colour="emerald"
-            title={updateMutation.isPending ? "Saving..." : "Save Changes"}
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit();
+      }}
+      className="flex flex-col gap-3"
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_13rem] md:items-start">
+        <PatientDemographicsFields form={form} />
+        <div className="mx-auto w-full max-w-52">
+          <WebcamInput
+            imageDetails={imageDetails}
+            setImageDetails={setImageDetails}
+            size={208}
+            required={false}
+            // Optional photo: the camera waits for "Take Photo" / "Retake".
+            autoStart={false}
+            locked={updateMutation.isPending}
           />
         </div>
-      </form>
-    </FormProvider>
+      </div>
+
+      <div className="flex justify-end border-t border-border pt-3">
+        <Button
+          type="submit"
+          disabled={updateMutation.isPending}
+          className="max-sm:w-full"
+        >
+          {updateMutation.isPending ? "Saving..." : "Save Changes"}
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -1,13 +1,9 @@
 import "@testing-library/jest-dom";
-// Load .env into process.env so server/router integration tests (node
-// environment) can read DATABASE_URL and the other server-only vars validated
-// by src/lib/envVariables.ts. Harmless for jsdom component tests.
+// Server/router integration tests read DATABASE_URL etc. from .env.
 import "dotenv/config";
 import { isDatabaseLocal } from "@/lib/environmentUtils";
 
-// Guard: refuse to run node-environment (server/integration) tests against a
-// non-local database. This prevents accidental data loss if someone has
-// dev/production credentials in their .env and runs the test suite.
+// Never run integration tests against a non-local (dev/prod) database.
 if (typeof window === "undefined" && !isDatabaseLocal()) {
   throw new Error(
     `Integration tests refused: DATABASE_URL does not point to localhost.\n` +
@@ -15,10 +11,8 @@ if (typeof window === "undefined" && !isDatabaseLocal()) {
   );
 }
 
-// Workaround for vitest - mock HTMLDialogElement methods
-// https://github.com/jsdom/jsdom/issues/3294
+// Browser APIs jsdom lacks. Skipped in `@vitest-environment node` tests.
 beforeAll(() => {
-  // Server/router integration tests run with `@vitest-environment node`, where window is undefined.
   if (typeof window === "undefined") return;
 
   HTMLDialogElement.prototype.show = vi.fn(function (this: HTMLDialogElement) {
@@ -55,4 +49,28 @@ beforeAll(() => {
       dispatchEvent: vi.fn(),
     })),
   });
+  // Radix (dialog/select/popper) observes layout.
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+
+  // Radix Select checks pointer capture and scrolls options into view.
+  Object.defineProperty(Element.prototype, "hasPointerCapture", {
+    writable: true,
+    value: vi.fn(() => false),
+  });
+  Object.defineProperty(Element.prototype, "setPointerCapture", {
+    writable: true,
+    value: vi.fn(),
+  });
+  Object.defineProperty(Element.prototype, "releasePointerCapture", {
+    writable: true,
+    value: vi.fn(),
+  });
+  Element.prototype.scrollIntoView = vi.fn();
 });

@@ -1,12 +1,10 @@
-import { useState } from "react";
-import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import toast from "react-hot-toast";
-import TableRow from "@/components/TableRow";
-import TableCell from "@/components/TableCell";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { Button } from "@/components/interactive/Button/Button";
-import { ReferralRun } from "@/db/schema";
+import { Pencil, Trash2 } from "lucide-react";
+import { useAppForm } from "@/components/form/app-form";
+import { ConfirmDialog } from "@/components/interactive/ConfirmDialog";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import type { ReferralRun } from "@/db/schema";
+import { useInlineEntityForm } from "@/hooks/useInlineEntityForm";
 import {
   formatRunDate,
   formatRunTime,
@@ -17,169 +15,149 @@ import {
   type UpdateReferralRunInput,
 } from "@/server/schemas/referralRuns";
 import { trpc } from "@/utils/trpc";
-import DeleteRunModal from "./DeleteRunModal";
 
-export default function RunRow(run: ReferralRun) {
-  const [isEditing, setIsEditing] = useState<boolean>(false);
-  const [isDeleting, setIsDeleting] = useState<boolean>(false);
-
-  const label = `${formatRunDate(run.date)} ${formatRunTime(run.time)}`;
-  const savedValues: UpdateReferralRunInput = {
+function toFormValues(run: ReferralRun): UpdateReferralRunInput {
+  return {
     id: run.id,
     date: run.date,
     time: toTimeInputValue(run.time),
     isAcceptingNewReferrals: run.isAcceptingNewReferrals,
   };
+}
 
-  const form = useForm<UpdateReferralRunInput>({
-    resolver: zodResolver(updateReferralRunFormInput(run.date)),
-    values: savedValues,
+export default function RunRow(run: ReferralRun) {
+  const label = `${formatRunDate(run.date)} ${formatRunTime(run.time)}`;
+  const form = useAppForm({
+    defaultValues: toFormValues(run),
+    validators: {
+      onChange: updateReferralRunFormInput(run.date),
+    },
   });
 
   const utils = trpc.useUtils();
-  const updateMutation = trpc.referralRunsRouter.update.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully updated!");
-      utils.referralRunsRouter.list.invalidate();
-      setIsEditing(false);
+  const editor = useInlineEntityForm(form, {
+    update: {
+      useMutation: trpc.referralRunsRouter.update.useMutation,
+      toVariables: (values: UpdateReferralRunInput) =>
+        updateReferralRunFormInput(run.date).parse(values),
+      successMessage: "Successfully updated!",
+      errorMessage: "An error has occurred.",
+      invalidate: () => utils.referralRunsRouter.list.invalidate(),
     },
-    onError: (err) => {
-      console.error(err);
-      toast.error(
-        err.data?.code === "CONFLICT" ? err.message : "An error has occurred.",
-      );
-    },
-  });
-
-  const deleteMutation = trpc.referralRunsRouter.delete.useMutation({
-    onSuccess: () => {
-      toast.success("Successfully deleted.");
-      utils.referralRunsRouter.list.invalidate();
-      setIsDeleting(false);
-    },
-    onError: (err) => {
-      console.error(err);
-      toast.error(
-        err.data?.code === "CONFLICT"
-          ? err.message
-          : "Unable to delete referral run.",
-      );
-      setIsDeleting(false);
+    delete: {
+      useMutation: trpc.referralRunsRouter.delete.useMutation,
+      toVariables: () => ({ id: run.id }),
+      successMessage: "Successfully deleted.",
+      errorMessage: "Unable to delete referral run.",
+      invalidate: () => utils.referralRunsRouter.list.invalidate(),
     },
   });
-
-  function cancelEdit() {
-    form.reset();
-    setIsEditing(false);
-  }
-
-  // Read during render: React Hook Form only tracks the form state it sees
-  // read, so reading isDirty first in the submit handler would miss changes.
-  const { isDirty } = form.formState;
-
-  const handleSubmit: SubmitHandler<UpdateReferralRunInput> = (data) => {
-    if (!isDirty) {
-      toast.error("No form field changed!");
-      return;
-    }
-
-    updateMutation.mutate({ ...data, id: run.id });
-  };
-
-  const isSaving = updateMutation.isPending;
 
   return (
-    <TableRow>
-      {/* The editing cells sit under FormProvider and the read-only ones under
-          a fragment, so React swaps the whole row rather than reusing the
-          read-only (controlled) checkbox as the registered (uncontrolled) one. */}
-      {isEditing ? (
-        <FormProvider {...form}>
-          <TableCell>
-            <RHFInput
-              name="date"
-              label=""
-              type="date"
-              aria-label={`${label} date`}
-              className="text-sm font-medium text-slate-900"
-            />
-          </TableCell>
-          <TableCell>
-            <RHFInput
-              name="time"
-              label=""
-              type="time"
-              aria-label={`${label} time`}
-              className="text-sm font-medium text-slate-900"
-            />
-          </TableCell>
-          <TableCell>
-            <input
-              type="checkbox"
-              aria-label={`${label} is active`}
-              className="h-4 w-4 accent-blue-500 cursor-pointer"
-              {...form.register("isAcceptingNewReferrals")}
-            />
-          </TableCell>
-          <TableCell>
-            <div className="flex gap-2">
-              <Button
-                colour="emerald"
-                disabled={isSaving}
-                onClick={() => form.handleSubmit(handleSubmit)()}
-                title={isSaving ? "Saving..." : "Save"}
+    <TableRow className="border-border/70 hover:bg-accent/50">
+      <TableCell className="px-3 py-1.5 text-sm font-medium">
+        {editor.isEditing ? (
+          <form.AppField name="date">
+            {(field) => (
+              <field.TextField
+                label=""
+                type="date"
+                aria-label={`${label} date`}
+                labelClassName="sr-only"
               />
-              <Button colour="red" onClick={cancelEdit} title="Cancel" />
-            </div>
-          </TableCell>
-        </FormProvider>
-      ) : (
-        <>
-          <TableCell>
-            <span className="text-sm font-medium text-slate-900">
-              {formatRunDate(run.date)}
-            </span>
-          </TableCell>
-          <TableCell>
-            <span className="text-sm font-medium text-slate-900">
-              {formatRunTime(run.time)}
-            </span>
-          </TableCell>
-          <TableCell>
-            <input
-              type="checkbox"
-              aria-label={`${label} is active`}
-              aria-readonly
-              checked={run.isAcceptingNewReferrals}
-              disabled
-              readOnly
-              className="h-4 w-4 accent-blue-500"
+            )}
+          </form.AppField>
+        ) : (
+          formatRunDate(run.date)
+        )}
+      </TableCell>
+      <TableCell className="px-3 py-1.5 text-sm font-medium">
+        {editor.isEditing ? (
+          <form.AppField name="time">
+            {(field) => (
+              <field.TextField
+                label=""
+                type="time"
+                aria-label={`${label} time`}
+                labelClassName="sr-only"
+              />
+            )}
+          </form.AppField>
+        ) : (
+          formatRunTime(run.time)
+        )}
+      </TableCell>
+      <TableCell className="px-3 py-1.5">
+        {editor.isEditing ? (
+          <form.AppField name="isAcceptingNewReferrals">
+            {(field) => (
+              <input
+                type="checkbox"
+                aria-label={`${label} is active`}
+                className="size-4 cursor-pointer accent-primary touch:size-5"
+                checked={field.state.value === true}
+                onChange={(e) => field.handleChange(e.target.checked)}
+                onBlur={field.handleBlur}
+              />
+            )}
+          </form.AppField>
+        ) : (
+          <input
+            type="checkbox"
+            aria-label={`${label} is active`}
+            aria-readonly
+            checked={run.isAcceptingNewReferrals}
+            disabled
+            readOnly
+            className="size-4 accent-primary"
+          />
+        )}
+      </TableCell>
+      <TableCell className="px-3 py-1.5">
+        <div className="flex gap-2">
+          {editor.isEditing ? (
+            <>
+              <Button disabled={editor.isUpdatePending} onClick={editor.save}>
+                {editor.isUpdatePending ? "Saving..." : "Save"}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!editor.canCancel}
+                onClick={editor.cancelEdit}
+              >
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={editor.startEdit}>
+                <Pencil aria-hidden />
+                Edit
+              </Button>
+              <Button variant="destructive" onClick={editor.requestDelete}>
+                <Trash2 aria-hidden />
+                Delete
+              </Button>
+            </>
+          )}
+          {editor.isDeleting ? (
+            <ConfirmDialog
+              title="Confirm Deletion?"
+              rows={[
+                ["Date:", formatRunDate(run.date)],
+                ["Time:", formatRunTime(run.time)],
+                ["Active:", run.isAcceptingNewReferrals ? "Yes" : "No"],
+              ]}
+              isPending={editor.isDeletePending}
+              confirmTitle="Delete Run"
+              pendingTitle="Deleting..."
+              confirmColour="red"
+              onCancel={editor.closeDelete}
+              onConfirm={editor.confirmDelete}
             />
-          </TableCell>
-          <TableCell>
-            <div className="flex gap-2">
-              <Button
-                colour="emerald"
-                onClick={() => setIsEditing(true)}
-                title="Edit"
-              />
-              <Button
-                colour="red"
-                onClick={() => setIsDeleting(true)}
-                title="Delete"
-              />
-              {isDeleting && (
-                <DeleteRunModal
-                  run={run}
-                  isDeleting={deleteMutation.isPending}
-                  onCancel={() => setIsDeleting(false)}
-                  onConfirm={() => deleteMutation.mutate({ id: run.id })}
-                />
-              )}
-            </div>
-          </TableCell>
-        </>
-      )}
+          ) : null}
+        </div>
+      </TableCell>
     </TableRow>
   );
 }

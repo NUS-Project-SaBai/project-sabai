@@ -1,113 +1,120 @@
-import { useState } from "react";
-import type { FieldValues, UseFormReturn } from "react-hook-form";
-import toast from "react-hot-toast";
+import { type AnyFormApi } from "@tanstack/react-form";
+import { toast } from "sonner";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  inlineEditMachine,
+  isConfirmingDelete,
+  isInlineEditing,
+} from "@/lib/machines/inlineEdit";
+import { hasChanges, NOTHING_CHANGED_MESSAGE } from "@/lib/machines/saveDialog";
 import {
   useFormMutation,
   type FormMutationHook,
-  type ToastTarget,
+  type FormMutationOptions,
 } from "./useFormMutation";
 
-export type InlineMutationConfig<TValues extends FieldValues, TVariables> = {
-  useMutation: FormMutationHook<TVariables>;
-  /** Maps the current form values to the mutation's input. */
-  toVariables: (values: TValues) => TVariables;
-  successMessage: string;
-  errorMessage: string;
-  invalidate?: () => void | Promise<unknown>;
-  successToast?: ToastTarget;
-  errorToast?: ToastTarget;
-};
-
-export type InlineDeleteConfig<TVariables> = {
-  useMutation: FormMutationHook<TVariables>;
-  /** Builds the delete input (usually just the row id). */
-  toVariables: () => TVariables;
-  successMessage: string;
-  errorMessage: string;
-  invalidate?: () => void | Promise<unknown>;
-  successToast?: ToastTarget;
-  errorToast?: ToastTarget;
-};
+type MutationConfig<TVariables> = Pick<
+  FormMutationOptions,
+  "successMessage" | "errorMessage" | "invalidate"
+> & { useMutation: FormMutationHook<TVariables> };
 
 /**
- * Shared inline-row edit machine: view/edit/delete state, dirty detection,
- * pending gating, cancel-restore, toasts and cache invalidation.
+ * View/edit/delete state for an editable table row backed by its own form.
+ * States: `src/lib/machines/inlineEdit.ts`.
  *
- * Each row supplies its own form (schema + defaults from
- * `@/lib/validation/*`) and payload mappers, keeping the JSX a thin layout
- * adapter while the behaviour stays identical across entities.
- *
- * Behaviour notes:
- * - Save is gated by the mutation's `isPending`, not `formState.isSubmitting`,
- *   so the button stays disabled for the whole network call.
- * - Change detection uses `formState.isDirty`, which compares against the
- *   trimmed form defaults (so nullable columns and string/number coercions
- *   cannot produce false "changed" results).
- * - A failed update keeps the row in edit mode and keeps the user's values so
- *   they can retry; only a successful update leaves edit mode.
+ * - Save is one request per click: the row is `saving` from the click,
+ *   through validation and the request, until the refreshed row is back.
+ * - Cancel is disabled while saving; a failed update stays in edit mode with
+ *   the user's values so they can retry.
+ * - The delete confirmation cannot be dismissed while the delete runs.
  */
 export function useInlineEntityForm<
-  TValues extends FieldValues,
+  TValues,
   TUpdateVariables,
   TDeleteVariables,
 >(
-  form: UseFormReturn<TValues>,
+  form: AnyFormApi,
   config: {
-    update: InlineMutationConfig<TValues, TUpdateVariables>;
-    delete: InlineDeleteConfig<TDeleteVariables>;
-    /** Defaults to "No form field changed!". */
-    noChangesMessage?: string;
+    update: MutationConfig<TUpdateVariables> & {
+      toVariables: (values: TValues) => TUpdateVariables;
+    };
+    delete: MutationConfig<TDeleteVariables> & {
+      toVariables: () => TDeleteVariables;
+    };
   },
 ) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  // Reading `isDirty` subscribes the row to dirty changes, so the value is
-  // fresh when Save runs (and the button re-renders when it flips).
-  const { isDirty } = form.formState;
+  const [state, send] = useMachine(inlineEditMachine);
 
   const updateMutation = useFormMutation(config.update.useMutation, {
     successMessage: config.update.successMessage,
     errorMessage: config.update.errorMessage,
-    invalidate: config.update.invalidate,
-    successToast: config.update.successToast,
-    errorToast: config.update.errorToast,
-    onSuccess: () => setIsEditing(false),
+    onSuccess: () => {
+      // Leave edit mode once the refreshed row is back, so the row never
+      // flashes its old values; then re-sync the form with it.
+      void Promise.resolve(config.update.invalidate?.())
+        .catch(() => undefined)
+        .finally(() => {
+          form.reset();
+          send({ type: "saved" });
+        });
+    },
+    onError: () => send({ type: "saveFailed" }),
   });
 
   const deleteMutation = useFormMutation(config.delete.useMutation, {
     successMessage: config.delete.successMessage,
     errorMessage: config.delete.errorMessage,
     invalidate: config.delete.invalidate,
-    successToast: config.delete.successToast,
-    errorToast: config.delete.errorToast,
-    // Close the dialog once the request settles, whatever the outcome.
-    onSuccess: () => setIsDeleting(false),
-    onError: () => setIsDeleting(false),
-    onSettled: () => setIsDeleting(false),
+    onSuccess: () => send({ type: "deleted" }),
+    onError: () => send({ type: "deleteFailed" }),
   });
 
-  const save = form.handleSubmit((values) => {
-    if (!isDirty) {
-      toast.error(config.noChangesMessage ?? "No form field changed!");
+  const save = () => {
+    if (state.kind !== "editing") return;
+    if (!hasChanges(form.state.values, form.options.defaultValues)) {
+      toast.error(NOTHING_CHANGED_MESSAGE);
       return;
     }
 
-    updateMutation.mutate(config.update.toVariables(values));
-  });
+    send({ type: "save" });
+    void (async () => {
+      // Validate as `handleSubmit` would, so errors land under each control.
+      await form.validateAllFields("submit");
+      await form.validate("submit");
+      if (!form.state.isFieldsValid || !form.state.isValid) {
+        send({ type: "invalid" });
+        return;
+      }
+
+      updateMutation.mutate(
+        config.update.toVariables(form.state.values as TValues),
+      );
+    })();
+  };
 
   return {
-    isEditing,
-    isDeleting,
-    isUpdatePending: updateMutation.isPending,
-    isDeletePending: deleteMutation.isPending,
-    startEdit: () => setIsEditing(true),
+    state,
+    isEditing: isInlineEditing(state),
+    isDeleting: isConfirmingDelete(state),
+    isUpdatePending: state.kind === "saving",
+    isDeletePending: state.kind === "deleting",
+    /** Cancel would discard edits; not while they are being saved. */
+    canCancel: state.kind === "editing",
+    startEdit: () => send({ type: "edit" }),
     cancelEdit: () => {
+      if (state.kind !== "editing") return;
       form.reset();
-      setIsEditing(false);
+      send({ type: "cancel" });
     },
-    requestDelete: () => setIsDeleting(true),
-    closeDelete: () => setIsDeleting(false),
+    requestDelete: () => send({ type: "requestDelete" }),
+    closeDelete: () => {
+      if (state.kind === "confirmDelete") send({ type: "cancel" });
+    },
     save,
-    confirmDelete: () => deleteMutation.mutate(config.delete.toVariables()),
+    confirmDelete: () => {
+      if (state.kind !== "confirmDelete") return;
+      send({ type: "confirm" });
+      deleteMutation.mutate(config.delete.toVariables());
+    },
   };
 }

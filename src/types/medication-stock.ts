@@ -15,11 +15,7 @@ export const stockStatusDropdown = stockPageStatusValues.map((status) => ({
   value: status,
 }));
 
-/**
- * Values as they arrive from the create-stock form controls: the brand select
- * and date input hand back strings, so the numeric/date fields are coerced
- * before the mutation is called.
- */
+/** Create-stock form values; the brand select and date input yield strings. */
 export const createStockFormSchema = z.object({
   medicationBrandId: z.coerce
     .number()
@@ -28,7 +24,11 @@ export const createStockFormSchema = z.object({
   quantity: z.coerce.number().pipe(positiveQuantity),
   expiry: z.coerce.date(),
   location: z.string().min(1, "Missing Location!"),
-  stockStatus: z.enum(stockPageStatusValues),
+  // The select starts unanswered (""), so the form value is honest about it;
+  // the pipe rejects "" and narrows the output to a real status.
+  stockStatus: z
+    .union([z.literal(""), z.enum(stockPageStatusValues)])
+    .pipe(z.enum(stockPageStatusValues, { message: "Missing Status!" })),
   remarks: z.string().optional(),
 });
 
@@ -57,6 +57,7 @@ export type SplitChild = Omit<
   stockStatus: SplitPayload["stockStatus"];
 };
 
+/** A status staff may set (see `STAFF_SETTABLE_STOCK_STATUSES`). */
 export const StockStatusSchema = z
   .enum(MEDICATION_STATUS_VALUES)
   .refine((status) => !isStockLocked(status), {

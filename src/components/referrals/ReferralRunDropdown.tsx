@@ -1,5 +1,5 @@
-import toast from "react-hot-toast";
-import { HiChevronDown } from "react-icons/hi2";
+import { ChevronDown } from "lucide-react";
+import { toast } from "sonner";
 import { formatRunDate, formatRunTime } from "@/lib/utils/referralRun";
 import { trpc } from "@/utils/trpc";
 
@@ -57,7 +57,7 @@ export function ReferralRunDropdown({
               e.target.value === NOT_SCHEDULED ? null : Number(e.target.value),
           })
         }
-        className="w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-9 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:cursor-wait disabled:bg-slate-100 disabled:text-slate-500"
+        className="w-full cursor-pointer appearance-none border border-border bg-background py-2 pl-3 pr-9 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-wait disabled:bg-muted disabled:text-muted-foreground"
       >
         <option value={NOT_SCHEDULED}>Not scheduled</option>
         {options.map((option) => (
@@ -66,7 +66,7 @@ export function ReferralRunDropdown({
           </option>
         ))}
       </select>
-      <HiChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
     </label>
   );
 }

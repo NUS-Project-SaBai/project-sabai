@@ -1,11 +1,13 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
 import {
   assertBreadcrumbs,
   assertLoadingSpinner,
+  findToast,
 } from "@/__tests__/utils/helper-functions";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import ScanFacePage from "@/pages/scan-face";
 import Webcam from "react-webcam";
 import {
@@ -31,7 +33,6 @@ vi.mock("@/lib/context/VillageCodeContext", () => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockUseVillageCode = useVillageCode as any;
 
-// Mock tRPC
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(() => ({
@@ -70,17 +71,62 @@ vi.mock("@/utils/trpc", () => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTrpc = trpc as any;
 
-// instead of data:image/jpeg;base64,qioweqowiejioqwjeoiqwoeojqwe...
-// this is the imgSrc variable that the codebase uses after webcam capture
-// test libaries can't do this because there's no live video feed, so we
-// overwrite the prototype here so that imgSrc is flipped
-// to an actual string to simulate picture taking
+// Radix Select observes layout and captures pointers; jsdom lacks the APIs.
+beforeAll(() => {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+  // jsdom has no camera API, which the webcam reports as an error; a camera
+  // that never answers keeps it live.
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: { getUserMedia: () => new Promise(() => {}) },
+  });
+});
+
+async function selectMaleGender(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("combobox", { name: /Gender/ }));
+  await user.click(await screen.findByRole("option", { name: "Male" }));
+}
+
+// jsdom has no live video feed, so stub the captured image.
 Webcam.prototype.getScreenshot = () =>
   "data:image/jpeg;base64,mock-string-data";
 
+type MutationOptions = {
+  onSuccess?: (data?: unknown, variables?: unknown) => void;
+  onError?: (error: unknown) => void;
+};
+
+/**
+ * Mocks a tRPC mutation hook. Outcomes go through the options given to the
+ * hook (`useMutation({ onSuccess })`), as the screens rely on them.
+ */
+function mockMutation(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  hook: any,
+  answer?: (input: unknown, options: MutationOptions) => void,
+  extra: Record<string, unknown> = {},
+) {
+  const mutate = vi.fn();
+  hook.mockImplementation((options: MutationOptions = {}) => {
+    mutate.mockImplementation((input: unknown) => answer?.(input, options));
+    return { mutate, isPending: false, ...extra };
+  });
+  return mutate;
+}
+
 describe("ScanFacePage", () => {
   beforeEach(() => {
-    toast.dismissAll();
+    toast.dismiss();
 
     mockTrpc.useUtils.mockImplementation(() => ({
       patientsRouter: { invalidate: vi.fn() },
@@ -158,6 +204,16 @@ describe("ScanFacePage", () => {
     // Then: the webcam and capture button are visible
     expect(document.getElementById("webcam")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Capture" })).toBeInTheDocument();
+  });
+
+  it("switches between the back and front cameras", async () => {
+    const user = userEvent.setup();
+    render(<ScanFacePage />);
+
+    const switchButton = screen.getByRole("button", { name: "Switch camera" });
+    expect(switchButton).toHaveAttribute("title", "Switch to the front camera");
+    await user.click(switchButton);
+    expect(switchButton).toHaveAttribute("title", "Switch to the back camera");
   });
 
   it("changes the button from 'Capture' to 'Retake Photo' when button is clicked", async () => {
@@ -260,9 +316,9 @@ describe("ScanFacePage", () => {
       container.querySelector('input[name="drugAllergy"]'),
     ).toBeInTheDocument();
 
-    expect(screen.getByText("Has POOR Card?")).toBeInTheDocument();
-    expect(screen.getByText("Has BS2 Card?")).toBeInTheDocument();
-    expect(screen.getByText("Has Sabai Card?")).toBeInTheDocument();
+    expect(screen.getByText("POOR card")).toBeInTheDocument();
+    expect(screen.getByText("BS2 card")).toBeInTheDocument();
+    expect(screen.getByText("Sabai card")).toBeInTheDocument();
 
     expect(
       screen.getByRole("button", { name: "Create New Patient" }),
@@ -303,14 +359,13 @@ describe("ScanFacePage", () => {
       'input[name="drugAllergy"]',
     );
     const dobInput = container.querySelector('input[name="dateOfBirth"]');
-    const genderSelect = container.querySelector('select[name="gender"]');
 
     await user.type(nameInput!, "Valid name");
     await user.type(identificationNumberInput!, "Valid id");
     await user.type(contactNoInput!, "1234567");
     await user.type(drugAllergyInput!, "drug allergies");
     await user.type(dobInput!, "2000-10-10");
-    await user.selectOptions(genderSelect!, "male");
+    await selectMaleGender(user);
 
     // When: "Create New Patient" is clicked without a village code selected
     await user.click(
@@ -318,7 +373,7 @@ describe("ScanFacePage", () => {
     );
 
     // Then: an error toast is shown prompting the user to select a village code
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please select a village code before submitting.",
     );
   });
@@ -354,14 +409,13 @@ describe("ScanFacePage", () => {
       'input[name="drugAllergy"]',
     );
     const dobInput = container.querySelector('input[name="dateOfBirth"]');
-    const genderSelect = container.querySelector('select[name="gender"]');
 
     await user.type(nameInput!, "Valid name");
     await user.type(identificationNumberInput!, "Valid id");
     await user.type(contactNoInput!, "1234567");
     await user.type(drugAllergyInput!, "drug allergies");
     await user.type(dobInput!, "2000-10-10");
-    await user.selectOptions(genderSelect!, "male");
+    await selectMaleGender(user);
 
     const createButton = screen.getByRole("button", {
       name: "Create New Patient",
@@ -372,7 +426,7 @@ describe("ScanFacePage", () => {
     await user.click(createButton);
 
     // Then: an error toast is shown prompting the user to capture an image
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please capture a face image before submitting.",
     );
   });
@@ -384,6 +438,16 @@ describe("ScanFacePage", () => {
 
     expect(webcam).toBeInTheDocument();
     expect(captureButton).toBeInTheDocument();
+  });
+
+  it("switches between the back and front cameras", async () => {
+    const user = userEvent.setup();
+    render(<ScanFacePage />);
+
+    const switchButton = screen.getByRole("button", { name: "Switch camera" });
+    expect(switchButton).toHaveAttribute("title", "Switch to the front camera");
+    await user.click(switchButton);
+    expect(switchButton).toHaveAttribute("title", "Switch to the back camera");
   });
 
   it("changes the button from 'Capture' to 'Retake Photo' when button is clicked", async () => {
@@ -479,6 +543,8 @@ describe("ScanFacePage", () => {
 
   it("disables the registration button and displays a loading message while registering patients", async () => {
     const user = userEvent.setup();
+    // A village is selected, so the submit reaches the request.
+    selectVillage(1);
 
     // Given: the registration form is fully filled and submitted
     mockTrpc.villageCodesRouter.list.useQuery.mockReturnValue({
@@ -508,14 +574,13 @@ describe("ScanFacePage", () => {
       'input[name="drugAllergy"]',
     );
     const dobInput = container.querySelector('input[name="dateOfBirth"]');
-    const genderSelect = container.querySelector('select[name="gender"]');
 
     await user.type(nameInput!, "Valid name");
     await user.type(identificationNumberInput!, "Valid id");
     await user.type(contactNoInput!, "1234567");
     await user.type(drugAllergyInput!, "drug allergies");
     await user.type(dobInput!, "2000-10-10");
-    await user.selectOptions(genderSelect!, "male");
+    await selectMaleGender(user);
 
     const createButton = screen.getByRole("button", {
       name: "Create New Patient",
@@ -591,7 +656,7 @@ describe("ScanFacePage", () => {
     });
   });
 
-  it("displays a table of matching patients when AWS returns results", async () => {
+  it("lists matching patients, each with one Start Visit action", async () => {
     const user = userEvent.setup();
 
     // Given: the face search returns multiple patient matches
@@ -602,8 +667,22 @@ describe("ScanFacePage", () => {
         isPending: false,
         isError: false,
         data: [
-          { id: 1, name: "John Doe", patientImageUrl: null },
-          { id: 2, name: "Jane Smith", patientImageUrl: null },
+          {
+            id: 1,
+            name: "John Doe",
+            patientImageUrl: null,
+            dateOfBirth: new Date("1990-01-01"),
+            gender: "male",
+            drugAllergy: "Penicillin",
+          },
+          {
+            id: 2,
+            name: "Jane Smith",
+            patientImageUrl: null,
+            dateOfBirth: new Date("1985-06-15"),
+            gender: "female",
+            drugAllergy: "None",
+          },
         ],
       },
     );
@@ -613,14 +692,26 @@ describe("ScanFacePage", () => {
     // When: the capture button is clicked
     await user.click(screen.getByRole("button", { name: "Capture" }));
 
-    // Then: a table of matching patients is displayed
-    await waitFor(() => {
-      expect(screen.getByText("Found matches:")).toBeInTheDocument();
-      expect(screen.getByText("John Doe")).toBeInTheDocument();
-      expect(screen.getByText("Jane Smith")).toBeInTheDocument();
-      expect(screen.getByText("0001")).toBeInTheDocument();
-      expect(screen.getByText("0002")).toBeInTheDocument();
-    });
+    // Then: each match is a row with its ID, age/sex, allergy and one action
+    const list = await screen.findByRole("list", { name: "Matching patients" });
+    expect(
+      screen.getByRole("heading", { name: "Face matches" }),
+    ).toBeInTheDocument();
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).getByText("John Doe")).toBeInTheDocument();
+    expect(within(list).getByText("Jane Smith")).toBeInTheDocument();
+    expect(within(list).getByText("0001")).toBeInTheDocument();
+    expect(within(list).getByText("0002")).toBeInTheDocument();
+    expect(within(list).getByText(/y M$/)).toBeInTheDocument();
+    expect(
+      within(list).getByText("Drug allergy: Penicillin"),
+    ).toBeInTheDocument();
+    expect(
+      within(list).getByRole("link", { name: "John Doe" }),
+    ).toHaveAttribute("href", "/patient/1");
+    expect(
+      within(list).getAllByRole("button", { name: /^Start Visit for/ }),
+    ).toHaveLength(2);
   });
 
   it("asks for a village code before creating a visit from a match", async () => {
@@ -649,10 +740,12 @@ describe("ScanFacePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Capture" }));
     await user.click(
-      await screen.findByRole("button", { name: "Create Visit" }),
+      await screen.findByRole("button", {
+        name: "Start Visit for John Doe",
+      }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please select a village code before submitting.",
     );
     expect(mutate).not.toHaveBeenCalled();
@@ -692,22 +785,24 @@ describe("ScanFacePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Capture" }));
     await user.click(
-      await screen.findByRole("button", { name: "Create Visit" }),
+      await screen.findByRole("button", {
+        name: "Start Visit for John Doe",
+      }),
     );
 
     const confirmButton = await screen.findByRole("button", {
-      name: "Confirm",
+      name: "Start Another Visit",
     });
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "John Doe already has a visit",
+    );
     expect(mutate).not.toHaveBeenCalled();
 
     await user.click(confirmButton);
-    expect(mutate).toHaveBeenCalledWith(
-      { patientId: 1, villageCodeId: 1 },
-      expect.any(Object),
-    );
+    expect(mutate).toHaveBeenCalledWith({ patientId: 1, villageCodeId: 1 });
   });
 
-  it("displays a 'Register New Patient Instead' button when matches are found", async () => {
+  it("offers 'Register New Patient' when matches are found", async () => {
     const user = userEvent.setup();
 
     // Given: the face search returns at least one match
@@ -726,15 +821,15 @@ describe("ScanFacePage", () => {
     // When: the capture button is clicked
     await user.click(screen.getByRole("button", { name: "Capture" }));
 
-    // Then: the "Register New Patient Instead" button is shown alongside the results
+    // Then: the "Register New Patient" button is shown alongside the results
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: "Register New Patient Instead" }),
+        screen.getByRole("button", { name: "Register New Patient" }),
       ).toBeInTheDocument();
     });
   });
 
-  it("switches to registration form when 'Register New Patient Instead' is clicked", async () => {
+  it("switches to the registration form from the matches", async () => {
     const user = userEvent.setup();
 
     // Given: the face search returned matches and the results are displayed
@@ -761,12 +856,12 @@ describe("ScanFacePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Capture" }));
     await waitFor(() =>
-      screen.getByRole("button", { name: "Register New Patient Instead" }),
+      screen.getByRole("button", { name: "Register New Patient" }),
     );
 
-    // When: "Register New Patient Instead" is clicked
+    // When: "Register New Patient" is clicked
     await user.click(
-      screen.getByRole("button", { name: "Register New Patient Instead" }),
+      screen.getByRole("button", { name: "Register New Patient" }),
     );
 
     // Then: the registration form is displayed
@@ -781,15 +876,15 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
 
     let capturedOnSuccess: (() => void) | undefined;
-    const mockMutate = vi.fn((_data, callbacks) => {
-      capturedOnSuccess = callbacks?.onSuccess;
-    });
 
     // Given: the registration form is fully filled and submitted successfully
-    mockTrpc.patientsRouter.create.useMutation.mockReturnValue({
-      mutate: mockMutate,
-      isPending: false,
-    });
+    mockMutation(
+      mockTrpc.patientsRouter.create.useMutation,
+      (_input, options) => {
+        capturedOnSuccess = () =>
+          options.onSuccess?.({ id: 7, name: "John Doe" });
+      },
+    );
 
     mockUseVillageCode.mockReturnValue({
       selectedVillageCodeId: 1,
@@ -830,10 +925,7 @@ describe("ScanFacePage", () => {
       container.querySelector('input[name="dateOfBirth"]')!,
       "2000-01-01",
     );
-    await user.selectOptions(
-      container.querySelector('select[name="gender"]')!,
-      "male",
-    );
+    await selectMaleGender(user);
 
     await user.click(
       screen.getByRole("button", { name: "Create New Patient" }),
@@ -843,7 +935,7 @@ describe("ScanFacePage", () => {
     act(() => capturedOnSuccess?.());
 
     // Then: a success toast is shown and the form resets to the webcam view
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Patient created successfully!",
     );
     expect(document.getElementById("webcam")).toBeInTheDocument();
@@ -853,15 +945,14 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
 
     let capturedOnError: ((error: unknown) => void) | undefined;
-    const mockMutate = vi.fn((_data, callbacks) => {
-      capturedOnError = callbacks?.onError;
-    });
 
     // Given: the registration form is fully filled and submitted
-    mockTrpc.patientsRouter.create.useMutation.mockReturnValue({
-      mutate: mockMutate,
-      isPending: false,
-    });
+    mockMutation(
+      mockTrpc.patientsRouter.create.useMutation,
+      (_input, options) => {
+        capturedOnError = options.onError;
+      },
+    );
 
     mockUseVillageCode.mockReturnValue({
       selectedVillageCodeId: 1,
@@ -902,10 +993,7 @@ describe("ScanFacePage", () => {
       container.querySelector('input[name="dateOfBirth"]')!,
       "2000-01-01",
     );
-    await user.selectOptions(
-      container.querySelector('select[name="gender"]')!,
-      "male",
-    );
+    await selectMaleGender(user);
 
     await user.click(
       screen.getByRole("button", { name: "Create New Patient" }),
@@ -915,7 +1003,7 @@ describe("ScanFacePage", () => {
     act(() => capturedOnError?.(new Error("Server error")));
 
     // Then: an error toast is shown
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Failed to create patient. Please try again.",
     );
   });
@@ -1034,9 +1122,10 @@ describe("ScanFacePage", () => {
     await user.type(search, "Ada");
 
     expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
-    expect(screen.getByText("ID: 0012 • ID-99")).toBeInTheDocument();
+    expect(screen.getByText("PC0012")).toBeInTheDocument();
+    expect(screen.getByText("ID-99")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Update face" }),
+      screen.getByRole("button", { name: "Update Face for Ada Lovelace" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Grace Hopper")).not.toBeInTheDocument();
 
@@ -1061,7 +1150,7 @@ describe("ScanFacePage", () => {
       await screen.findByText("No matching patients found."),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Update face" }),
+      screen.queryByRole("button", { name: /^Update Face for/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -1069,15 +1158,10 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
     selectVillage(1);
     mockPatientSearch();
-    const mutate = vi.fn(
-      (_input: unknown, options: { onSuccess: () => void }) => {
-        options.onSuccess();
-      },
+    const mutate = mockMutation(
+      mockTrpc.patientsRouter.updateFace.useMutation,
+      (_input, options) => options.onSuccess?.(),
     );
-    mockTrpc.patientsRouter.updateFace.useMutation.mockReturnValue({
-      mutate,
-      isPending: false,
-    });
 
     render(
       <VillageCodeProvider>
@@ -1089,18 +1173,15 @@ describe("ScanFacePage", () => {
     await openLinkExistingPatient(user);
     await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
     await user.click(
-      await screen.findByRole("button", { name: "Update face" }),
+      await screen.findByRole("button", { name: /^Update Face for/ }),
     );
 
-    expect(mutate).toHaveBeenCalledWith(
-      {
-        id: 12,
-        patientImage: capturedImage,
-        villageCodeId: 1,
-      },
-      expect.any(Object),
-    );
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(mutate).toHaveBeenCalledWith({
+      id: 12,
+      patientImage: capturedImage,
+      villageCodeId: 1,
+    });
+    expect(await findToast()).toHaveTextContent(
       "Face updated and visit created successfully!",
     );
     expect(
@@ -1112,17 +1193,14 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
     selectVillage(1);
     mockPatientSearch();
-    mockTrpc.patientsRouter.updateFace.useMutation.mockReturnValue({
-      mutate: vi.fn(
-        (_input: unknown, options: { onError: (error: unknown) => void }) => {
-          options.onError({
-            message: "boom",
-            data: { code: "INTERNAL_SERVER_ERROR" },
-          });
-        },
-      ),
-      isPending: false,
-    });
+    mockMutation(
+      mockTrpc.patientsRouter.updateFace.useMutation,
+      (_input, options) =>
+        options.onError?.({
+          message: "boom",
+          data: { code: "INTERNAL_SERVER_ERROR" },
+        }),
+    );
 
     render(
       <VillageCodeProvider>
@@ -1134,14 +1212,14 @@ describe("ScanFacePage", () => {
     await openLinkExistingPatient(user);
     await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
     await user.click(
-      await screen.findByRole("button", { name: "Update face" }),
+      await screen.findByRole("button", { name: /^Update Face for/ }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Failed to update face. Please try again.",
     );
     expect(
-      screen.getByRole("button", { name: "Update face" }),
+      screen.getByRole("button", { name: /^Update Face for/ }),
     ).toBeInTheDocument();
   });
 
@@ -1149,17 +1227,14 @@ describe("ScanFacePage", () => {
     const user = userEvent.setup();
     selectVillage(1);
     mockPatientSearch();
-    mockTrpc.patientsRouter.updateFace.useMutation.mockReturnValue({
-      mutate: vi.fn(
-        (_input: unknown, options: { onError: (error: unknown) => void }) => {
-          options.onError({
-            message: "No face detected. Please retake the photo.",
-            data: { code: "UNPROCESSABLE_CONTENT" },
-          });
-        },
-      ),
-      isPending: false,
-    });
+    mockMutation(
+      mockTrpc.patientsRouter.updateFace.useMutation,
+      (_input, options) =>
+        options.onError?.({
+          message: "No face detected. Please retake the photo.",
+          data: { code: "UNPROCESSABLE_CONTENT" },
+        }),
+    );
 
     render(
       <VillageCodeProvider>
@@ -1171,14 +1246,14 @@ describe("ScanFacePage", () => {
     await openLinkExistingPatient(user);
     await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
     await user.click(
-      await screen.findByRole("button", { name: "Update face" }),
+      await screen.findByRole("button", { name: /^Update Face for/ }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "No face detected. Please retake the photo.",
     );
     expect(
-      screen.getByRole("button", { name: "Update face" }),
+      screen.getByRole("button", { name: /^Update Face for/ }),
     ).toBeInTheDocument();
   });
 
@@ -1201,10 +1276,10 @@ describe("ScanFacePage", () => {
     await openLinkExistingPatient(user);
     await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
     await user.click(
-      await screen.findByRole("button", { name: "Update face" }),
+      await screen.findByRole("button", { name: /^Update Face for/ }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please select a village code before submitting.",
     );
     expect(mutate).not.toHaveBeenCalled();
@@ -1216,6 +1291,7 @@ describe("ScanFacePage", () => {
     mockTrpc.patientsRouter.updateFace.useMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: true,
+      variables: { id: 12 },
     });
 
     render(
@@ -1228,7 +1304,7 @@ describe("ScanFacePage", () => {
     await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
 
     expect(
-      await screen.findByRole("button", { name: "Updating..." }),
+      await screen.findByRole("button", { name: /^Updating…/ }),
     ).toBeDisabled();
     expect(
       screen.getByRole("button", { name: "Match Instead" }),
@@ -1266,22 +1342,264 @@ describe("ScanFacePage", () => {
     await openLinkExistingPatient(user);
     await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
     await user.click(
-      await screen.findByRole("button", { name: "Update face" }),
+      await screen.findByRole("button", { name: /^Update Face for/ }),
     );
 
     const confirmButton = await screen.findByRole("button", {
-      name: "Confirm",
+      name: "Update Face",
     });
     expect(mutate).not.toHaveBeenCalled();
 
     await user.click(confirmButton);
-    expect(mutate).toHaveBeenCalledWith(
-      {
-        id: 12,
-        patientImage: capturedImage,
-        villageCodeId: 1,
-      },
-      expect.any(Object),
+    expect(mutate).toHaveBeenCalledWith({
+      id: 12,
+      patientImage: capturedImage,
+      villageCodeId: 1,
+    });
+  });
+
+  // --- Find patient: start a visit without the camera ---
+
+  it("starts a visit from Find patient without a photo", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockPatientSearch();
+    const mutate = mockMutation(
+      mockTrpc.visitsRouter.create.useMutation,
+      (input, options) => options.onSuccess?.({}, input),
     );
+
+    render(
+      <>
+        <ScanFacePage />
+        <Toaster />
+      </>,
+    );
+
+    await user.type(
+      screen.getByRole("searchbox", {
+        name: "Search patients to start a visit",
+      }),
+      "Grace",
+    );
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Start Visit for Grace Hopper",
+      }),
+    );
+
+    expect(mutate).toHaveBeenCalledWith({ patientId: 44, villageCodeId: 1 });
+    expect(await findToast()).toHaveTextContent(
+      "Visit started for Grace Hopper.",
+    );
+    expect(screen.getByText("Visit started")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Start Visit for Grace/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says when Find patient has no results", async () => {
+    const user = userEvent.setup();
+    mockPatientSearch();
+    render(<ScanFacePage />);
+
+    await user.type(
+      screen.getByRole("searchbox", {
+        name: "Search patients to start a visit",
+      }),
+      "zzzz-no-patient",
+    );
+
+    expect(await screen.findByText(/No patients match/)).toBeInTheDocument();
+  });
+
+  it("warns when no village is selected, and not once one is", () => {
+    const { unmount } = render(<ScanFacePage />);
+    expect(screen.getByText(/No village selected/)).toBeInTheDocument();
+    unmount();
+
+    selectVillage(1);
+    render(<ScanFacePage />);
+    expect(screen.queryByText(/No village selected/)).not.toBeInTheDocument();
+  });
+
+  it("goes back to matching when the photo is retaken while linking", async () => {
+    const user = userEvent.setup();
+    render(<ScanFacePage />);
+
+    await openLinkExistingPatient(user);
+    await user.click(screen.getByRole("button", { name: "Retake Photo" }));
+    await user.click(await screen.findByRole("button", { name: "Capture" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Face matches" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText("Search by name or ID"),
+    ).not.toBeInTheDocument();
+  });
+
+  // --- Regressions: requests in flight keep their outcome ---
+
+  function mockMatches(data: { id: number; name: string }[]) {
+    mockTrpc.patientsRouter.searchPatientsByPicture.useMutation.mockReturnValue(
+      {
+        mutate: vi.fn(),
+        isIdle: false,
+        isPending: false,
+        isError: false,
+        data: data.map((patient) => ({ ...patient, patientImageUrl: null })),
+      },
+    );
+  }
+
+  function mockRecentVisit() {
+    mockTrpc.useUtils.mockImplementation(() => ({
+      patientsRouter: { invalidate: vi.fn() },
+      visitsRouter: {
+        invalidate: vi.fn(),
+        hasRecentVisit: {
+          fetch: vi.fn().mockResolvedValue({
+            hasRecentVisit: true,
+            existingVisitDate: new Date("2026-10-24T08:30:00"),
+          }),
+        },
+      },
+    }));
+  }
+
+  it("shows matching, not 'capture a photo', on the first render after a capture", async () => {
+    const user = userEvent.setup();
+    // The request was sent in the capture click but has not reported pending.
+    mockTrpc.patientsRouter.searchPatientsByPicture.useMutation.mockReturnValue(
+      { mutate: vi.fn(), isIdle: true, isPending: false, isError: false },
+    );
+    render(<ScanFacePage />);
+
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+
+    expect(
+      screen.queryByText("Capture a photo to find matches."),
+    ).not.toBeInTheDocument();
+    assertLoadingSpinner("Finding face matches...");
+  });
+
+  it("blocks retaking and Match Instead while a face is being linked, and still lands the result", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockPatientSearch();
+    let answer: (() => void) | undefined;
+    mockMutation(
+      mockTrpc.patientsRouter.updateFace.useMutation,
+      (_input, options) => {
+        answer = () => options.onSuccess?.();
+      },
+    );
+    render(
+      <>
+        <ScanFacePage />
+        <Toaster />
+      </>,
+    );
+    await openLinkExistingPatient(user);
+    await user.type(screen.getByPlaceholderText("Search by name or ID"), "Ada");
+    await user.click(
+      await screen.findByRole("button", { name: /^Update Face for/ }),
+    );
+
+    // While the request is in flight, the photo and mode are locked.
+    await waitFor(() => expect(answer).toBeDefined());
+    expect(screen.getByRole("button", { name: "Retake Photo" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Match Instead" }),
+    ).toBeDisabled();
+
+    act(() => answer?.());
+
+    expect(await findToast()).toHaveTextContent(
+      "Face updated and visit created successfully!",
+    );
+    expect(screen.getByRole("button", { name: "Capture" })).toBeEnabled();
+  });
+
+  it("keeps a visit's toast and mark when the match panel is left before the server answers", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockMatches([{ id: 1, name: "John Doe" }]);
+    let answer: (() => void) | undefined;
+    mockMutation(mockTrpc.visitsRouter.create.useMutation, (input, options) => {
+      answer = () => options.onSuccess?.({}, input);
+    });
+    render(
+      <>
+        <ScanFacePage />
+        <Toaster />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Start Visit for John Doe" }),
+    );
+    await waitFor(() => expect(answer).toBeDefined());
+
+    // When: the photo is retaken and the visit is created meanwhile
+    await user.click(screen.getByRole("button", { name: "Retake Photo" }));
+    act(() => answer?.());
+
+    // Then: the toast shows, and the next capture still marks the visit
+    expect(await findToast()).toHaveTextContent("Visit started for John Doe.");
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    expect(await screen.findByText("Visit started")).toBeInTheDocument();
+  });
+
+  it("cannot cancel the duplicate-visit prompt once the visit is being created", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockMatches([{ id: 1, name: "John Doe" }]);
+    mockRecentVisit();
+    const mutate = mockMutation(mockTrpc.visitsRouter.create.useMutation);
+    render(<ScanFacePage />);
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Start Visit for John Doe" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Start Another Visit" }),
+    );
+    expect(mutate).toHaveBeenCalledTimes(1);
+
+    // While creating: Cancel is disabled and Escape does not close the prompt.
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Starting…" })).toBeDisabled();
+  });
+
+  it("starts one visit at a time across the matches and Find patient", async () => {
+    const user = userEvent.setup();
+    selectVillage(1);
+    mockPatientSearch();
+    mockMatches([{ id: 12, name: "Ada Lovelace" }]);
+    const mutate = mockMutation(mockTrpc.visitsRouter.create.useMutation);
+    render(<ScanFacePage />);
+    await user.click(screen.getByRole("button", { name: "Capture" }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Start Visit for Ada Lovelace",
+      }),
+    );
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+
+    await user.type(
+      screen.getByRole("searchbox", {
+        name: "Search patients to start a visit",
+      }),
+      "Grace",
+    );
+    expect(
+      await screen.findByRole("button", {
+        name: "Start Visit for Grace Hopper",
+      }),
+    ).toBeDisabled();
   });
 });

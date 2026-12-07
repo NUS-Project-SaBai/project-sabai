@@ -2,8 +2,12 @@ import SplittingModal from "@/components/medication-stock/SplittingModal";
 import { trpc } from "@/utils/trpc";
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Toaster, toast } from "react-hot-toast";
-import { assertTableContents } from "@/__tests__/utils/helper-functions";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import {
+  assertTableContents,
+  findToast,
+} from "@/__tests__/utils/helper-functions";
 
 vi.mock("@/utils/trpc", () => ({
   trpc: {
@@ -55,9 +59,40 @@ function renderModal(
   );
 }
 
+/** Adds two splits at distinct locations whose quantities sum to the parent's. */
+async function addTwoValidSplits(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Add Split" }));
+  await user.click(screen.getByRole("button", { name: "Add Split" }));
+
+  const childTable = within(screen.getByRole("dialog")).getAllByRole(
+    "table",
+  )[1];
+  const locationInputs = within(childTable).getAllByDisplayValue(
+    MOCK_STOCK.location,
+  );
+  const quantityInputs = within(childTable).getAllByDisplayValue(
+    String(MOCK_STOCK.quantity),
+  );
+
+  const half = Math.floor(MOCK_STOCK.quantity / 2);
+  const rest = MOCK_STOCK.quantity - half;
+
+  await user.clear(locationInputs[0]);
+  await user.type(locationInputs[0], "Location A");
+  await user.clear(quantityInputs[0]);
+  await user.type(quantityInputs[0], String(half));
+
+  await user.clear(locationInputs[1]);
+  await user.type(locationInputs[1], "Location B");
+  await user.clear(quantityInputs[1]);
+  await user.type(quantityInputs[1], String(rest));
+
+  return { half, rest };
+}
+
 describe("SplittingModal", () => {
   beforeEach(() => {
-    toast.remove();
+    toast.dismiss();
 
     onClose = vi.fn();
     createSplitsMutate = vi.fn();
@@ -71,7 +106,7 @@ describe("SplittingModal", () => {
   // --- Parent stock details ---
 
   it("renders all parent stock details", async () => {
-    // Given a stock with location, active ingredient, brand name, quantity, status, and remarks
+    // Given a stock with every field set
     renderModal();
 
     // When the modal opens
@@ -104,17 +139,17 @@ describe("SplittingModal", () => {
       ["Brand Name:", MOCK_STOCK.medicationBrandName],
       ["Quantity:", String(MOCK_STOCK.quantity)],
       ["Status:", MOCK_STOCK.stockStatus],
-      ["Remarks:", "No remarks added"],
+      ["Remarks:", "–"],
     ]);
   });
 
   // --- Empty state ---
 
   it("shows the empty state when no splits exist", async () => {
-    // Given the modal has just opened with no splits added
+    // Given the modal has just opened
     renderModal();
 
-    // When no splits have been added (no action)
+    // When nothing is added
     await screen.findByRole("dialog");
 
     // Then the empty state message is visible
@@ -149,7 +184,7 @@ describe("SplittingModal", () => {
     // When the user clicks "Add Split"
     await user.click(await screen.findByRole("button", { name: "Add Split" }));
 
-    // Then a child row appears with index 1 and all fields defaulting to the parent stock values
+    // Then a child row 1 appears, pre-filled from the parent
     await waitFor(() => {
       const dialog = screen.getByRole("dialog");
       const childTable = within(dialog).getAllByRole("table")[1];
@@ -160,9 +195,9 @@ describe("SplittingModal", () => {
       expect(
         within(childTable).getByDisplayValue(MOCK_STOCK.location),
       ).toBeInTheDocument();
-      expect(
-        within(childTable).getByDisplayValue(MOCK_STOCK.stockStatus),
-      ).toBeInTheDocument();
+      expect(within(childTable).getByRole("combobox")).toHaveTextContent(
+        new RegExp(MOCK_STOCK.stockStatus, "i"),
+      );
       expect(
         within(childTable).getByDisplayValue(String(MOCK_STOCK.quantity)),
       ).toBeInTheDocument();
@@ -184,12 +219,13 @@ describe("SplittingModal", () => {
     const dialog = screen.getByRole("dialog");
     const childTable = within(dialog).getAllByRole("table")[1];
     const dropdown = within(childTable).getByRole("combobox");
-    const options = within(dropdown).getAllByRole("option");
+    await user.click(dropdown);
+    const options = await screen.findAllByRole("option");
 
     expect(options.map((option) => option.textContent)).toEqual([
-      "active",
-      "discarded",
-      "donated",
+      "Active",
+      "Discarded",
+      "Donated",
     ]);
   });
 
@@ -209,9 +245,55 @@ describe("SplittingModal", () => {
       const dialog = screen.getByRole("dialog");
       const childTable = within(dialog).getAllByRole("table")[1];
 
-      expect(within(childTable).getByRole("combobox")).toHaveValue(status);
+      expect(within(childTable).getByRole("combobox")).toHaveTextContent(
+        new RegExp(status, "i"),
+      );
     },
   );
+
+  it.each([
+    ["reserved", /reserved for a pending order/],
+    ["dispensed", /has been dispensed/],
+  ])(
+    "disables Add Split with the reason when the parent is %s",
+    async (status, reason) => {
+      renderModal({ ...MOCK_STOCK, stockStatus: status });
+
+      const addSplit = await screen.findByRole("button", { name: "Add Split" });
+      expect(addSplit).toBeDisabled();
+      expect(addSplit).toHaveAccessibleDescription(reason);
+      expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    },
+  );
+
+  it("disables Add Split when the parent has been split away", async () => {
+    renderModal({ ...MOCK_STOCK, quantity: 0 });
+
+    const addSplit = await screen.findByRole("button", { name: "Add Split" });
+    expect(addSplit).toBeDisabled();
+    expect(addSplit).toHaveAccessibleDescription(/already been split/);
+  });
+
+  it("explains what is wrong with the draft as the user edits it", async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.click(await screen.findByRole("button", { name: "Add Split" }));
+    await user.click(screen.getByRole("button", { name: "Add Split" }));
+    const childTable = within(screen.getByRole("dialog")).getAllByRole(
+      "table",
+    )[1];
+    const [location] = within(childTable).getAllByDisplayValue(
+      MOCK_STOCK.location,
+    );
+    await user.clear(location);
+
+    expect(location).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Split 1: Enter a location.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(createSplitsMutate).not.toHaveBeenCalled();
+  });
 
   it("does not add child stock when the parent is reserved", async () => {
     // Given reserved stock is passed directly to the modal
@@ -247,9 +329,7 @@ describe("SplittingModal", () => {
     expect(createSplitsMutate).not.toHaveBeenCalled();
   });
 
-  // --- Remove child row ---
-
-  it("removes the correct row when '-' is clicked", async () => {
+  it("removes the correct row when its remove button is clicked", async () => {
     // Given two splits with distinct locations so they can be told apart
     const user = userEvent.setup();
     renderModal();
@@ -268,9 +348,9 @@ describe("SplittingModal", () => {
     await user.clear(locationInputs[1]);
     await user.type(locationInputs[1], "Location B");
 
-    // When the '-' button of the first row is clicked
+    // When the remove button of the first row is clicked
     const removeButtons = within(childTable).getAllByRole("button", {
-      name: "-",
+      name: /Remove split/,
     });
     await user.click(removeButtons[0]);
 
@@ -300,7 +380,7 @@ describe("SplittingModal", () => {
 
     // Then an error toast is shown and the mutation is not called
     expect(createSplitsMutate).not.toHaveBeenCalled();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Submitting without a split does nothing!",
     );
   });
@@ -316,13 +396,13 @@ describe("SplittingModal", () => {
 
     // Then an error toast is shown and the mutation is not called
     expect(createSplitsMutate).not.toHaveBeenCalled();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Please use the editing function instead to edit a single split!",
     );
   });
 
   it("blocks submission and shows an error when split quantities do not sum to parent quantity", async () => {
-    // Given two splits whose quantities both default to the parent quantity (total exceeds parent)
+    // Given two splits that both default to the full parent quantity
     const user = userEvent.setup();
     renderModal();
 
@@ -342,7 +422,7 @@ describe("SplittingModal", () => {
 
     // Then an error toast is shown and the mutation is not called
     expect(createSplitsMutate).not.toHaveBeenCalled();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Child stock quantity does not equal parent stock quantity!",
     );
   });
@@ -362,31 +442,7 @@ describe("SplittingModal", () => {
 
     renderModal();
 
-    await user.click(await screen.findByRole("button", { name: "Add Split" }));
-    await user.click(screen.getByRole("button", { name: "Add Split" }));
-
-    const dialog = screen.getByRole("dialog");
-    const childTable = within(dialog).getAllByRole("table")[1];
-
-    const locationInputs = within(childTable).getAllByDisplayValue(
-      MOCK_STOCK.location,
-    );
-    const quantityInputs = within(childTable).getAllByDisplayValue(
-      String(MOCK_STOCK.quantity),
-    );
-
-    const half = Math.floor(MOCK_STOCK.quantity / 2);
-    const rest = MOCK_STOCK.quantity - half;
-
-    await user.clear(locationInputs[0]);
-    await user.type(locationInputs[0], "Location A");
-    await user.clear(quantityInputs[0]);
-    await user.type(quantityInputs[0], String(half));
-
-    await user.clear(locationInputs[1]);
-    await user.type(locationInputs[1], "Location B");
-    await user.clear(quantityInputs[1]);
-    await user.type(quantityInputs[1], String(rest));
+    const { half, rest } = await addTwoValidSplits(user);
 
     // When the user clicks Confirm
     await user.click(screen.getByRole("button", { name: "Confirm" }));
@@ -399,13 +455,13 @@ describe("SplittingModal", () => {
           location: "Location A",
           stockStatus: MOCK_STOCK.stockStatus,
           quantity: half,
-          remarks: MOCK_STOCK.remarks ?? undefined,
+          remarks: MOCK_STOCK.remarks,
         },
         {
           location: "Location B",
           stockStatus: MOCK_STOCK.stockStatus,
           quantity: rest,
-          remarks: MOCK_STOCK.remarks ?? undefined,
+          remarks: MOCK_STOCK.remarks,
         },
       ],
     });
@@ -425,39 +481,14 @@ describe("SplittingModal", () => {
 
     renderModal();
 
-    await user.click(await screen.findByRole("button", { name: "Add Split" }));
-    await user.click(screen.getByRole("button", { name: "Add Split" }));
-
-    const dialog = screen.getByRole("dialog");
-    const childTable = within(dialog).getAllByRole("table")[1];
-
-    const locationInputs = within(childTable).getAllByDisplayValue(
-      MOCK_STOCK.location,
-    );
-    const quantityInputs = within(childTable).getAllByDisplayValue(
-      String(MOCK_STOCK.quantity),
-    );
-
-    const half = Math.floor(MOCK_STOCK.quantity / 2);
-    const rest = MOCK_STOCK.quantity - half;
-
-    await user.clear(locationInputs[0]);
-    await user.type(locationInputs[0], "Location A");
-    await user.clear(quantityInputs[0]);
-    await user.type(quantityInputs[0], String(half));
-
-    await user.clear(locationInputs[1]);
-    await user.type(locationInputs[1], "Location B");
-    await user.clear(quantityInputs[1]);
-    await user.type(quantityInputs[1], String(rest));
+    await addTwoValidSplits(user);
 
     // When the user clicks Confirm and the mutation succeeds
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
-    // Then a success toast is displayed
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Successfully split!",
-    );
+    // Then a success toast is shown (hidden: the mocked onClose keeps the
+    // dialog open, so Radix aria-hides the rest of the page)
+    expect(await findToast()).toHaveTextContent("Successfully split!");
   });
 
   it.each([
@@ -489,39 +520,13 @@ describe("SplittingModal", () => {
 
       renderModal();
 
-      await user.click(
-        await screen.findByRole("button", { name: "Add Split" }),
-      );
-      await user.click(screen.getByRole("button", { name: "Add Split" }));
-
-      const dialog = screen.getByRole("dialog");
-      const childTable = within(dialog).getAllByRole("table")[1];
-
-      const locationInputs = within(childTable).getAllByDisplayValue(
-        MOCK_STOCK.location,
-      );
-      const quantityInputs = within(childTable).getAllByDisplayValue(
-        String(MOCK_STOCK.quantity),
-      );
-
-      const half = Math.floor(MOCK_STOCK.quantity / 2);
-      const rest = MOCK_STOCK.quantity - half;
-
-      await user.clear(locationInputs[0]);
-      await user.type(locationInputs[0], "Location A");
-      await user.clear(quantityInputs[0]);
-      await user.type(quantityInputs[0], String(half));
-
-      await user.clear(locationInputs[1]);
-      await user.type(locationInputs[1], "Location B");
-      await user.clear(quantityInputs[1]);
-      await user.type(quantityInputs[1], String(rest));
+      await addTwoValidSplits(user);
 
       // When the user clicks Confirm and the mutation fails
       await user.click(screen.getByRole("button", { name: "Confirm" }));
 
       // Then the mapped error toast is shown and the modal remains open
-      expect(await screen.findByRole("status")).toHaveTextContent(expected);
+      expect(await findToast()).toHaveTextContent(expected);
       expect(onClose).not.toHaveBeenCalled();
     },
   );

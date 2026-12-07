@@ -4,7 +4,6 @@ import { RouterContext } from "next/dist/shared/lib/router-context.shared-runtim
 import type { NextRouter } from "next/router";
 import PatientsBasePage from "@/pages/patient";
 
-// Hoisted so the mock factory and the tests share one typed object.
 const mockTrpc = vi.hoisted(() => ({
   patientsRouter: {
     listWithLatestVisit: { useQuery: vi.fn() },
@@ -24,7 +23,10 @@ const MOCK_PATIENTS = [
     hasPoorCard: true,
     hasBS2Card: false,
     hasSabaiCard: false,
-    drugAllergy: "Penicillin",
+    drugAllergy: "Penicillin, sulfa",
+    villageCode: "PC",
+    villageColorHex: "#ff0000",
+    lastVisitDate: null,
   },
   {
     id: 34,
@@ -37,6 +39,9 @@ const MOCK_PATIENTS = [
     hasBS2Card: true,
     hasSabaiCard: false,
     drugAllergy: "None",
+    villageCode: null,
+    villageColorHex: null,
+    lastVisitDate: null,
   },
 ];
 
@@ -84,35 +89,51 @@ describe("PatientsBasePage", () => {
     });
   });
 
-  it("gives each patient a View link to their detail page", () => {
+  it("makes each row one link to the patient record, with no View buttons", () => {
     // Given - two patients exist
     renderWithRouter(createMockRouter());
-    // Then - each row's View link points at that patient's detail page
+    // Then - each row's only link opens that patient's record
     const rows = getBodyRows();
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]).getByRole("link", { name: "View" })).toHaveAttribute(
-      "href",
-      "/patient/12",
+    const [first, second] = rows.map((row) => within(row).getAllByRole("link"));
+    expect(first).toHaveLength(1);
+    expect(first[0]).toHaveAttribute("href", "/patient/12");
+    expect(first[0]).toHaveAccessibleName(
+      /^Open record:\s*Alice Tan\s+2 drug allergies/,
     );
-    expect(within(rows[1]).getByRole("link", { name: "View" })).toHaveAttribute(
-      "href",
-      "/patient/34",
-    );
+    expect(second[0]).toHaveAttribute("href", "/patient/34");
+    expect(
+      screen.queryByRole("link", { name: "View" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("navigates to the clicked patient's detail page", async () => {
+  it("navigates to the clicked patient's record", async () => {
     // Given - two patients exist
     const router = createMockRouter();
     renderWithRouter(router);
-    // When - the View button on the second patient's row is clicked
+    // When - the second patient's row link is clicked
     const rows = getBodyRows();
-    await userEvent.click(within(rows[1]).getByRole("link", { name: "View" }));
-    // Then - the router navigates to that patient's detail page only
+    await userEvent.click(within(rows[1]).getByRole("link"));
+    // Then - the router navigates to that patient's record only
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith(
       "/patient/34",
       "/patient/34",
       expect.anything(),
     );
+  });
+
+  it("flags drug allergies and shows ID, age and sex in the row", () => {
+    renderWithRouter(createMockRouter());
+    const [alice, bob] = getBodyRows();
+    // The compact flag names the first allergy and counts the rest.
+    expect(
+      within(alice).getAllByText("2 drug allergies: Penicillin, sulfa").length,
+    ).toBeGreaterThan(0);
+    expect(within(alice).getAllByText("+1").length).toBeGreaterThan(0);
+    expect(within(alice).getByText("PC0012")).toBeInTheDocument();
+    // "None" is not an allergy.
+    expect(within(bob).queryByText(/Drug allerg/)).not.toBeInTheDocument();
+    expect(within(bob).getByText("0034")).toBeInTheDocument();
   });
 });

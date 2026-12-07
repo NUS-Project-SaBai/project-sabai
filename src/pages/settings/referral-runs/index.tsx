@@ -1,68 +1,66 @@
 import { trpc } from "@/utils/trpc";
 import PageHeader from "@/components/PageHeader";
-import LoadingSpinner from "@/components/LoadingSpinner";
-import TableHeader from "@/components/TableHeader";
+import PageTitle from "@/components/PageTitle";
+import { AppPanel } from "@/components/app/AppPanel";
+import QueryStateView from "@/components/interactive/QueryStateView";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import AddClinicDayModal from "@/components/referral-runs/AddClinicDayModal";
 import RunRow from "@/components/referral-runs/RunRow";
 import { paths } from "@/utils/paths";
 
+const EMPTY_MESSAGE =
+  "No referral runs found. Add a clinic day to get started.";
+
 function ReferralRunsPage() {
-  const {
-    data: runs,
-    isLoading,
-    isError,
-  } = trpc.referralRunsRouter.list.useQuery();
-
-  function renderContent() {
-    if (isError) {
-      return <h1 className="text-red-500">An error has occurred!</h1>;
-    }
-
-    if (isLoading) {
-      return (
-        <LoadingSpinner message="Loading referral runs..." className="p-12" />
-      );
-    }
-
-    if (!runs || runs.length === 0) {
-      return (
-        <div className="p-12 text-center text-slate-500">
-          No referral runs found. Add a clinic day to get started.
-        </div>
-      );
-    }
-
-    return (
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
-          <TableHeader headers={["Date", "Time", "Active", "Actions"]} />
-          <tbody className="bg-white divide-y divide-slate-200">
-            {runs.map((run) => (
-              <RunRow key={run.id} {...run} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
+  const runsQuery = trpc.referralRunsRouter.list.useQuery();
 
   return (
-    <div className="min-h-screen bg-slate-50 p-8">
-      <div className="max-w-5xl">
-        <PageHeader
-          breadcrumbs={[
-            { label: "Home", href: "/" },
-            { label: "Settings", href: paths.settings() },
-            { label: "Referral Runs" },
-          ]}
-          title="Referral Runs"
-          description="Manage the bus runs that take referred patients out on each clinic day."
-          actions={<AddClinicDayModal />}
-        />
-        <div className="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
-          {renderContent()}
-        </div>
-      </div>
+    <div className="flex max-w-5xl flex-col">
+      <PageTitle title="Referral Runs" />
+      <PageHeader
+        breadcrumbs={[
+          { label: "Home", href: paths.home() },
+          { label: "Settings", href: paths.settings() },
+          { label: "Referral Runs" },
+        ]}
+        title="Referral Runs"
+        description="Manage the bus runs that take referred patients out on each clinic day."
+        actions={<AddClinicDayModal />}
+      />
+      <AppPanel flush>
+        <QueryStateView
+          isLoading={runsQuery.isLoading}
+          isError={runsQuery.isError}
+          isEmpty={!runsQuery.data?.length}
+          emptyMessage={EMPTY_MESSAGE}
+          loadingMessage="Loading referral runs..."
+          onRetry={runsQuery.refetch}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Time</TableHead>
+                <TableHead>Active</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(runsQuery.data ?? []).map((run) => (
+                <RunRow key={run.id} {...run} />
+              ))}
+            </TableBody>
+          </Table>
+        </QueryStateView>
+      </AppPanel>
     </div>
   );
 }

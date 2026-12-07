@@ -1,81 +1,125 @@
+import { useState } from "react";
+import { useSelector } from "@tanstack/react-form";
 import { trpc } from "@/utils/trpc";
-import toast from "react-hot-toast";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
+import { useAppForm } from "@/components/form/app-form";
 import Modal from "@/components/interactive/Modal";
 import type { NewVillageCode, VillageCode } from "@/db/schema/villageCodes";
 import { DEFAULT_FORM, FormFields } from "@/types/village-codes";
-import {
-  villageCodeFormSchema,
-  type VillageCodeFormInput,
-  type VillageCodeFormValues,
-} from "@/lib/validation/villageCodes";
-import {
-  FormProvider,
-  useForm,
-  SubmitHandler,
-  useWatch,
-} from "react-hook-form";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { useSaveOnWrite } from "@/hooks/useSaveOnWrite";
+import { villageCodeFormSchema } from "@/lib/validation/villageCodes";
 import { useFormMutation } from "@/hooks/useFormMutation";
-import { useEffect } from "react";
-import { Button } from "@/components/interactive/Button/Button";
+import { useMachine } from "@/lib/machines/machine";
+import {
+  canCloseDialog,
+  canSubmitDialog,
+  hasChanges,
+  NOTHING_CHANGED_MESSAGE,
+  OPEN_DIALOG,
+  saveDialogMachine,
+} from "@/lib/machines/saveDialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import ModalToast from "@/components/interactive/ModalToast";
 
 type ChangeModalProps =
   | { onClose: () => void; mode: "new"; code?: never }
   | { onClose: () => void; mode: "edit"; code: VillageCode };
 
+/** Where an unsaved new code is kept, so closing the dialog loses nothing. */
+const DRAFT_KEY = "village-codes-form";
+
+function readDraft(): NewVillageCode {
+  try {
+    const stored = window.localStorage.getItem(DRAFT_KEY);
+    return stored ? { ...DEFAULT_FORM, ...JSON.parse(stored) } : DEFAULT_FORM;
+  } catch {
+    return DEFAULT_FORM;
+  }
+}
+
+// Written on every change (not debounced), so a draft closed a moment after
+// typing still has the last keystroke.
+function writeDraft(values: NewVillageCode) {
+  try {
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(values));
+  } catch {
+    // Storage full or blocked: the draft is a convenience only.
+  }
+}
+
+function clearDraft() {
+  try {
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/**
+ * Create or edit a village code. Open while mounted; closing is blocked while
+ * saving (`saveDialog` machine), and a new code resumes its saved draft.
+ */
 export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
   const utils = trpc.useUtils();
-  const [formData, setFormData, clearFormData] = useSaveOnWrite<NewVillageCode>(
-    "village-codes-form",
-    DEFAULT_FORM,
-    [], // No dependencies
-  );
-
+  const [dialog, send] = useMachine(saveDialogMachine, OPEN_DIALOG);
+  const canClose = canCloseDialog(dialog);
   const isEditing = mode === "edit";
 
-  // only use the saved data when creating a village code
-  const currentValues = isEditing
-    ? code
-    : {
-        name: formData.name,
-        code: formData.code,
-        colorHex: formData.colorHex,
-        isVisible: formData.isVisible ?? true,
+  // Read once: the form owns the values after that.
+  const [initialValues] = useState<FormFields>(() => {
+    if (isEditing) {
+      return {
+        code: code.code,
+        name: code.name,
+        colorHex: code.colorHex,
+        isVisible: code.isVisible,
       };
-
-  const form = useForm<VillageCodeFormInput, unknown, VillageCodeFormValues>({
-    values: currentValues,
-    resolver: zodResolver(villageCodeFormSchema),
-  });
-  const { isDirty } = form.formState;
-
-  const watchedColor = useWatch({
-    name: "colorHex",
-    defaultValue: DEFAULT_FORM.colorHex,
-    control: form.control,
+    }
+    const draft = readDraft();
+    return {
+      name: draft.name,
+      code: draft.code,
+      colorHex: draft.colorHex ?? DEFAULT_FORM.colorHex!,
+      isVisible: draft.isVisible ?? true,
+    };
   });
 
-  // Useful link for subscription mechanism: https://react-hook-form.com/docs/useform/subscribe
-  useEffect(() => {
-    if (isEditing) return;
-
-    return form.subscribe({
-      formState: {
-        values: true,
-      },
-      callback: ({ values }) => {
-        setFormData({
-          name: values?.name ?? DEFAULT_FORM.name,
-          code: values?.code ?? DEFAULT_FORM.code,
-          colorHex: values?.colorHex ?? DEFAULT_FORM.colorHex,
-          isVisible: values?.isVisible ?? DEFAULT_FORM.isVisible,
+  const form = useAppForm({
+    defaultValues: initialValues,
+    validators: { onChange: villageCodeFormSchema },
+    listeners: {
+      // Persist the new-code draft as it is typed; editing never overwrites it.
+      onChange: ({ formApi }) => {
+        if (isEditing) return;
+        const values = formApi.state.values;
+        writeDraft({
+          name: values.name ?? DEFAULT_FORM.name,
+          code: values.code ?? DEFAULT_FORM.code,
+          colorHex: values.colorHex ?? DEFAULT_FORM.colorHex,
+          isVisible: values.isVisible ?? DEFAULT_FORM.isVisible,
         });
       },
-    });
-  }, [form, isEditing, setFormData]);
+    },
+    onSubmit: ({ value }) => {
+      if (!canSubmitDialog(dialog)) return;
+      if (isEditing && !hasChanges(value, initialValues)) {
+        toast.error(NOTHING_CHANGED_MESSAGE, { toasterId: "modal" });
+        return;
+      }
+      const data = villageCodeFormSchema.parse(value);
+      send({ type: "submit" });
+      if (mode === "edit") {
+        updateMutation.mutate({ ...data, id: code.id });
+      } else {
+        createMutation.mutate(data);
+      }
+    },
+  });
+
+  const watchedColor = useSelector(
+    form.store,
+    (state) => state.values.colorHex,
+  );
 
   const createMutation = useFormMutation<FormFields>(
     trpc.villageCodesRouter.create.useMutation,
@@ -85,10 +129,11 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
       errorToast: { toasterId: "modal" },
       invalidate: () => utils.villageCodesRouter.list.invalidate(),
       onSuccess: () => {
-        form.reset();
-        clearFormData();
+        clearDraft();
+        send({ type: "succeeded" });
         onClose();
       },
+      onError: () => send({ type: "failed" }),
     },
   );
 
@@ -100,87 +145,80 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
       errorToast: { toasterId: "modal" },
       invalidate: () => utils.villageCodesRouter.list.invalidate(),
       onSuccess: () => {
-        form.reset();
+        send({ type: "succeeded" });
         onClose();
       },
+      onError: () => send({ type: "failed" }),
     },
   );
 
-  const handleSubmit: SubmitHandler<VillageCodeFormValues> = async (data) => {
-    if (mode === "edit") {
-      if (isDirty) {
-        updateMutation.mutate({ ...data, id: code.id });
-      } else {
-        toast.error("Fields not changed!", { toasterId: "modal" });
-      }
-    } else {
-      createMutation.mutate(data);
-    }
+  const requestClose = () => {
+    if (canClose) onClose();
   };
 
   return (
     <Modal
-      title={mode === "edit" ? "Edit Village Code" : "New Village Code"}
-      onClose={onClose}
+      title={isEditing ? "Edit Village Code" : "New Village Code"}
+      onClose={requestClose}
+      canClose={canClose}
     >
       <ModalToast />
-      <FormProvider {...form}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            form.handleSubmit(handleSubmit)(e);
-          }}
-        >
-          <RHFInput
-            name="code"
-            label="Code"
-            type="text"
-            placeholder="e.g. V001"
-            required
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.AppField name="code">
+          {(field) => (
+            <field.TextField label="Code" placeholder="e.g. V001" required />
+          )}
+        </form.AppField>
+        <form.AppField name="name">
+          {(field) => (
+            <field.TextField
+              label="Name"
+              placeholder="Central Village"
+              required
+            />
+          )}
+        </form.AppField>
+        <div className="flex items-end gap-2">
+          <form.AppField name="colorHex">
+            {(field) => (
+              <field.TextField
+                label="Colour"
+                type="color"
+                className="w-24 shrink-0"
+              />
+            )}
+          </form.AppField>
+          <Input
+            id="color-value"
+            aria-label="Colour hex value"
+            readOnly
+            value={watchedColor}
+            className="h-11 bg-muted font-mono text-muted-foreground"
           />
-          <RHFInput
-            name="name"
-            label="Name"
-            type="text"
-            placeholder="Central Village"
-            required
-          />
-          <div className="flex gap-2 mt-1 items-end mb-4">
-            <RHFInput
-              name="colorHex"
-              label="Color"
-              type="color"
-              className="w-full"
-            />
-            <input
-              id="color-value"
-              readOnly
-              value={watchedColor}
-              className="h-10 block w-full rounded-md border border-slate-300 px-3 bg-slate-50 text-slate-500"
-            />
-          </div>
-          <RHFInput
-            name="isVisible"
-            label="Is Visible?"
-            type="checkbox"
-            className="flex flex-row-reverse"
-          />
-          <div className="flex gap-3 mt-6 justify-center">
-            <Button
-              colour="red"
-              onClick={onClose}
-              title="Cancel"
-              className="w-full"
-            />
-            <Button
-              colour="emerald"
-              title="Save"
-              className="w-full"
-              type="submit"
-            />
-          </div>
-        </form>
-      </FormProvider>
+        </div>
+        <form.AppField name="isVisible">
+          {(field) => <field.CheckboxField label="Visible for new visits" />}
+        </form.AppField>
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!canClose}
+            onClick={requestClose}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={!canSubmitDialog(dialog)}>
+            {dialog.kind === "saving" ? "Saving..." : "Save"}
+          </Button>
+        </div>
+      </form>
     </Modal>
   );
 }

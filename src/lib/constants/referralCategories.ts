@@ -1,4 +1,4 @@
-import type { DropdownOption } from "@/components/interactive/RHF/RHFDropdown";
+import type { DropdownOption } from "@/components/form/app-form";
 
 export const REFERRAL_CATEGORIES = [
   "Not Referred",

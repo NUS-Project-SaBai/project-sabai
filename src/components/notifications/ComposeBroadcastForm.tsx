@@ -1,21 +1,15 @@
-import { FormProvider, useForm, SubmitHandler } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
+import { useAppForm } from "@/components/form/app-form";
 import { trpc } from "@/utils/trpc";
 import { useFormMutation } from "@/hooks/useFormMutation";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
-import {
-  RHFRadio,
-  type RadioOption,
-} from "@/components/interactive/RHF/RHFRadio";
-import { Button } from "@/components/interactive/Button/Button";
+import { Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   BROADCAST_BODY_MAX_LENGTH,
   BROADCAST_SEVERITIES,
   BROADCAST_SEVERITY_LABELS,
   BROADCAST_TITLE_MAX_LENGTH,
-  type BroadcastSeverity,
 } from "@/lib/constants/broadcasts";
 import {
   sendBroadcastSchema,
@@ -30,16 +24,18 @@ const DEFAULT_VALUES: SendBroadcastInput = {
   severity: "info",
 };
 
-const SEVERITY_OPTIONS: RadioOption<BroadcastSeverity>[] =
-  BROADCAST_SEVERITIES.map((severity) => ({
-    label: BROADCAST_SEVERITY_LABELS[severity],
-    value: severity,
-  }));
+const SEVERITY_OPTIONS = BROADCAST_SEVERITIES.map((severity) => ({
+  label: BROADCAST_SEVERITY_LABELS[severity],
+  value: severity,
+}));
 
 export default function ComposeBroadcastForm() {
-  const form = useForm<SendBroadcastInput, unknown, SendBroadcastOutput>({
-    resolver: zodResolver(sendBroadcastSchema),
+  const form = useAppForm({
     defaultValues: DEFAULT_VALUES,
+    validators: { onChange: sendBroadcastSchema },
+    onSubmit: ({ value }) => {
+      sendMutation.mutate(sendBroadcastSchema.parse(value));
+    },
   });
 
   const sendMutation = useFormMutation<SendBroadcastOutput>(
@@ -47,55 +43,64 @@ export default function ComposeBroadcastForm() {
     {
       successMessage: "Broadcast sent!",
       errorMessage: "Failed to send broadcast.",
-      // The Realtime event owns the history refresh: the sender's own
-      // BroadcastListener writes the pushed row into the cached list.
-      // Keep the form values so the sender can retry.
+      // No invalidate: the sender's BroadcastListener adds the pushed row.
       onSuccess: () => form.reset(),
     },
   );
 
-  const handleSubmit: SubmitHandler<SendBroadcastOutput> = (data) => {
-    sendMutation.mutate(data);
-  };
-
   return (
-    <FormProvider {...form}>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={form.handleSubmit(handleSubmit)}
-        noValidate
-      >
-        <RHFInput
-          name="title"
-          label="Title"
-          type="text"
-          isRequired
-          maxLength={BROADCAST_TITLE_MAX_LENGTH}
-          placeholder="e.g. Paracetamol stock running low"
-        />
-        <RHFTextArea
-          name="body"
-          label="Message"
-          isRequired
-          rows={4}
-          maxLength={BROADCAST_BODY_MAX_LENGTH}
-          placeholder="e.g. To those doing consults: please dispense paracetamol conservatively (max 10 tablets per patient)."
-        />
-        <RHFRadio
-          name="severity"
-          label="Severity"
-          radioOptions={SEVERITY_OPTIONS}
-          inline
-          isRequired
-        />
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.handleSubmit();
+      }}
+      noValidate
+    >
+      <form.AppField name="title">
+        {(field) => (
+          <field.TextField
+            label="Title"
+            isRequired
+            maxLength={BROADCAST_TITLE_MAX_LENGTH}
+            placeholder="e.g. Paracetamol stock running low"
+          />
+        )}
+      </form.AppField>
+      <form.AppField name="body">
+        {(field) => (
+          <field.TextareaField
+            label="Message"
+            isRequired
+            rows={4}
+            maxLength={BROADCAST_BODY_MAX_LENGTH}
+            placeholder="e.g. To those doing consults: please dispense paracetamol conservatively (max 10 tablets per patient)."
+          />
+        )}
+      </form.AppField>
+      <form.AppField name="severity">
+        {(field) => (
+          <field.RadioGroupField
+            label="Severity"
+            options={SEVERITY_OPTIONS}
+            isRequired
+          />
+        )}
+      </form.AppField>
+      <div className="flex justify-end border-t border-border pt-3">
         <Button
-          colour="emerald"
           type="submit"
-          className="self-end"
-          title={sendMutation.isPending ? "Sending…" : "Send broadcast"}
-          loading={sendMutation.isPending}
-        />
-      </form>
-    </FormProvider>
+          disabled={sendMutation.isPending}
+          className="max-sm:w-full"
+        >
+          {sendMutation.isPending ? (
+            <Spinner aria-hidden />
+          ) : (
+            <Send aria-hidden />
+          )}
+          {sendMutation.isPending ? "Sending…" : "Send broadcast"}
+        </Button>
+      </div>
+    </form>
   );
 }

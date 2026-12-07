@@ -1,4 +1,4 @@
-import type { DropdownOption } from "@/components/interactive/RHF/RHFDropdown";
+import type { DropdownOption } from "@/components/form/app-form";
 import type { teams } from "@/lib/constants/users";
 import { trpc } from "@/utils/trpc";
 
@@ -10,8 +10,7 @@ export const NOT_SELECTED: DropdownOption = {
   value: "",
 };
 
-// Disabled, so an unanswered dropdown cannot be submitted with this value
-// while the real options are still loading.
+// Disabled so it can't be submitted while the real options load.
 export const LOADING_OPTIONS: DropdownOption = {
   label: "Loading options…",
   value: "__loading__",
@@ -24,12 +23,7 @@ export type PnMemberOptions = {
   refetch: () => void;
 };
 
-/**
- * Dropdown options for picking a PN member on a referral. Only PN members can
- * be picked, but the member already saved is kept so they still show if they
- * have since moved team.
- * @param savedMemberId - The member currently saved on the referral, if any.
- */
+/** PN members, plus the saved member in case they have since moved team. */
 export function usePnMemberOptions(
   savedMemberId: string | null,
 ): PnMemberOptions {

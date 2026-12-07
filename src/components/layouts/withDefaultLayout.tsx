@@ -3,9 +3,8 @@ import { VillageCodeProvider } from "@/lib/context/VillageCodeContext";
 import SidebarLayout from "./SidebarLayout";
 import type { ReactNode } from "react";
 
-// Loaded after hydration: auth/realtime are not needed to render a page, and
-// shipping Supabase's browser client in the first-load bundle delays first
-// paint for every route.
+// Pages don't need auth/realtime to render, so keep Supabase out of the
+// first-load bundle.
 const RealtimeNotifications = dynamic(
   () => import("@/components/RealtimeNotifications"),
   { ssr: false },

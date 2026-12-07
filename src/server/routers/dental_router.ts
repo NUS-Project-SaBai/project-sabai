@@ -5,6 +5,7 @@ import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { dental, dentalDiagnosis, files, visits } from "@/db/schema";
 import type { Dental, DentalWithDiagnoses } from "@/db/schema";
+import type { Tx } from "@/db/withUserTransaction";
 import { dentalSchema } from "@/lib/validation/dental";
 import { mapDrizzleError, throwNotFound } from "@/server/utils/dbErrors";
 import { fileStorage } from "@/server/utils/s3";
@@ -232,6 +233,3 @@ export const dentalRouter = router({
       return withMouthPhotoUrl(updatedDental);
     }),
 });
-
-export type CreateDentalInput = z.infer<typeof createDentalInput>;
-export type UpdateDentalInput = z.infer<typeof updateDentalInput>;
