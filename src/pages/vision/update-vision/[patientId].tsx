@@ -1,10 +1,8 @@
 import { useRouter } from "next/router";
-import { FormProvider, useForm } from "react-hook-form";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { EyesightForm } from "@/components/vision/EyesightForm";
-import { EyesightFormValues } from "@/types/eyesight";
 import { formatPatientId } from "@/lib/utils/patient";
 import {
   VisitPlaceholder,
@@ -46,7 +44,7 @@ function UpdateVisionPage() {
       {(_patient, selectedVisit) =>
         selectedVisit ? (
           <div className="p-6">
-            <VisionForm visitId={selectedVisit.id} />
+            <EyesightForm key={selectedVisit.id} visitId={selectedVisit.id} />
           </div>
         ) : (
           <div className="p-6">
@@ -55,19 +53,6 @@ function UpdateVisionPage() {
         )
       }
     </VisitScopedPatientPage>
-  );
-}
-
-function VisionForm({ visitId }: { visitId: number }) {
-  // "onTouched": validate acuity/pinhole fields after first blur, then live on
-  // every change. Intended behavior is that errors surface before Save and
-  // clear once input is valid.
-  const methods = useForm<EyesightFormValues>({ mode: "onTouched" });
-
-  return (
-    <FormProvider {...methods}>
-      <EyesightForm visitId={visitId} />
-    </FormProvider>
   );
 }
 

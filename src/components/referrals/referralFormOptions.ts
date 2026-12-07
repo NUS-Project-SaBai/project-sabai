@@ -1,4 +1,4 @@
-import type { DropdownOption } from "@/components/interactive/RHF/RHFDropdown";
+import type { DropdownOption } from "@/components/form/app-form";
 import type { teams } from "@/lib/constants/users";
 import { trpc } from "@/utils/trpc";
 

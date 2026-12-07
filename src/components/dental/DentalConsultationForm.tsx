@@ -1,6 +1,7 @@
-import { FormProvider, useForm } from "react-hook-form";
+import { useMemo } from "react";
 import toast from "react-hot-toast";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import { useAppForm } from "@/components/form/app-form";
 import { Button } from "@/components/interactive/Button/Button";
 import {
   ChiefComplaintSection,
@@ -43,6 +44,7 @@ import type {
   DentalReferral,
   Remarks,
 } from "@/lib/validation/dental";
+import { blankToNull } from "@/lib/validation/text";
 import { trpc, type RouterOutput } from "@/utils/trpc";
 
 /** A saved record as the router returns it: with its diagnoses and mouth photo link. */
@@ -74,6 +76,45 @@ const toFormValues = (
   record: DentalRecord | null,
 ): DentalConsultationFormValues =>
   toDentalConsultationFormValues(record, columnDefaults);
+
+/**
+ * The dental columns are nullable text, and every field is always sent on
+ * save: trim, and store a blank value as `null` so clearing an input clears
+ * the column (the old RHF form did this through `nullableTextOptions`).
+ */
+const normalizeTextColumns = (
+  values: DentalConsultationFormValues,
+): DentalConsultationFormValues => ({
+  ...values,
+  otherDentalHistory: blankToNull(values.otherDentalHistory),
+  chiefComplaint: blankToNull(values.chiefComplaint),
+  fluorideOperator: blankToNull(values.fluorideOperator),
+  fluorideToothNumber: blankToNull(values.fluorideToothNumber),
+  sealantOperator: blankToNull(values.sealantOperator),
+  sealantToothNumber: blankToNull(values.sealantToothNumber),
+  sdfOperator: blankToNull(values.sdfOperator),
+  sdfToothNumber: blankToNull(values.sdfToothNumber),
+  scalingOperator: blankToNull(values.scalingOperator),
+  scalingToothNumber: blankToNull(values.scalingToothNumber),
+  referralNotes: blankToNull(values.referralNotes),
+  recommendedFacility: blankToNull(values.recommendedFacility),
+  remarks: blankToNull(values.remarks),
+});
+
+function useDentalConsultationForm(
+  defaultValues: DentalConsultationFormValues,
+  onSubmit: (value: DentalConsultationFormValues, isDirty: boolean) => void,
+) {
+  return useAppForm({
+    defaultValues,
+    onSubmit: ({ value, formApi }) => onSubmit(value, formApi.state.isDirty),
+  });
+}
+
+/** The consultation form API, shared by the section components. */
+export type DentalConsultationFormApi = ReturnType<
+  typeof useDentalConsultationForm
+>;
 
 /**
  * Loads and saves the dental consultation for one visit. Render it with
@@ -120,11 +161,7 @@ function DentalConsultationFormBody({
   patientId: number;
   record: DentalRecord | null;
 }) {
-  const methods = useForm<DentalConsultationFormValues>({
-    defaultValues: toFormValues(record),
-  });
-  // Read during render: RHF only tracks formState fields that are subscribed.
-  const { isDirty } = methods.formState;
+  const defaultValues = useMemo(() => toFormValues(record), [record]);
   const utils = trpc.useUtils();
 
   const mutationOptions = {
@@ -132,7 +169,7 @@ function DentalConsultationFormBody({
       // Write the saved row straight into the cache so a second save updates
       // this record instead of creating a duplicate while a refetch is pending.
       utils.dentalRouter.getByVisitId.setData({ visitId }, saved);
-      methods.reset(toFormValues(saved));
+      form.reset(toFormValues(saved));
       toast.success("Dental consultation saved!");
     },
     onError: () => {
@@ -156,46 +193,61 @@ function DentalConsultationFormBody({
   });
   const updateMutation = trpc.dentalRouter.update.useMutation(mutationOptions);
 
-  const onSubmit = (values: DentalConsultationFormValues) => {
+  const form = useDentalConsultationForm(defaultValues, (value, isDirty) => {
     if (!isDirty) {
       toast("No form field changed!");
       return;
     }
-    const payload = toDentalConsultationPayload(values);
+    const payload = toDentalConsultationPayload(normalizeTextColumns(value));
     if (record) {
       updateMutation.mutate({ id: record.id, ...payload });
     } else {
       createMutation.mutate({ visitId, ...payload });
     }
-  };
+  });
 
   return (
-    <FormProvider {...methods}>
-      <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-6">
-        <DentalHistorySection />
-        <ChiefComplaintSection />
-        <DentalAttachments patientId={patientId} visitId={visitId} />
-        <MouthPhotoSection patientId={patientId} saved={record} />
-        <ClinicalExaminationSection />
-        <DentalDiagnosisSection />
-        <TreatmentProvidedSection />
-        <DentalReferralSection />
-        <RemarksSection />
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-          <Button
-            title="Reset Form"
-            colour="indigo"
-            variant="outline"
-            onClick={() => methods.reset()}
-          />
-          <Button
-            type="submit"
-            title="Save Dental Consultation"
-            colour="emerald"
-            loading={createMutation.isPending || updateMutation.isPending}
-          />
-        </div>
-      </form>
-    </FormProvider>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.handleSubmit();
+      }}
+      className="space-y-6"
+    >
+      <DentalHistorySection form={form} />
+      <ChiefComplaintSection form={form} />
+      <DentalAttachments patientId={patientId} visitId={visitId} />
+      <MouthPhotoSection
+        form={form}
+        patientId={patientId}
+        saved={
+          record
+            ? {
+                mouthPhotoFileId: record.mouthPhotoFileId,
+                mouthPhotoUrl: record.mouthPhotoUrl,
+              }
+            : null
+        }
+      />
+      <ClinicalExaminationSection form={form} />
+      <DentalDiagnosisSection form={form} />
+      <TreatmentProvidedSection form={form} />
+      <DentalReferralSection form={form} />
+      <RemarksSection form={form} />
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+        <Button
+          title="Reset Form"
+          colour="indigo"
+          variant="outline"
+          onClick={() => form.reset()}
+        />
+        <Button
+          type="submit"
+          title="Save Dental Consultation"
+          colour="emerald"
+          loading={createMutation.isPending || updateMutation.isPending}
+        />
+      </div>
+    </form>
   );
 }

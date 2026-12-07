@@ -1,10 +1,13 @@
 import FormSection from "@/components/interactive/inputs/FormSection";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFRadio, toOptions } from "@/components/interactive/RHF/RHFRadio";
-import { nullableTextOptions } from "@/components/interactive/RHF/useRHFRegister";
+import {
+  TypedRadioField,
+  toRadioOptions,
+} from "@/components/form/typed-radio-field";
+import type { DentalConsultationFormApi } from "@/components/dental/DentalConsultationForm";
 import { doneNotDoneValues } from "@/lib/constants/dental";
 import {
   type DentalTreatment,
+  DENTAL_TEXT_MAX,
   dentalTreatmentSchema,
   nullDefaults,
 } from "@/lib/validation/dental";
@@ -30,17 +33,18 @@ const treatments = [
   { prefix: "scaling", label: "Scaling" },
 ] satisfies { prefix: TreatmentPrefix; label: string }[];
 
-const doneNotDoneOptions = toOptions(doneNotDoneValues);
+const doneNotDoneOptions = toRadioOptions(doneNotDoneValues);
 
 /**
- * **Important:** Must be rendered inside a `FormProvider` whose values include
- * `DentalTreatment`.
- *
  * One row per treatment: status pills, then free-text operator and tooth
  * number. The text inputs keep visible labels so a filled-in value still says
  * what it is once its placeholder is gone.
  */
-export function TreatmentProvidedSection() {
+export function TreatmentProvidedSection({
+  form,
+}: {
+  form: DentalConsultationFormApi;
+}) {
   return (
     <FormSection title="Treatment Provided">
       <div className="divide-y divide-slate-100">
@@ -49,29 +53,36 @@ export function TreatmentProvidedSection() {
             key={prefix}
             className="grid grid-cols-1 gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,1.2fr)_1fr_1fr] md:items-end"
           >
-            <RHFRadio
-              name={`${prefix}Status`}
-              label={label}
-              radioOptions={doneNotDoneOptions}
-              inline
-              className="flex flex-wrap items-center gap-x-3 [&>label]:w-20 [&>label]:font-semibold [&>p]:hidden"
-            />
-            <RHFInput
-              name={`${prefix}Operator`}
-              label={`${label} operator`}
-              type="text"
-              placeholder="e.g. Dr Lim"
-              maxLength={255}
-              registerOptions={nullableTextOptions}
-            />
-            <RHFInput
-              name={`${prefix}ToothNumber`}
-              label={`${label} tooth no.`}
-              type="text"
-              placeholder="e.g. 36, 46"
-              maxLength={255}
-              registerOptions={nullableTextOptions}
-            />
+            <form.AppField name={`${prefix}Status`}>
+              {(field) => (
+                <TypedRadioField
+                  field={field}
+                  label={label}
+                  options={doneNotDoneOptions}
+                  inline
+                />
+              )}
+            </form.AppField>
+            <form.AppField name={`${prefix}Operator`}>
+              {(field) => (
+                <field.TextField
+                  label={`${label} operator`}
+                  type="text"
+                  placeholder="e.g. Dr Lim"
+                  maxLength={DENTAL_TEXT_MAX}
+                />
+              )}
+            </form.AppField>
+            <form.AppField name={`${prefix}ToothNumber`}>
+              {(field) => (
+                <field.TextField
+                  label={`${label} tooth no.`}
+                  type="text"
+                  placeholder="e.g. 36, 46"
+                  maxLength={DENTAL_TEXT_MAX}
+                />
+              )}
+            </form.AppField>
           </div>
         ))}
       </div>

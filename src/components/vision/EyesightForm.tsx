@@ -1,68 +1,52 @@
-import { RegisterOptions, useFormContext } from "react-hook-form";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { Eye } from "lucide-react";
+import { z } from "zod";
 import type { Eyesight } from "@/db/schema/vitals";
 import { visualAcuitySchema, pinholeSchema } from "@/lib/validation/eyesight";
 import { toEyesightPayload } from "@/lib/mappers/eyesight.mapper";
 import { trpc } from "@/utils/trpc";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { RHFInput } from "@/components/interactive/RHF/RHFInput";
-import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
+import { useAppForm } from "@/components/form/app-form";
 import { Button } from "@/components/interactive/Button/Button";
 import toast from "react-hot-toast";
 import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
 import { SnellenGuide } from "@/components/vision/SnellenGuide";
 import type { GuideResults } from "@/lib/utils/snellenGuide";
 
-// Validate a Visual Acuity field against the shared Zod schema so the client
-// and server enforce the exact same rule. Returns true when valid, or the
-// error message string RHF should display.
-const validateVisualAcuity: RegisterOptions["validate"] = (value) => {
-  const result = visualAcuitySchema.safeParse(value ?? "");
-  return result.success || result.error.issues[0]?.message;
-};
-
-const validatePinhole: RegisterOptions["validate"] = (value) => {
-  const result = pinholeSchema.safeParse(value ?? "");
-  return result.success || result.error.issues[0]?.message;
-};
+// The form-level schema must describe every key of the form value. The shared
+// acuity/pinhole primitives already accept "" (unanswered); add `null` because
+// a saved record can hydrate a cleared field as null.
+const eyesightFormSchema = z.object({
+  leftEyeDegree: visualAcuitySchema.or(z.null()),
+  rightEyeDegree: visualAcuitySchema.or(z.null()),
+  leftEyePinhole: pinholeSchema.or(z.null()),
+  rightEyePinhole: pinholeSchema.or(z.null()),
+  leftAstigmatism: z.string().nullish(),
+  rightAstigmatism: z.string().nullish(),
+  leftPrescribedGlassesDegree: z.string().nullish(),
+  rightPrescribedGlassesDegree: z.string().nullish(),
+  comments: z.string().nullish(),
+});
 
 const EYE_SECTIONS: {
   title: string;
   fields: {
     name: keyof EyesightFormValues;
     label: string;
-    registerOptions?: RegisterOptions;
   }[];
 }[] = [
   {
     title: "Visual Acuity (Degree)",
     fields: [
-      {
-        name: "leftEyeDegree",
-        label: "Left Eye Degree",
-        registerOptions: { validate: validateVisualAcuity },
-      },
-      {
-        name: "rightEyeDegree",
-        label: "Right Eye Degree",
-        registerOptions: { validate: validateVisualAcuity },
-      },
+      { name: "leftEyeDegree", label: "Left Eye Degree" },
+      { name: "rightEyeDegree", label: "Right Eye Degree" },
     ],
   },
   {
     title: "Pinhole",
     fields: [
-      {
-        name: "leftEyePinhole",
-        label: "Left Eye Pinhole",
-        registerOptions: { validate: validatePinhole },
-      },
-      {
-        name: "rightEyePinhole",
-        label: "Right Eye Pinhole",
-        registerOptions: { validate: validatePinhole },
-      },
+      { name: "leftEyePinhole", label: "Left Eye Pinhole" },
+      { name: "rightEyePinhole", label: "Right Eye Pinhole" },
     ],
   },
   {
@@ -88,21 +72,34 @@ const EYE_SECTIONS: {
 ];
 
 export function EyesightForm({ visitId }: { visitId: number }) {
-  const {
-    handleSubmit,
-    formState: { isDirty },
-    reset,
-    getValues,
-    setValue,
-  } = useFormContext<EyesightFormValues>();
-  /** The form's acuity and pinhole values when the guide opened; null while it is closed. */
-  const [guideFrom, setGuideFrom] = useState<GuideResults | null>(null);
-
-  const { data: eyesightData, isLoading: eyesightLoading } =
+  const { data: eyesightData, isLoading } =
     trpc.eyesightRouter.getByVisitId.useQuery(
       { visitId },
       { enabled: !!visitId },
     );
+
+  if (isLoading) return <LoadingSpinner message="Loading vision data" />;
+
+  return (
+    <EyesightFormBody
+      key={visitId}
+      visitId={visitId}
+      eyesightData={eyesightData ?? null}
+    />
+  );
+}
+
+function EyesightFormBody({
+  visitId,
+  eyesightData,
+}: {
+  visitId: number;
+  eyesightData: Eyesight | null;
+}) {
+  const defaultValues: EyesightFormValues = useMemo(
+    () => ({ ...BLANK_EYESIGHT, ...eyesightData }),
+    [eyesightData],
+  );
 
   const utils = trpc.useUtils();
 
@@ -113,7 +110,7 @@ export function EyesightForm({ visitId }: { visitId: number }) {
       utils.eyesightRouter.getByVisitId.setData({ visitId }, saved);
       utils.eyesightRouter.getByVisitId.invalidate({ visitId });
       toast.success("Vision record saved successfully!");
-      reset({ ...BLANK_EYESIGHT, ...saved });
+      form.reset({ ...BLANK_EYESIGHT, ...saved });
     },
     onError: () => toast.error("Failed to save vision record."),
   };
@@ -123,15 +120,33 @@ export function EyesightForm({ visitId }: { visitId: number }) {
   const updateEyesightMutation =
     trpc.eyesightRouter.updateByVisitId.useMutation(mutationOptions);
 
-  useEffect(() => {
-    if (eyesightLoading) return;
-    reset({ ...BLANK_EYESIGHT, ...eyesightData });
-  }, [eyesightData, eyesightLoading, reset]);
+  const form = useAppForm({
+    defaultValues,
+    validators: { onChange: eyesightFormSchema },
+    onSubmit: ({ value, formApi }) => {
+      if (!formApi.state.isDirty) {
+        toast.error("No form field changed!");
+        return;
+      }
 
-  if (eyesightLoading) return <LoadingSpinner message="Loading vision data" />;
+      const payload = { visitId, ...toEyesightPayload(value) };
+
+      if (!eyesightData) {
+        createEyesightMutation.mutate(payload);
+      } else {
+        updateEyesightMutation.mutate(payload);
+      }
+    },
+  });
+
+  const isSubmitting =
+    createEyesightMutation.isPending || updateEyesightMutation.isPending;
+
+  /** Acuity/pinhole snapshot when the guide opened; null while closed. */
+  const [guideFrom, setGuideFrom] = useState<GuideResults | null>(null);
 
   function openGuide() {
-    const values = getValues();
+    const values = form.store.state.values;
     setGuideFrom({
       rightEyeDegree: values.rightEyeDegree ?? "",
       leftEyeDegree: values.leftEyeDegree ?? "",
@@ -145,28 +160,19 @@ export function EyesightForm({ visitId }: { visitId: number }) {
       keyof GuideResults,
       string,
     ][]) {
-      setValue(key, value, { shouldDirty: true, shouldValidate: true });
+      form.setFieldValue(key, value);
     }
     setGuideFrom(null);
   }
 
-  const onSubmit = (data: EyesightFormValues) => {
-    if (!isDirty) {
-      toast.error("No form field changed!");
-      return;
-    }
-
-    const payload = { visitId, ...toEyesightPayload(data) };
-
-    if (!eyesightData) {
-      createEyesightMutation.mutate(payload);
-    } else {
-      updateEyesightMutation.mutate(payload);
-    }
-  };
-
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.handleSubmit();
+      }}
+      className="space-y-8"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-600">
           Not sure how to measure? The guided test walks you through the Snellen
@@ -189,20 +195,20 @@ export function EyesightForm({ visitId }: { visitId: number }) {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {section.fields.map((field) => (
-              <RHFInput
-                key={field.name}
-                name={field.name}
-                label={field.label}
-                type="text"
-                registerOptions={field.registerOptions}
-              />
+              <form.AppField key={field.name} name={field.name}>
+                {(subField) => (
+                  <subField.TextField label={field.label} type="text" />
+                )}
+              </form.AppField>
             ))}
           </div>
         </section>
       ))}
 
       <section className="space-y-4">
-        <RHFTextArea name="comments" label="Comments" rows={3} />
+        <form.AppField name="comments">
+          {(field) => <field.TextareaField label="Comments" rows={3} />}
+        </form.AppField>
       </section>
 
       <div className="flex justify-end pt-4 border-t border-slate-100">
@@ -212,10 +218,7 @@ export function EyesightForm({ visitId }: { visitId: number }) {
             title="Save Records"
             colour="emerald"
             variant="filled"
-            loading={
-              createEyesightMutation.isPending ||
-              updateEyesightMutation.isPending
-            }
+            loading={isSubmitting}
           />
         </div>
       </div>
