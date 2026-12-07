@@ -24,7 +24,7 @@ export class UploadFailedError extends Error {
  * its own, so one failure doesn't stop the rest. Resolves with the uploaded files and their new
  * file ids; if any file failed, the mutation instead errors with every failure.
  */
-export function useUploadPatientFiles(patientId: number) {
+export function useUploadPatientFiles(patientId: number, visitId?: number) {
   const createUploadUrl = trpc.filesRouter.createUploadUrl.useMutation();
   const confirmUpload = trpc.filesRouter.confirmUpload.useMutation();
   const utils = trpc.useUtils();
@@ -33,6 +33,7 @@ export function useUploadPatientFiles(patientId: number) {
   const uploadOne = async ({ file, description }: FileToUpload) => {
     const { key, url, fields } = await createUploadUrl.mutateAsync({
       patientId,
+      visitId,
       fileName: file.name,
       contentType: file.type,
       size: file.size,
@@ -47,6 +48,7 @@ export function useUploadPatientFiles(patientId: number) {
 
     const { id } = await confirmUpload.mutateAsync({
       patientId,
+      visitId,
       key,
       fileName: file.name,
       description: description.trim(),
@@ -74,6 +76,9 @@ export function useUploadPatientFiles(patientId: number) {
     onSettled: (_data, error, items) => {
       if (error && error.failures.length === items.length) return;
       utils.filesRouter.listByPatientId.invalidate({ patientId });
+      if (visitId !== undefined) {
+        utils.filesRouter.listByVisitId.invalidate({ visitId });
+      }
     },
   });
 }

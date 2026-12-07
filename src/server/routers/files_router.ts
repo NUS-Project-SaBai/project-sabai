@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
-import { files, patients } from "@/db/schema";
+import { dentalAttachments, files, patients, visits } from "@/db/schema";
 import { fileStorage, patientKeyPrefix } from "@/server/utils/s3";
 import { getFileError } from "@/lib/utils/files";
 import { throwNotFound } from "@/server/utils/dbErrors";
@@ -16,6 +16,18 @@ function throwIfMissing(row: unknown, id: number) {
   if (!row) {
     throwNotFound(`File ${id} not found`);
   }
+}
+
+async function assertVisitBelongsToPatient(visitId: number, patientId: number) {
+  const [visit] = await db
+    .select({ id: visits.id })
+    .from(visits)
+    .where(and(eq(visits.id, visitId), eq(visits.patientId, patientId)))
+    .limit(1);
+  if (!visit)
+    throw badRequest(
+      `Visit ${visitId} does not belong to patient ${patientId}`,
+    );
 }
 
 export const filesRouter = router({
@@ -43,6 +55,42 @@ export const filesRouter = router({
       );
     }),
 
+  // Files uploaded from a dental consultation, newest first.
+  listByVisitId: protectedProcedure
+    .input(z.object({ visitId: z.number().int().positive() }))
+    .query(async ({ input }) => {
+      const rows = await db
+        .select({
+          id: files.id,
+          patientId: files.patientId,
+          s3Key: files.s3Key,
+          contentType: files.contentType,
+          fileName: files.fileName,
+          description: files.description,
+          isDeleted: files.isDeleted,
+          createdAt: files.createdAt,
+        })
+        .from(dentalAttachments)
+        .innerJoin(files, eq(files.id, dentalAttachments.fileId))
+        .where(
+          and(
+            eq(dentalAttachments.visitId, input.visitId),
+            eq(files.isDeleted, false),
+          ),
+        )
+        .orderBy(desc(files.createdAt));
+      return Promise.all(
+        rows.map(async (file) => ({
+          ...file,
+          fileUrl: await fileStorage.getViewUrl(
+            file.s3Key,
+            file.fileName,
+            file.contentType,
+          ),
+        })),
+      );
+    }),
+
   // Step 1 of an upload: checks the file, then returns a presigned POST. The browser POSTs a
   // form with every entry of `fields` followed by the file to `url`, then calls confirmUpload
   // with `key`. S3 rejects the upload if the file is empty, too large or a different type.
@@ -54,6 +102,7 @@ export const filesRouter = router({
           fileName: z.string().trim().min(1, "No name provided"),
           contentType: z.string(),
           size: z.number().int(),
+          visitId: z.number().int().positive().optional(),
         })
         .superRefine((input, ctx) => {
           const error = getFileError(input.size, input.contentType);
@@ -66,6 +115,9 @@ export const filesRouter = router({
         }),
     )
     .mutation(async ({ input }) => {
+      if (input.visitId !== undefined) {
+        await assertVisitBelongsToPatient(input.visitId, input.patientId);
+      }
       const [patient] = await db
         .select({ id: patients.id })
         .from(patients)
@@ -90,6 +142,7 @@ export const filesRouter = router({
             ),
           fileName: z.string().trim().min(1),
           description: z.string().default(""),
+          visitId: z.number().int().positive().optional(),
         })
         .superRefine((input, ctx) => {
           // A client can't claim another patient's upload.
@@ -99,6 +152,9 @@ export const filesRouter = router({
         }),
     )
     .mutation(async ({ input }) => {
+      if (input.visitId !== undefined) {
+        await assertVisitBelongsToPatient(input.visitId, input.patientId);
+      }
       const uploaded = await fileStorage.getObjectInfo(input.key);
       if (!uploaded)
         throw badRequest(`${input.fileName} - File was not uploaded`);
@@ -111,24 +167,33 @@ export const filesRouter = router({
       }
 
       try {
-        const [recorded] = await db
-          .insert(files)
-          .values({
-            patientId: input.patientId,
-            s3Key: input.key,
-            // Checked by getFileError above.
-            contentType: uploaded.contentType!,
-            fileName: input.fileName,
-            description: input.description,
-          })
-          // A retried confirm keeps the first attempt's row and returns it: setting the key to
-          // itself changes nothing but, unlike DO NOTHING, makes RETURNING give the existing row.
-          .onConflictDoUpdate({
-            target: files.s3Key,
-            set: { s3Key: sql`excluded.s3_key` },
-          })
-          .returning({ id: files.id });
-        return recorded;
+        return await db.transaction(async (tx) => {
+          const [recorded] = await tx
+            .insert(files)
+            .values({
+              patientId: input.patientId,
+              s3Key: input.key,
+              // Checked by getFileError above.
+              contentType: uploaded.contentType!,
+              fileName: input.fileName,
+              description: input.description,
+            })
+            // A retried confirm keeps the first attempt's row and returns it: setting the key to
+            // itself changes nothing but, unlike DO NOTHING, makes RETURNING give the existing row.
+            .onConflictDoUpdate({
+              target: files.s3Key,
+              set: { s3Key: sql`excluded.s3_key` },
+            })
+            .returning({ id: files.id });
+
+          if (input.visitId !== undefined) {
+            await tx
+              .insert(dentalAttachments)
+              .values({ visitId: input.visitId, fileId: recorded.id })
+              .onConflictDoNothing();
+          }
+          return recorded;
+        });
       } catch (error) {
         // The object is already in S3 but nothing points at it, so remove it
         // instead of leaving an orphan. Deleting is best-effort: the insert
