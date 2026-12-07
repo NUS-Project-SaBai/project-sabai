@@ -415,7 +415,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
       expect(payload[field]).toBeUndefined();
     }
   });
-  it("blocks submitting a future date of birth", async () =>
+  it("blocks submitting a future date of birth", async () => {
     // Given: the registration form with tomorrow entered as the DOB
     const user = userEvent.setup();
     const { container, findByText } = renderPage();
