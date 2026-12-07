@@ -2,6 +2,7 @@ import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
 import { Button } from "@/components/interactive/Button/Button";
 import QueryStateView from "@/components/interactive/QueryStateView";
+import SearchInput from "@/components/interactive/inputs/SearchInput";
 import CreateModal from "@/components/medication-stock/CreateModal";
 import SplittingModal from "@/components/medication-stock/SplittingModal";
 import StockRow from "@/components/medication-stock/StockRow";
@@ -43,6 +44,8 @@ function Header() {
 
 function MedicationStockBasePage() {
   const [page, setPage] = useState(1);
+  const [searchText, setSearchText] = useState("");
+  const search = searchText.trim();
   const {
     data: stock,
     isLoading,
@@ -50,7 +53,7 @@ function MedicationStockBasePage() {
     isPlaceholderData,
     refetch,
   } = trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery(
-    { page, pageSize: STOCK_PAGE_SIZE },
+    { page, pageSize: STOCK_PAGE_SIZE, ...(search && { search }) },
     // Keep showing the current page while the next one loads.
     { placeholderData: keepPreviousData },
   );
@@ -73,7 +76,11 @@ function MedicationStockBasePage() {
         isError={isError}
         isEmpty={!stock || stock.total === 0}
         loadingMessage="Loading stock..."
-        emptyMessage="No stock found. Seed the database or add a new record."
+        emptyMessage={
+          search
+            ? "No stock matches your search."
+            : "No stock found. Seed the database or add a new record."
+        }
         onRetry={refetch}
       >
         {stock ? (
@@ -142,6 +149,16 @@ function MedicationStockBasePage() {
     <div className="min-h-screen flex-1 p-8">
       <PageTitle title="Medication Stock" />
       <Header />
+      <SearchInput
+        searchText={searchText}
+        setSearchText={(text) => {
+          setSearchText(text);
+          setPage(1);
+        }}
+        ariaLabel="Search medication stock"
+        placeholder="Search ingredient, brand, location or remarks…"
+        className="mb-4"
+      />
       {renderContent()}
       <div className="mt-8">
         <Link
