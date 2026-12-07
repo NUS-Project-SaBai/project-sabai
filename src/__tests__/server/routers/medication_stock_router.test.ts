@@ -24,6 +24,7 @@ import {
   medicationActiveIngredients,
 } from "@/db/schema/pharmacy";
 import type { StockStatus } from "@/types/medication-stock";
+import { MAX_STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
 
 // Sentinel expiry that marks rows created by this file (splits inherit it from
 // their parent), so tests can find and clean up only their own stock.
@@ -44,6 +45,35 @@ function callerFor(authUserId: string) {
   return appRouter.createCaller({
     user: { id: authUserId },
   } as unknown as Context);
+}
+
+type Caller = ReturnType<typeof callerFor>;
+type StockListItem = Awaited<
+  ReturnType<
+    Caller["medicationStockRouter"]["listWithBrandAndActiveIngredient"]
+  >
+>["items"][number];
+
+// Reads every page of the stock list, so tests can find their own rows
+// wherever they sort among the seeded stock.
+async function listAllStock(caller: Caller) {
+  const items: StockListItem[] = [];
+  let total = Infinity;
+
+  for (let page = 1; items.length < total; page++) {
+    const result =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page,
+        pageSize: MAX_STOCK_PAGE_SIZE,
+      });
+    if (result.items.length === 0) {
+      throw new Error("Stock list ran out of pages before reaching its total");
+    }
+    items.push(...result.items);
+    total = result.total;
+  }
+
+  return items;
 }
 
 describe("medicationStockRouter + stock change trigger (integration)", () => {
@@ -832,8 +862,7 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
   }
 
   async function fetchBatches(ids: number[]) {
-    const rows =
-      await caller.medicationStockRouter.listWithBrandAndActiveIngredient();
+    const rows = await listAllStock(caller);
 
     // Return only this test's records, in the requested order.
     return ids.map((id) => {
@@ -927,6 +956,26 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
     expect(rows.map((row) => row.isLowStock)).toEqual([false, false]);
   });
 
+  it("counts active batches on other pages towards the total", async () => {
+    await createBatch(brandA, 60);
+    const batch = await createBatch(brandA, 60);
+
+    // Request a one-row page that holds only `batch`, so the other batch is
+    // on a different page.
+    const position = (await listAllStock(caller)).findIndex(
+      (row) => row.id === batch.id,
+    );
+    const { items } =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page: position + 1,
+        pageSize: 1,
+      });
+
+    expect(items.map((row) => row.id)).toEqual([batch.id]);
+    // 60 on its own is below the threshold of 100; both batches total 120.
+    expect(items[0].isLowStock).toBe(false);
+  });
+
   it("keeps totals and thresholds separate for different ingredients", async () => {
     const first = await createBatch(brandA, 60); // Threshold: 100
     const second = await createBatch(brandC, 60); // Threshold: 50
@@ -969,5 +1018,189 @@ describe("medicationStockRouter low-stock flags (integration)", () => {
 
     const [after] = await fetchBatches([batch.id]);
     expect(after.isLowStock).toBe(false);
+  });
+});
+
+describe("medicationStockRouter list ordering (integration)", () => {
+  let caller: ReturnType<typeof callerFor>;
+  let userId: string;
+  let brandId: number;
+  // Tracked by id because some batches here use expiries other than TEST_EXPIRY.
+  let createdIds: number[] = [];
+
+  async function createBatch(stockStatus: StockStatus, expiry = TEST_EXPIRY) {
+    const stock = await withUserTransaction(userId, async (tx) => {
+      const [row] = await tx
+        .insert(medicationStock)
+        .values({
+          ...SEED_STOCK,
+          medicationBrandId: brandId,
+          stockStatus,
+          expiry,
+        })
+        .returning();
+
+      return row;
+    });
+
+    createdIds.push(stock.id);
+    return stock;
+  }
+
+  // IDs of the given batches, in the order the stock list shows them.
+  async function listedOrderOf(batches: { id: number }[]) {
+    const ids = new Set(batches.map((batch) => batch.id));
+    const rows = await listAllStock(caller);
+    return rows.filter((row) => ids.has(row.id)).map((row) => row.id);
+  }
+
+  async function cleanUpBatches() {
+    if (createdIds.length === 0) return;
+
+    await db
+      .delete(stockChanges)
+      .where(inArray(stockChanges.stockId, createdIds));
+    await db
+      .delete(medicationStock)
+      .where(inArray(medicationStock.id, createdIds));
+    createdIds = [];
+  }
+
+  beforeAll(async () => {
+    const testUser = await getLinkedTestUser();
+    userId = testUser.userId;
+    caller = callerFor(testUser.authUserId);
+
+    const [brand] = await db
+      .select({ id: medicationBrands.id })
+      .from(medicationBrands)
+      .limit(1);
+    if (!brand) {
+      throw new Error("No medication brands found. Seed the database first.");
+    }
+    brandId = brand.id;
+  });
+
+  afterEach(cleanUpBatches);
+
+  it("lists active, then reserved, then discarded/donated, then dispensed", async () => {
+    // Created in an order that differs from the expected display order.
+    const dispensed = await createBatch("dispensed");
+    const discarded = await createBatch("discarded");
+    const reserved = await createBatch("reserved");
+    const donated = await createBatch("donated");
+    const active = await createBatch("active");
+
+    expect(
+      await listedOrderOf([dispensed, discarded, reserved, donated, active]),
+    ).toEqual([active.id, reserved.id, donated.id, discarded.id, dispensed.id]);
+  });
+
+  it("lists active stock by soonest expiry, then oldest batch first", async () => {
+    const SOONER_EXPIRY = new Date("2099-06-30");
+
+    const laterExpiry = await createBatch("active");
+    const soonerOlder = await createBatch("active", SOONER_EXPIRY);
+    const soonerNewer = await createBatch("active", SOONER_EXPIRY);
+
+    // Matches the order orders allocate active stock in.
+    expect(
+      await listedOrderOf([laterExpiry, soonerOlder, soonerNewer]),
+    ).toEqual([soonerOlder.id, soonerNewer.id, laterExpiry.id]);
+  });
+
+  it("lists expired active stock first, so it is not missed", async () => {
+    const unexpired = await createBatch("active");
+    const reserved = await createBatch("reserved");
+    // Created after `unexpired`, so only its expiry can put it first: active
+    // stock with equal expiries is listed oldest batch first.
+    const expired = await createBatch("active", new Date("2000-01-01"));
+
+    expect(await listedOrderOf([unexpired, reserved, expired])).toEqual([
+      expired.id,
+      unexpired.id,
+      reserved.id,
+    ]);
+  });
+
+  it.each(["reserved", "discarded", "donated", "dispensed"] as const)(
+    "lists %s stock newest first regardless of expiry",
+    async (status) => {
+      const older = await createBatch(status, new Date("2099-06-30"));
+      const newer = await createBatch(status);
+
+      expect(await listedOrderOf([older, newer])).toEqual([newer.id, older.id]);
+    },
+  );
+  it("splits the ordered list into consecutive pages", async () => {
+    for (const status of [
+      "active",
+      "reserved",
+      "donated",
+      "dispensed",
+    ] as const) {
+      await createBatch(status);
+    }
+
+    const all = await listAllStock(caller);
+    const pages = await Promise.all(
+      [1, 2].map((page) =>
+        caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+          page,
+          pageSize: 2,
+        }),
+      ),
+    );
+
+    expect(pages.flatMap((page) => page.items.map((row) => row.id))).toEqual(
+      all.slice(0, 4).map((row) => row.id),
+    );
+  });
+
+  it("reports the total number of listed stock, excluding empty batches", async () => {
+    await createBatch("active");
+    const before = await listAllStock(caller);
+
+    await createBatch("active");
+    await withUserTransaction(userId, async (tx) => {
+      await tx
+        .insert(medicationStock)
+        .values({ ...SEED_STOCK, medicationBrandId: brandId, quantity: 0 });
+    });
+
+    const { total } =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page: 1,
+        pageSize: 1,
+      });
+
+    expect(total).toBe(before.length + 1);
+  });
+
+  it("returns no rows for a page past the end", async () => {
+    const { total } =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page: 1,
+        pageSize: MAX_STOCK_PAGE_SIZE,
+      });
+
+    const pastEnd =
+      await caller.medicationStockRouter.listWithBrandAndActiveIngredient({
+        page: Math.floor(total / MAX_STOCK_PAGE_SIZE) + 2,
+        pageSize: MAX_STOCK_PAGE_SIZE,
+      });
+
+    expect(pastEnd).toEqual({ items: [], total });
+  });
+
+  it.each([
+    { page: 0, pageSize: 10 },
+    { page: 1, pageSize: 0 },
+    { page: 1, pageSize: MAX_STOCK_PAGE_SIZE + 1 },
+    { page: 1.5, pageSize: 10 },
+  ])("rejects page $page with page size $pageSize", async (input) => {
+    await expect(
+      caller.medicationStockRouter.listWithBrandAndActiveIngredient(input),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });

@@ -14,7 +14,7 @@ export function assertLoadingSpinner(text: string) {
  * @param crumbs An array of strings matching the textcontent of each element in the BreadCrumb.
  */
 export function assertBreadcrumbs(crumbs: string[]) {
-  const nav = screen.getByRole("navigation");
+  const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
   expect(nav).toBeInTheDocument();
 
   const links = within(nav).getAllByRole("link");

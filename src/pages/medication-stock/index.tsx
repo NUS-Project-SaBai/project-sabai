@@ -6,10 +6,14 @@ import CreateModal from "@/components/medication-stock/CreateModal";
 import SplittingModal from "@/components/medication-stock/SplittingModal";
 import StockRow from "@/components/medication-stock/StockRow";
 import TableHeader from "@/components/TableHeader";
+import Pagination, { getTotalPages } from "@/components/Pagination";
 import { trpc } from "@/utils/trpc";
 import Link from "next/link";
 import { paths } from "@/utils/paths";
 import { useState } from "react";
+import clsx from "clsx";
+import { keepPreviousData } from "@tanstack/react-query";
+import { STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
 import { MedicationStockWithBrandAndActiveIngredient } from "@/types/medication-stock";
 
 function Header() {
@@ -38,12 +42,26 @@ function Header() {
 }
 
 function MedicationStockBasePage() {
+  const [page, setPage] = useState(1);
   const {
     data: stock,
     isLoading,
     isError,
+    isPlaceholderData,
     refetch,
-  } = trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery();
+  } = trpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery(
+    { page, pageSize: STOCK_PAGE_SIZE },
+    // Keep showing the current page while the next one loads.
+    { placeholderData: keepPreviousData },
+  );
+
+  const totalPages = getTotalPages(stock?.total ?? 0, STOCK_PAGE_SIZE);
+
+  // If stock is removed while viewing the last page, move back to a page that
+  // exists. Adjusting state during render avoids rendering the empty page first.
+  if (stock && !isPlaceholderData && page > totalPages) {
+    setPage(totalPages);
+  }
 
   const [splittingStock, setSplittingStock] =
     useState<MedicationStockWithBrandAndActiveIngredient | null>(null);
@@ -53,7 +71,7 @@ function MedicationStockBasePage() {
       <QueryStateView
         isLoading={isLoading}
         isError={isError}
-        isEmpty={!stock || stock.length === 0}
+        isEmpty={!stock || stock.total === 0}
         loadingMessage="Loading stock..."
         emptyMessage="No stock found. Seed the database or add a new record."
         onRetry={refetch}
@@ -69,7 +87,13 @@ function MedicationStockBasePage() {
             {/* Halved cell padding leaves room for remarks. Qty, Expiry, State
                 and Actions (Save + Cancel side by side) fit their content;
                 Remarks takes what is left. */}
-            <table className="w-full table-fixed divide-y divide-slate-200 [&_td]:px-3 [&_th]:px-3">
+            <table
+              className={clsx(
+                "w-full table-fixed divide-y divide-slate-200 [&_td]:px-3 [&_th]:px-3",
+                isPlaceholderData && "opacity-60",
+              )}
+              aria-busy={isPlaceholderData}
+            >
               <colgroup>
                 <col className="w-[12%]" />
                 <col className="w-[12%]" />
@@ -93,7 +117,7 @@ function MedicationStockBasePage() {
                 ]}
               />
               <tbody className="bg-white divide-y divide-slate-200">
-                {stock.map((item) => (
+                {stock.items.map((item) => (
                   <StockRow
                     key={item.id}
                     setSplittingStock={setSplittingStock}
@@ -102,6 +126,12 @@ function MedicationStockBasePage() {
                 ))}
               </tbody>
             </table>
+            <Pagination
+              page={page}
+              pageSize={STOCK_PAGE_SIZE}
+              total={stock.total}
+              onPageChange={setPage}
+            />
           </>
         ) : null}
       </QueryStateView>
