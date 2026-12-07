@@ -1,7 +1,7 @@
 /**
  * Guided visual acuity test: a small state machine that walks the tester
  * through both eyes (right first) and produces values the eyesight form
- * accepts — chart lines such as "6/9+2", the low-vision codes CF / HM / LP /
+ * accepts — chart lines such as "6/9-2", the low-vision codes CF / HM / LP /
  * NLP, and "NI" for a pinhole that does not help.
  *
  * Pure functions only; `components/vision/SnellenGuide` renders the current step.
@@ -68,7 +68,7 @@ export interface GuideState {
 
 export type GuideEvent =
   | { type: "start" }
-  /** A chart reading for the current acuity or pinhole step, e.g. "6/9+1". */
+  /** A chart reading for the current acuity or pinhole step, e.g. "6/9-1". */
   | { type: "read"; value: string }
   /** Acuity step: the patient cannot read the largest symbol. */
   | { type: "cannotRead" }
@@ -116,20 +116,20 @@ export function formatReading(denominator: number, modifier = 0): string {
 }
 
 /**
- * How many extra symbols may be recorded from the next line. The guide offers
- * whole lines and plus adjustments only, capped at half the next line or three.
+ * How many symbols may be recorded as missed on a line. The guide offers whole
+ * lines and minus adjustments only: more than half a line read counts as that
+ * line with misses (`6/n-i`), so plus (`+i`) notation is not used.
  */
 export function modifierLimits(denominator: number): {
-  plus: number;
+  minus: number;
 } {
   const index = CHART_LINES.findIndex(
     (line) => line.denominator === denominator,
   );
   const line = CHART_LINES[index];
-  if (!line) return { plus: 0 };
-  const next = CHART_LINES[index + 1];
+  if (!line) return { minus: 0 };
   return {
-    plus: next ? Math.min(3, Math.floor(next.directions.length / 2)) : 0,
+    minus: Math.min(2, Math.ceil(line.directions.length / 2) - 1),
   };
 }
 
