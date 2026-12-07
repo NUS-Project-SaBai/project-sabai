@@ -72,6 +72,20 @@ function MedicationActiveIngredientsBasePage() {
           data={ingredients}
           getRowId={(ingredient) => String(ingredient.id)}
           emptyMessage="No active ingredient found. Seed the database or add a new record."
+          mobileListLabel="Active ingredients"
+          mobileTitle={(ingredient) => ingredient.name}
+          mobileFields={(ingredient) => [
+            { label: "Unit", value: ingredient.unitOfMeasurement },
+            {
+              label: "Fall below",
+              value: (
+                <span className="tabular-nums">{ingredient.fallBelow}</span>
+              ),
+            },
+            ...(ingredient.remarks
+              ? [{ label: "Remarks", value: ingredient.remarks }]
+              : []),
+          ]}
           renderRow={(ingredient) => <IngredientRow {...ingredient} />}
         />
       </div>
@@ -79,7 +93,7 @@ function MedicationActiveIngredientsBasePage() {
   }
 
   return (
-    <div className="min-h-screen flex-1 p-8">
+    <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
       <PageTitle title="Medication Active Ingredient" />
       <PageHeader
         breadcrumbs={[

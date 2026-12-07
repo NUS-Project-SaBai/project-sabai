@@ -2,6 +2,11 @@ import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
+/**
+ * Legacy colour names kept for the public API. They now map onto shadcn
+ * semantics: `emerald`/`indigo` are the navy primary action, `white` is the
+ * quiet secondary wash and `red` is reserved for destructive actions.
+ */
 export type ButtonColour = "white" | "emerald" | "red" | "indigo";
 
 /**
@@ -14,6 +19,14 @@ export type ButtonColour = "white" | "emerald" | "red" | "indigo";
 export type ButtonVariant = "filled" | "outline";
 
 export type ButtonSize = "small" | "medium" | "large";
+
+/** Filled legacy colours resolve to the semantic shadcn variant. */
+const filledVariantByColour = {
+  white: "secondary",
+  emerald: "default",
+  indigo: "default",
+  red: "destructive",
+} as const;
 
 export interface ButtonProps {
   onClick?: () => void;
@@ -36,8 +49,8 @@ export interface ButtonProps {
  * @param {string} [title] - The text label displayed on the button
  * @param {React.ReactNode} [icon=<></>] - An icon element to display within the button
  * @param {"button" | "submit" | "reset"} [type="button"] - The HTML button type attribute
- * @param {ButtonColour} [colour="white"] - The color scheme of the button
- * @param {ButtonVariant} [variant="filled"] - The visual style variant of the button @see ButtonVariant
+ * @param {ButtonColour} [colour="white"] - Legacy colour name, remapped to a semantic variant
+ * @param {ButtonVariant} [variant="filled"] - Filled or outline treatment @see ButtonVariant
  * @param {ButtonSize} [size="medium"] - The size of the button
  * @param {boolean} [loading=false] - Whether the button is in loading state; disables the button and shows a spinner
  * @param {string} [className] - The classNames of the component
@@ -56,6 +69,9 @@ export function Button({
   className = "",
   "aria-label": ariaLabel,
 }: ButtonProps) {
+  const semanticVariant =
+    variant === "filled" ? filledVariantByColour[colour] : "outline";
+
   return (
     <button
       onClick={onClick}
@@ -64,10 +80,7 @@ export function Button({
       aria-label={ariaLabel}
       disabled={loading || disabled}
       className={cn(
-        buttonVariants({
-          variant: variant === "filled" ? colour : `${colour}-outline`,
-          size,
-        }),
+        buttonVariants({ variant: semanticVariant, size }),
         className,
       )}
     >

@@ -135,7 +135,7 @@ function renderCardExtras(patient: PatientsRouterListWithLatestVisitItem) {
 
 function PatientsBasePage() {
   return (
-    <div className="min-h-screen flex-1 p-8">
+    <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
       <PageTitle title="Patients" />
       <PageHeader
         breadcrumbs={[
@@ -145,7 +145,7 @@ function PatientsBasePage() {
         title="Patients"
         description="Manage patient records and medical information."
       />
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border bg-card">
         <PatientRosterList
           emptyMessage="No patients found. Seed the database or add a new record."
           transform={sortPatientsById}

@@ -76,7 +76,7 @@ export default function AddPartnerModal() {
                 disabled={createMutation.isPending}
               />
               <Button
-                colour="red"
+                colour="white"
                 title="Cancel"
                 className="w-full"
                 onClick={closeModal}

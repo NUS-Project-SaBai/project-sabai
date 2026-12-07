@@ -44,7 +44,7 @@ export default function DuplicateVisitModal({
       </p>
       <div className="flex justify-end gap-3">
         <Button
-          colour="red"
+          colour="white"
           title="Cancel"
           disabled={cancelDisabled}
           onClick={onCancel}

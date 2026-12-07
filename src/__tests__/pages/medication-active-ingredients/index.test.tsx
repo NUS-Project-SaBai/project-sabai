@@ -153,7 +153,9 @@ describe("MedicationActiveIngredientsPage", () => {
 
     const { container } = render(<MedicationActiveIngredientsBasePage />);
 
-    expect(screen.getByText("Paracetamol")).toContainHTML(
+    expect(
+      within(screen.getByRole("table")).getByText("Paracetamol"),
+    ).toContainHTML(
       '<span class="text-sm font-medium text-slate-900">Paracetamol</span>',
     );
     let nameInput = container.querySelector('input[name="name"]');
@@ -198,12 +200,16 @@ describe("MedicationActiveIngredientsPage", () => {
 
     render(<MedicationActiveIngredientsBasePage />);
 
-    expect(screen.getByText("Paracetamol")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("Paracetamol"),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.getByText("Paracetamol")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("Paracetamol"),
+    ).toBeInTheDocument();
     expect(screen.queryAllByRole("textbox", { name: "" }).length).toBe(0);
   });
 
@@ -222,7 +228,9 @@ describe("MedicationActiveIngredientsPage", () => {
       </>,
     );
 
-    expect(screen.getByText("Paracetamol")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("Paracetamol"),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -259,7 +267,9 @@ describe("MedicationActiveIngredientsPage", () => {
       </>,
     );
 
-    expect(screen.getByText("3000")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table")).getByText("3000"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
     expect(screen.getByRole("spinbutton")).toBeInTheDocument();
@@ -345,7 +355,7 @@ describe("MedicationActiveIngredientsPage", () => {
     expect(unitText).toBeInTheDocument();
   });
 
-  it("closes the deletion confirmation modal when the cross button or the cancel button is clicked", async () => {
+  it("closes the deletion confirmation modal from the footer Cancel or with Escape", async () => {
     const user = userEvent.setup();
 
     mockTrpc.medicationActiveIngredientsRouter.list.useQuery.mockReturnValue({
@@ -365,14 +375,11 @@ describe("MedicationActiveIngredientsPage", () => {
     await user.click(cancelButton!);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
-    // test cross button
+    // test Escape key
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialogSecond = await screen.findByRole("alertdialog");
+    await screen.findByRole("alertdialog");
 
-    const closeButton = within(dialogSecond).getByRole("button", {
-      name: "Close",
-    });
-    await user.click(closeButton);
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 

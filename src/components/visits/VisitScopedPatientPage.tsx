@@ -137,7 +137,7 @@ function VisitScopedPatientPageContent({
   const hasVisits = !!visits && visits.length > 0;
 
   return (
-    <div className="min-h-screen flex-1 bg-slate-50 p-8">
+    <div className="min-h-dvh flex-1 bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className={containerClassName}>
         {header?.(patient)}
 

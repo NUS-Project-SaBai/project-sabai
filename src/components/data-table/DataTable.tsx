@@ -12,6 +12,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { cn } from "cn";
 import {
   Table,
   TableBody,
@@ -21,6 +22,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+/** One label/value pair in a declarative mobile card's definition list. */
+export interface MobileField {
+  label: string;
+  value: ReactNode;
+}
+
 export interface DataTableProps<TData extends RowData> {
   // TanStack's heterogeneous column arrays need `any` for the cell value type.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,10 +36,17 @@ export interface DataTableProps<TData extends RowData> {
   getRowId?: (originalRow: TData, index: number) => string;
   emptyMessage: string;
   /**
-   * Small screens render stacked cards instead of the table when this is
-   * provided. Return a complete `<li>`; the DataTable supplies the `<ul>`.
+   * Fully custom mobile card. Return a complete `<li>`; the DataTable supplies
+   * the `<ul>`. Use this when a row needs bespoke layout, otherwise prefer the
+   * declarative `mobileTitle`/`mobileFields`/`mobileActions` trio below.
    */
   mobileCard?: (row: TData) => ReactNode;
+  /** Headline of the declarative mobile card, e.g. a brand name. */
+  mobileTitle?: (row: TData) => ReactNode;
+  /** Definition-list fields shown under the mobile card headline. */
+  mobileFields?: (row: TData) => MobileField[];
+  /** Actions rendered on the right of the mobile card headline. */
+  mobileActions?: (row: TData) => ReactNode;
   /** Accessible name for the stacked-card list, e.g. "Broadcast history". */
   mobileListLabel?: string;
   enableSorting?: boolean;
@@ -48,13 +62,18 @@ export interface DataTableProps<TData extends RowData> {
 }
 
 const headerClass =
-  "sticky top-0 z-10 bg-slate-50 px-3 py-3 text-left text-xs font-medium text-slate-500 sm:px-6";
-const cellClass = "px-3 py-2.5 sm:px-6 sm:py-3.5";
+  "sticky top-0 z-10 bg-background px-3 py-2 text-left text-xs font-medium text-muted-foreground";
+const cellClass = "px-3 py-2 text-sm";
 
 /**
  * Shared data table: one TanStack Table row model feeds the >=sm table and the
- * <sm stacked cards. Sorting is client-side; lists are clinic-scale, so there
- * is intentionally no pagination row model.
+ * <sm cards. Sorting is client-side; lists are clinic-scale, so there is
+ * intentionally no pagination row model.
+ *
+ * Mobile cards come in two shapes. `mobileCard` is a full custom `<li>` for
+ * rows with bespoke layout; `mobileTitle` builds a quiet definition-style card
+ * from the same row model, so ordinary administration tables need no
+ * hand-written card renderer.
  */
 export default function DataTable<TData extends RowData>({
   columns,
@@ -62,6 +81,9 @@ export default function DataTable<TData extends RowData>({
   getRowId,
   emptyMessage,
   mobileCard,
+  mobileTitle,
+  mobileFields,
+  mobileActions,
   mobileListLabel,
   enableSorting = true,
   sorting,
@@ -89,16 +111,17 @@ export default function DataTable<TData extends RowData>({
 
   const rows = table.getRowModel().rows;
   const columnCount = table.getVisibleLeafColumns().length;
+  const hasMobileCards = Boolean(mobileCard || mobileTitle);
 
   return (
     <>
       {mobileCard ? (
         <ul
           aria-label={mobileListLabel}
-          className="divide-y divide-slate-200 sm:hidden"
+          className="divide-y divide-border/60 sm:hidden"
         >
           {rows.length === 0 ? (
-            <li className="p-12 text-center text-sm text-slate-500">
+            <li className="p-12 text-center text-sm text-muted-foreground">
               {emptyMessage}
             </li>
           ) : (
@@ -107,13 +130,65 @@ export default function DataTable<TData extends RowData>({
             ))
           )}
         </ul>
+      ) : mobileTitle ? (
+        <ul
+          aria-label={mobileListLabel}
+          className="divide-y divide-border/60 sm:hidden"
+        >
+          {rows.length === 0 ? (
+            <li className="p-12 text-center text-sm text-muted-foreground">
+              {emptyMessage}
+            </li>
+          ) : (
+            rows.map((row) => {
+              const fields = mobileFields?.(row.original) ?? [];
+
+              return (
+                <li
+                  key={row.id}
+                  className="flex flex-col gap-2 px-4 py-3 sm:px-5"
+                >
+                  <div className="flex min-h-11 items-center justify-between gap-3">
+                    <div className="min-w-0 text-sm font-medium text-foreground">
+                      {mobileTitle(row.original)}
+                    </div>
+                    {mobileActions ? (
+                      <div className="flex shrink-0 items-center gap-2">
+                        {mobileActions(row.original)}
+                      </div>
+                    ) : null}
+                  </div>
+                  {fields.length > 0 ? (
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                      {fields.map((field) => (
+                        <Fragment key={field.label}>
+                          <dt className="text-xs text-muted-foreground">
+                            {field.label}
+                          </dt>
+                          <dd className="min-w-0 break-words text-sm text-foreground">
+                            {field.value}
+                          </dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  ) : null}
+                </li>
+              );
+            })
+          )}
+        </ul>
       ) : null}
 
-      <div className={mobileCard ? "hidden sm:block" : undefined}>
-        <Table className="min-w-full divide-y divide-slate-200 tabular-nums">
-          <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-slate-50">
+      <div
+        className={cn("overflow-x-auto", hasMobileCards && "hidden sm:block")}
+      >
+        <Table className="min-w-full tabular-nums">
+          <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-background">
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
+              <TableRow
+                key={headerGroup.id}
+                className="border-border hover:bg-transparent"
+              >
                 {headerGroup.headers.map((header) => {
                   const canSort = header.column.getCanSort();
                   const sorted = header.column.getIsSorted();
@@ -135,7 +210,7 @@ export default function DataTable<TData extends RowData>({
                         <button
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
-                          className="flex items-center gap-1 text-left hover:text-slate-900"
+                          className="flex items-center gap-1 text-left hover:text-foreground"
                         >
                           {flexRender(
                             header.column.columnDef.header,
@@ -148,7 +223,7 @@ export default function DataTable<TData extends RowData>({
                           ) : (
                             <ArrowUpDown
                               aria-hidden
-                              className="h-3.5 w-3.5 text-slate-400"
+                              className="h-3.5 w-3.5 text-muted-foreground/60"
                             />
                           )}
                         </button>
@@ -164,12 +239,12 @@ export default function DataTable<TData extends RowData>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody className="divide-y divide-slate-200 bg-white">
+          <TableBody className="bg-card">
             {rows.length === 0 ? (
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={columnCount}
-                  className="p-12 text-center text-sm text-slate-500"
+                  className="p-12 text-center text-sm text-muted-foreground"
                 >
                   {emptyMessage}
                 </TableCell>
@@ -180,7 +255,13 @@ export default function DataTable<TData extends RowData>({
               ))
             ) : (
               rows.map((row) => (
-                <TableRow key={row.id} className={rowClassName?.(row.original)}>
+                <TableRow
+                  key={row.id}
+                  className={cn(
+                    "border-border/60 hover:bg-muted/40",
+                    rowClassName?.(row.original),
+                  )}
+                >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id} className={cellClass}>
                       {flexRender(
