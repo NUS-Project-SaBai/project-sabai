@@ -1,5 +1,6 @@
 import { RegisterOptions, useFormContext } from "react-hook-form";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import type { Eyesight } from "@/db/schema/vitals";
 import { visualAcuitySchema, pinholeSchema } from "@/lib/validation/eyesight";
 import { toEyesightPayload } from "@/lib/mappers/eyesight.mapper";
@@ -10,6 +11,8 @@ import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import { Button } from "@/components/interactive/Button/Button";
 import toast from "react-hot-toast";
 import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
+import { SnellenGuide } from "@/components/vision/SnellenGuide";
+import type { GuideResults } from "@/lib/utils/snellenGuide";
 
 // Validate a Visual Acuity field against the shared Zod schema so the client
 // and server enforce the exact same rule. Returns true when valid, or the
@@ -89,7 +92,11 @@ export function EyesightForm({ visitId }: { visitId: number }) {
     handleSubmit,
     formState: { isDirty },
     reset,
+    getValues,
+    setValue,
   } = useFormContext<EyesightFormValues>();
+  /** The form's acuity and pinhole values when the guide opened; null while it is closed. */
+  const [guideFrom, setGuideFrom] = useState<GuideResults | null>(null);
 
   const { data: eyesightData, isLoading: eyesightLoading } =
     trpc.eyesightRouter.getByVisitId.useQuery(
@@ -123,6 +130,26 @@ export function EyesightForm({ visitId }: { visitId: number }) {
 
   if (eyesightLoading) return <LoadingSpinner message="Loading vision data" />;
 
+  function openGuide() {
+    const values = getValues();
+    setGuideFrom({
+      rightEyeDegree: values.rightEyeDegree ?? "",
+      leftEyeDegree: values.leftEyeDegree ?? "",
+      rightEyePinhole: values.rightEyePinhole ?? "",
+      leftEyePinhole: values.leftEyePinhole ?? "",
+    });
+  }
+
+  function applyGuide(values: Partial<GuideResults>) {
+    for (const [key, value] of Object.entries(values) as [
+      keyof GuideResults,
+      string,
+    ][]) {
+      setValue(key, value, { shouldDirty: true, shouldValidate: true });
+    }
+    setGuideFrom(null);
+  }
+
   const onSubmit = (data: EyesightFormValues) => {
     if (!isDirty) {
       toast.error("No form field changed!");
@@ -140,6 +167,21 @@ export function EyesightForm({ visitId }: { visitId: number }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-600">
+          Not sure how to measure? The guided test walks you through the Snellen
+          chart, right eye first.
+        </p>
+        <Button
+          title="Guided test"
+          icon={<Eye aria-hidden className="size-4" />}
+          colour="white"
+          variant="outline"
+          size="small"
+          onClick={openGuide}
+        />
+      </div>
+
       {EYE_SECTIONS.map((section) => (
         <section key={section.title} className="space-y-4">
           <h2 className="text-sm font-semibold text-slate-700">
@@ -177,6 +219,13 @@ export function EyesightForm({ visitId }: { visitId: number }) {
           />
         </div>
       </div>
+      {guideFrom ? (
+        <SnellenGuide
+          current={guideFrom}
+          onApply={applyGuide}
+          onClose={() => setGuideFrom(null)}
+        />
+      ) : null}
     </form>
   );
 }
