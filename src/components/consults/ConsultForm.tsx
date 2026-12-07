@@ -252,6 +252,15 @@ export function ConsultForm({
               <h3 className="text-sm font-semibold text-slate-700">Orders</h3>
             </div>
 
+            <a
+              href="https://docs.google.com/spreadsheets/d/1QHbI5tw2V5VpFIkWcP5I2NOmz6mrcm3Ugtv2IQVDlRM/edit?gid=930643437#gid=930643437"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block text-sm text-indigo-600 underline"
+            >
+              Current Drug Stock by Class (Google Sheets)
+            </a>
+
             <Button
               title="Add Order"
               colour="emerald"
