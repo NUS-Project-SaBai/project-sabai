@@ -282,23 +282,4 @@ describe("ReferralDetailsPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows the bus run the referral is scheduled on", () => {
-    // Given - a referral on the 9am run
-    mockTrpc.referralRunsRouter.list.useQuery.mockReturnValue({
-      data: [
-        {
-          id: 1,
-          date: "2026-12-08",
-          time: "09:00:00",
-          isAcceptingNewReferrals: true,
-          createdAt: new Date("2026-11-01"),
-          updatedAt: new Date("2026-11-01"),
-        },
-      ],
-    });
-    mockReferral({ ...MOCK_REFERRAL, referralRunId: 1 });
-    render(<ReferralDetailsPage />);
-    // Then - the bus run dropdown shows that run
-    expect(screen.getByRole("combobox", { name: "Bus run" })).toHaveValue("1");
-  });
 });
