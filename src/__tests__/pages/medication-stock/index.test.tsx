@@ -498,7 +498,7 @@ describe("MedicationStockPage", () => {
       const user = userEvent.setup();
       mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
         {
-          data: [
+          data: stockPage([
             ...mixedStock,
             {
               ...mixedStock[0],
@@ -507,7 +507,7 @@ describe("MedicationStockPage", () => {
               stockStatus: "discarded",
               isLowStock: false,
             },
-          ],
+          ]),
           isLoading: false,
         },
       );
@@ -896,7 +896,7 @@ describe("MedicationStockPage", () => {
 
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: [{ ...MOCK_STOCK[0], stockStatus: "reserved" }],
+        data: stockPage([{ ...MOCK_STOCK[0], stockStatus: "reserved" }]),
         isLoading: false,
       },
     );
