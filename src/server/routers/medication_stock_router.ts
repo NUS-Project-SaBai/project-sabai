@@ -2,7 +2,19 @@ import { z } from "zod";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { withUserTransaction } from "@/db/withUserTransaction";
-import { eq, desc, ne, gte, gt, and, sum, sql } from "drizzle-orm";
+import {
+  eq,
+  desc,
+  ne,
+  gte,
+  gt,
+  and,
+  or,
+  ilike,
+  inArray,
+  sum,
+  sql,
+} from "drizzle-orm";
 import {
   medicationBrands,
   medicationStock,
@@ -70,13 +82,43 @@ export const medicationStockRouter = router({
   listWithBrandAndActiveIngredient: protectedProcedure
     .input(
       z.object({
+        search: z.string().trim().max(255).optional(),
         page: z.number().int().min(1),
         pageSize: z.number().int().min(1).max(MAX_STOCK_PAGE_SIZE),
       }),
     )
     .query(async ({ input }) => {
       const { page, pageSize } = input;
-      const listedStock = ne(medicationStock.quantity, 0);
+      // Escape LIKE wildcards so search text is treated as a literal substring.
+      const pattern = `%${(input.search ?? "").replace(/[\\%_]/g, "\\$&")}%`;
+      const listedStock = and(
+        ne(medicationStock.quantity, 0),
+        input.search
+          ? or(
+              ilike(medicationStock.location, pattern),
+              ilike(medicationStock.remarks, pattern),
+              inArray(
+                medicationStock.medicationBrandId,
+                db
+                  .select({ id: medicationBrands.id })
+                  .from(medicationBrands)
+                  .innerJoin(
+                    medicationActiveIngredients,
+                    eq(
+                      medicationActiveIngredients.id,
+                      medicationBrands.activeIngredientId,
+                    ),
+                  )
+                  .where(
+                    or(
+                      ilike(medicationBrands.name, pattern),
+                      ilike(medicationActiveIngredients.name, pattern),
+                    ),
+                  ),
+              ),
+            )
+          : undefined,
+      );
 
       // Low stock is judged on all active stock of an ingredient, not just the
       // batches on the requested page.
