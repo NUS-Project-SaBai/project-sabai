@@ -232,13 +232,13 @@ describe("MedicationActiveIngredientsPage", () => {
     // Expired stock cannot be ordered, so it is not available.
     mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
       {
-        data: [
+        data: stockPage([
           {
             ...mockStock[0],
             quantity: 5000,
             expiry: new Date(Date.now() - 2 * 86_400_000),
           },
-        ],
+        ]),
         isLoading: false,
       },
     );

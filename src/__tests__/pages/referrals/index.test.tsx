@@ -1,15 +1,13 @@
 import { useState } from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { RouterContext } from "next/dist/shared/lib/router-context.shared-runtime";
 import type { NextRouter } from "next/router";
+import { useRouter } from "next/router";
 import ReferralsPage from "@/pages/referrals";
 import {
   assertBreadcrumbs,
   assertLoadingSpinner,
 } from "@/__tests__/utils/helper-functions";
-
-import { useRouter } from "next/router";
 
 vi.mock("next/router", () => ({
   useRouter: vi.fn(),
@@ -152,16 +150,17 @@ function RoutedPage({
     pathname: "/referrals",
     query,
     isReady: true,
-    replace: async (url: { query: Record<string, string> }) => {
+    replace: async (url: {
+      pathname?: string;
+      query: Record<string, string>;
+    }) => {
       setQuery(url.query);
       return true;
     },
   } as unknown as NextRouter;
-  return (
-    <RouterContext.Provider value={router}>
-      <ReferralsPage />
-    </RouterContext.Provider>
-  );
+  // The page reads `useRouter()`, not RouterContext — keep the mock in sync.
+  vi.mocked(useRouter).mockReturnValue(router);
+  return <ReferralsPage />;
 }
 
 function getBodyRows() {
@@ -258,12 +257,12 @@ describe("ReferralsPage", () => {
       first.getByRole("combobox", {
         name: "Referral status for Alice Tan",
       }),
-    ).toHaveValue("New");
+    ).toHaveTextContent("New");
     expect(
       within(getBodyRows()[1]).getByRole("combobox", {
         name: "Referral status for Bob Lim",
       }),
-    ).toHaveValue("Seen");
+    ).toHaveTextContent("Seen");
   });
 
   it("shows a phone card per referral that links to it", () => {
