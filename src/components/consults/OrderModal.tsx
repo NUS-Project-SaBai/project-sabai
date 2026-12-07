@@ -154,6 +154,7 @@ export default function OrderModal({
               {(field) => (
                 <field.SelectField
                   label="Medicine"
+                  searchPlaceholder="Search medicines…"
                   dropdownOptions={(data ?? []).map((ingredient) => ({
                     value: `${ingredient.id}`,
                     label: `${ingredient.activeIngredientName}, (${ingredient.unitOfMeasurement}) (Qty: ${remainingFor(ingredient)})`,

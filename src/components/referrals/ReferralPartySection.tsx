@@ -74,6 +74,7 @@ export function ReferralPartySection({
             {(field) => (
               <field.SelectField
                 label="PN member on run"
+                searchPlaceholder="Search PN members…"
                 dropdownOptions={pnMemberOptions}
                 placeholder="Select a PN member"
               />

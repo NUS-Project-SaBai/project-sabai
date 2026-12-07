@@ -923,10 +923,7 @@ describe("ScanFacePage", () => {
       container.querySelector('input[name="dateOfBirth"]')!,
       "2000-01-01",
     );
-    await user.selectOptions(
-      container.querySelector('select[name="gender"]')!,
-      "male",
-    );
+    await selectMaleGender(user);
 
     await user.click(
       screen.getByRole("button", { name: "Create New Patient" }),
@@ -994,10 +991,7 @@ describe("ScanFacePage", () => {
       container.querySelector('input[name="dateOfBirth"]')!,
       "2000-01-01",
     );
-    await user.selectOptions(
-      container.querySelector('select[name="gender"]')!,
-      "male",
-    );
+    await selectMaleGender(user);
 
     await user.click(
       screen.getByRole("button", { name: "Create New Patient" }),

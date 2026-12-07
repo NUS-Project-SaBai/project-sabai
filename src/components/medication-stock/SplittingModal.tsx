@@ -5,6 +5,7 @@ import { cn } from "cn";
 import Modal from "@/components/interactive/Modal";
 import ModalToast from "@/components/interactive/ModalToast";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/interactive/Combobox";
 import { Input } from "@/components/ui/input";
 import {
   MedicationStockWithBrandAndActiveIngredient,
@@ -20,6 +21,7 @@ import {
   type StaffSettableStockStatus,
 } from "@/lib/domain/medicationStock";
 import { useFormMutation } from "@/hooks/useFormMutation";
+import { capitalise } from "@/lib/utils/string";
 import { formatQuantity } from "./quantity";
 
 // Every split copies the parent's id, so rows need their own key.
@@ -186,21 +188,19 @@ export default function SplittingModal({
                       />
                     </td>
                     <td className="px-1 py-1">
-                      <select
+                      <Combobox
                         aria-label={`Status of split ${rowNumber}`}
                         value={split.stockStatus!}
-                        onChange={(e) => {
+                        onChange={(status) =>
                           updateSplit(index, {
-                            stockStatus: e.target
-                              .value as StaffSettableStockStatus,
-                          });
-                        }}
-                        className="h-8 w-full border border-input bg-card px-2 text-sm capitalize touch:min-h-11 touch:text-base"
-                      >
-                        {childStatuses.map((status) => (
-                          <option key={status}>{status}</option>
-                        ))}
-                      </select>
+                            stockStatus: status as StaffSettableStockStatus,
+                          })
+                        }
+                        options={childStatuses.map((status) => ({
+                          value: status,
+                          label: capitalise(status),
+                        }))}
+                      />
                     </td>
                     <td className="px-1 py-1">
                       <Input
