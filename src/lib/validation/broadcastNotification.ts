@@ -1,13 +1,11 @@
 import { BROADCAST_SEVERITIES } from "@/lib/constants/broadcasts";
 
 /**
- * A Realtime `new` broadcast, shaped exactly like a row from
- * `broadcastsRouter.list` so the listener can write it straight into the
- * history cache instead of refetching the whole list.
+ * A Realtime `new` broadcast, shaped like a `broadcastsRouter.list` row so the
+ * listener can write it straight into the history cache.
  *
- * This lives outside `broadcasts.ts` because that module imports Zod for the
- * compose form; the realtime listener is mounted app-wide, so it uses this
- * dependency-free parser instead of pulling Zod into every page's bundle.
+ * Kept out of the Zod-based `broadcasts.ts`: the listener is mounted app-wide,
+ * and this hand-written parser keeps Zod out of every page's bundle.
  */
 export type BroadcastNotification = {
   id: number;
@@ -44,7 +42,6 @@ export function parseBroadcastNotification(
     return null;
   }
 
-  const payload = raw as Record<string, unknown>;
   const {
     id,
     title,
@@ -55,7 +52,7 @@ export function parseBroadcastNotification(
     publishedAt,
     attempts,
     senderName,
-  } = payload;
+  } = raw as Record<string, unknown>;
 
   if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) {
     return null;
@@ -78,8 +75,8 @@ export function parseBroadcastNotification(
   if (!createdAtDate) {
     return null;
   }
-  // The outbox row is published before it is marked as published, so a null
-  // publishedAt is expected here.
+  // The outbox row is broadcast before it is marked published, so null is
+  // expected.
   const publishedAtDate =
     publishedAt === null ? null : parseTimestamp(publishedAt);
   if (publishedAtDate === null && publishedAt !== null) {

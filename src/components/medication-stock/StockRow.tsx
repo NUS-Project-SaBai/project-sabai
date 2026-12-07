@@ -19,8 +19,7 @@ import { stockMedicineDisplay } from "@/lib/utils/medication-stock";
 import { formatDate } from "@/lib/utils/date";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
-// Only able to edit location, stockStatus and remarks.
-// All other fields are locked from editing.
+// Only location, status and remarks are editable.
 type EditFormFields = {
   id: number;
   location: string;
@@ -28,10 +27,6 @@ type EditFormFields = {
   remarks: string;
 };
 
-/**
- * The edit form only covers the writable columns. Location is required; the
- * status stays within a medication status.
- */
 const stockEditFormSchema = z.object({
   id: z.number().int(),
   location: z.string().min(1, "Missing Location!"),
@@ -47,7 +42,7 @@ type StockRowProps = {
 };
 
 export default function StockRow({ item, setSplittingStock }: StockRowProps) {
-  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [isEditing, setIsEditing] = useState(false);
   const form = useAppForm({
     defaultValues: {
       id: item.id,

@@ -3,13 +3,11 @@ import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
 import PatientRosterList from "@/components/patient/PatientRosterList";
-import { Button } from "@/components/interactive/Button/Button";
-import { useRouter } from "next/router";
+import { ButtonLink } from "@/components/interactive/Button/ButtonLink";
 import { CiMedicalClipboard } from "react-icons/ci";
 import { paths } from "@/utils/paths";
 
 export default function VitalsPage() {
-  const router = useRouter();
 
   return (
     <div className="min-h-dvh flex-1 p-4 sm:p-6 lg:p-8">
@@ -26,12 +24,10 @@ export default function VitalsPage() {
         <PatientRosterList
           emptyMessage="No patients found. Seed the database or add a new record."
           action={(patient) => (
-            <Button
-              title="Vitals"
-              icon={<CiMedicalClipboard className="h-6 w-6" />}
-              colour="emerald"
-              onClick={() => router.push(paths.vitalsDetail(patient.id))}
-            />
+            <ButtonLink href={paths.vitalsDetail(patient.id)}>
+              <CiMedicalClipboard aria-hidden />
+              Vitals
+            </ButtonLink>
           )}
         />
       </div>

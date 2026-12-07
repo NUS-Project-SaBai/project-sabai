@@ -1,7 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { trpc } from "@/utils/trpc";
-import { VillageCodeProvider } from "@/lib/context/VillageCodeContext";
 import RegistrationPage from "@/components/scanFace/RegistrationPage";
 import { Mode } from "@/types/scan";
 
@@ -30,8 +29,6 @@ vi.mock("@/utils/trpc", () => ({
 
 // A village code is always selected so a valid form reaches the mutation.
 vi.mock("@/lib/context/VillageCodeContext", () => ({
-  VillageCodeProvider: ({ children }: { children: React.ReactNode }) =>
-    children,
   useVillageCode: () => ({ selectedVillageCodeId: 1 }),
 }));
 
@@ -64,13 +61,11 @@ const PUBERTY_LABELS = [VOICE_CHANGE, PUBARCHE, MENARCHE, THELARCHE];
 
 function renderPage(imgDetails: string | null = "data:image/jpeg;base64,x") {
   return render(
-    <VillageCodeProvider>
-      <RegistrationPage
-        imgDetails={imgDetails}
-        setImgDetails={noop}
-        setMode={noop as unknown as React.Dispatch<React.SetStateAction<Mode>>}
-      />
-    </VillageCodeProvider>,
+    <RegistrationPage
+      imgDetails={imgDetails}
+      setImgDetails={noop}
+      setMode={noop as unknown as React.Dispatch<React.SetStateAction<Mode>>}
+    />,
   );
 }
 
@@ -89,12 +84,10 @@ function dateDaysFromToday(days: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** The yes/no radio group with the given label, or null if not rendered. */
 function queryYesNo(label: RegExp) {
   return screen.queryByRole("radiogroup", { name: label });
 }
 
-/** The child-vitals Scoliosis dropdown, or null if not rendered. */
 function queryScoliosis() {
   return screen.queryByRole("combobox", { name: /Scoliosis/ });
 }
@@ -109,7 +102,6 @@ async function selectFromDropdown(
   await user.click(await screen.findByRole("option", { name: optionName }));
 }
 
-/** Picks a gender from the registration form's Gender dropdown. */
 async function selectGender(
   user: ReturnType<typeof userEvent.setup>,
   gender: "male" | "female",
@@ -436,6 +428,7 @@ describe("RegistrationPage — child vitals conditional visibility", () => {
       expect(payload[field]).toBeUndefined();
     }
   });
+
   it("blocks submitting a future date of birth", async () => {
     // Given: the registration form with tomorrow entered as the DOB
     const user = userEvent.setup();

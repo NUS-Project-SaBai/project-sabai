@@ -1,7 +1,6 @@
 import type { DentalDiagnosis, DentalWithDiagnoses } from "@/db/schema/dental";
 
 export type DentalDiagnosisFormValues = {
-  // useFieldArray needs objects, so each diagnosis is wrapped.
   diagnoses: { description: string }[];
 };
 
@@ -19,8 +18,8 @@ export function toDentalDiagnosisFormValues(
 }
 
 /**
- * Maps form values to the router payload. Always sends the full list so the
- * router replaces the saved diagnoses; blank textboxes are dropped.
+ * Sends the full list, which replaces the saved diagnoses; blank entries are
+ * dropped.
  */
 export function toDentalDiagnosisPayload(values: DentalDiagnosisFormValues) {
   return {
@@ -31,12 +30,9 @@ export function toDentalDiagnosisPayload(values: DentalDiagnosisFormValues) {
 }
 
 /**
- * Maps a saved record (or none) to the consultation form's values.
- *
- * Column values share the record's column types, so loading them is just
- * picking the form's columns (the keys of `columnDefaults`) from the record;
- * missing ones fall back to the default. Diagnoses live in their own table and
- * are mapped separately.
+ * Maps a saved record (or none) to the consultation form: picks the columns
+ * named in `columnDefaults` from the record, falling back to the default when
+ * null, and adds the diagnoses.
  */
 export function toDentalConsultationFormValues<
   C extends Partial<Omit<DentalWithDiagnoses, "diagnoses">>,

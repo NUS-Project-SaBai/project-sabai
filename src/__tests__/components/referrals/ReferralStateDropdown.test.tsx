@@ -4,7 +4,6 @@ import { act, render, screen } from "@testing-library/react";
 import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropdown";
 import { REFERRAL_STATES } from "@/lib/constants/referralStates";
 
-// Hoisted so the mock factory and the tests share one typed object.
 const { mockTrpc, listInvalidate, getByIdInvalidate } = vi.hoisted(() => {
   const listInvalidate = vi.fn();
   const getByIdInvalidate = vi.fn();

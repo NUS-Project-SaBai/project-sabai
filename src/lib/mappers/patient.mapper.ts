@@ -10,17 +10,10 @@ import {
 } from "@/lib/constants/puberty";
 
 /**
- * Maps the patient form view models to the payloads accepted by
- * `patientsRouter`. Pure shape conversion only: the demographics and
- * registration schemas have already validated and normalised the values.
+ * The milestones screened for the patient's gender. An age is only sent when
+ * its milestone is true, as the router requires.
  */
-
-/**
- * Builds the puberty part of a registration payload, limited to the milestones
- * screened for the patient's gender. An age is only sent when its milestone
- * is true, matching the rule enforced by the router.
- */
-export function toPubertyPayload(
+function toPubertyPayload(
   values: Pick<
     PatientRegistrationValues,
     "gender" | PubertyFlag | PubertyAgeField
@@ -44,16 +37,10 @@ export type PatientCreateExtras = {
   pediatric: boolean;
 };
 
-/**
- * Registration payload. The photo, village, and pediatric flag are supplied by
- * the caller so the edit path never has to invent them.
- */
 export function toPatientCreateInput(
   values: PatientRegistrationValues,
-  extras: PatientCreateExtras,
+  { patientImage, villageCodeId, pediatric }: PatientCreateExtras,
 ) {
-  const { patientImage, villageCodeId, pediatric } = extras;
-
   return {
     name: values.name,
     identificationNumber: values.identificationNumber.trim() || undefined,
@@ -74,7 +61,7 @@ export function toPatientCreateInput(
   };
 }
 
-/** Update payload: the same nine demographics fields plus the patient id. */
+/** Update payload: the demographics fields plus the patient id. */
 export function toPatientUpdateInput(
   values: PatientDemographicsValues,
   id: number,

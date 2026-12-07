@@ -6,19 +6,18 @@ export default function SearchInput({
   searchText,
   setSearchText,
   placeholder = "Search patients…",
+  ariaLabel = "Search patients",
   className,
   inputClassName,
   onFocus,
-  ariaLabel = "Search patients",
 }: {
   searchText: string;
   setSearchText: (text: string) => void;
   placeholder?: string;
+  ariaLabel?: string;
   className?: string;
   inputClassName?: string;
   onFocus?: () => void;
-  /** Accessible name for the search box; defaults to "Search patients". */
-  ariaLabel?: string;
 }) {
   return (
     <div
@@ -30,8 +29,7 @@ export default function SearchInput({
       <Input
         aria-label={ariaLabel}
         className={clsx(
-          // 44px tall and 16px text: tap-friendly on iPads/iPhones and no
-          // Safari focus zoom.
+          // 44px tap target; 16px text stops iOS Safari zooming on focus.
           "h-11 w-full rounded-md border-neutral-100 bg-neutral-50 px-3 text-base md:text-base field-focus",
           "focus-visible:border-input focus-visible:ring-0",
           inputClassName,

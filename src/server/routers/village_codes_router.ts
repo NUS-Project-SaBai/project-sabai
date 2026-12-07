@@ -13,20 +13,17 @@ function handleVillageCodeError(error: unknown): never {
 }
 
 export const villageCodesRouter = router({
-  // 1. List all (with optional filter)
   list: protectedProcedure
     .input(z.object({ includeHidden: z.boolean().default(false) }))
-    .query(async ({ input }) => {
-      const result = db.query.villageCodes.findMany({
+    .query(async ({ input }) =>
+      db.query.villageCodes.findMany({
         where: input.includeHidden
           ? undefined
           : eq(villageCodes.isVisible, true),
         orderBy: [desc(villageCodes.createdAt)],
-      });
-      return await result;
-    }),
+      }),
+    ),
 
-  // 2. Get by ID
   getById: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
@@ -36,7 +33,6 @@ export const villageCodesRouter = router({
       return result || null;
     }),
 
-  // 3. Create
   create: protectedProcedure
     .input(
       villageCodeFormSchema.extend({
@@ -45,7 +41,6 @@ export const villageCodesRouter = router({
     )
     .mutation(async ({ input }) => {
       try {
-        // .returning() is crucial in Postgres to get the inserted object back
         const [newCode] = await db
           .insert(villageCodes)
           .values(input)
@@ -56,7 +51,6 @@ export const villageCodesRouter = router({
       }
     }),
 
-  // 4. Update
   update: protectedProcedure
     .input(
       villageCodeFormSchema.partial().extend({
@@ -84,7 +78,6 @@ export const villageCodesRouter = router({
       return updated;
     }),
 
-  // 5. Delete
   delete: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {

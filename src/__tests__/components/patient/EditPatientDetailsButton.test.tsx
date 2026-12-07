@@ -11,8 +11,7 @@ const mockTrpc = vi.hoisted(() => ({
 
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
 
-// EditPatientForm has its own tests; stand in for it so these tests only cover
-// opening the modal, loading the patient, and what happens after a save.
+// EditPatientForm has its own tests.
 vi.mock("@/components/patient/EditPatientForm", () => ({
   default: ({
     patient,

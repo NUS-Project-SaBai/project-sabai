@@ -3,7 +3,6 @@ import FormSection from "@/components/interactive/inputs/FormSection";
 import type { DentalConsultationFormApi } from "@/components/dental/DentalConsultationForm";
 import { Button } from "@/components/interactive/Button/Button";
 
-/** Dental diagnosis list for the dental consultation. */
 export function DentalDiagnosisSection({
   form,
 }: {

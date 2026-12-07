@@ -6,10 +6,6 @@ import {
   type ReferralState,
 } from "@/lib/constants/referralStates";
 
-/**
- * Status dropdown for a referral. Saves on change and refreshes the referral
- * list and detail queries so every view shows the new status.
- */
 export function ReferralStateDropdown({
   referralId,
   referralState,
@@ -24,8 +20,6 @@ export function ReferralStateDropdown({
   }>(trpc.referralRouter.updateState.useMutation, {
     successMessage: "Referral status updated",
     errorMessage: "Failed to update referral status",
-    // Refresh in the background; the select must not stay disabled while a
-    // potentially large referral list refetch runs.
     invalidate: () =>
       Promise.all([
         utils.referralRouter.getById.invalidate({ id: referralId }),

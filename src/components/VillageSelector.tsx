@@ -40,10 +40,6 @@ export default function VillageSelector() {
     );
   }
 
-  const handleVillageSelect = (villageId: number) => {
-    setSelectedVillageCodeId(villageId);
-  };
-
   return (
     <div className="relative w-full max-w-52">
       <div className="text-xs text-slate-500 mb-3 px-1 text-white">
@@ -78,7 +74,7 @@ export default function VillageSelector() {
           {villageCodes.map((village) => (
             <DropdownMenuItem
               key={village.id}
-              onSelect={() => handleVillageSelect(village.id)}
+              onSelect={() => setSelectedVillageCodeId(village.id)}
               className={clsx(
                 "min-h-11 gap-2 px-3 py-2",
                 selectedVillageCodeId === village.id && "bg-slate-50",

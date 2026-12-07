@@ -38,18 +38,10 @@ describe("EyesightForm", () => {
     toast.remove();
 
     invalidate = vi.fn();
-    createMutate = vi.fn(
-      (
-        _input: unknown,
-        opts?: { onSuccess?: () => void; onError?: () => void },
-      ) => opts?.onSuccess?.(),
-    );
-    updateMutate = vi.fn(
-      (
-        _input: unknown,
-        opts?: { onSuccess?: () => void; onError?: () => void },
-      ) => opts?.onSuccess?.(),
-    );
+    const succeed = (_input: unknown, opts?: { onSuccess?: () => void }) =>
+      opts?.onSuccess?.();
+    createMutate = vi.fn(succeed);
+    updateMutate = vi.fn(succeed);
 
     mockTrpc.useUtils.mockReturnValue({
       eyesightRouter: {
@@ -104,7 +96,7 @@ describe("EyesightForm", () => {
   });
 
   test("shows an error toast when nothing has changed", async () => {
-    // Given: the form is loaded with no existing record and no fields have been edited
+    // Given: the form is loaded with no existing record
     mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -183,7 +175,7 @@ describe("EyesightForm", () => {
     await user.type(screen.getByLabelText(/left eye degree/i), "abcd");
     await user.click(screen.getByRole("button", { name: /save records/i }));
 
-    // Then: the Zod validation message appears inline and no mutation is called
+    // Then: the validation message appears inline and no mutation is called
     await waitFor(() => {
       expect(screen.getByText(/must be VA notation/i)).toBeInTheDocument();
     });

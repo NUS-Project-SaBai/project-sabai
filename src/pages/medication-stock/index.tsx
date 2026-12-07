@@ -18,7 +18,7 @@ import { STOCK_PAGE_SIZE } from "@/lib/constants/medicationStock";
 import { MedicationStockWithBrandAndActiveIngredient } from "@/types/medication-stock";
 
 function Header() {
-  const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
+  const [modalIsOpen, setModalIsOpen] = useState(false);
 
   return (
     <>

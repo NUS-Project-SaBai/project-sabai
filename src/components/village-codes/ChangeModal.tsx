@@ -21,12 +21,12 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
   const [formData, setFormData, clearFormData] = useSaveOnWrite<NewVillageCode>(
     "village-codes-form",
     DEFAULT_FORM,
-    [], // No dependencies
+    [],
   );
 
   const isEditing = mode === "edit";
 
-  // only use the saved data when creating a village code
+  // A new code resumes the saved draft.
   const currentValues = isEditing
     ? {
         code: code.code,
@@ -41,8 +41,8 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
         isVisible: formData.isVisible ?? true,
       };
 
-  // Snapshot the starting values once. The draft is persisted below; feeding
-  // it back into defaultValues while typing would reset the form.
+  // Snapshot once: feeding the persisted draft back in while typing would
+  // reset the form.
   const [initialValues] = useState(currentValues);
 
   const form = useAppForm({
@@ -68,8 +68,7 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
     (state) => state.values.colorHex,
   );
 
-  // Persist the draft of a new code as it is typed (the edit form never
-  // overwrites the saved draft). Mirrors the old `form.subscribe` on values.
+  // Persist the new-code draft as it is typed; editing never overwrites it.
   useEffect(() => {
     if (isEditing) return;
 
@@ -121,7 +120,7 @@ export default function ChangeModal({ onClose, mode, code }: ChangeModalProps) {
 
   return (
     <Modal
-      title={mode === "edit" ? "Edit Village Code" : "New Village Code"}
+      title={isEditing ? "Edit Village Code" : "New Village Code"}
       onClose={onClose}
     >
       <ModalToast />

@@ -23,10 +23,6 @@ import {
 } from "@/lib/constants/order";
 import { throwNotFound } from "@/server/utils/dbErrors";
 
-/**
- * Input for resolving a pending order from the orders page.
- * APPROVED dispenses the order's reserved stock; CANCELLED returns it to active.
- */
 const resolveOrderInput = z.object({
   orderId: z.number().int().positive(),
   status: z.enum(RESOLVED_ORDER_STATUSES),
@@ -134,10 +130,6 @@ type VisitDiagnosisRow = Awaited<
   ReturnType<typeof fetchVisitDiagnoses>
 >[number];
 
-function uniqueVisitIds(pendingOrders: PendingOrderRow[]) {
-  return [...new Set(pendingOrders.map((order) => order.visitId))];
-}
-
 /**
  * Groups pending orders under their visit, attaching each visit's diagnoses
  * and each order's reserved stock. Keeps the order of `pendingOrders`, so
@@ -197,32 +189,26 @@ function groupByVisit(
 
 export const ordersRouter = router({
   /**
-   * Lists every visit with at least one PENDING order, oldest visit first.
-   *
-   * Each visit carries its patient, the diagnoses from all of its consults and
-   * its pending orders. An order's medication is read from the stock it
-   * reserved, so each order lists the brand, location and quantity of every
-   * reserved stock row.
+   * Every visit with a PENDING order, oldest first, with its patient, the
+   * diagnoses from all of its consults, and each order's reserved stock rows.
    */
   listPending: protectedProcedure.query(async (): Promise<PendingVisit[]> => {
     const pendingOrders = await fetchPendingOrders();
     if (pendingOrders.length === 0) return [];
 
+    const visitIds = [...new Set(pendingOrders.map((order) => order.visitId))];
     const [reservedItems, diagnoses] = await Promise.all([
       fetchReservedItems(pendingOrders.map((order) => order.orderId)),
-      fetchVisitDiagnoses(uniqueVisitIds(pendingOrders)),
+      fetchVisitDiagnoses(visitIds),
     ]);
 
     return groupByVisit(pendingOrders, reservedItems, diagnoses);
   }),
 
   /**
-   * Approves or cancels a PENDING order and moves its reserved stock along:
-   *  - APPROVED: reserved stock -> dispensed
-   *  - CANCELLED: reserved stock -> active (back on the shelf)
-   *
-   * Runs as the user so the stock audit trigger records who resolved it.
-   * Throws CONFLICT if the order has already been resolved.
+   * Approves (reserved stock -> dispensed) or cancels (reserved stock ->
+   * active) a PENDING order. Runs as the user so the stock audit trigger
+   * records who resolved it. Throws CONFLICT if already resolved.
    */
   resolve: protectedProcedure
     .input(resolveOrderInput)
@@ -272,15 +258,10 @@ export const ordersRouter = router({
     }),
 
   /**
-   * Places an order against the available stock of one active ingredient.
-   *
-   * Allocation walks the active, unexpired stock of the specified active ingredient
-   *  - stock fully consumed by the order is toggled active -> reserved
-   *  - the final stock, if only partly consumed, is split the same way
-   *    `splitStockForReservation` does (parent set to 0, qty of child stocks = qty of parent stock)
-   *
-   * Each reserved stock is recorded in `order_items`. Reserved stock is not
-   * editable, so its quantity is the amount it contributed to the order.
+   * Places an order against the active, unexpired stock of one active
+   * ingredient: fully used stock rows are reserved, and a partly used last row
+   * is split into a reserved part and an active remainder. Reserved rows are
+   * recorded in `order_items`.
    */
   create: protectedProcedure
     .input(createOrderInput)

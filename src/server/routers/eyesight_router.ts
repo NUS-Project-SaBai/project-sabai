@@ -6,10 +6,6 @@ import { eyesight } from "@/db/schema";
 import { visualAcuitySchema, pinholeSchema } from "@/lib/validation/eyesight";
 import { throwNotFound } from "@/server/utils/dbErrors";
 
-/**
- * Common select fields for eyesight queries to ensure consistency
- * and reduce code duplication across different procedures.
- */
 const selectEyesightFields = {
   id: eyesight.id,
   visitId: eyesight.visitId,
@@ -24,12 +20,8 @@ const selectEyesightFields = {
   rightPrescribedGlassesDegree: eyesight.rightPrescribedGlassesDegree,
 };
 
-/**
- * Input validation schema for creating eyesight records.
- * Acuity (degree) and pinhole fields are format-validated via shared schemas;
- * astigmatism and prescribed-glasses fields remain free text pending
- * confirmation of the clinic's dioptric recording convention.
- */
+// Astigmatism and prescribed-glasses fields stay free text until the clinic
+// confirms its dioptric recording convention.
 const createEyesightInput = z.object({
   visitId: z.number().int().positive(),
   leftEyeDegree: visualAcuitySchema,
@@ -43,20 +35,15 @@ const createEyesightInput = z.object({
   rightPrescribedGlassesDegree: z.string().optional(),
 });
 
-/**
- * Input validation schema for updating eyesight records.
- * All fields from create are optional for partial updates.
- */
 const updateEyesightInput = createEyesightInput.partial().extend({
   id: z.number().int().positive(),
 });
 
 export const eyesightRouter = router({
   /**
-   * Creates the eyesight record for a patient visit, or overwrites it when the
-   * visit already has one. The client picks create-vs-update from a prior read,
-   * so two concurrent saves can both choose create; upserting on the unique
-   * `visitId` makes that race converge instead of failing one caller.
+   * Creates the visit's eyesight record, or overwrites the existing one. Two
+   * concurrent saves can both choose create from a stale read; upserting on
+   * the unique `visitId` lets both succeed.
    */
   create: protectedProcedure
     .input(createEyesightInput)
@@ -82,9 +69,6 @@ export const eyesightRouter = router({
       return eyesightRecord;
     }),
 
-  /**
-   * Retrieves an eyesight record by its ID.
-   */
   getById: protectedProcedure
     .input(z.object({ id: z.number().int().positive() }))
     .query(async ({ input }) => {
@@ -97,9 +81,6 @@ export const eyesightRouter = router({
       return eyesightRecord[0] ?? null;
     }),
 
-  /**
-   * Retrieves an eyesight record by visit ID.
-   */
   getByVisitId: protectedProcedure
     .input(z.object({ visitId: z.number().int().positive() }))
     .query(async ({ input }) => {
@@ -112,10 +93,6 @@ export const eyesightRouter = router({
       return eyesightRecord[0] ?? null;
     }),
 
-  /**
-   * Updates an eyesight record by its ID.
-   * Only updates provided fields (partial update).
-   */
   update: protectedProcedure
     .input(updateEyesightInput)
     .mutation(async ({ input }) => {
@@ -156,9 +133,6 @@ export const eyesightRouter = router({
       return updatedEyesight;
     }),
 
-  /**
-   * Deletes an eyesight record by its ID.
-   */
   delete: protectedProcedure
     .input(z.object({ id: z.number().int().positive() }))
     .mutation(async ({ input }) => {
@@ -167,8 +141,4 @@ export const eyesightRouter = router({
     }),
 });
 
-// Export types for use in other parts of the application
-export type Eyesight = typeof eyesight.$inferSelect;
-export type NewEyesight = typeof eyesight.$inferInsert;
 export type CreateEyesightInput = z.infer<typeof createEyesightInput>;
-export type UpdateEyesightInput = z.infer<typeof updateEyesightInput>;

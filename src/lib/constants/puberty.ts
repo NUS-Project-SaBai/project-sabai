@@ -1,13 +1,6 @@
 import type { z } from "zod";
 import type { Gender } from "@/lib/constants/patients";
 
-/**
- * Single source of truth for the puberty milestones: which fields exist, which
- * gender they belong to, and the labels shown in the UI. Client-safe, so the
- * registration form, request validation, mappers, and vitals router all read
- * the same table instead of keeping their own copies.
- */
-
 export type PubertyFlag = "voiceChange" | "pubarche" | "menarche" | "thelarche";
 export type PubertyAgeField = `${PubertyFlag}Age`;
 
@@ -18,11 +11,7 @@ export type PubertyItem = {
   ageLabel: string;
 };
 
-/**
- * Puberty milestones screened during registration, split by gender.
- * Male: voice change, pubic hair growth (pubarche).
- * Female: menarche, thelarche.
- */
+/** Puberty milestones screened during registration, by gender. */
 export const PUBERTY_ITEMS_BY_GENDER: Record<Gender, readonly PubertyItem[]> = {
   male: [
     {
@@ -58,7 +47,6 @@ export const ALL_PUBERTY_ITEMS: readonly PubertyItem[] = Object.values(
   PUBERTY_ITEMS_BY_GENDER,
 ).flat();
 
-/** Gender-scoped milestone flags, derived from the table above. */
 export const PUBERTY_FIELDS_BY_GENDER: Record<Gender, readonly PubertyFlag[]> =
   {
     male: PUBERTY_ITEMS_BY_GENDER.male.map(({ flag }) => flag),
@@ -69,10 +57,7 @@ export type PubertyPayload = Partial<
   Record<PubertyFlag, boolean> & Record<PubertyAgeField, number>
 >;
 
-/**
- * Milestones recorded by the vitals editor but not screened at registration.
- * Kept separate so adding one here never silently adds a field to registration.
- */
+/** Milestones recorded in vitals but not screened at registration. */
 export const VITALS_ONLY_PUBERTY_ITEMS = [
   {
     flag: "testicularGrowth",
@@ -88,11 +73,7 @@ export const PUBERTY_AGE_PAIRS = [
   ...VITALS_ONLY_PUBERTY_ITEMS.map(({ flag, age }) => ({ flag, age })),
 ] as const;
 
-/**
- * Every milestone that may be recorded for a patient of the given gender,
- * including the vitals-only ones. Used to reject milestones that do not belong
- * to the patient's gender.
- */
+/** Milestones that may be recorded per gender, vitals-only ones included. */
 export const VITAL_PUBERTY_FLAGS_BY_GENDER: Record<Gender, readonly string[]> =
   {
     male: [
@@ -102,10 +83,8 @@ export const VITAL_PUBERTY_FLAGS_BY_GENDER: Record<Gender, readonly string[]> =
     female: [...PUBERTY_FIELDS_BY_GENDER.female],
   };
 
-export type PubertyRefineOptions = {
-  /**
-   * Patient gender, when known. Absent or unknown means no gender scoping.
-   */
+type PubertyRefineOptions = {
+  /** Patient gender; anything but "male"/"female" skips gender scoping. */
   gender?: unknown;
   /**
    * How an age is paired with its milestone flag:
@@ -114,18 +93,11 @@ export type PubertyRefineOptions = {
    *   explicitly false; an omitted flag is left to another partial update.
    */
   ageRule?: "requiresTrue" | "rejectsFalse";
-  /**
-   * Flag/age pairs to check. Defaults to every milestone, including the
-   * vitals-only ones.
-   */
+  /** Flag/age pairs to check; defaults to every milestone. */
   pairs?: readonly { flag: string; age: string }[];
 };
 
-/**
- * Shared refine for every puberty flag/age rule. Registration and the vitals
- * router call it with their own scoping options so the rule lives in the same
- * table as the milestones.
- */
+/** Checks each age against its milestone flag and the patient's gender. */
 export function refinePubertyAges(
   data: Record<string, unknown>,
   ctx: z.RefinementCtx,

@@ -1,14 +1,7 @@
 import { clsx } from "clsx";
 import { useFieldContext } from "@/components/form/form-context";
 
-/**
- * **Important:** This component must be rendered inside a `<form.AppField>`.
- *
- * Checkbox with its label to the right, for the referral details sections.
- * Greyed out when disabled.
- * @param describedBy - id of an element describing the checkbox, e.g. a
- * tooltip explaining why it is disabled.
- */
+/** Must be rendered inside a `<form.AppField>`. */
 export function FormCheckbox({
   label,
   disabled = false,
@@ -16,6 +9,7 @@ export function FormCheckbox({
 }: {
   label: string;
   disabled?: boolean;
+  /** Id of an element describing the checkbox, e.g. why it is disabled. */
   describedBy?: string;
 }) {
   const field = useFieldContext<boolean>();

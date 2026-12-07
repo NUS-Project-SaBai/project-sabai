@@ -5,10 +5,8 @@ import { z } from "zod";
 import { useAppForm } from "@/components/form/app-form";
 
 /**
- * End-to-end wiring test for the TanStack Form kit: fields render bound to
- * form state, zod validation errors land under the right control, and the
- * SubmitButton submits the typed values. This file is also the reference
- * example for migrating forms off react-hook-form.
+ * End-to-end wiring test for the form kit: fields bind to form state, zod
+ * errors land under the right control, and SubmitButton submits typed values.
  */
 
 // Radix Select observes layout and captures pointers; jsdom lacks the APIs.

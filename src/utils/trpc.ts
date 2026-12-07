@@ -22,20 +22,9 @@ function getBaseUrl() {
   return `http://localhost:${process.env.PORT ?? 3000}`;
 }
 
-/**
- * A set of strongly-typed React hooks from your `AppRouter` type signature with `createReactQueryHooks`.
- * @see https://trpc.io/docs/v11/react#3-create-trpc-hooks
- */
 export const trpc = createTRPCNext<AppRouter>({
   config() {
-    /**
-     * If you want to use SSR, you need to use the server's full URL
-     * @see https://trpc.io/docs/v11/ssr
-     */
     return {
-      /**
-       * @see https://trpc.io/docs/v11/client/links
-       */
       links: [
         // adds pretty logs to your console in development and logs errors in production
         loggerLink({
@@ -45,40 +34,33 @@ export const trpc = createTRPCNext<AppRouter>({
         }),
         splitLink({
           condition: (op) => isNonJsonSerializable(op.input),
-          // File/FormData uploads — single request, no serialization
+          // FormData uploads: unbatched and left unserialized.
           true: httpLink({
             url: `${getBaseUrl()}/api/trpc`,
             transformer: {
-              serialize: (data) => data, // leave FormData untouched
+              serialize: (data) => data,
               deserialize: transformer.deserialize,
             },
           }),
-          // Normal JSON queries/mutations — batched as before
           false: httpBatchStreamLink({
             url: `${getBaseUrl()}/api/trpc`,
             transformer,
           }),
         }),
       ],
-      /**
-       * Keep recently loaded data warm so navigating between pages renders
-       * immediately from cache instead of refetching everything from scratch.
-       * Mutations explicitly invalidate the queries they affect.
-       *
-       * @see https://tanstack.com/query/v5/docs/reference/QueryClient
-       */
+      // Cached data renders immediately on navigation; mutations invalidate
+      // the queries they affect.
       queryClientConfig: {
         defaultOptions: {
           queries: {
             staleTime: 30_000,
             gcTime: 5 * 60_000,
-            // Refetching all mounted queries whenever the tab regains focus
-            // (including the full patient roster) causes avoidable request
+            // Refetching every mounted query (including the full patient
+            // roster) on focus or on a flapping clinic Wi-Fi causes request
             // bursts; mutations and realtime events already invalidate data.
             refetchOnWindowFocus: false,
-            // A flapping clinic Wi-Fi shouldn't refetch every active query,
-            // and auth/permission failures must not spin through retries.
             refetchOnReconnect: false,
+            // Auth and missing-record failures will not succeed on retry.
             retry: (failureCount, error) => {
               const code = (
                 error as { data?: { code?: string } } | null | undefined
@@ -97,13 +79,7 @@ export const trpc = createTRPCNext<AppRouter>({
       },
     };
   },
-  /**
-   * @see https://trpc.io/docs/v11/ssr
-   */
   ssr: false,
-  /**
-   * @see https://trpc.io/docs/v11/data-transformers
-   */
   transformer,
 });
 

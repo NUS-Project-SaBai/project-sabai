@@ -40,12 +40,8 @@ export type ReferralBooth = {
 };
 
 /**
- * Referral booth section of the referral details accordion: where the patient
- * is referred to and what for, who at the booth is in charge, and notes taken
- * at the booth. Saves only the booth fields.
- *
- * Guardians contacted is a checkbox for minors. For adults (age on the day of
- * the referral) it is disabled and saved as NotApplicable.
+ * For adults (by age on the referral date), guardians contacted is saved as
+ * NotApplicable.
  */
 export function ReferralBoothSection({
   referral,
@@ -72,7 +68,6 @@ export function ReferralBoothSection({
   const utils = trpc.useUtils();
   const updateBooth = trpc.referralRouter.updateBooth.useMutation({
     onSuccess: () => {
-      // Refresh in the background so the toast is not delayed by a refetch.
       void utils.referralRouter.getById.invalidate({ id: referral.id });
       toast.success("Referral booth details saved");
     },
@@ -108,8 +103,7 @@ export function ReferralBoothSection({
     },
   });
 
-  // Only active partners can be picked, but keep the one already saved on this
-  // referral so it still shows if it has since been deactivated.
+  // Active partners, plus the saved one in case it has since been deactivated.
   const partnerOptions: DropdownOption[] = [
     NOT_SELECTED,
     ...(isLoadingPartners ? [LOADING_OPTIONS] : []),

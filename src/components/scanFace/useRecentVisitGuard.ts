@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import { trpc } from "@/utils/trpc";
 
-/** Data shown in the duplicate-visit confirmation modal. */
 export interface DuplicateVisitConfirmation {
   patientId: number;
   existingVisitDate: Date | null;
@@ -12,12 +11,8 @@ interface PendingConfirmation extends DuplicateVisitConfirmation {
 }
 
 /**
- * Checks whether a patient already has a recent visit before running an action
- * that creates one. When a recent visit exists, the action is held until the
- * user confirms; otherwise it runs immediately.
- *
- * The duplicate check is a guard, not a gate: if the lookup fails, the action
- * still runs so a network error does not block registration.
+ * Runs a visit-creating action, holding it for confirmation when the patient
+ * already has a recent visit.
  */
 export function useRecentVisitGuard() {
   const utils = trpc.useUtils();
@@ -35,8 +30,7 @@ export function useRecentVisitGuard() {
           return;
         }
       } catch {
-        // The duplicate check is a guard, not a gate. Continue when it fails
-        // so a network error does not block registration.
+        // A guard, not a gate: a failed lookup must not block registration.
       } finally {
         setIsCheckingDuplicate(false);
       }

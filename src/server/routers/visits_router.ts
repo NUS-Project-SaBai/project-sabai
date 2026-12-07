@@ -6,10 +6,6 @@ import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc, and, gte } from "drizzle-orm";
 import { mapDrizzleError } from "@/server/utils/dbErrors";
 
-/**
- * Common select fields for visits joined to the village code, to ensure
- * consistency and reduce code duplication across procedures.
- */
 const selectVisitFields = {
   id: visits.id,
   date: visits.date,
@@ -19,18 +15,9 @@ const selectVisitFields = {
   villageCodeColor: villageCodes.colorHex,
 };
 
-/**
- * `list` and `getById` also expose the patient's name; `getByPatientId` omits
- * it because the caller already knows which patient it asked for.
- */
 const selectVisitWithPatientNameFields = {
-  id: selectVisitFields.id,
-  date: selectVisitFields.date,
-  patientId: selectVisitFields.patientId,
-  villageCodeId: selectVisitFields.villageCodeId,
+  ...selectVisitFields,
   patientName: patients.name,
-  villageCodeName: selectVisitFields.villageCodeName,
-  villageCodeColor: selectVisitFields.villageCodeColor,
 };
 
 export const visitsRouter = router({
@@ -46,7 +33,6 @@ export const visitsRouter = router({
     return result;
   }),
 
-  // Get single visit by ID with patient and village code details
   getById: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
@@ -61,7 +47,6 @@ export const visitsRouter = router({
       return result || null;
     }),
 
-  // Get visits by patient ID
   getByPatientId: protectedProcedure
     .input(z.object({ patientId: z.number().int() }))
     .query(async ({ input }) => {
@@ -100,7 +85,6 @@ export const visitsRouter = router({
       };
     }),
 
-  // Create new visit
   create: protectedProcedure
     .input(
       z.object({
@@ -122,7 +106,6 @@ export const visitsRouter = router({
       }
     }),
 
-  // Update visit
   update: protectedProcedure
     .input(
       z.object({
@@ -143,7 +126,6 @@ export const visitsRouter = router({
       return result || null;
     }),
 
-  // Delete visit
   delete: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .mutation(async ({ input }) => {

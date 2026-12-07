@@ -5,7 +5,6 @@ function formatSize(bytes: number) {
   return kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${kb.toFixed(2)} KB`;
 }
 
-/** A file waiting to be uploaded, with its description. */
 export default function SelectedFileRow({
   file,
   description,

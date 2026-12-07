@@ -4,22 +4,17 @@ import Modal from "@/components/interactive/Modal";
 import type { DuplicateVisitConfirmation } from "./useRecentVisitGuard";
 
 export interface DuplicateVisitModalProps {
-  /** Confirmation data to show; when null the modal is not rendered. */
+  /** Renders nothing when null. */
   confirmation: DuplicateVisitConfirmation | null;
   /** What the action will do, shown after the existing-visit sentence. */
   prompt: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
-  /** Pending label for the Confirm button, e.g. "Creating...". */
   confirmLabel?: string;
   confirmDisabled?: boolean;
   cancelDisabled?: boolean;
 }
 
-/**
- * Shared "Duplicate Visit" confirmation shown when a patient already has a
- * recent visit. The caller owns the action that runs on confirm.
- */
 export default function DuplicateVisitModal({
   confirmation,
   prompt,

@@ -5,8 +5,7 @@ import Modal from "@/components/interactive/Modal";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { trpc, type RouterOutput } from "@/utils/trpc";
 
-// The edit form pulls in React Hook Form, Zod, and the webcam input. Load it
-// only when the user opens the modal so read-only pages stay light.
+// Loaded on open so read-only pages don't ship the form and webcam code.
 const EditPatientForm = dynamic(
   () => import("@/components/patient/EditPatientForm"),
   {
@@ -17,29 +16,15 @@ const EditPatientForm = dynamic(
 
 type Patient = NonNullable<RouterOutput["patientsRouter"]["getById"]>;
 
+// Pass `patient` if the page has already loaded it; a `patientId` is fetched
+// when the modal opens.
 type EditPatientDetailsButtonProps = {
-  /** Runs after the patient is saved, e.g. to refresh queries that also show
-   * patient details. */
   onSaved?: () => void;
 } & (
-  | {
-      /** The patient to edit, for pages that have already loaded it. */
-      patient: Patient;
-      patientId?: never;
-    }
-  | {
-      /** The id of the patient to edit, for pages that only have the id. The
-       * patient is fetched when the modal opens. */
-      patientId: number;
-      patient?: never;
-    }
+  | { patient: Patient; patientId?: never }
+  | { patientId: number; patient?: never }
 );
 
-/**
- * "Edit Patient Details" button that opens `EditPatientForm` in a modal.
- * Pass `patient` when the page already has it, so it is not fetched again, or
- * `patientId` to fetch the patient when the modal opens.
- */
 export function EditPatientDetailsButton({
   patient: givenPatient,
   patientId,

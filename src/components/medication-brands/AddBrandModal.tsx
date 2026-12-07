@@ -14,7 +14,7 @@ import {
 import IngredientDropdown from "./IngredientDropdown";
 
 export default function AddBrandModal() {
-  const [modalIsOpen, setModalIsOpen] = useState<boolean>(false);
+  const [modalIsOpen, setModalIsOpen] = useState(false);
 
   const form = useAppForm({
     defaultValues: {
@@ -75,7 +75,7 @@ export default function AddBrandModal() {
                   isLoading={isLoading}
                   isError={isError}
                   label="Active Ingredient"
-                  isRequired={true}
+                  isRequired
                 />
               )}
             </form.AppField>

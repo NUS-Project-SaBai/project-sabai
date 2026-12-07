@@ -1,8 +1,4 @@
-/**
- * Error codes whose server-authored messages are safe and useful to show to a
- * user. These are expected, actionable failures (e.g. a duplicate village
- * code) rather than unexpected crashes.
- */
+/** Expected, user-fixable failures whose copy `messages` can override. */
 export type ActionableErrorCode =
   | "CONFLICT"
   | "NOT_FOUND"
@@ -12,61 +8,33 @@ export type ActionableErrorCode =
   | "BAD_REQUEST";
 
 export type TRPCErrorMessageContext = {
-  /** Copy to show when no more specific, user-safe message is available. */
   fallback: string;
-  /**
-   * Optional per-code overrides for codes that would otherwise use the
-   * fallback, e.g. `{ NOT_FOUND: "That patient no longer exists." }`.
-   */
+  /** Per-code copy, e.g. `{ NOT_FOUND: "That patient no longer exists." }`. */
   messages?: Partial<Record<ActionableErrorCode, string>>;
 };
 
-function readErrorCode(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) return undefined;
-
-  const data = (error as { data?: unknown }).data;
-  if (typeof data !== "object" || data === null) return undefined;
-
-  const code = (data as { code?: unknown }).code;
-  return typeof code === "string" ? code : undefined;
-}
-
-function readErrorMessage(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) return undefined;
-
-  const message = (error as { message?: unknown }).message;
-  return typeof message === "string" && message.trim() !== ""
-    ? message
-    : undefined;
-}
+type MaybeTRPCError = { message?: unknown; data?: { code?: unknown } } | null;
 
 /**
- * Turns a thrown value into copy a user can read.
- *
- * Policy:
- * - Not shaped like a tRPC error (no `error.data.code`): `fallback`. This
- *   covers plain `Error`s, strings, `null`, and unexpected throw sites.
- * - `CONFLICT` / `UNPROCESSABLE_CONTENT`: the server-authored `message`, since
- *   these describe a specific, user-fixable problem. Falls back when the
- *   message is missing or blank.
- * - `INTERNAL_SERVER_ERROR`: always `fallback`. The server also masks this
- *   message, but the client must not leak an unexpected internal message if a
- *   caller passes an unmasked one.
- * - Any other code: `fallback`, unless `messages` supplies an override for
- *   that code.
+ * Turns a thrown value into copy a user can read. `CONFLICT` and
+ * `UNPROCESSABLE_CONTENT` show the server's message (if not blank); other
+ * codes show their `messages` override. Everything else, including
+ * `INTERNAL_SERVER_ERROR` and non-tRPC errors, shows `fallback`.
  */
 export function mapTRPCErrorToUserMessage(
   error: unknown,
   { fallback, messages }: TRPCErrorMessageContext,
 ): string {
-  const code = readErrorCode(error);
-
-  if (code === undefined) return fallback;
+  const { message, data } = (error as MaybeTRPCError) ?? {};
+  const code = data?.code;
+  if (typeof code !== "string") return fallback;
 
   switch (code) {
     case "CONFLICT":
     case "UNPROCESSABLE_CONTENT":
-      return readErrorMessage(error) ?? fallback;
+      return typeof message === "string" && message.trim() !== ""
+        ? message
+        : fallback;
     case "INTERNAL_SERVER_ERROR":
       return fallback;
     default:

@@ -27,7 +27,7 @@ function StatusPill({ isVisible }: { isVisible: boolean }) {
   );
 }
 
-function Content({
+function VillageCodesTable({
   showHidden,
   openEdit,
   openDelete,
@@ -37,11 +37,8 @@ function Content({
   openDelete: (code: VillageCode) => void;
 }) {
   const { data: codes, isLoading } = trpc.villageCodesRouter.list.useQuery(
-    {
-      includeHidden: showHidden,
-    },
-    // Keep the current table visible while the "Show hidden" variant loads
-    // instead of blanking the whole page.
+    { includeHidden: showHidden },
+    // Keep the table visible while toggling "Show hidden".
     { placeholderData: keepPreviousData },
   );
 
@@ -156,9 +153,7 @@ function VillageCodesPage() {
   const [showHidden, setShowHidden] = useState(false);
 
   const openEdit = (code: VillageCode) => setModal({ kind: "edit", code });
-
   const openDelete = (code: VillageCode) => setModal({ kind: "delete", code });
-
   const closeModal = () => setModal(null);
 
   return (
@@ -202,7 +197,7 @@ function VillageCodesPage() {
             <DeleteModal onClose={closeModal} code={modal.code} />
           )}
           <div className="rounded-lg border bg-card">
-            <Content
+            <VillageCodesTable
               openEdit={openEdit}
               openDelete={openDelete}
               showHidden={showHidden}

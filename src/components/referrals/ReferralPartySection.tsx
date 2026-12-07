@@ -14,11 +14,6 @@ export type ReferralParty = {
   doctorsUpdated: boolean;
 };
 
-/**
- * Referral party section of the referral details accordion: who from PN was
- * on the run, whether the patient turned up, the outcome, and the follow-up
- * checks. Saves only the party fields.
- */
 export function ReferralPartySection({
   referral,
 }: {
@@ -41,10 +36,8 @@ export function ReferralPartySection({
   }>(trpc.referralRouter.updateParty.useMutation, {
     successMessage: "Referral party details saved",
     errorMessage: "Failed to save referral party details",
-    // Refresh in the background; the toast must not wait for the refetch.
-    invalidate: () => {
-      void utils.referralRouter.getById.invalidate({ id: referral.id });
-    },
+    invalidate: () =>
+      utils.referralRouter.getById.invalidate({ id: referral.id }),
   });
 
   const form = useAppForm({
@@ -58,11 +51,8 @@ export function ReferralPartySection({
     onSubmit: ({ value }) => {
       updateParty.mutate({
         id: referral.id,
+        ...value,
         memberOnRunId: value.memberOnRunId || null,
-        presentAtReferralParty: value.presentAtReferralParty,
-        referralOutcome: value.referralOutcome,
-        followUp: value.followUp,
-        doctorsUpdated: value.doctorsUpdated,
       });
     },
   });

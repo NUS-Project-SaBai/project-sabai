@@ -78,7 +78,7 @@ function ConsultContent({
     consult: ConsultWithDiagnoses;
   } | null>(null);
 
-  // Derived: automatically null when the visit changes, no effect needed.
+  // Derived, so switching visits drops the edit without an effect.
   const editingConsult =
     editingState?.visitId === selectedVisitId ? editingState.consult : null;
 

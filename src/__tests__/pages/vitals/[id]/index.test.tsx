@@ -45,7 +45,7 @@ const mockUseRouter = useRouter as ReturnType<typeof vi.fn>;
 
 const MOCK_PATIENT = { id: 1, name: "John Doe" };
 
-// Single visit to trigger the auto-select useEffect, so VitalsForm render without needing dropdown interaction
+// A single visit is auto-selected, so the form renders without picking one.
 const MOCK_VISITS = [
   { id: 10, date: new Date("2024-06-15T10:30:00"), patientId: 1 },
 ];
@@ -81,7 +81,6 @@ describe("VitalsForm", () => {
 
     mockUseRouter.mockReturnValue({ query: { id: "1" }, isReady: true });
 
-    // Set up patient and a single visit so VitalsForm auto-renders
     mockTrpc.patientsRouter.getById.useQuery.mockReturnValue({
       data: MOCK_PATIENT,
       isLoading: false,
@@ -159,7 +158,6 @@ describe("VitalsForm", () => {
       data: null,
       isLoading: false,
     });
-    // useMutation receives onSuccess at setup time, so capture it via mockImplementation
     mockTrpc.vitalsRouter.create.useMutation.mockImplementation(
       ({ onSuccess }: { onSuccess: () => void }) => ({
         mutate: vi.fn(() => onSuccess()),
@@ -173,7 +171,7 @@ describe("VitalsForm", () => {
       expect(screen.getByLabelText("Height (cm)")).toBeInTheDocument();
     });
 
-    // Dirty the form so isDirty guard doesn't block submission, value here to be different from what is in MOCK_VITALS
+    // Saving an unchanged form is blocked, so make it dirty first.
     await user.type(screen.getByLabelText("Height (cm)"), "171");
     await user.click(screen.getByRole("button", { name: "Save Records" }));
 
@@ -203,7 +201,7 @@ describe("VitalsForm", () => {
 
     fireEvent.submit(tempInput.closest("form")!);
 
-    // A cleared field must persist as null (explicit NULL), not be dropped.
+    // A cleared field is sent as null, not dropped.
     await waitFor(() => {
       expect(mutate).toHaveBeenCalledWith(
         expect.objectContaining({ temperature: null }),

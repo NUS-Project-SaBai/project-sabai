@@ -50,7 +50,6 @@ import { trpc, type RouterOutput } from "@/utils/trpc";
 /** A saved record as the router returns it: with its diagnoses and mouth photo link. */
 type DentalRecord = NonNullable<RouterOutput["dentalRouter"]["getByVisitId"]>;
 
-// Extend with each new section's values as the remaining sections are built.
 type DentalColumnValues = DentalHistory &
   ChiefComplaint &
   ClinicalExaminationFormValues &
@@ -77,11 +76,8 @@ const toFormValues = (
 ): DentalConsultationFormValues =>
   toDentalConsultationFormValues(record, columnDefaults);
 
-/**
- * The dental columns are nullable text, and every field is always sent on
- * save: trim, and store a blank value as `null` so clearing an input clears
- * the column (the old RHF form did this through `nullableTextOptions`).
- */
+// Every field is sent on save, so a cleared input must become `null` to clear
+// its column.
 const normalizeTextColumns = (
   values: DentalConsultationFormValues,
 ): DentalConsultationFormValues => ({
@@ -111,7 +107,6 @@ function useDentalConsultationForm(
   });
 }
 
-/** The consultation form API, shared by the section components. */
 export type DentalConsultationFormApi = ReturnType<
   typeof useDentalConsultationForm
 >;
