@@ -6,6 +6,9 @@ import {
   GROWTH_CHART_MIN_WEIGHT_KG,
 } from "@/lib/constants/vitals";
 
+const MIN_HEIGHT_CM = GROWTH_CHART_MIN_HEIGHT_CM;
+const MIN_WEIGHT_KG = GROWTH_CHART_MIN_WEIGHT_KG;
+
 type ChartConfig = {
   src: string;
   xOrigin: number;

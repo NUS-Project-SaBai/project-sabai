@@ -32,3 +32,12 @@ export const stockPageStatusValues = MEDICATION_STATUS_VALUES.filter(
   (status): status is Exclude<MedicationStatus, LockedStockStatus> =>
     !isStockLocked(status),
 );
+
+/** Sort order for the stock list: active first, then reserved, then the rest. */
+export const STOCK_STATUS_DISPLAY_RANK = {
+  active: 0,
+  reserved: 1,
+  discarded: 2,
+  donated: 2,
+  dispensed: 3,
+} as const satisfies Record<MedicationStatus, number>;
