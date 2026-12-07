@@ -15,10 +15,10 @@ const run = (...events: GuideEvent[]) =>
   events.reduce(guideAdvance, GUIDE_START);
 
 describe("readings", () => {
-  it("formats lines with letters over and under", () => {
+  it("formats lines with letters under", () => {
     expect(formatReading(9)).toBe("6/9");
     expect(formatReading(9, -2)).toBe("6/9-2");
-    expect(formatReading(12, 1)).toBe("6/12+1");
+    expect(formatReading(12, -1)).toBe("6/12-1");
   });
 
   it("orders readings from best to worst", () => {
@@ -41,8 +41,8 @@ describe("readings", () => {
 
   it("only offers readings the form accepts", () => {
     for (const { denominator } of CHART_LINES) {
-      const { plus } = modifierLimits(denominator);
-      for (let m = 0; m <= plus; m++) {
+      const { minus } = modifierLimits(denominator);
+      for (let m = -minus; m <= 0; m++) {
         expect(
           visualAcuitySchema.safeParse(formatReading(denominator, m)).success,
         ).toBe(true);
@@ -53,14 +53,15 @@ describe("readings", () => {
     }
   });
 
-  it("limits extra letters using the next line on the clinic chart", () => {
-    expect(modifierLimits(6).plus).toBe(0);
-    expect(modifierLimits(120)).toEqual({ plus: 1 });
-    expect(modifierLimits(60)).toEqual({ plus: 2 });
-    expect(modifierLimits(36)).toEqual({ plus: 2 });
-    expect(modifierLimits(15)).toEqual({ plus: 2 });
-    expect(modifierLimits(9)).toEqual({ plus: 3 });
-    expect(modifierLimits(7.5)).toEqual({ plus: 3 });
+  it("limits missed letters using the clinic chart line length", () => {
+    expect(modifierLimits(120)).toEqual({ minus: 0 });
+    expect(modifierLimits(60)).toEqual({ minus: 1 });
+    expect(modifierLimits(36)).toEqual({ minus: 1 });
+    expect(modifierLimits(24)).toEqual({ minus: 2 });
+    expect(modifierLimits(15)).toEqual({ minus: 2 });
+    expect(modifierLimits(9)).toEqual({ minus: 2 });
+    expect(modifierLimits(7.5)).toEqual({ minus: 2 });
+    expect(modifierLimits(6)).toEqual({ minus: 2 });
   });
 
   it("asks for a pinhole only when it can help", () => {
