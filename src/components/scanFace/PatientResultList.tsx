@@ -131,7 +131,12 @@ export function PatientResultRow({
 
   return (
     <li className="flex items-center gap-3 px-3 py-2">
-      <PatientPhoto pictureUrl={patient.patientImageUrl} size={48} />
+      <PatientPhoto
+        pictureUrl={patient.patientImageUrl}
+        size={48}
+        zoomable
+        name={patient.name}
+      />
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <Link

@@ -55,7 +55,12 @@ export function PatientBanner({
     >
       <div className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
         <div className="flex min-w-0 items-center gap-3 sm:flex-1">
-          <PatientPhoto pictureUrl={patient.patientImageUrl} size={48} />
+          <PatientPhoto
+            pictureUrl={patient.patientImageUrl}
+            size={48}
+            zoomable
+            name={patient.name}
+          />
           <div className="min-w-0 flex-1">
             <Heading className="text-base leading-snug font-bold break-words sm:text-lg">
               {linkToRecord ? (
