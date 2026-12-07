@@ -9,8 +9,6 @@ import { useAppForm } from "@/components/form/app-form";
 import { Button } from "@/components/interactive/Button/Button";
 import toast from "react-hot-toast";
 import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
-import { SnellenGuide } from "@/components/vision/SnellenGuide";
-import type { GuideResults } from "@/lib/utils/snellenGuide";
 
 // The form-level schema must describe every key of the form value. The shared
 // acuity/pinhole primitives already accept "" (unanswered); add `null` because
@@ -183,13 +181,6 @@ function EyesightFormBody({
           />
         </div>
       </div>
-      {guideFrom ? (
-        <SnellenGuide
-          current={guideFrom}
-          onApply={applyGuide}
-          onClose={() => setGuideFrom(null)}
-        />
-      ) : null}
     </form>
   );
 }
