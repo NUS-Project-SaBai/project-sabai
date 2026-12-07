@@ -15,6 +15,7 @@ import {
   stockStatusDropdown,
 } from "@/types/medication-stock";
 import { isStockLocked } from "@/lib/constants/medicationStock";
+import { stockMedicineDisplay } from "@/lib/utils/medication-stock";
 import { formatDate } from "@/lib/utils/date";
 import { useFormMutation } from "@/hooks/useFormMutation";
 
@@ -46,6 +47,10 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
   });
 
   const { isDirty } = form.formState;
+  const display = stockMedicineDisplay(
+    item.medicationActiveIngredientName,
+    item.remarks,
+  );
 
   // Same rule as stock allocation, which skips stock whose expiry has passed.
   // The time is read once on mount, as render must not read the clock.
@@ -82,7 +87,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
       <FormProvider {...form}>
         <TableCell>
           <span className="text-sm font-medium text-slate-900">
-            <TruncatedText text={item.medicationActiveIngredientName} />
+            <TruncatedText text={display.name} />
           </span>
         </TableCell>
         <TableCell>
@@ -145,7 +150,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
               isEditing={isEditing}
               name="remarks"
               type="text"
-              value={form.getValues().remarks}
+              value={display.remarks}
               label=""
               multiline
               truncate
