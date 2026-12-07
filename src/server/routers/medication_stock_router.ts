@@ -121,8 +121,8 @@ export const medicationStockRouter = router({
           : undefined,
       );
 
-      // Low stock is judged on all active stock of an ingredient, not just the
-      // batches on the requested page.
+      // Low stock is judged on available stock of an ingredient (active,
+      // unexpired; see isAvailableStock), not just the batches on this page.
       const activeTotals = db
         .select({
           activeIngredientId: medicationBrands.activeIngredientId,
@@ -135,7 +135,13 @@ export const medicationStockRouter = router({
           medicationBrands,
           eq(medicationStock.medicationBrandId, medicationBrands.id),
         )
-        .where(eq(medicationStock.stockStatus, "active"))
+        .where(
+          and(
+            eq(medicationStock.stockStatus, ORDERABLE_STOCK_STATUS),
+            gt(medicationStock.quantity, 0),
+            gte(medicationStock.expiry, expiryCutoff()),
+          ),
+        )
         .groupBy(medicationBrands.activeIngredientId)
         .as("active_totals");
 
