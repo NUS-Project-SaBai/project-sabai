@@ -1420,4 +1420,33 @@ describe("MedicationStockPage", () => {
       expect(table).toHaveAttribute("aria-busy", "true");
     });
   });
+
+  test("displays strength beside the ingredient while editing and saving original remarks", async () => {
+    mockTrpc.medicationStockRouter.listWithBrandAndActiveIngredient.useQuery.mockReturnValue(
+      {
+        data: stockPage([{ ...MOCK_STOCK[0], remarks: "100mg; keep dry" }]),
+        isLoading: false,
+      },
+    );
+    const user = userEvent.setup();
+    renderPage();
+    expect(
+      screen.getByRole("cell", { name: "Paracetamol (100mg)" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "keep dry" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByDisplayValue("100mg; keep dry")).toBeInTheDocument();
+    await user.clear(screen.getByDisplayValue("Shelf 1"));
+    await user.type(
+      document.querySelector('input[name="location"]')!,
+      "Shelf 2",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateMockMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        location: "Shelf 2",
+        remarks: "100mg; keep dry",
+      }),
+    );
+  });
 });

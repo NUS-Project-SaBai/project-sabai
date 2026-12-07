@@ -102,3 +102,31 @@ export function allocateStock<T extends { id: number; quantity: number }>(
     partial,
   };
 }
+
+/** Formats a stock row only; saved names and remarks remain unchanged. */
+export function stockMedicineDisplay(name: string, remarks: string | null) {
+  const strengthPattern =
+    /(?<![\w./+-])\d+(?:\.\d+)?\s*(?:mcg|[µμ]g|mg|g)(?:\s*\/\s*(?:\d+(?:\.\d+)?\s*)?(?:ml|l|g))?\b(?!\s*\/)/gi;
+  const strengths = remarks?.match(strengthPattern) ?? [];
+  const existing = name.match(strengthPattern) ?? [];
+  const strength = strengths[0];
+  // Leave multiple or conflicting strengths intact rather than guess which applies.
+  if (
+    !strength ||
+    strengths.length !== 1 ||
+    existing.length > 1 ||
+    (existing.length &&
+      existing[0]?.replace(/\s/g, "").toLowerCase() !==
+        strength.replace(/\s/g, "").toLowerCase())
+  ) {
+    return { name, remarks: remarks ?? "" };
+  }
+  return {
+    name: existing.length ? name : `${name} (${strength})`,
+    remarks: (remarks ?? "")
+      .replace(strength, "")
+      .replace(/\(\s*\)/g, "")
+      .replace(/^[\s,;:-]+|[\s,;:-]+$/g, "")
+      .trim(),
+  };
+}
