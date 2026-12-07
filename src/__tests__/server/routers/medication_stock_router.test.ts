@@ -1204,3 +1204,99 @@ describe("medicationStockRouter list ordering (integration)", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });
+
+describe("medicationStockRouter orderable medicines (integration)", () => {
+  let caller: ReturnType<typeof callerFor>;
+  let userId: string;
+
+  const ingredientIds: number[] = [];
+  const brandIds: number[] = [];
+
+  // A shared prefix keeps this test's medicines next to each other in the
+  // list, wherever the seeded medicines sort.
+  const namePrefix = `Order list test ${randomUUID()}`;
+
+  // Creates an ingredient with one in-stock batch, so it can be ordered.
+  // Negative IDs avoid collisions with seeded positive IDs and their sequences.
+  async function createOrderableIngredient(name: string) {
+    const [ingredient] = await db
+      .insert(medicationActiveIngredients)
+      .values({
+        id: -randomInt(1, 2_147_483_647),
+        name: `${namePrefix} ${name}`,
+        unitOfMeasurement: "pill",
+        fallBelow: 0,
+      })
+      .returning();
+    ingredientIds.push(ingredient.id);
+
+    const [brand] = await db
+      .insert(medicationBrands)
+      .values({
+        id: -randomInt(1, 2_147_483_647),
+        name: `Order list brand ${randomUUID()}`,
+        activeIngredientId: ingredient.id,
+      })
+      .returning();
+    brandIds.push(brand.id);
+
+    await withUserTransaction(userId, (tx) =>
+      tx
+        .insert(medicationStock)
+        .values({ ...SEED_STOCK, medicationBrandId: brand.id }),
+    );
+
+    return ingredient.id;
+  }
+
+  beforeAll(async () => {
+    const testUser = await getLinkedTestUser();
+    userId = testUser.userId;
+    caller = callerFor(testUser.authUserId);
+  });
+
+  afterAll(async () => {
+    if (brandIds.length > 0) {
+      const stockIds = (
+        await db
+          .select({ id: medicationStock.id })
+          .from(medicationStock)
+          .where(inArray(medicationStock.medicationBrandId, brandIds))
+      ).map((row) => row.id);
+
+      if (stockIds.length > 0) {
+        await db
+          .delete(stockChanges)
+          .where(inArray(stockChanges.stockId, stockIds));
+        await db
+          .delete(medicationStock)
+          .where(inArray(medicationStock.id, stockIds));
+      }
+      await db
+        .delete(medicationBrands)
+        .where(inArray(medicationBrands.id, brandIds));
+    }
+
+    if (ingredientIds.length > 0) {
+      await db
+        .delete(medicationActiveIngredients)
+        .where(inArray(medicationActiveIngredients.id, ingredientIds));
+    }
+  });
+
+  it("lists medicines alphabetically, ignoring case", async () => {
+    // Created out of order, and "Bravo" is capitalised so a case-sensitive
+    // sort would put it before "alpha".
+    const charlie = await createOrderableIngredient("charlie");
+    const alpha = await createOrderableIngredient("alpha");
+    const bravo = await createOrderableIngredient("Bravo");
+
+    const ids = new Set([alpha, bravo, charlie]);
+    const listed =
+      await caller.medicationStockRouter.listGroupByActiveIngredient();
+
+    expect(
+      listed.filter((row) => ids.has(row.id)).map((row) => row.id),
+    ).toEqual([alpha, bravo, charlie]);
+  });
+});

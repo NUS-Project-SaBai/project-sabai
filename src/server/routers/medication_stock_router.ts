@@ -4,6 +4,7 @@ import { db } from "@/db/drizzle";
 import { withUserTransaction } from "@/db/withUserTransaction";
 import {
   eq,
+  asc,
   desc,
   ne,
   gte,
@@ -208,6 +209,12 @@ export const medicationStockRouter = router({
         medicationActiveIngredients.id,
         medicationActiveIngredients.name,
         medicationActiveIngredients.unitOfMeasurement,
+      )
+      // Alphabetical, so staff can find a medicine when ordering in a consult.
+      // lower() keeps the order case-insensitive whatever the database collation.
+      .orderBy(
+        asc(sql`lower(${medicationActiveIngredients.name})`),
+        asc(medicationActiveIngredients.id),
       );
 
     return result;
