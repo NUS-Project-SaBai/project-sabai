@@ -1,4 +1,5 @@
 import {
+  useMemo,
   useState,
   type ComponentProps,
   type Dispatch,
@@ -75,8 +76,9 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
   );
   // Same rule as stock allocation, which skips stock whose expiry has passed.
   // The time is read once on mount, as render must not read the clock.
+  // Named pastExpiry so it does not shadow the imported isExpired() helper.
   const now = useMemo(() => Date.now(), []);
-  const isExpired = item.expiry.getTime() < now;
+  const pastExpiry = item.expiry.getTime() < now;
 
   const utils = trpc.useUtils();
 
@@ -137,7 +139,7 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
       </TableCell>
       <TableCell>
         {formatDate(item.expiry)}
-        {item.stockStatus !== "dispensed" && isExpired(item.expiry) && (
+        {item.stockStatus !== "dispensed" && pastExpiry && (
           <ExpiredBadge />
         )}
       </TableCell>
