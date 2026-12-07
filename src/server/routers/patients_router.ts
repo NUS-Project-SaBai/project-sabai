@@ -219,7 +219,7 @@ export const patientsRouter = router({
       z
         .object({
           name: z.string().min(1),
-          identificationNumber: z.string().min(1),
+          identificationNumber: z.string().max(255).optional(),
           gender: z.enum(genderValues),
           dateOfBirth: dateOfBirthInput,
           drugAllergy: z.string().min(1),
@@ -535,7 +535,6 @@ export const patientsRouter = router({
   // searchPatientsByPicture uses AWS Rekognition to find matching patients based on a provided face image.
   // It returns an array of patients whose rekognitionFaceId matches any of the FaceIds found in the search results.
   // NOTE: Though this endpoint does not modify any data, it is a mutation because it receives a base64-encoded image as input, which can be large.
-  // Using a mutation allows for larger payloads compared to a query.
   searchPatientsByPicture: protectedProcedure
     .input(z.object({ picture: z.string() }))
     .mutation(async ({ input }) => {

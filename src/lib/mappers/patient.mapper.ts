@@ -17,8 +17,8 @@ import {
 
 /**
  * Builds the puberty part of a registration payload, limited to the milestones
- * screened for the patient's gender. An age is only sent when its milestone is
- * true, matching the rule enforced by the router.
+ * screened for the patient's gender. An age is only sent when its milestone
+ * is true, matching the rule enforced by the router.
  */
 export function toPubertyPayload(
   values: Pick<
@@ -56,7 +56,7 @@ export function toPatientCreateInput(
 
   return {
     name: values.name,
-    identificationNumber: values.identificationNumber,
+    identificationNumber: values.identificationNumber.trim() || undefined,
     contactNo: values.contactNo,
     gender: values.gender,
     drugAllergy: values.drugAllergy,
