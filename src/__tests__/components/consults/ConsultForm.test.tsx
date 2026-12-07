@@ -123,7 +123,7 @@ describe("ConsultForm", () => {
     renderForm();
 
     expect(screen.getByLabelText(/Past Medical History/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Consultation/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Consultation/)).toHaveProperty("rows", 8);
     expect(screen.getByText("Diagnosis 1")).toBeInTheDocument();
     expect(screen.getByLabelText(/Plan/)).toBeInTheDocument();
     expect(screen.getByText(/Referred for/)).toBeInTheDocument();
