@@ -71,6 +71,11 @@ export default function PatientPage() {
     );
   }
 
+  const genderLabel =
+    genderDropdown.find((g) => g.value === patient.gender)?.label ??
+    patient.gender;
+  const ageYears = calculateAge(patient.dateOfBirth);
+
   const details = [
     { label: "ID", value: formatPatientId(patient.id) },
     { label: "Name", value: patient.name },
@@ -81,15 +86,13 @@ export default function PatientPage() {
     { label: "Contact Number", value: patient.contactNo || "-" },
     {
       label: "Gender",
-      value:
-        genderDropdown.find((g) => g.value === patient.gender)?.label ??
-        patient.gender,
+      value: genderLabel,
     },
     {
       label: "Date of Birth",
       value: formatDate(patient.dateOfBirth),
     },
-    { label: "Age", value: `${calculateAge(patient.dateOfBirth)} years` },
+    { label: "Age", value: `${ageYears} years` },
     { label: "Drug Allergy", value: patient.drugAllergy },
     { label: "POOR", value: patient.hasPoorCard ? "Yes" : "No" },
     { label: "BS2", value: patient.hasBS2Card ? "Yes" : "No" },
@@ -119,7 +122,9 @@ export default function PatientPage() {
               <h1 className="text-2xl font-semibold text-slate-900">
                 {patient.name}
               </h1>
-              <p className="text-slate-600">Simple patient profile details</p>
+              <p className="text-slate-600">
+                {ageYears} yrs • {genderLabel}
+              </p>
             </div>
             <EditPatientDetailsButton patient={patient} />
           </div>

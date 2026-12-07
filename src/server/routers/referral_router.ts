@@ -85,6 +85,7 @@ const enrichedReferralQuery = () =>
       doctorId: consults.doctorId,
       patientId: patients.id,
       patientName: patients.name,
+      patientGender: patients.gender,
       patientDateOfBirth: patients.dateOfBirth,
       patientContactNo: patients.contactNo,
       patientHasPoorCard: patients.hasPoorCard,

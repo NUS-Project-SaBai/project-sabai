@@ -237,6 +237,7 @@ describe("referralRouter (integration)", () => {
       expect(found).not.toBeNull();
       expect(found!.id).toBe(created.id);
       expect(found!.patientName).toBe(SEED_PATIENT.name);
+      expect(found!.patientGender).toBe(SEED_PATIENT.gender);
       expect(found!.patientDateOfBirth).toEqual(SEED_PATIENT.dateOfBirth);
       expect(found!.patientContactNo).toBeNull();
       expect(found!.patientHasPoorCard).toBe(SEED_PATIENT.hasPoorCard);

@@ -53,6 +53,7 @@ const MOCK_REFERRAL = {
   doctorId: "user-1",
   patientId: 12,
   patientName: "Alice Tan",
+  patientGender: "female",
   patientDateOfBirth: DATE_OF_BIRTH,
   patientContactNo: "012 345 678",
   patientHasPoorCard: true,
@@ -152,7 +153,7 @@ describe("ReferralDetailsPage", () => {
     expect(pdfLink).toHaveAttribute("target", "_blank");
   });
 
-  it("shows the patient's photo, name and code", () => {
+  it("shows the patient's photo, name, code, age and gender", () => {
     // Given - a referral is opened
     render(<ReferralDetailsPage />);
     // Then - the overview shows the patient's identity
@@ -164,12 +165,15 @@ describe("ReferralDetailsPage", () => {
     ).toBeInTheDocument();
     expect(overview.getByText("Alice Tan")).toBeInTheDocument();
     expect(overview.getByText("SB0012")).toBeInTheDocument();
+    expect(overview.getByText(/\d+ yrs • Female/)).toBeInTheDocument();
   });
 
-  it("shows date of birth, phone number, cards and referral details", () => {
+  it("shows age, gender, date of birth, phone number, cards and referral details", () => {
     // Given - a referral for a patient with a POOR and a Sabai card
     render(<ReferralDetailsPage />);
     // Then - each field shows in the overview
+    expect(getOverviewValue("Gender")).toHaveTextContent("Female");
+    expect(getOverviewValue("Age")).toHaveTextContent(/years/);
     expect(getOverviewValue("Date of Birth")).toHaveTextContent(
       DATE_OF_BIRTH.toLocaleDateString(),
     );

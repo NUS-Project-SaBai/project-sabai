@@ -197,6 +197,15 @@ describe("PatientPage", () => {
       ).toBeInTheDocument();
     });
 
+    test("shows age and gender in the overview header", () => {
+      render(<PatientPage />);
+
+      // Header summary stays visible above the detail cards.
+      expect(screen.getByText(/\d+ yrs • Male/)).toBeInTheDocument();
+      expect(detailValue("Age")).toHaveTextContent(/years/);
+      expect(detailValue("Gender")).toHaveTextContent(/^Male$/);
+    });
+
     test("zero-pads the patient ID to 4 digits", () => {
       render(<PatientPage />);
 
