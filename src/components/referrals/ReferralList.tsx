@@ -61,6 +61,11 @@ function ReferralDropdowns({ referral }: { referral: ReferralListItem }) {
 function ReferralSummary({ referral }: { referral: ReferralListItem }) {
   return (
     <>
+      {referral.referralSummary && (
+        <p className="wrap-break-word font-medium">
+          {referral.referralSummary}
+        </p>
+      )}
       <p className="text-slate-600">Referred for: {referral.referredFor}</p>
       <p className="text-slate-500">
         Visited on: {formatVisitDate(referral.consultDate)}

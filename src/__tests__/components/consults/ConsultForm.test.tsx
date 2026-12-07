@@ -105,6 +105,7 @@ describe("ConsultForm", () => {
     mockTrpc.useUtils.mockReturnValue({
       consultsRouter: { getByVisitId: { invalidate } },
       medicationStockRouter: { invalidate: invalidateStock },
+      referralRouter: { list: { invalidate: vi.fn() } },
     });
     mockTrpc.consultsRouter.create.useMutation.mockReturnValue({
       mutate: createConsult,
@@ -433,6 +434,10 @@ describe("ConsultForm", () => {
       await fillValidForm(user);
       await selectReferralCategory(user, "Diagnostic");
       await user.type(
+        screen.getByLabelText("Referral Summary"),
+        "  Chest X-ray  ",
+      );
+      await user.type(
         screen.getByLabelText(/Referral Notes/),
         "Check blood work",
       );
@@ -443,6 +448,7 @@ describe("ConsultForm", () => {
         expect.objectContaining({
           referral: {
             referredFor: "Diagnostic",
+            referralSummary: "Chest X-ray",
             referralNotes: "Check blood work",
           },
         }),
