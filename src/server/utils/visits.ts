@@ -16,10 +16,16 @@ export async function openVisitForPatient(
   executor: DbExecutor,
   patientId: number,
   villageCodeId: number,
+  registrationRemarks?: string | null,
 ) {
   const [visit] = await executor
     .insert(visits)
-    .values({ patientId, villageCodeId, date: new Date() })
+    .values({
+      patientId,
+      villageCodeId,
+      date: new Date(),
+      registrationRemarks: registrationRemarks ?? null,
+    })
     .returning();
 
   return visit;

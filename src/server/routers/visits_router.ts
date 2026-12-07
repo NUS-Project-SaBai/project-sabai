@@ -5,6 +5,7 @@ import { visits, patients } from "@/db/schema/patients";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { eq, desc, and, gte } from "drizzle-orm";
 import { mapDrizzleError } from "@/server/utils/dbErrors";
+import { blankToNull } from "@/lib/validation/text";
 
 /**
  * Common select fields for visits joined to the village code, to ensure
@@ -15,6 +16,7 @@ const selectVisitFields = {
   date: visits.date,
   patientId: visits.patientId,
   villageCodeId: visits.villageCodeId,
+  registrationRemarks: visits.registrationRemarks,
   villageCodeName: villageCodes.name,
   villageCodeColor: villageCodes.colorHex,
 };
@@ -28,10 +30,13 @@ const selectVisitWithPatientNameFields = {
   date: selectVisitFields.date,
   patientId: selectVisitFields.patientId,
   villageCodeId: selectVisitFields.villageCodeId,
+  registrationRemarks: selectVisitFields.registrationRemarks,
   patientName: patients.name,
   villageCodeName: selectVisitFields.villageCodeName,
   villageCodeColor: selectVisitFields.villageCodeColor,
 };
+
+const optionalRegistrationRemarks = z.string().nullish().transform(blankToNull);
 
 export const visitsRouter = router({
   // List all visits with patient and village code details
@@ -107,6 +112,7 @@ export const visitsRouter = router({
         patientId: z.number().int(),
         villageCodeId: z.number().int(),
         date: z.coerce.date().optional(),
+        registrationRemarks: optionalRegistrationRemarks,
       }),
     )
     .mutation(async ({ input }) => {
@@ -130,6 +136,7 @@ export const visitsRouter = router({
         patientId: z.number().int().optional(),
         villageCodeId: z.number().int().optional(),
         date: z.coerce.date().optional(),
+        registrationRemarks: optionalRegistrationRemarks,
       }),
     )
     .mutation(async ({ input }) => {

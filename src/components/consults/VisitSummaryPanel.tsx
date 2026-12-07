@@ -68,7 +68,13 @@ function VitalsGroup({
  * Read-only panel showing the vitals and vision (eyesight) recorded for a
  * visit, displayed alongside consult form for doctor / medical student to reference.
  */
-export function VisitSummaryPanel({ visitId }: { visitId: number }) {
+export function VisitSummaryPanel({
+  visitId,
+  registrationRemarks,
+}: {
+  visitId: number;
+  registrationRemarks?: string | null;
+}) {
   const { data: vitals, isLoading: vitalsLoading } =
     trpc.vitalsRouter.getByVisitId.useQuery({ visitId });
   const { data: eyesight, isLoading: eyesightLoading } =
@@ -130,14 +136,21 @@ export function VisitSummaryPanel({ visitId }: { visitId: number }) {
               value={vitals?.urineTest}
               className="w-full"
             />
-
-            <ReadOnlyField
-              label="Additional Clinical Remarks"
-              value={vitals?.others}
-              className="w-full"
-            />
           </div>
         )}
+
+        <div className="space-y-4">
+          <ReadOnlyField
+            label="Registration Remarks"
+            value={registrationRemarks}
+            className="w-full"
+          />
+          <ReadOnlyField
+            label="Additional Clinical Remarks"
+            value={vitals?.others}
+            className="w-full"
+          />
+        </div>
       </section>
 
       {/* Eyesight / Vision section */}
