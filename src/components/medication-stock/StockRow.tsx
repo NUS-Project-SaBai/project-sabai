@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useSelector } from "@tanstack/react-form";
 import { z } from "zod";
 import toast from "react-hot-toast";
@@ -66,6 +66,10 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
     item.medicationActiveIngredientName,
     item.remarks,
   );
+  // Same rule as stock allocation, which skips stock whose expiry has passed.
+  // The time is read once on mount, as render must not read the clock.
+  const now = useMemo(() => Date.now(), []);
+  const isExpired = item.expiry.getTime() < now;
 
   const utils = trpc.useUtils();
 
@@ -126,8 +130,15 @@ export default function StockRow({ item, setSplittingStock }: StockRowProps) {
         </span>
       </TableCell>
       <TableCell>
-        <span className="text-sm font-medium text-slate-900">
+        <span
+          className={
+            isExpired
+              ? "font-bold text-red-700"
+              : "text-sm font-medium text-slate-900"
+          }
+        >
           {formatDate(item.expiry)}
+          {isExpired ? <span className="sr-only"> (expired)</span> : null}
         </span>
       </TableCell>
       <TableCell>
