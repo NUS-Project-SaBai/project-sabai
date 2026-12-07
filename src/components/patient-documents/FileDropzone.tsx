@@ -6,9 +6,17 @@ import { ALLOWED_FILE_TYPES } from "@/lib/constants/files";
 export default function FileDropzone({
   onFiles,
   disabled,
+  accept = ALLOWED_FILE_TYPES.join(","),
+  multiple = true,
+  prompt = "Drag and drop files here, or click to select files",
+  hint = "PDF, JPEG, PNG or DOCX, up to 25 MB each",
 }: {
   onFiles: (files: FileList) => void;
   disabled: boolean;
+  accept?: string;
+  multiple?: boolean;
+  prompt?: string;
+  hint?: string;
 }) {
   const [isDragging, setIsDragging] = useState(false);
 
@@ -47,8 +55,8 @@ export default function FileDropzone({
     >
       <input
         type="file"
-        multiple
-        accept={ALLOWED_FILE_TYPES.join(",")}
+        multiple={multiple}
+        accept={accept}
         className="sr-only"
         disabled={disabled}
         onChange={(e) => {
@@ -57,12 +65,8 @@ export default function FileDropzone({
           e.target.value = "";
         }}
       />
-      <p className="text-slate-600">
-        Drag and drop files here, or click to select files
-      </p>
-      <p className="mt-1 text-sm text-slate-500">
-        PDF, JPEG, PNG or DOCX, up to 25 MB each
-      </p>
+      <p className="text-slate-600">{prompt}</p>
+      <p className="mt-1 text-sm text-slate-500">{hint}</p>
     </label>
   );
 }

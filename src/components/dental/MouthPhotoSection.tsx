@@ -2,12 +2,13 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { useFormContext, useWatch } from "react-hook-form";
-import { HiOutlineCamera } from "react-icons/hi2";
+import { HiOutlineArrowUpTray, HiOutlineCamera } from "react-icons/hi2";
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { Button } from "@/components/interactive/Button/Button";
 import TakePhotoModal, {
   type UploadedPhoto,
 } from "@/components/patient-documents/TakePhotoModal";
+import UploadPhotoModal from "@/components/patient-documents/UploadPhotoModal";
 import type { RouterOutput } from "@/utils/trpc";
 
 type SavedPhoto = Pick<
@@ -42,7 +43,7 @@ function PhotoPreview({
   src: string | null;
 }) {
   if (mouthPhotoFileId === null) {
-    return <p className="text-sm text-slate-500">No photo taken yet.</p>;
+    return <p className="text-sm text-slate-500">No photo yet.</p>;
   }
   if (src === null) {
     return (
@@ -66,8 +67,8 @@ function PhotoPreview({
 }
 
 /**
- * Takes the mouth photo and shows the current one. The photo uploads as a patient document
- * straight away; its id goes into the form's `mouthPhotoFileId`, which links it on save.
+ * Takes or uploads the mouth photo and shows the current one. The photo uploads as a patient
+ * document straight away; its id goes into the form's `mouthPhotoFileId`, which links it on save.
  *
  * **Important:** Must be rendered inside a `FormProvider` whose values include `mouthPhotoFileId`.
  */
@@ -83,8 +84,8 @@ export function MouthPhotoSection({
     mouthPhotoFileId: number | null;
   }>();
   const mouthPhotoFileId = useWatch({ control, name: "mouthPhotoFileId" });
-  const [isCameraOpen, setIsCameraOpen] = useState(false);
-  // The just-taken photo, shown from memory until the record is saved.
+  const [openModal, setOpenModal] = useState<"camera" | "upload" | null>(null);
+  // The just-chosen photo, shown from memory until the record is saved.
   const [pending, setPending] = useState<UploadedPhoto | null>(null);
 
   const isUnsaved =
@@ -99,9 +100,9 @@ export function MouthPhotoSection({
   return (
     <FormSection
       title="Mouth Photo"
-      description="A photo of the patient's mouth. It is also saved to the patient's documents."
+      description="A photo of the patient's mouth. Take one with the camera or upload a JPEG/PNG. It is also saved to the patient's documents."
     >
-      {/* Photo first, then the button below it, like the face scan photo. */}
+      {/* Photo first, then the actions below it, like the face scan photo. */}
       <div className="flex flex-col items-center gap-3">
         <PhotoPreview
           mouthPhotoFileId={mouthPhotoFileId}
@@ -112,23 +113,42 @@ export function MouthPhotoSection({
             Save the dental consultation to attach this photo.
           </p>
         )}
-        <Button
-          colour="emerald"
-          title={mouthPhotoFileId === null ? "Take Photo" : "Retake Photo"}
-          icon={<HiOutlineCamera className="h-5 w-5" />}
-          onClick={() => setIsCameraOpen(true)}
-        />
+        <div className="flex w-full max-w-xs flex-col gap-2">
+          <Button
+            colour="emerald"
+            title={mouthPhotoFileId === null ? "Take Photo" : "Retake Photo"}
+            icon={<HiOutlineCamera className="h-5 w-5" />}
+            onClick={() => setOpenModal("camera")}
+          />
+          <Button
+            colour="emerald"
+            title="Upload Image"
+            icon={<HiOutlineArrowUpTray className="h-5 w-5" />}
+            onClick={() => setOpenModal("upload")}
+          />
+        </div>
       </div>
 
       {/* Portalled out of the dental <form> so Enter in the description box doesn't submit it. */}
-      {isCameraOpen &&
+      {openModal === "camera" &&
         createPortal(
           <TakePhotoModal
             patientId={patientId}
             title="Take Mouth Photo"
             defaultDescription="Mouth photo"
             onUploaded={onUploaded}
-            onClose={() => setIsCameraOpen(false)}
+            onClose={() => setOpenModal(null)}
+          />,
+          document.body,
+        )}
+      {openModal === "upload" &&
+        createPortal(
+          <UploadPhotoModal
+            patientId={patientId}
+            title="Upload Mouth Photo"
+            defaultDescription="Mouth photo"
+            onUploaded={onUploaded}
+            onClose={() => setOpenModal(null)}
           />,
           document.body,
         )}
