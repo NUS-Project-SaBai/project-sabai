@@ -16,6 +16,7 @@ import { HeightWeightChart } from "@/components/vitals/HeightWeightChart";
 import {
   classifyBloodPressure,
   describeBloodPressureThreshold,
+  hasLowHeightAndWeight,
 } from "@/lib/utils/vitals";
 import { calculateAge } from "@/lib/utils/patient";
 import {
@@ -60,6 +61,7 @@ export function VitalsForm({ visitId, visitDate, patient }: VitalsFormProps) {
   const chartHeight = heightValue ? parseFloat(String(heightValue)) : null;
   const chartWeight = weightValue ? parseFloat(String(weightValue)) : null;
   const showChart = patientAge >= 2 && patientAge <= 18;
+  const lowHeightAndWeight = hasLowHeightAndWeight(chartHeight, chartWeight);
 
   // Track input values typed by user
   const watchedSystolic = useWatch({ control, name: "systolic" });
@@ -166,6 +168,16 @@ export function VitalsForm({ visitId, visitDate, patient }: VitalsFormProps) {
               step="0.1"
             />
           </div>
+          {showChart && lowHeightAndWeight && (
+            <div
+              role="alert"
+              className="mt-4 flex items-center gap-2 text-sm text-warning"
+            >
+              <HiExclamationTriangle aria-hidden="true" className="h-4 w-4" />
+              Height and weight are both below the growth chart range. Please
+              review these measurements.
+            </div>
+          )}
         </FormSection>
 
         {/* Growth chart: below Body Measurements on narrow screens, pinned in a

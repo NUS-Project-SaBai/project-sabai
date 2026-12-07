@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Gender } from "@/types/patient";
-
-// Lowest values printed on the chart axes; anything below plots off-chart.
-const MIN_HEIGHT_CM = 80;
-const MIN_WEIGHT_KG = 10;
+import {
+  GROWTH_CHART_MIN_HEIGHT_CM,
+  GROWTH_CHART_MIN_WEIGHT_KG,
+} from "@/lib/constants/vitals";
 
 type ChartConfig = {
   src: string;
@@ -115,7 +115,9 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
   const hasValues =
     height !== null && weight !== null && !isNaN(height) && !isNaN(weight);
   const inRange =
-    hasValues && height >= MIN_HEIGHT_CM && weight >= MIN_WEIGHT_KG;
+    hasValues &&
+    height >= GROWTH_CHART_MIN_HEIGHT_CM &&
+    weight >= GROWTH_CHART_MIN_WEIGHT_KG;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -162,8 +164,8 @@ export function HeightWeightChart({ age, height, weight, gender }: Props) {
   if (!inRange) {
     return (
       <p className="text-sm text-slate-500">
-        Growth chart only plots heights from {MIN_HEIGHT_CM} cm and weights from{" "}
-        {MIN_WEIGHT_KG} kg.
+        Growth chart only plots heights from {GROWTH_CHART_MIN_HEIGHT_CM} cm and
+        weights from {GROWTH_CHART_MIN_WEIGHT_KG} kg.
       </p>
     );
   }
