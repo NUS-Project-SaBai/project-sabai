@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import toast from "react-hot-toast";
-import type { DentalWithDiagnoses } from "@/db/schema/dental";
 import QueryStateView from "@/components/interactive/QueryStateView";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -128,7 +127,13 @@ export type DentalConsultationFormApi = ReturnType<
 >;
 
 /** Render with `key={visitId}` so the form resets when the visit changes. */
-export function DentalConsultationForm({ visitId }: { visitId: number }) {
+export function DentalConsultationForm({
+  visitId,
+  patientId,
+}: {
+  visitId: number;
+  patientId: number;
+}) {
   const query = trpc.dentalRouter.getByVisitId.useQuery({ visitId });
 
   return (
@@ -142,7 +147,11 @@ export function DentalConsultationForm({ visitId }: { visitId: number }) {
       onRetry={() => void query.refetch()}
     >
       {(record) => (
-        <DentalConsultationFormBody visitId={visitId} loaded={record} />
+        <DentalConsultationFormBody
+          visitId={visitId}
+          patientId={patientId}
+          loaded={record}
+        />
       )}
     </QueryStateView>
   );
@@ -150,14 +159,16 @@ export function DentalConsultationForm({ visitId }: { visitId: number }) {
 
 function DentalConsultationFormBody({
   visitId,
+  patientId,
   loaded,
 }: {
   visitId: number;
-  loaded: DentalWithDiagnoses | null;
+  patientId: number;
+  loaded: DentalRecord | null;
 }) {
   const utils = trpc.useUtils();
   const station = useStationRecord<
-    DentalWithDiagnoses,
+    DentalRecord,
     DentalConsultationFormValues
   >({
     loaded,
@@ -215,7 +226,11 @@ function DentalConsultationFormBody({
         <DentalHistorySection form={form} />
         <ChiefComplaintSection form={form} />
         <DentalAttachments patientId={patientId} visitId={visitId} />
-        <MouthPhotoSection form={form} patientId={patientId} saved={record} />
+        <MouthPhotoSection
+          form={form}
+          patientId={patientId}
+          saved={station.record}
+        />
         <ClinicalExaminationSection form={form} />
         <DentalDiagnosisSection form={form} />
         <TreatmentProvidedSection form={form} />
