@@ -394,47 +394,48 @@ function MedicationStockBasePage() {
                 : "text-muted-foreground"
             }
             mobileListLabel="Stock"
-            mobileCard={(item) => (
-              <li
-                className={cn(
-                  "flex flex-col gap-1.5 px-3 py-2.5",
-                  !isLiveStock(item.stockStatus) && "text-muted-foreground",
-                )}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-x-2 font-semibold text-foreground">
-                      {
-                        stockMedicineDisplay(
-                          item.medicationActiveIngredientName,
-                          item.remarks,
-                        ).name
-                      }
-                      {item.isLowStock ? <LowBadge /> : null}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {item.medicationBrandName} · {item.location}
+            mobileCard={(item) => {
+              const display = stockMedicineDisplay(
+                item.medicationActiveIngredientName,
+                item.remarks,
+              );
+              return (
+                <li
+                  className={cn(
+                    "flex flex-col gap-1.5 px-3 py-2.5",
+                    !isLiveStock(item.stockStatus) && "text-muted-foreground",
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-x-2 font-semibold text-foreground">
+                        {display.name}
+                        {item.isLowStock ? <LowBadge /> : null}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {item.medicationBrandName} · {item.location}
+                      </p>
+                    </div>
+                    <p className="shrink-0 font-semibold whitespace-nowrap text-foreground tabular-nums">
+                      {formatQuantity(item.quantity, item.unit)}
                     </p>
                   </div>
-                  <p className="shrink-0 font-semibold whitespace-nowrap text-foreground tabular-nums">
-                    {formatQuantity(item.quantity, item.unit)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <ExpiryDate
-                    expiry={item.expiry}
-                    flagged={isLiveStock(item.stockStatus)}
-                  />
-                  <StockStatusBadge status={item.stockStatus} />
-                </div>
-                {item.remarks ? (
-                  <p className="text-sm text-muted-foreground">
-                    {item.remarks}
-                  </p>
-                ) : null}
-                {actionsFor(item, "grid grid-cols-2 [&>button]:w-full")}
-              </li>
-            )}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <ExpiryDate
+                      expiry={item.expiry}
+                      flagged={isLiveStock(item.stockStatus)}
+                    />
+                    <StockStatusBadge status={item.stockStatus} />
+                  </div>
+                  {display.remarks ? (
+                    <p className="text-sm text-muted-foreground">
+                      {display.remarks}
+                    </p>
+                  ) : null}
+                  {actionsFor(item, "grid grid-cols-2 [&>button]:w-full")}
+                </li>
+              );
+            }}
           />
         )}
       </QueryStateView>
