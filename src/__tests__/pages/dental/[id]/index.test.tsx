@@ -15,8 +15,9 @@ vi.mock("@/components/layouts/withDefaultLayout", () => ({
 vi.mock("@/components/layouts/PatientTopMenuLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-// Stands in for the camera: "uploads" a photo as file 77 as soon as it opens.
+// Stands in for the camera / file picker: "uploads" a photo as file 77 as soon as it opens.
 const CAPTURED = "data:image/jpeg;base64,aGVsbG8=";
+const UPLOADED = "data:image/jpeg;base64,dXBsb2Fk";
 vi.mock("@/components/patient-documents/TakePhotoModal", () => ({
   default: ({
     onUploaded,
@@ -33,6 +34,25 @@ vi.mock("@/components/patient-documents/TakePhotoModal", () => ({
       }}
     >
       Fake capture
+    </button>
+  ),
+}));
+vi.mock("@/components/patient-documents/UploadPhotoModal", () => ({
+  default: ({
+    onUploaded,
+    onClose,
+  }: {
+    onUploaded: (photo: UploadedPhoto) => void;
+    onClose: () => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onUploaded({ fileId: 88, dataUrl: UPLOADED });
+        onClose();
+      }}
+    >
+      Fake file upload
     </button>
   ),
 }));
@@ -794,7 +814,10 @@ test("a taken photo previews straight away and is linked on save", async () => {
   };
   render(<PatientDentalPage />);
 
-  expect(screen.getByText("No photo taken yet.")).toBeInTheDocument();
+  expect(screen.getByText("No photo yet.")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Upload Image" }),
+  ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Take Photo" }));
   await user.click(screen.getByRole("button", { name: "Fake capture" }));
 
@@ -811,6 +834,36 @@ test("a taken photo previews straight away and is linked on save", async () => {
   );
   expect(updateMutate).toHaveBeenCalledWith(
     expect.objectContaining({ id: 7, mouthPhotoFileId: 77 }),
+  );
+});
+
+test("an uploaded image previews straight away and is linked on save", async () => {
+  const user = userEvent.setup();
+  savedRecords = {
+    [latest.id]: dentalRecord({
+      id: 7,
+      visitId: latest.id,
+      mouthPhotoFileId: null,
+    }),
+  };
+  render(<PatientDentalPage />);
+
+  await user.click(screen.getByRole("button", { name: "Upload Image" }));
+  await user.click(screen.getByRole("button", { name: "Fake file upload" }));
+
+  expect(screen.getByRole("img", { name: "Patient's mouth" })).toHaveAttribute(
+    "src",
+    UPLOADED,
+  );
+  expect(
+    screen.getByText("Save the dental consultation to attach this photo."),
+  ).toBeInTheDocument();
+
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(updateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 7, mouthPhotoFileId: 88 }),
   );
 });
 
