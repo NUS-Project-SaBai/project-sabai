@@ -68,7 +68,6 @@ it("allows saving without an identification number", async () => {
   await user.click(screen.getByRole("button", { name: "Save Changes" }));
   expect(mutate).toHaveBeenCalledWith(
     expect.objectContaining({ identificationNumber: "" }),
-    expect.anything(),
   );
 });
 it("requires DOB and contact before submitting a changed ISO DOB", async () => {
