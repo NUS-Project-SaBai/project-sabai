@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
-import { HiOutlineCamera } from "react-icons/hi2";
-import FormSection from "@/components/interactive/inputs/FormSection";
+import { Camera } from "lucide-react";
+import { AppPanel } from "@/components/app/AppPanel";
+import { dentalSection } from "@/components/dental/sections";
 import type { DentalConsultationFormApi } from "@/components/dental/DentalConsultationForm";
-import { Button } from "@/components/interactive/Button/Button";
+import { Button } from "@/components/ui/button";
 import TakePhotoModal, {
   type UploadedPhoto,
 } from "@/components/patient-documents/TakePhotoModal";
@@ -42,18 +43,18 @@ function PhotoPreview({
   src: string | null;
 }) {
   if (mouthPhotoFileId === null) {
-    return <p className="text-sm text-slate-500">No photo taken yet.</p>;
+    return <p className="text-sm text-muted-foreground">No photo taken yet.</p>;
   }
   if (src === null) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-muted-foreground">
         This photo is no longer available. It may have been deleted from the
         patient&apos;s documents.
       </p>
     );
   }
   return (
-    <div className="relative aspect-square w-full max-w-xs overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+    <div className="relative aspect-square w-full max-w-xs overflow-hidden border border-border bg-muted">
       <Image
         src={src}
         alt="Patient's mouth"
@@ -84,8 +85,9 @@ export function MouthPhotoSection({
   const [pending, setPending] = useState<UploadedPhoto | null>(null);
 
   return (
-    <FormSection
-      title="Mouth Photo"
+    <AppPanel
+      id="mouth-photo"
+      title={dentalSection("mouth-photo").title}
       description="A photo of the patient's mouth. It is also saved to the patient's documents."
     >
       <form.Subscribe selector={(state) => state.values.mouthPhotoFileId}>
@@ -101,18 +103,17 @@ export function MouthPhotoSection({
                 src={photoSrc(mouthPhotoFileId, pending, saved)}
               />
               {isUnsaved ? (
-                <p className="text-sm text-amber-700">
+                <p className="text-sm text-warning">
                   Save the dental consultation to attach this photo.
                 </p>
               ) : null}
               <Button
-                colour="emerald"
-                title={
-                  mouthPhotoFileId === null ? "Take Photo" : "Retake Photo"
-                }
-                icon={<HiOutlineCamera className="h-5 w-5" />}
+                type="button"
                 onClick={() => setIsCameraOpen(true)}
-              />
+              >
+                <Camera aria-hidden />
+                {mouthPhotoFileId === null ? "Take Photo" : "Retake Photo"}
+              </Button>
             </div>
           );
         }}
@@ -134,6 +135,6 @@ export function MouthPhotoSection({
             document.body,
           )
         : null}
-    </FormSection>
+    </AppPanel>
   );
 }
