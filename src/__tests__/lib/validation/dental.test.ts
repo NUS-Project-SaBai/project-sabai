@@ -3,6 +3,8 @@ import { getTableColumns } from "drizzle-orm";
 import { dental, type Dental } from "@/db/schema/dental";
 import {
   dentalHistorySchema,
+  dentalReferralSchema,
+  DENTAL_TEXT_MAX,
   dentalSchema,
   nullDefaults,
   type DentalFields,
@@ -36,4 +38,70 @@ describe("nullDefaults", () => {
     );
     expect(Object.values(defaults).every((value) => value === null)).toBe(true);
   });
+});
+
+describe("dental referral validation", () => {
+  it.each(["restorative", "extraction", "perio", "other", "not referred"])(
+    "accepts referral reason %s",
+    (referredFor) => {
+      expect(
+        dentalReferralSchema.parse({
+          ...nullDefaults(dentalReferralSchema),
+          referredFor,
+        }).referredFor,
+      ).toBe(referredFor);
+    },
+  );
+  it.each(["urgent", "early", "routine"])(
+    "accepts priority %s",
+    (referralPriority) => {
+      expect(
+        dentalReferralSchema.parse({
+          ...nullDefaults(dentalReferralSchema),
+          referralPriority,
+        }).referralPriority,
+      ).toBe(referralPriority);
+    },
+  );
+  it("supports unanswered and partial records", () => {
+    expect(
+      dentalReferralSchema.parse(nullDefaults(dentalReferralSchema)),
+    ).toEqual({
+      referredFor: null,
+      referralPriority: null,
+      referralNotes: null,
+      recommendedFacility: null,
+    });
+    expect(dentalSchema.partial().parse({ chiefComplaint: "Pain" })).toEqual({
+      chiefComplaint: "Pain",
+    });
+  });
+  it.each(["referredFor", "referralPriority"])(
+    "rejects invalid %s values",
+    (field) => {
+      expect(
+        dentalReferralSchema.safeParse({
+          ...nullDefaults(dentalReferralSchema),
+          [field]: "invalid",
+        }).success,
+      ).toBe(false);
+    },
+  );
+  it.each(["referralNotes", "recommendedFacility"])(
+    "enforces the database length limit for %s",
+    (field) => {
+      expect(
+        dentalReferralSchema.safeParse({
+          ...nullDefaults(dentalReferralSchema),
+          [field]: "a".repeat(DENTAL_TEXT_MAX),
+        }).success,
+      ).toBe(true);
+      expect(
+        dentalReferralSchema.safeParse({
+          ...nullDefaults(dentalReferralSchema),
+          [field]: "a".repeat(DENTAL_TEXT_MAX + 1),
+        }).success,
+      ).toBe(false);
+    },
+  );
 });

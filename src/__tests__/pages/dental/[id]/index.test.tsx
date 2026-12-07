@@ -550,6 +550,10 @@ test("creates a record for a visit without one, sending unanswered fields as nul
     scalingOperator: null,
     scalingToothNumber: null,
     remarks: "Anxious patient",
+    referredFor: null,
+    referralPriority: null,
+    referralNotes: null,
+    recommendedFacility: null,
     mouthPhotoFileId: null,
   });
   expect(updateMutate).not.toHaveBeenCalled();
@@ -826,4 +830,110 @@ test("retaking a saved photo shows the new one and links it on save", async () =
   expect(updateMutate).toHaveBeenCalledWith(
     expect.objectContaining({ id: 7, mouthPhotoFileId: 77 }),
   );
+});
+
+test("renders the requested dental referral choices and saves all referral fields", async () => {
+  const user = userEvent.setup();
+  render(<PatientDentalPage />);
+  const reason = await screen.findByRole("radiogroup", {
+    name: "Referred for",
+  });
+  expect(
+    within(reason)
+      .getAllByRole("radio")
+      .map((radio) => radio.getAttribute("value")),
+  ).toEqual(["restorative", "extraction", "perio", "other", "not referred"]);
+  const priority = screen.getByRole("radiogroup", { name: "Priority" });
+  expect(
+    within(priority)
+      .getAllByRole("radio")
+      .map((radio) => radio.getAttribute("value")),
+  ).toEqual(["urgent", "early", "routine"]);
+  await user.click(within(reason).getByLabelText("Extraction"));
+  await user.click(within(priority).getByLabelText("Urgent"));
+  await user.type(
+    screen.getByLabelText("Referral notes"),
+    "Pain in lower molar",
+  );
+  await user.type(
+    screen.getByLabelText("Recommended facility"),
+    "District hospital",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(createMutate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      visitId: latest.id,
+      referredFor: "extraction",
+      referralPriority: "urgent",
+      referralNotes: "Pain in lower molar",
+      recommendedFacility: "District hospital",
+    }),
+  );
+});
+
+test("loads saved referrals, resets edits, and allows explicit not referred and clearing notes", async () => {
+  savedRecords[latest.id] = dentalRecord({
+    id: 19,
+    visitId: latest.id,
+    referredFor: "perio",
+    referralPriority: "early",
+    referralNotes: "Gum disease",
+    recommendedFacility: "Dental clinic",
+  });
+  const user = userEvent.setup();
+  render(<PatientDentalPage />);
+  const reason = await screen.findByRole("radiogroup", {
+    name: "Referred for",
+  });
+  expect(within(reason).getByLabelText("Perio")).toBeChecked();
+  expect(screen.getByLabelText("Early")).toBeChecked();
+  expect(screen.getByLabelText("Referral notes")).toHaveValue("Gum disease");
+  expect(screen.getByLabelText("Recommended facility")).toHaveValue(
+    "Dental clinic",
+  );
+  await user.clear(screen.getByLabelText("Referral notes"));
+  await user.click(screen.getByRole("button", { name: "Reset Form" }));
+  expect(screen.getByLabelText("Referral notes")).toHaveValue("Gum disease");
+  await user.click(within(reason).getByLabelText("Not referred"));
+  await user.clear(screen.getByLabelText("Referral notes"));
+  await user.clear(screen.getByLabelText("Recommended facility"));
+  await user.click(
+    screen.getByRole("button", { name: "Save Dental Consultation" }),
+  );
+  expect(updateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: 19,
+      referredFor: "not referred",
+      referralNotes: null,
+      recommendedFacility: null,
+    }),
+  );
+});
+
+test("keeps dental referrals separate when switching visits", async () => {
+  savedRecords[latest.id] = dentalRecord({
+    id: 19,
+    referredFor: "restorative",
+    referralPriority: "routine",
+    referralNotes: "Latest referral",
+    recommendedFacility: "Hospital",
+  });
+  const user = userEvent.setup();
+  render(<PatientDentalPage />);
+  expect(await screen.findByLabelText("Referral notes")).toHaveValue(
+    "Latest referral",
+  );
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: /Choose visit/ }),
+    formatVisitDate(older.date),
+  );
+  expect(screen.getByLabelText("Referral notes")).toHaveValue("");
+  expect(screen.getByLabelText("Recommended facility")).toHaveValue("");
+  expect(
+    within(screen.getByRole("radiogroup", { name: "Referred for" }))
+      .getAllByRole("radio")
+      .every((radio) => !(radio as HTMLInputElement).checked),
+  ).toBe(true);
 });
