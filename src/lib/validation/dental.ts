@@ -5,6 +5,8 @@ import {
   brushingFrequencyValues,
   cariesValues,
   doneNotDoneValues,
+  dentalReferralReasonValues,
+  dentalReferralPriorityValues,
   facialSymmetryValues,
   healthyInflamedBleedingValues,
   malocclusionValues,
@@ -26,7 +28,7 @@ import {
 const enumField = <T extends readonly [string, ...string[]]>(values: T) =>
   z.enum(values).nullable();
 const booleanField = z.boolean().nullable();
-/** Mirrors the 13 `varchar(255)` dental columns. */
+/** Mirrors the `varchar(255)` dental columns. */
 export const DENTAL_TEXT_MAX = TEXT_MAX_LENGTH;
 const textField = z.string().max(DENTAL_TEXT_MAX).nullable();
 
@@ -83,6 +85,13 @@ export const dentalTreatmentSchema = z.object({
   scalingToothNumber: textField,
 });
 
+export const dentalReferralSchema = z.object({
+  referredFor: enumField(dentalReferralReasonValues),
+  referralPriority: enumField(dentalReferralPriorityValues),
+  referralNotes: textField,
+  recommendedFacility: textField,
+});
+
 export const remarksSchema = z.object({
   remarks: textField,
 });
@@ -93,6 +102,7 @@ export const dentalSchema = dentalHistorySchema
   .extend(extraoralExamSchema.shape)
   .extend(intraoralExamSchema.shape)
   .extend(dentalTreatmentSchema.shape)
+  .extend(dentalReferralSchema.shape)
   .extend(remarksSchema.shape)
   .extend({
     image: z.string().nullable(),
@@ -104,6 +114,7 @@ export type ChiefComplaint = z.infer<typeof chiefComplaintSchema>;
 export type ExtraoralExam = z.infer<typeof extraoralExamSchema>;
 export type IntraoralExam = z.infer<typeof intraoralExamSchema>;
 export type DentalTreatment = z.infer<typeof dentalTreatmentSchema>;
+export type DentalReferral = z.infer<typeof dentalReferralSchema>;
 export type Remarks = z.infer<typeof remarksSchema>;
 export type DentalFields = z.infer<typeof dentalSchema>;
 

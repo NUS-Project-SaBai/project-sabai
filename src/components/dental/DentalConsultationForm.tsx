@@ -16,6 +16,10 @@ import {
   DentalHistorySection,
   dentalHistoryDefaultValues,
 } from "@/components/dental/DentalHistorySection";
+import {
+  DentalReferralSection,
+  dentalReferralDefaultValues,
+} from "@/components/dental/DentalReferralSection";
 import { MouthPhotoSection } from "@/components/dental/MouthPhotoSection";
 import {
   type DentalDiagnosisFormValues,
@@ -35,6 +39,7 @@ import type {
   DentalFields,
   DentalHistory,
   DentalTreatment,
+  DentalReferral,
   Remarks,
 } from "@/lib/validation/dental";
 import { trpc, type RouterOutput } from "@/utils/trpc";
@@ -47,6 +52,7 @@ type DentalColumnValues = DentalHistory &
   ChiefComplaint &
   ClinicalExaminationFormValues &
   DentalTreatment &
+  DentalReferral &
   Remarks &
   Pick<DentalFields, "mouthPhotoFileId">;
 
@@ -58,6 +64,7 @@ const columnDefaults: DentalColumnValues = {
   ...chiefComplaintDefaultValues,
   ...clinicalExaminationDefaultValues,
   ...treatmentProvidedDefaultValues,
+  ...dentalReferralDefaultValues,
   ...remarksDefaultValues,
   mouthPhotoFileId: null,
 };
@@ -170,7 +177,7 @@ function DentalConsultationFormBody({
         <ClinicalExaminationSection />
         <DentalDiagnosisSection />
         <TreatmentProvidedSection />
-        {/* Referral goes here once built. */}
+        <DentalReferralSection />
         <RemarksSection />
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
           <Button
