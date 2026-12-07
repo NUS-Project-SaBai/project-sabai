@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ScanFace } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
@@ -34,8 +34,10 @@ export function StationWorklist({
   const { data, isLoading, isError, refetch } =
     trpc.patientsRouter.listWithLatestVisit.useQuery();
 
+  // "This session" is measured from when the list opened, read once so
+  // rendering stays pure.
+  const [now] = useState(() => new Date());
   const { recent, others } = useMemo(() => {
-    const now = new Date();
     const all = data ?? [];
     return {
       recent: all
@@ -45,7 +47,7 @@ export function StationWorklist({
         (patient) => !isRecentVisit(patient.lastVisitDate, now),
       ),
     };
-  }, [data]);
+  }, [data, now]);
 
   const rowLinkLabel = `Open ${station.toLowerCase()}:`;
   const queryState = {

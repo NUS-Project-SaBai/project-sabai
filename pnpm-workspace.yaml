@@ -1,7 +1,7 @@
 packages:
   - .
 allowBuilds:
-  '@newrelic/fn-inspect': false
+  "@newrelic/fn-inspect": false
   esbuild: true
   protobufjs: false
   sharp: true
@@ -9,3 +9,12 @@ allowBuilds:
 overrides:
   "@types/react": "19.2.11"
   "@types/react-dom": "19.2.3"
+# pnpm's 1-day minimumReleaseAge rejects these exact versions, which the
+# lockfile picked up the day they were published. Drop each entry once it is
+# older than a day.
+minimumReleaseAgeExclude:
+  - "@tanstack/query-core@5.108.5"
+  - "@tanstack/query-devtools@5.108.5"
+  - "@tanstack/react-query-devtools@5.108.5"
+  - fast-wrap-ansi@0.2.4
+  - systeminformation@5.33.32

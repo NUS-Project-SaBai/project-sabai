@@ -13,7 +13,9 @@ type DrizzleErrorMessages = {
 // postgres-js errors thrown directly carry it on `error.code`.
 function postgresErrorCode(error: unknown): string | undefined {
   const dbError = error as
-    { code?: string; cause?: { code?: string } } | null | undefined;
+    | { code?: string; cause?: { code?: string } }
+    | null
+    | undefined;
   return dbError?.cause?.code ?? dbError?.code;
 }
 
