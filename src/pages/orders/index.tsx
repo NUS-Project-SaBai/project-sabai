@@ -1,8 +1,7 @@
 import { createColumnHelper } from "@tanstack/react-table";
 import PageHeader from "@/components/PageHeader";
 import PageTitle from "@/components/PageTitle";
-import { PatientPhoto } from "@/components/PatientPhoto";
-import { PatientCode } from "@/components/PatientCode";
+import { PatientIdentity } from "@/components/PatientIdentity";
 import DataTable from "@/components/data-table/DataTable";
 import QueryStateView from "@/components/interactive/QueryStateView";
 import {
@@ -15,19 +14,20 @@ import type { OrdersRouterListPendingItem } from "@/utils/trpc-types";
 
 function Diagnoses({ diagnoses }: { diagnoses: PendingVisit["diagnoses"] }) {
   if (diagnoses.length === 0) {
-    return <p className="text-sm text-slate-500">No diagnoses recorded</p>;
+    return <p className="text-sm text-muted-foreground">None recorded</p>;
   }
 
   return (
-    <ol className="space-y-2 whitespace-normal text-sm text-slate-700">
-      {diagnoses.map((diagnosis, index) => (
+    <ul className="space-y-1 whitespace-normal text-sm">
+      {diagnoses.map((diagnosis) => (
         <li key={diagnosis.id}>
-          <p className="font-semibold text-slate-900">Diagnosis {index + 1}</p>
-          {diagnosis.category && <p>Category: {diagnosis.category}</p>}
-          <p>{diagnosis.details}</p>
+          {diagnosis.category && (
+            <span className="font-medium">{diagnosis.category}: </span>
+          )}
+          {diagnosis.details}
         </li>
       ))}
-    </ol>
+    </ul>
   );
 }
 
@@ -38,19 +38,15 @@ const columns = [
     id: "patient",
     header: "Patient",
     cell: ({ row }) => (
-      <div className="flex w-32 flex-col items-center gap-1 text-center text-sm">
-        <PatientCode
-          villageCode={row.original.villageCode}
-          villageColorHex={row.original.villageColorHex}
-          id={row.original.patientId}
-          className="font-medium text-slate-900"
-        />
-        <p className="whitespace-normal text-slate-900">
-          {row.original.patientName}
-        </p>
-        <PatientPhoto
-          pictureUrl={row.original.patientImageUrl}
-          className="h-20 w-20 rounded-lg border border-slate-200 object-cover"
+      <div className="w-48">
+        <PatientIdentity
+          patient={{
+            id: row.original.patientId,
+            name: row.original.patientName,
+            villageCode: row.original.villageCode,
+            villageColorHex: row.original.villageColorHex,
+            patientImageUrl: row.original.patientImageUrl,
+          }}
         />
       </div>
     ),
@@ -58,7 +54,7 @@ const columns = [
   columnHelper.accessor("visitDate", {
     header: "Visit On",
     cell: ({ row }) => (
-      <span className="text-sm text-slate-700">
+      <span className="whitespace-nowrap text-sm tabular-nums">
         {formatVisitDate(row.original.visitDate)}
       </span>
     ),
@@ -119,7 +115,7 @@ function OrdersBasePage() {
                 data={visits}
                 getRowId={(visit) => String(visit.visitId)}
                 emptyMessage="No pending orders. Orders placed during consults will appear here."
-                rowClassName={() => "align-top"}
+                rowClassName={() => "[&>td]:align-top"}
               />
             </div>
           ) : null}
