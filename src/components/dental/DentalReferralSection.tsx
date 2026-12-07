@@ -50,6 +50,7 @@ export function DentalReferralSection({
             <field.TextareaField
               label="Referral notes"
               rows={4}
+              placeholder="e.g. Deep caries, needs restorative treatment"
               maxLength={DENTAL_TEXT_MAX}
             />
           )}
@@ -58,6 +59,7 @@ export function DentalReferralSection({
           {(field) => (
             <field.TextField
               label="Recommended facility"
+              placeholder="e.g. Provincial Dental Clinic"
               maxLength={DENTAL_TEXT_MAX}
             />
           )}

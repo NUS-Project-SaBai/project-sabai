@@ -874,16 +874,20 @@ test("renders the requested dental referral choices and saves all referral field
       .getAllByRole("radio")
       .map((radio) => radio.getAttribute("value")),
   ).toEqual(["urgent", "early", "routine"]);
+  const referralNotes = screen.getByLabelText("Referral notes");
+  const recommendedFacility = screen.getByLabelText("Recommended facility");
+  expect(referralNotes).toHaveAttribute(
+    "placeholder",
+    "e.g. Deep caries, needs restorative treatment",
+  );
+  expect(recommendedFacility).toHaveAttribute(
+    "placeholder",
+    "e.g. Provincial Dental Clinic",
+  );
   await user.click(within(reason).getByLabelText("Extraction"));
   await user.click(within(priority).getByLabelText("Urgent"));
-  await user.type(
-    screen.getByLabelText("Referral notes"),
-    "Pain in lower molar",
-  );
-  await user.type(
-    screen.getByLabelText("Recommended facility"),
-    "District hospital",
-  );
+  await user.type(referralNotes, "Pain in lower molar");
+  await user.type(recommendedFacility, "District hospital");
   await user.click(
     screen.getByRole("button", { name: "Save Dental Consultation" }),
   );
