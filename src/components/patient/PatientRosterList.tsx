@@ -6,6 +6,7 @@ import QueryStateView from "@/components/interactive/QueryStateView";
 import TableCell from "@/components/TableCell";
 import TableHeader from "@/components/TableHeader";
 import TableRow from "@/components/TableRow";
+import { Table, TableBody } from "@/components/ui/table";
 import { trpc } from "@/utils/trpc";
 import type {
   PatientsRouterListWithLatestVisitItem,
@@ -91,10 +92,15 @@ export default function PatientRosterList({
       </PatientCardList>
 
       {/* Tablet and desktop screens: full table */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="min-w-full divide-y divide-slate-200">
-          <TableHeader headers={headers} />
-          <tbody className="divide-y divide-slate-200 bg-white">
+      <div className="hidden md:block">
+        {/* `Table` owns the horizontal-only scroll wrapper; the page owns
+            vertical scrolling, so no max-height or overflow-y container. */}
+        <Table className="min-w-full divide-y divide-slate-200">
+          <TableHeader
+            headers={headers}
+            className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-slate-50"
+          />
+          <TableBody className="divide-y divide-slate-200 bg-white">
             {patients?.map((patient) => (
               <TableRow key={patient.id}>
                 {identityColumn ? (
@@ -106,7 +112,7 @@ export default function PatientRosterList({
                         villageCode={patient.villageCode}
                         villageColorHex={patient.villageColorHex}
                         id={patient.id}
-                        className="text-sm font-medium text-slate-900"
+                        className="text-sm font-medium text-slate-900 tabular-nums"
                       />
                     </TableCell>
                     <TableCell>
@@ -127,8 +133,8 @@ export default function PatientRosterList({
                 <TableCell>{action(patient)}</TableCell>
               </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </QueryStateView>
   );

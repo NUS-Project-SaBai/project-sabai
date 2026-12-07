@@ -72,7 +72,7 @@ const identityColumn: PatientRosterColumn = {
   header: "ID / Photo",
   renderCell: (patient) => (
     <div className="flex flex-col items-center gap-2">
-      <span className="text-sm font-medium text-slate-900">
+      <span className="text-sm font-medium text-slate-900 tabular-nums">
         {formatPatientId(patient.id) || "No ID"}
       </span>
       <PatientPhoto pictureUrl={patient.patientImageUrl} />
@@ -86,7 +86,7 @@ function PatientAge({
   patient: PatientsRouterListWithLatestVisitItem;
 }) {
   return (
-    <span className="text-sm text-slate-700 capitalize">
+    <span className="text-sm text-slate-700 capitalize tabular-nums">
       {patient.gender} • {calculateAge(new Date(patient.dateOfBirth))} yrs
     </span>
   );

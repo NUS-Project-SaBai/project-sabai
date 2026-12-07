@@ -10,12 +10,12 @@ describe("AccordionSection", () => {
         <p>Booth content</p>
       </AccordionSection>,
     );
-    // Then - the header is collapsed and the content is hidden
+    // Then - the header is collapsed and the content is not rendered
     expect(screen.getByRole("button", { name: "Booth" })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
-    expect(screen.queryByText("Booth content")).not.toBeVisible();
+    expect(screen.queryByText("Booth content")).not.toBeInTheDocument();
   });
 
   it("starts expanded when defaultOpen is set", () => {
@@ -48,6 +48,26 @@ describe("AccordionSection", () => {
     await user.click(header);
     // Then - it collapses
     expect(header).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Booth content")).not.toBeVisible();
+    expect(screen.queryByText("Booth content")).not.toBeInTheDocument();
+  });
+
+  it("keeps sections independent, so several can be open", async () => {
+    // Given - two stacked sections
+    const user = userEvent.setup();
+    render(
+      <>
+        <AccordionSection title="Patient Details" defaultOpen>
+          <p>Patient content</p>
+        </AccordionSection>
+        <AccordionSection title="Referral Booth">
+          <p>Booth content</p>
+        </AccordionSection>
+      </>,
+    );
+    // When - the second header is clicked
+    await user.click(screen.getByRole("button", { name: "Referral Booth" }));
+    // Then - both sections stay open
+    expect(screen.getByText("Patient content")).toBeVisible();
+    expect(screen.getByText("Booth content")).toBeVisible();
   });
 });

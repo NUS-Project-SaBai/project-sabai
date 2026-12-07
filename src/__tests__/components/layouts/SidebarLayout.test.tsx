@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SidebarLayout from "@/components/layouts/SidebarLayout";
 
@@ -15,11 +15,11 @@ vi.mock("@/components/VillageSelector", () => ({
 }));
 
 describe("SidebarLayout mobile menu", () => {
-  const getMobileMenu = () => screen.getByTestId("mobile-sidebar-menu");
+  const getMobileMenu = () => screen.findByTestId("mobile-sidebar-menu");
 
   it("starts collapsed", () => {
     render(<SidebarLayout>content</SidebarLayout>);
-    expect(getMobileMenu()).toHaveClass("hidden");
+    expect(screen.queryByTestId("mobile-sidebar-menu")).not.toBeInTheDocument();
   });
 
   it("opens when the hamburger button is clicked", async () => {
@@ -28,8 +28,9 @@ describe("SidebarLayout mobile menu", () => {
 
     await user.click(screen.getAllByRole("button")[0]);
 
-    expect(getMobileMenu()).toHaveClass("flex");
-    expect(getMobileMenu()).not.toHaveClass("hidden");
+    const menu = await getMobileMenu();
+    expect(menu).toBeInTheDocument();
+    expect(menu).toHaveAttribute("data-state", "open");
   });
 
   it("collapses after a nav item is clicked", async () => {
@@ -37,9 +38,13 @@ describe("SidebarLayout mobile menu", () => {
     render(<SidebarLayout>content</SidebarLayout>);
 
     await user.click(screen.getAllByRole("button")[0]);
-    const menu = getMobileMenu();
+    const menu = await getMobileMenu();
     await user.click(within(menu).getByRole("link", { name: /vitals/i }));
 
-    expect(menu).toHaveClass("hidden");
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("mobile-sidebar-menu"),
+      ).not.toBeInTheDocument(),
+    );
   });
 });

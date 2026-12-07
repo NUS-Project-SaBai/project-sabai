@@ -1,11 +1,19 @@
-import { FaSpinner } from "react-icons/fa";
-import {
-  ButtonColour,
-  ButtonVariant,
-  ButtonSize,
-  getButtonTwClassName,
-} from "./buttonStyles";
-import clsx from "clsx";
+import { cn } from "cn";
+import { buttonVariants } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+
+export type ButtonColour = "white" | "emerald" | "red" | "indigo";
+
+/**
+ * Represents the available visual styles for button components.
+ *
+ * @description
+ * - `filled`: Solid background button with contrasting text
+ * - `outline`: Bordered button with transparent background
+ */
+export type ButtonVariant = "filled" | "outline";
+
+export type ButtonSize = "small" | "medium" | "large";
 
 export interface ButtonProps {
   onClick?: () => void;
@@ -55,12 +63,18 @@ export function Button({
       title={title}
       aria-label={ariaLabel}
       disabled={loading || disabled}
-      className={clsx(getButtonTwClassName(colour, variant, size), className)}
+      className={cn(
+        buttonVariants({
+          variant: variant === "filled" ? colour : `${colour}-outline`,
+          size,
+        }),
+        className,
+      )}
     >
       {loading ? (
         <>
-          <FaSpinner className="animate-spin" />
-          <span className="ml-2">{title}</span>
+          <Spinner aria-hidden="true" />
+          <span>{title}</span>
         </>
       ) : (
         <>

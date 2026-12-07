@@ -55,7 +55,6 @@ beforeAll(() => {
       dispatchEvent: vi.fn(),
     })),
   });
-
   // Radix UI (dialog/select/popper) observes layout; jsdom lacks the API.
   Object.defineProperty(window, "ResizeObserver", {
     writable: true,
@@ -65,4 +64,20 @@ beforeAll(() => {
       disconnect() {}
     },
   });
+
+  // Radix Select checks pointer capture and scrolls the active option into
+  // view; jsdom implements neither.
+  Object.defineProperty(Element.prototype, "hasPointerCapture", {
+    writable: true,
+    value: vi.fn(() => false),
+  });
+  Object.defineProperty(Element.prototype, "setPointerCapture", {
+    writable: true,
+    value: vi.fn(),
+  });
+  Object.defineProperty(Element.prototype, "releasePointerCapture", {
+    writable: true,
+    value: vi.fn(),
+  });
+  Element.prototype.scrollIntoView = vi.fn();
 });

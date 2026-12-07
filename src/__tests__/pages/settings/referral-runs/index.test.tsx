@@ -287,7 +287,7 @@ describe("ReferralRunsPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Tue 8 Dec 2026")).toBeInTheDocument();
     expect(within(dialog).getByText("9:00 AM")).toBeInTheDocument();
     await user.click(
@@ -313,13 +313,13 @@ describe("ReferralRunsPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     await user.click(
       within(dialog).getByRole("button", { name: "Delete Run" }),
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(message);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("shows a generic message for unexpected delete errors", async () => {
@@ -329,7 +329,7 @@ describe("ReferralRunsPage", () => {
 
     const [firstRow] = screen.getAllByRole("row").slice(1);
     await user.click(within(firstRow).getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     await user.click(
       within(dialog).getByRole("button", { name: "Delete Run" }),
     );
