@@ -19,21 +19,24 @@ import {
   modifierLimits,
   PINHOLE_THRESHOLD,
   pinholeResult,
+  type ChartDirection,
   type GuideEvent,
   type GuideResults,
   type GuideState,
 } from "@/lib/utils/snellenGuide";
 
-// Each E is drawn pointing right; the chart turns it. Directions are fixed per
-// position so the picture does not reshuffle while the tester is using it.
-const SIZES = [60, 46, 36, 29, 23, 18, 14, 11];
+// SVG E points right; positive CSS rotations turn it clockwise.
+const DIRECTION_ROTATION: Record<ChartDirection, number> = {
+  right: 0,
+  down: 90,
+  left: 180,
+  up: 270,
+};
+const SIZES = [60, 46, 36, 29, 23, 21, 18, 14, 12, 11];
 const CHART_ROWS = CHART_LINES.map((line, row) => ({
   ...line,
   size: SIZES[row],
-  turns: Array.from(
-    { length: line.letters },
-    (_, i) => ((row * 7 + i * 3 + ((row + i) % 2)) % 4) * 90,
-  ),
+  turns: line.directions.map((direction) => DIRECTION_ROTATION[direction]),
 }));
 
 const LOW_VISION = {
@@ -176,10 +179,8 @@ export function SnellenGuide({
 
   const modifierOptions = (() => {
     if (pickedLine === null) return [];
-    const { minus, plus } = modifierLimits(pickedLine);
+    const { plus } = modifierLimits(pickedLine);
     const options = [{ value: 0, label: "Whole line read" }];
-    for (let n = 1; n <= minus; n++)
-      options.unshift({ value: -n, label: `Missed ${n}` });
     for (let n = 1; n <= plus; n++)
       options.push({ value: n, label: `+${n} on next line` });
     return options;

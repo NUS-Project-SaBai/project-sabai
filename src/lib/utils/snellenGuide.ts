@@ -1,31 +1,43 @@
 /**
  * Guided visual acuity test: a small state machine that walks the tester
  * through both eyes (right first) and produces values the eyesight form
- * accepts — chart lines such as "6/9-2", the low-vision codes CF / HM / LP /
+ * accepts — chart lines such as "6/9+2", the low-vision codes CF / HM / LP /
  * NLP, and "NI" for a pinhole that does not help.
  *
  * Pure functions only; `components/vision/SnellenGuide` renders the current step.
  */
 
 export type GuideEye = "right" | "left";
+export type ChartDirection = "up" | "right" | "down" | "left";
 
 export interface ChartLine {
   /** Snellen denominator: the line is recorded as `6/<denominator>`. */
   denominator: number;
-  /** Symbols drawn on the line. Printed charts differ; this drives the picture and the +/- limits. */
-  letters: number;
+  /** E orientations on the clinic's printed chart, from left to right. */
+  directions: readonly ChartDirection[];
 }
 
 /** Lines of the 6 m tumbling-E chart, largest first. */
 export const CHART_LINES: readonly ChartLine[] = [
-  { denominator: 120, letters: 1 },
-  { denominator: 60, letters: 1 },
-  { denominator: 36, letters: 2 },
-  { denominator: 24, letters: 3 },
-  { denominator: 18, letters: 4 },
-  { denominator: 12, letters: 5 },
-  { denominator: 9, letters: 6 },
-  { denominator: 6, letters: 7 },
+  { denominator: 120, directions: ["down"] },
+  { denominator: 60, directions: ["left", "right", "down"] },
+  { denominator: 36, directions: ["right", "left", "down", "up"] },
+  { denominator: 24, directions: ["left", "down", "right", "up", "right"] },
+  { denominator: 18, directions: ["down", "right", "left", "down", "left"] },
+  { denominator: 15, directions: ["up", "right", "down", "up", "right"] },
+  { denominator: 12, directions: ["left", "up", "down", "left", "up"] },
+  {
+    denominator: 9,
+    directions: ["up", "left", "right", "up", "right", "down"],
+  },
+  {
+    denominator: 7.5,
+    directions: ["left", "up", "right", "down", "left", "down", "up"],
+  },
+  {
+    denominator: 6,
+    directions: ["down", "right", "up", "left", "right", "down", "left"],
+  },
 ];
 
 /** Pinhole is checked when the eye reads worse than this line. */
@@ -56,7 +68,7 @@ export interface GuideState {
 
 export type GuideEvent =
   | { type: "start" }
-  /** A chart reading for the current acuity or pinhole step, e.g. "6/9-1". */
+  /** A chart reading for the current acuity or pinhole step, e.g. "6/9+1". */
   | { type: "read"; value: string }
   /** Acuity step: the patient cannot read the largest symbol. */
   | { type: "cannotRead" }
@@ -104,23 +116,20 @@ export function formatReading(denominator: number, modifier = 0): string {
 }
 
 /**
- * How many symbols may be recorded as missed on a line (`minus`) or read on the
- * next line (`plus`). More than half a line read counts as that line with
- * misses; half or less counts as extras on the line above — so the two never overlap.
+ * How many extra symbols may be recorded from the next line. The guide offers
+ * whole lines and plus adjustments only, capped at half the next line or three.
  */
 export function modifierLimits(denominator: number): {
-  minus: number;
   plus: number;
 } {
   const index = CHART_LINES.findIndex(
     (line) => line.denominator === denominator,
   );
   const line = CHART_LINES[index];
-  if (!line) return { minus: 0, plus: 0 };
+  if (!line) return { plus: 0 };
   const next = CHART_LINES[index + 1];
   return {
-    minus: Math.min(2, Math.ceil(line.letters / 2) - 1),
-    plus: next ? Math.min(3, Math.floor(next.letters / 2)) : 0,
+    plus: next ? Math.min(3, Math.floor(next.directions.length / 2)) : 0,
   };
 }
 
