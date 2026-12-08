@@ -14,16 +14,18 @@ import { paths } from "@/utils/paths";
  */
 export function ReferralPdfLink({
   referralId,
+  dental = false,
   size,
   className,
 }: {
   referralId: number;
+  dental?: boolean;
   size?: ButtonSize;
   className?: string;
 }) {
   return (
     <a
-      href={paths.referralPdf(referralId)}
+      href={paths.referralPdf(referralId) + (dental ? "?source=dental" : "")}
       target="_blank"
       rel="noopener noreferrer"
       className={clsx(

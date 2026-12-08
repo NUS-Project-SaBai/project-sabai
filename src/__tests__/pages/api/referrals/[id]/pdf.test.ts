@@ -10,6 +10,8 @@ import handler from "@/pages/api/referrals/[id]/pdf";
 
 const mocks = vi.hoisted(() => ({
   getPdfData: vi.fn(),
+  getDentalPdfData: vi.fn(),
+  renderDentalReferralPdf: vi.fn(),
   renderReferralPdf: vi.fn(),
 }));
 
@@ -20,7 +22,10 @@ vi.mock("@/server/context", () => ({
 vi.mock("@/server/routers/_app", () => ({
   appRouter: {
     createCaller: () => ({
-      referralRouter: { getPdfData: mocks.getPdfData },
+      referralRouter: {
+        getPdfData: mocks.getPdfData,
+        getDentalPdfData: mocks.getDentalPdfData,
+      },
     }),
   },
 }));
@@ -29,6 +34,7 @@ vi.mock("@/server/routers/_app", () => ({
 vi.mock("@/server/pdf/ReferralPdf", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/pdf/ReferralPdf")>()),
   renderReferralPdf: mocks.renderReferralPdf,
+  renderDentalReferralPdf: mocks.renderDentalReferralPdf,
 }));
 
 // Only the fields the route reads itself (for the filename).
@@ -64,8 +70,12 @@ function createResponse() {
   return res;
 }
 
-async function callRoute({ method = "GET", id = "11" } = {}) {
-  const req = { method, query: { id }, headers: {} };
+async function callRoute({
+  method = "GET",
+  id = "11",
+  source = undefined as string | undefined,
+} = {}) {
+  const req = { method, query: { id, source }, headers: {} };
   const res = createResponse();
   await handler(
     req as unknown as NextApiRequest,
@@ -158,3 +168,28 @@ describe("GET /api/referrals/[id]/pdf", () => {
     expect(mocks.renderReferralPdf).not.toHaveBeenCalled();
   });
 });
+
+it("uses the dental referral ID namespace for the dental PDF", async () => {
+  mocks.getDentalPdfData.mockResolvedValueOnce(MOCK_PDF_DATA);
+  mocks.renderDentalReferralPdf.mockResolvedValueOnce(MOCK_PDF_BYTES);
+  const res = await callRoute({ source: "dental" });
+  expect(mocks.getDentalPdfData).toHaveBeenCalledWith({ id: 11 });
+  expect(mocks.getPdfData).not.toHaveBeenCalled();
+  expect(res.statusCode).toBe(200);
+  expect(res.headers["Content-Disposition"]).toBe(
+    'inline; filename="dental-referral11_PC0012.pdf"',
+  );
+  expect(res.headers["Cache-Control"]).toBe("private, no-store");
+});
+
+it.each([
+  ["UNAUTHORIZED", 401],
+  ["NOT_FOUND", 404],
+] as const)(
+  "returns %s for a denied or missing dental referral",
+  async (code, status) => {
+    mocks.getDentalPdfData.mockRejectedValueOnce(new TRPCError({ code }));
+    expect((await callRoute({ source: "dental" })).statusCode).toBe(status);
+    expect(mocks.renderDentalReferralPdf).not.toHaveBeenCalled();
+  },
+);

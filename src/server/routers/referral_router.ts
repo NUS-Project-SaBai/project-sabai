@@ -13,8 +13,9 @@ import {
   referralPartners,
   users,
   diagnosis,
+  dental,
 } from "@/db/schema";
-import { eq, desc, asc } from "drizzle-orm";
+import { and, eq, ne, desc, asc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { PG_INTEGER_MAX } from "@/lib/constants/postgres";
 import { getPgErrorCode, PG_FOREIGN_KEY_VIOLATION } from "@/db/pgErrors";
@@ -217,6 +218,41 @@ export const referralRouter = router({
   // Everything the referral PDF prints: the referral, the consult it came
   // from (with doctor and diagnoses), the patient, and the partner it went to.
   // Rendering happens in /api/referrals/[id]/pdf, which calls this.
+  getDentalPdfData: protectedProcedure
+    .input(z.object({ id: z.number().int().positive().max(PG_INTEGER_MAX) }))
+    .query(async ({ input }) => {
+      const [row] = await db
+        .select({
+          referral: {
+            id: dental.id,
+            reason: dental.referredFor,
+            priority: dental.referralPriority,
+            notes: dental.referralNotes,
+            facility: dental.recommendedFacility,
+            createdAt: dental.createdAt,
+          },
+          visitDate: visits.date,
+          patient: {
+            id: patients.id,
+            name: patients.name,
+            gender: patients.gender,
+            dateOfBirth: patients.dateOfBirth,
+            drugAllergy: patients.drugAllergy,
+          },
+          village: { code: villageCodes.code, name: villageCodes.name },
+        })
+        .from(dental)
+        .innerJoin(visits, eq(dental.visitId, visits.id))
+        .innerJoin(patients, eq(visits.patientId, patients.id))
+        .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
+        .where(
+          and(eq(dental.id, input.id), ne(dental.referredFor, "not referred")),
+        )
+        .limit(1);
+      if (!row) throwNotFound("Dental referral not found");
+      return row;
+    }),
+
   getPdfData: protectedProcedure
     // Bounded to the id column, so an out-of-range id from the PDF URL is a
     // 400 instead of a Postgres error.

@@ -155,7 +155,11 @@ function SectionTitle({ children }: { children: string }) {
 // line breaks (which would let the value inject a header of its own) and
 // characters such as Khmer, so those would fail the download with a 500, and
 // browsers decode other non-ASCII characters inconsistently.
-export function referralPdfFilename(data: ReferralPdfData) {
+export function referralPdfFilename(
+  data: Pick<ReferralPdfData, "patient" | "village"> & {
+    referral: { id: number };
+  },
+) {
   const code = formatPatientCode(data.village.code, data.patient.id).replace(
     /[^A-Za-z0-9_-]/g,
     "_",
@@ -259,4 +263,66 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
 
 export function renderReferralPdf(data: ReferralPdfData) {
   return renderToBuffer(<ReferralPdf data={data} />);
+}
+
+export type DentalReferralPdfData =
+  RouterOutput["referralRouter"]["getDentalPdfData"];
+
+export function dentalReferralPdfFilename(data: DentalReferralPdfData) {
+  return `dental-${referralPdfFilename(data)}`;
+}
+
+export function renderDentalReferralPdf({
+  referral,
+  patient,
+  village,
+  visitDate,
+}: DentalReferralPdfData) {
+  const code = formatPatientCode(village.code, patient.id);
+  return renderToBuffer(
+    <Document
+      title={`Dental Referral Report — ${code}`}
+      creator="Project SaBai"
+      producer="Project SaBai"
+    >
+      <Page size="A4" style={styles.page}>
+        <View style={styles.pageHeader} fixed>
+          <Text>Project SaBai · Dental Referral #{referral.id}</Text>
+          <Text
+            render={({ pageNumber, totalPages }) =>
+              `${code} · Page ${pageNumber} of ${totalPages}`
+            }
+          />
+        </View>
+        <Text style={styles.title}>Dental Referral Report — {code}</Text>
+        <Text style={styles.subtitle}>
+          Referred on{" "}
+          {formatDate(referral.createdAt ?? visitDate, {
+            timeZone: CLINIC_TIME_ZONE,
+          })}
+        </Text>
+        <SectionTitle>Patient Details</SectionTitle>
+        <Field
+          label="Name"
+          value={formatPatientNameWithId(patient.id, patient.name)}
+        />
+        <Field label="Patient ID" value={code} />
+        <Field label="Village" value={village.name} />
+        <Field label="Gender" value={capitalise(patient.gender)} />
+        <Field label="Date of Birth" value={formatDate(patient.dateOfBirth)} />
+        <Field label="Drug Allergy" value={patient.drugAllergy} />
+        <SectionTitle>Dental Referral</SectionTitle>
+        <Field
+          label="Referred For"
+          value={referral.reason && capitalise(referral.reason)}
+        />
+        <Field
+          label="Priority"
+          value={referral.priority && capitalise(referral.priority)}
+        />
+        <StackedField label="Referral Notes" value={referral.notes} />
+        <StackedField label="Recommended Facility" value={referral.facility} />
+      </Page>
+    </Document>,
+  );
 }
