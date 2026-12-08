@@ -263,10 +263,10 @@ test("renders every dental history question with its options", () => {
     "Current toothache": ["Yes", "No"],
     "Tooth sensitivity": ["Yes", "No"],
     "Bleeding gums": ["Yes", "No"],
-    "How often do you brush your teeth?": [
-      "Once a day",
-      "Twice a day",
-      "3+ times a day",
+    "Daily brushing frequency": [
+      "Once",
+      "Twice",
+      "3+ times",
       "Occasionally",
       "Never",
     ],
@@ -474,9 +474,7 @@ test("loads each visit's saved record when switching visits and discards unsaved
   const olderDate = formatVisitDate(older.date);
 
   await waitFor(() => expect(radio("Toothache", "Yes")).toBeChecked());
-  expect(
-    radio("How often do you brush your teeth?", "Twice a day"),
-  ).toBeChecked();
+  expect(radio("Daily brushing frequency", "Twice")).toBeChecked();
   expect(otherHistoryInput()).toHaveValue("Braces");
   expect(chiefComplaintInput()).toHaveValue("Pain in lower left molar");
   expect(radio("Calculus", "Present")).toBeChecked();
@@ -495,9 +493,7 @@ test("loads each visit's saved record when switching visits and discards unsaved
   );
   expect(dentalQuery).toHaveBeenLastCalledWith({ visitId: older.id });
   expect(radio("Toothache", "No")).toBeChecked();
-  expect(
-    radio("How often do you brush your teeth?", "Twice a day"),
-  ).not.toBeChecked();
+  expect(radio("Daily brushing frequency", "Twice")).not.toBeChecked();
   expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
   expect(otherHistoryInput()).toHaveValue("");
   expect(chiefComplaintInput()).toHaveValue("");
@@ -525,9 +521,7 @@ test("creates a record for a visit without one, sending unanswered fields as nul
   );
 
   await user.click(radio("Toothache", "Yes"));
-  await user.click(
-    radio("How often do you brush your teeth?", "3+ times a day"),
-  );
+  await user.click(radio("Daily brushing frequency", "3+ times"));
   await user.type(otherHistoryInput(), "  Braces  ");
   await user.type(chiefComplaintInput(), "  Bleeding when brushing  ");
   await user.click(radio("Lymphadenopathy", "Not assessed"));

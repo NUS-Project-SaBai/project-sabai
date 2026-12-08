@@ -23,17 +23,6 @@ export const dentalHistoryDefaultValues = nullDefaults(dentalHistorySchema);
 
 const yesNoUnknownOptions = toOptions(yesNoUnknownValues);
 
-/** Display labels keep the stored enum values; wording makes the per-day timeframe explicit. */
-const brushingFrequencyOptions: RadioOption<
-  (typeof brushingFrequencyValues)[number]
->[] = [
-  { value: "once", label: "Once a day" },
-  { value: "twice", label: "Twice a day" },
-  { value: "3+ times", label: "3+ times a day" },
-  { value: "occasionally", label: "Occasionally" },
-  { value: "never", label: "Never" },
-];
-
 // Ordered to match the mockup's row-by-row reading order.
 const historyFields: {
   name: Exclude<keyof DentalHistory, "otherDentalHistory">;
@@ -66,8 +55,8 @@ const historyFields: {
   { name: "bleedingGums", label: "Bleeding gums", options: yesNoOptions },
   {
     name: "brushingFrequency",
-    label: "How often do you brush your teeth?",
-    options: brushingFrequencyOptions,
+    label: "Daily brushing frequency",
+    options: toOptions(brushingFrequencyValues),
   },
   {
     name: "fluorideToothpaste",
