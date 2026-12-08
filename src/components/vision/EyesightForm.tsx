@@ -12,6 +12,12 @@ import { Button } from "@/components/interactive/Button/Button";
 import toast from "react-hot-toast";
 import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
 import { SnellenGuide } from "@/components/vision/SnellenGuide";
+import {
+  legacyLowVisionAnswers,
+  lowVisionAcuity,
+  type AcuityField,
+  type LowVisionAnswers,
+} from "@/lib/utils/lowVision";
 import type { GuideResults } from "@/lib/utils/snellenGuide";
 
 // Validate a Visual Acuity field against the shared Zod schema so the client
@@ -102,12 +108,6 @@ const EYE_SECTIONS: {
   },
 ];
 
-type AcuityField =
-  | "leftEyeDegree"
-  | "rightEyeDegree"
-  | "leftEyeDegreeAfterGlasses"
-  | "rightEyeDegreeAfterGlasses";
-
 function LowVisionControls({
   name,
   label,
@@ -115,109 +115,60 @@ function LowVisionControls({
   name: AcuityField;
   label: string;
 }) {
-  const { control, setValue } = useFormContext<EyesightFormValues>();
+  const { control, getValues, setValue } = useFormContext<EyesightFormValues>();
   const value = useWatch({ control, name })?.trim().toUpperCase() ?? "";
-  return (
-    <LowVisionButtons
-      key={value}
-      value={value}
-      label={label}
-      onRecord={(result) =>
-        setValue(name, result, { shouldDirty: true, shouldValidate: true })
-      }
-    />
-  );
-}
-
-function LowVisionButtons({
-  value,
-  label,
-  onRecord,
-}: {
-  value: string;
-  label: string;
-  onRecord: (value: string) => void;
-}) {
-  const [pending, setPending] = useState<"hand" | "light" | null>(null);
-  const lightEnabled =
-    pending === "light" ||
-    (pending === null && (value === "LP" || value === "NLP"));
-  const handEnabled = lightEnabled || pending === "hand" || value === "HM";
-
+  const results = useWatch({ control, name: "lowVisionResults" });
+  const answers = results?.[name] ?? legacyLowVisionAnswers(value);
+  const disabled = value.startsWith("6/");
+  function record(check: keyof LowVisionAnswers, answer: boolean) {
+    const updated = { ...answers, [check]: answer };
+    setValue(
+      "lowVisionResults",
+      {
+        ...getValues("lowVisionResults"),
+        [name]: updated,
+      },
+      { shouldDirty: true },
+    );
+    setValue(name, lowVisionAcuity(updated), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  }
   return (
     <fieldset className="mt-3 space-y-2">
       <legend className="text-sm font-medium">{label}: low vision</legend>
       <p className="text-xs text-slate-600">
-        Use when the largest letter cannot be read.
+        If the largest letter cannot be read, complete all three checks.
       </p>
-      {[
-        {
-          label: "Counting fingers",
-          enabled: true,
-          yes: "CF",
-          no: () => setPending("hand"),
-          noSelected: handEnabled,
-        },
-        {
-          label: "Hand movement",
-          enabled: handEnabled,
-          yes: "HM",
-          no: () => setPending("light"),
-          noSelected: lightEnabled,
-        },
-        {
-          label: "Light perception",
-          enabled: lightEnabled,
-          yes: "LP",
-          no: () => onRecord("NLP"),
-          noSelected: pending === null && value === "NLP",
-        },
-      ].map((check) => (
+      {(
+        [
+          ["fingers", "Counting fingers"],
+          ["hand", "Hand movement"],
+          ["light", "Light perception"],
+        ] as const
+      ).map(([check, title]) => (
         <div
-          key={check.label}
+          key={check}
           role="group"
-          aria-label={check.label}
+          aria-label={title}
           className="flex flex-wrap items-center gap-2 text-sm"
         >
-          <span>{check.label}</span>
-          <button
-            type="button"
-            disabled={!check.enabled}
-            aria-pressed={
-              pending === null &&
-              value === check.yes &&
-              !(check.yes === "CF" && handEnabled) &&
-              !(check.yes === "HM" && lightEnabled)
-            }
-            className="rounded border px-3 py-1 aria-pressed:bg-blue-100 disabled:opacity-40"
-            onClick={() => {
-              setPending(null);
-              onRecord(check.yes);
-            }}
-          >
-            Yes
-          </button>
-          <button
-            type="button"
-            disabled={!check.enabled}
-            aria-pressed={check.noSelected}
-            className="rounded border px-3 py-1 aria-pressed:bg-blue-100 disabled:opacity-40"
-            onClick={() => {
-              if (check.label === "Light perception") setPending(null);
-              check.no();
-            }}
-          >
-            No
-          </button>
+          <span>{title}</span>
+          {[true, false].map((answer) => (
+            <button
+              key={String(answer)}
+              type="button"
+              disabled={disabled}
+              aria-pressed={!disabled && answers[check] === answer}
+              className="rounded border px-3 py-1 aria-pressed:bg-blue-100 disabled:opacity-40"
+              onClick={() => record(check, answer)}
+            >
+              {answer ? "Yes" : "No"}
+            </button>
+          ))}
         </div>
       ))}
-      {pending && (
-        <p role="status" className="text-sm">
-          Complete the{" "}
-          {pending === "hand" ? "hand movement" : "light perception"} check to
-          update the result.
-        </p>
-      )}
     </fieldset>
   );
 }
@@ -288,25 +239,28 @@ export function EyesightForm({ visitId }: { visitId: number }) {
   }
 
   function applyGuide(values: Partial<GuideResults>) {
-    if (guideFrom?.afterGlasses) {
-      if (values.rightEyeDegree !== undefined)
-        setValue("rightEyeDegreeAfterGlasses", values.rightEyeDegree, {
+    for (const eye of ["right", "left"] as const) {
+      const acuity = values[`${eye}EyeDegree`];
+      if (acuity === undefined) continue;
+      const field: AcuityField = guideFrom?.afterGlasses
+        ? `${eye}EyeDegreeAfterGlasses`
+        : `${eye}EyeDegree`;
+      setValue(field, acuity, { shouldDirty: true, shouldValidate: true });
+      setValue(
+        "lowVisionResults",
+        {
+          ...getValues("lowVisionResults"),
+          [field]: values.lowVision?.[eye] ?? null,
+        },
+        { shouldDirty: true },
+      );
+      if (!guideFrom?.afterGlasses) {
+        const pinhole = `${eye}EyePinhole` as const;
+        setValue(pinhole, values[pinhole] ?? "", {
           shouldDirty: true,
           shouldValidate: true,
         });
-      if (values.leftEyeDegree !== undefined)
-        setValue("leftEyeDegreeAfterGlasses", values.leftEyeDegree, {
-          shouldDirty: true,
-          shouldValidate: true,
-        });
-      setGuideFrom(null);
-      return;
-    }
-    for (const [key, value] of Object.entries(values) as [
-      keyof GuideResults,
-      string,
-    ][]) {
-      setValue(key, value, { shouldDirty: true, shouldValidate: true });
+      }
     }
     setGuideFrom(null);
   }
@@ -365,7 +319,21 @@ export function EyesightForm({ visitId }: { visitId: number }) {
                   name={field.name}
                   label={field.label}
                   type="text"
-                  registerOptions={field.registerOptions}
+                  registerOptions={{
+                    ...field.registerOptions,
+                    onChange: () => {
+                      if (field.name.includes("EyeDegree")) {
+                        setValue(
+                          "lowVisionResults",
+                          {
+                            ...getValues("lowVisionResults"),
+                            [field.name]: null,
+                          },
+                          { shouldDirty: true },
+                        );
+                      }
+                    },
+                  }}
                 />
                 {(field.name === "leftEyeDegree" ||
                   field.name === "rightEyeDegree" ||

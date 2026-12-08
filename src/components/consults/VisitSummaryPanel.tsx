@@ -96,6 +96,10 @@ export function VisitSummaryPanel({
   const eyes = [
     {
       label: "Right eye",
+      answers: [
+        eyesight?.lowVisionResults?.rightEyeDegree,
+        eyesight?.lowVisionResults?.rightEyeDegreeAfterGlasses,
+      ],
       readings: [
         eyesight?.rightEyeDegree,
         eyesight?.rightEyePinhole,
@@ -104,6 +108,10 @@ export function VisitSummaryPanel({
     },
     {
       label: "Left eye",
+      answers: [
+        eyesight?.lowVisionResults?.leftEyeDegree,
+        eyesight?.lowVisionResults?.leftEyeDegreeAfterGlasses,
+      ],
       readings: [
         eyesight?.leftEyeDegree,
         eyesight?.leftEyePinhole,
@@ -111,11 +119,17 @@ export function VisitSummaryPanel({
       ],
     },
   ];
-  const nlpEyes = eyes.filter(({ readings }) =>
-    readings.some((value) => value?.trim().toUpperCase() === "NLP"),
+  const nlpEyes = eyes.filter(
+    ({ readings, answers }) =>
+      answers.some((answer) => answer?.light === false) ||
+      readings.some((value) => value?.trim().toUpperCase() === "NLP"),
   );
   const hmEyes = eyes.filter(({ readings }) =>
     readings.some((value) => value?.trim().toUpperCase() === "HM"),
+  );
+
+  const noHmEyes = eyes.filter(({ answers }) =>
+    answers.some((answer) => answer?.hand === false),
   );
 
   const bloodPressure = formatBloodPressure(
@@ -131,7 +145,7 @@ export function VisitSummaryPanel({
         patient={patient}
       />
 
-      {(nlpEyes.length > 0 || hmEyes.length > 0) && (
+      {(nlpEyes.length > 0 || hmEyes.length > 0 || noHmEyes.length > 0) && (
         <div
           role="alert"
           className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 font-semibold text-red-800"
@@ -140,6 +154,12 @@ export function VisitSummaryPanel({
             <p>
               No light perception (NLP):{" "}
               {nlpEyes.map(({ label }) => label).join(" and ")}.
+            </p>
+          )}
+          {noHmEyes.length > 0 && (
+            <p>
+              No hand movement detected:{" "}
+              {noHmEyes.map(({ label }) => label).join(" and ")}.
             </p>
           )}
           {hmEyes.length > 0 && (

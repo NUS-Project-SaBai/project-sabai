@@ -139,3 +139,28 @@ it("shows an explicit warning when vision records cannot be loaded", () => {
     "Unable to load vision records. HM/NLP findings could not be checked.",
   );
 });
+
+it("flags independent No HM and NLP answers even when the acuity is CF", () => {
+  visionQuery.mockReturnValue({
+    data: {
+      rightEyeDegree: "CF",
+      lowVisionResults: {
+        rightEyeDegree: { fingers: true, hand: false, light: false },
+      },
+    },
+    isLoading: false,
+  });
+  render(
+    <VisitSummaryPanel
+      visitId={1}
+      visitDate="2026-12-08"
+      patient={{ dateOfBirth: new Date("2010-01-01"), gender: "female" }}
+    />,
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "No light perception (NLP): Right eye.",
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "No hand movement detected: Right eye.",
+  );
+});

@@ -51,7 +51,9 @@ test("switching visits closes an unfinished after-glasses guide and clears its m
   await user.click(
     screen.getByRole("button", { name: "Cannot read the top line" }),
   );
-  await user.click(screen.getByRole("button", { name: "Yes, record CF" }));
+  await user.click(
+    screen.getByRole("button", { name: "Yes, check hand movement" }),
+  );
   state.visitId = 2;
   rerender(<UpdateVisionPage />);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

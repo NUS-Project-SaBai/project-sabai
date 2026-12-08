@@ -1,9 +1,14 @@
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { eyesight } from "@/db/schema";
-import { visualAcuitySchema, pinholeSchema } from "@/lib/validation/eyesight";
+import {
+  visualAcuitySchema,
+  pinholeSchema,
+  lowVisionResultsSchema,
+} from "@/lib/validation/eyesight";
+import { ACUITY_FIELDS, lowVisionAcuity } from "@/lib/utils/lowVision";
 import { throwNotFound } from "@/server/utils/dbErrors";
 
 /**
@@ -11,6 +16,7 @@ import { throwNotFound } from "@/server/utils/dbErrors";
  * and reduce code duplication across different procedures.
  */
 const selectEyesightFields = {
+  lowVisionResults: eyesight.lowVisionResults,
   id: eyesight.id,
   visitId: eyesight.visitId,
   rightEyeDegreeAfterGlasses: eyesight.rightEyeDegreeAfterGlasses,
@@ -33,6 +39,7 @@ const selectEyesightFields = {
  * confirmation of the clinic's dioptric recording convention.
  */
 const createEyesightInput = z.object({
+  lowVisionResults: lowVisionResultsSchema,
   visitId: z.number().int().positive(),
   rightEyeDegreeAfterGlasses: visualAcuitySchema.nullable(),
   leftEyeDegreeAfterGlasses: visualAcuitySchema.nullable(),
@@ -55,6 +62,26 @@ const updateEyesightInput = createEyesightInput.partial().extend({
   id: z.number().int().positive(),
 });
 
+/** Merge submitted eye answers atomically, preserving other eyes and test phases. */
+function eyesightUpdate(
+  input: Omit<z.infer<typeof createEyesightInput>, "visitId">,
+) {
+  const data = { ...input };
+  const answersToSave = { ...input.lowVisionResults };
+  for (const field of ACUITY_FIELDS) {
+    const answers = input.lowVisionResults?.[field];
+    if (answers) data[field] = lowVisionAcuity(answers);
+    else if (input[field] !== undefined) answersToSave[field] = null;
+  }
+  return {
+    ...data,
+    lowVisionResults:
+      Object.keys(answersToSave).length === 0
+        ? undefined
+        : sql`coalesce(${eyesight.lowVisionResults}, '{}'::jsonb) || ${JSON.stringify(answersToSave)}::jsonb`,
+  };
+}
+
 export const eyesightRouter = router({
   /**
    * Creates the eyesight record for a patient visit, or overwrites it when the
@@ -65,24 +92,17 @@ export const eyesightRouter = router({
   create: protectedProcedure
     .input(createEyesightInput)
     .mutation(async ({ input }) => {
+      const insertData = { ...input };
+      for (const field of ACUITY_FIELDS) {
+        const answers = input.lowVisionResults?.[field];
+        if (answers) insertData[field] = lowVisionAcuity(answers);
+      }
       const [eyesightRecord] = await db
         .insert(eyesight)
-        .values(input)
+        .values(insertData)
         .onConflictDoUpdate({
           target: eyesight.visitId,
-          set: {
-            rightEyeDegreeAfterGlasses: input.rightEyeDegreeAfterGlasses,
-            leftEyeDegreeAfterGlasses: input.leftEyeDegreeAfterGlasses,
-            leftEyeDegree: input.leftEyeDegree,
-            rightEyeDegree: input.rightEyeDegree,
-            leftEyePinhole: input.leftEyePinhole,
-            rightEyePinhole: input.rightEyePinhole,
-            leftAstigmatism: input.leftAstigmatism,
-            rightAstigmatism: input.rightAstigmatism,
-            comments: input.comments,
-            leftPrescribedGlassesDegree: input.leftPrescribedGlassesDegree,
-            rightPrescribedGlassesDegree: input.rightPrescribedGlassesDegree,
-          },
+          set: eyesightUpdate(input),
         })
         .returning();
       return eyesightRecord;
@@ -129,7 +149,7 @@ export const eyesightRouter = router({
 
       const [updatedEyesight] = await db
         .update(eyesight)
-        .set(updateData)
+        .set(eyesightUpdate(updateData))
         .where(eq(eyesight.id, id))
         .returning();
 
@@ -151,7 +171,7 @@ export const eyesightRouter = router({
 
       const [updatedEyesight] = await db
         .update(eyesight)
-        .set(updateData)
+        .set(eyesightUpdate(updateData))
         .where(eq(eyesight.visitId, visitId))
         .returning();
 
