@@ -96,11 +96,19 @@ export function VisitSummaryPanel({
   const eyes = [
     {
       label: "Right eye",
-      readings: [eyesight?.rightEyeDegree, eyesight?.rightEyePinhole],
+      readings: [
+        eyesight?.rightEyeDegree,
+        eyesight?.rightEyePinhole,
+        eyesight?.rightEyeDegreeAfterGlasses,
+      ],
     },
     {
       label: "Left eye",
-      readings: [eyesight?.leftEyeDegree, eyesight?.leftEyePinhole],
+      readings: [
+        eyesight?.leftEyeDegree,
+        eyesight?.leftEyePinhole,
+        eyesight?.leftEyeDegreeAfterGlasses,
+      ],
     },
   ];
   const nlpEyes = eyes.filter(({ readings }) =>

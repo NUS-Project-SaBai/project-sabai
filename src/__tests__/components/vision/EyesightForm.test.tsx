@@ -13,6 +13,10 @@ import userEvent from "@testing-library/user-event";
 import { FormProvider, useForm } from "react-hook-form";
 import { ReactNode } from "react";
 
+vi.mock("@/components/consults/ClinicalFlagsPanel", () => ({
+  ClinicalFlagsPanel: () => null,
+}));
+
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(),
@@ -719,7 +723,13 @@ describe("EyesightForm", () => {
         rightEyePinhole: "",
       });
       unmount();
-      render(<VisitSummaryPanel visitId={VISIT_ID} />);
+      render(
+        <VisitSummaryPanel
+          visitId={VISIT_ID}
+          visitDate="2026-12-08"
+          patient={{ dateOfBirth: new Date("2010-01-01"), gender: "female" }}
+        />,
+      );
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     },
   );

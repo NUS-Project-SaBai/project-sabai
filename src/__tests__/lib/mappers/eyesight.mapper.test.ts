@@ -70,4 +70,3 @@ test("sends explicit blank pinholes so reassessment clears old HM/NLP findings",
   });
   expect(toEyesightPayload({}).rightEyePinhole).toBeUndefined();
 });
-
