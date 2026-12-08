@@ -332,8 +332,11 @@ describe("EyesightForm", () => {
       );
       await user.click(screen.getByRole("button", { name: "Line 6/15" }));
       expect(
-        screen.queryByRole("radio", { name: /\+.*on next line/ }),
-      ).not.toBeInTheDocument();
+        screen.getByRole("radio", { name: "Missed 2" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("radio", { name: "+2 on next line" }),
+      ).toBeInTheDocument();
       await user.click(screen.getByRole("radio", { name: "Missed 2" }));
       await user.click(screen.getByRole("button", { name: "Record 6/15-2" }));
       await user.click(screen.getByRole("button", { name: "Line 6/7.5" }));
@@ -360,13 +363,14 @@ describe("EyesightForm", () => {
       const dialog = await openGuide(user);
       expect(dialog).toHaveTextContent("Step 1 of 4: Set up");
 
-      // When: the right eye reads 6/18 missing one, then 6/9 through the pinhole
+      // When: the right eye passes 6/18 and gets one on the failed next line,
+      // then 6/9 through the pinhole
       await user.click(
         screen.getByRole("button", { name: /Start with the right eye/ }),
       );
       await user.click(screen.getByRole("button", { name: "Line 6/18" }));
-      await user.click(screen.getByRole("radio", { name: "Missed 1" }));
-      await user.click(screen.getByRole("button", { name: "Record 6/18-1" }));
+      await user.click(screen.getByRole("radio", { name: "+1 on next line" }));
+      await user.click(screen.getByRole("button", { name: "Record 6/18+1" }));
       expect(screen.getByText(/right eye: pinhole/i)).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Line 6/9" }));
       await user.click(screen.getByRole("button", { name: /Record 6\/9/ }));
@@ -389,7 +393,7 @@ describe("EyesightForm", () => {
       expect(
         screen.queryByRole("dialog", { name: "Guided vision test" }),
       ).not.toBeInTheDocument();
-      expect(screen.getByLabelText(/right eye degree/i)).toHaveValue("6/18-1");
+      expect(screen.getByLabelText(/right eye degree/i)).toHaveValue("6/18+1");
       expect(screen.getByLabelText(/right eye pinhole/i)).toHaveValue("6/9");
       expect(screen.getByLabelText(/left eye degree/i)).toHaveValue("CF");
       expect(screen.getByLabelText(/left eye pinhole/i)).toHaveValue("NI");
