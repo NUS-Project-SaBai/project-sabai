@@ -217,8 +217,14 @@ export const referralRouter = router({
             priority: dental.referralPriority,
             notes: dental.referralNotes,
             facility: dental.recommendedFacility,
-            createdAt: dental.createdAt,
+            createdAt: referrals.createdAt,
+            guardiansContacted: referrals.guardiansContacted,
+            classOfService: referrals.classOfService,
+            descriptionOfService: referrals.descriptionOfService,
+            patientSummaryFromScreening: referrals.patientSummaryFromScreening,
+            remarksAtBooth: referrals.remarksAtBooth,
           },
+          partner: { name: referralPartners.name },
           visitDate: visits.date,
           patient: {
             id: patients.id,
@@ -230,6 +236,11 @@ export const referralRouter = router({
           village: { code: villageCodes.code, name: villageCodes.name },
         })
         .from(dental)
+        .innerJoin(referrals, eq(referrals.dentalId, dental.id))
+        .leftJoin(
+          referralPartners,
+          eq(referrals.referredToId, referralPartners.id),
+        )
         .innerJoin(visits, eq(dental.visitId, visits.id))
         .innerJoin(patients, eq(visits.patientId, patients.id))
         .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))

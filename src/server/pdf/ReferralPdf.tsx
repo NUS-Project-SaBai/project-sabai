@@ -167,6 +167,45 @@ export function referralPdfFilename(
   return `referral${data.referral.id}_${code}.pdf`;
 }
 
+function ReferralBoothPdf({
+  referral,
+  partner,
+}: {
+  referral: Pick<
+    ReferralPdfData["referral"],
+    | "classOfService"
+    | "guardiansContacted"
+    | "descriptionOfService"
+    | "patientSummaryFromScreening"
+    | "remarksAtBooth"
+  >;
+  partner: ReferralPdfData["partner"];
+}) {
+  const classOfService =
+    referral.classOfService &&
+    REFERRAL_SERVICE_CLASS_LABELS[referral.classOfService];
+  const guardiansContacted =
+    referral.guardiansContacted &&
+    GUARDIANS_CONTACTED_LABELS[referral.guardiansContacted];
+  return (
+    <>
+      <SectionTitle>Referral Booth</SectionTitle>
+      <Field label="Clinic Referred To" value={partner?.name} />
+      <Field label="Class of Service" value={classOfService} />
+      <Field label="Guardians Contacted" value={guardiansContacted} />
+      <StackedField
+        label="Description of Service"
+        value={referral.descriptionOfService}
+      />
+      <StackedField
+        label="Patient Summary from Screening"
+        value={referral.patientSummaryFromScreening}
+      />
+      <StackedField label="Remarks" value={referral.remarksAtBooth} />
+    </>
+  );
+}
+
 function ReferralPdf({ data }: { data: ReferralPdfData }) {
   const { referral, consult, doctor, patient, village, partner, diagnoses } =
     data;
@@ -177,12 +216,6 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
   const ageAtConsult = calculateAge(patient.dateOfBirth, consult.date);
   const gender = capitalise(patient.gender);
   const dateOfBirth = `${formatDate(patient.dateOfBirth)} (age ${ageAtConsult} at consult)`;
-  const classOfService =
-    referral.classOfService &&
-    REFERRAL_SERVICE_CLASS_LABELS[referral.classOfService];
-  const guardiansContacted =
-    referral.guardiansContacted &&
-    GUARDIANS_CONTACTED_LABELS[referral.guardiansContacted];
   const referredOn = clinicDate(referral.createdAt);
   const consultDate = clinicDate(consult.date);
 
@@ -221,19 +254,7 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
         <Field label="Referral Type" value={referral.referredFor} />
         <StackedField label="Referral Notes" value={referral.referralNotes} />
 
-        <SectionTitle>Referral Booth</SectionTitle>
-        <Field label="Clinic Referred To" value={partner?.name} />
-        <Field label="Class of Service" value={classOfService} />
-        <Field label="Guardians Contacted" value={guardiansContacted} />
-        <StackedField
-          label="Description of Service"
-          value={referral.descriptionOfService}
-        />
-        <StackedField
-          label="Patient Summary from Screening"
-          value={referral.patientSummaryFromScreening}
-        />
-        <StackedField label="Remarks" value={referral.remarksAtBooth} />
+        <ReferralBoothPdf referral={referral} partner={partner} />
 
         <SectionTitle>Consultation</SectionTitle>
         <Field label="Date" value={consultDate} />
@@ -276,7 +297,7 @@ export function renderDentalReferralPdf({
   referral,
   patient,
   village,
-  visitDate,
+  partner,
 }: DentalReferralPdfData) {
   const code = formatPatientCode(village.code, patient.id);
   return renderToBuffer(
@@ -297,7 +318,7 @@ export function renderDentalReferralPdf({
         <Text style={styles.title}>Dental Referral Report — {code}</Text>
         <Text style={styles.subtitle}>
           Referred on{" "}
-          {formatDate(referral.createdAt ?? visitDate, {
+          {formatDate(referral.createdAt, {
             timeZone: CLINIC_TIME_ZONE,
           })}
         </Text>
@@ -322,6 +343,7 @@ export function renderDentalReferralPdf({
         />
         <StackedField label="Referral Notes" value={referral.notes} />
         <StackedField label="Recommended Facility" value={referral.facility} />
+        <ReferralBoothPdf referral={referral} partner={partner} />
       </Page>
     </Document>,
   );

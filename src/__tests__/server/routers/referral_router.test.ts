@@ -239,14 +239,23 @@ describe("referralRouter (integration)", () => {
         .insert(dental)
         .values({
           visitId,
-          referredFor: "extraction",
+          referredFor: "not referred",
           referralPriority: "urgent",
           referralNotes: "Deep caries",
           recommendedFacility: "Provincial Dental Clinic",
+          createdAt: new Date("2020-01-01T00:00:00Z"),
         })
         .returning({ id: dental.id });
 
+      const [{ id: partnerId }] = await db
+        .insert(referralPartners)
+        .values({ name: "Actual Dental Referral Clinic" })
+        .returning({ id: referralPartners.id });
       try {
+        await db
+          .update(dental)
+          .set({ referredFor: "extraction" })
+          .where(eq(dental.id, dentalId));
         const rows = await caller.referralRouter.list();
         const row = rows.find(
           (r) => r.source === "dental" && r.dentalId === dentalId,
@@ -266,7 +275,7 @@ describe("referralRouter (integration)", () => {
         await caller.referralRouter.updateState({ id, referralState: "Seen" });
         await caller.referralRouter.updateBooth({
           id,
-          referredToId: null,
+          referredToId: partnerId,
           memberInChargeId: userId,
           guardiansContacted: "NotApplicable",
           classOfService: null,
@@ -299,9 +308,22 @@ describe("referralRouter (integration)", () => {
           followUp: true,
           amountPaidUsd: "5.00",
         });
+        const pdf = await caller.referralRouter.getDentalPdfData({
+          id: dentalId,
+        });
+        expect(pdf.partner?.name).toBe("Actual Dental Referral Clinic");
+        expect(pdf.referral).toMatchObject({
+          createdAt: row!.createdAt,
+          descriptionOfService: "Dental assessment",
+          guardiansContacted: "NotApplicable",
+        });
+        expect(pdf.referral.createdAt.getUTCFullYear()).toBeGreaterThan(2020);
       } finally {
         await db.delete(referrals).where(eq(referrals.dentalId, dentalId));
         await db.delete(dental).where(eq(dental.id, dentalId));
+        await db
+          .delete(referralPartners)
+          .where(eq(referralPartners.id, partnerId));
       }
     });
 

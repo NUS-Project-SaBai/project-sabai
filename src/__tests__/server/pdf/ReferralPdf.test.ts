@@ -2,13 +2,21 @@
 //
 // Renders the referral PDF for real (no mocks), so a missing or renamed font
 // file, or a field the layout cannot handle, fails here instead of in production.
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   referralPdfFilename,
   renderReferralPdf,
   renderDentalReferralPdf,
   type ReferralPdfData,
 } from "@/server/pdf/ReferralPdf";
+
+import { renderToBuffer } from "@react-pdf/renderer";
+import { renderToStaticMarkup } from "react-dom/server";
+
+vi.mock("@react-pdf/renderer", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@react-pdf/renderer")>();
+  return { ...actual, renderToBuffer: vi.fn(actual.renderToBuffer) };
+});
 
 const MOCK_REFERRAL_PDF_DATA: ReferralPdfData = {
   referral: {
@@ -103,9 +111,13 @@ it("renders a dental referral with the Khmer font and multiline notes", async ()
     patient,
     village,
     visitDate: consult.date,
+    partner: { name: "Actual Referral Hospital" },
     referral: {
+      ...MOCK_REFERRAL_PDF_DATA.referral,
       id: 1,
-      createdAt: null,
+      createdAt: new Date("2026-07-03T00:00:00Z"),
+      remarksAtBooth: "Bring the referral letter",
+      patientSummaryFromScreening: "Severe toothache",
       reason: "restorative",
       priority: "urgent",
       notes: "Review tooth.\nArrange follow-up.",
@@ -114,4 +126,21 @@ it("renders a dental referral with the Khmer font and multiline notes", async ()
   });
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
   expect(pdf.length).toBeGreaterThan(5000);
+  // Assert the actual document contents as well as successful rendering.
+  const calls = vi.mocked(renderToBuffer).mock.calls;
+  const document = calls[calls.length - 1][0];
+  const markup = renderToStaticMarkup(document);
+  for (const text of [
+    "03/07/2026",
+    "Actual Referral Hospital",
+    "Echocardiogram",
+    "Severe toothache",
+    "Bring the referral letter",
+    "Clinic Referred To",
+    "Class of Service",
+    "Guardians Contacted",
+  ]) {
+    expect(markup).toContain(text);
+  }
+  expect(markup).not.toContain("22/06/2026");
 });
