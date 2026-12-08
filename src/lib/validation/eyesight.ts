@@ -41,3 +41,18 @@ export const pinholeSchema = optionalField(
   PINHOLE_REGEX,
   "Must be VA notation (e.g. 6/9, 6/9+2, 6/9-3, 6/120), CF, HM, LP, NLP, or NI",
 );
+
+const lowVisionAnswersSchema = z.strictObject({
+  fingers: z.boolean().nullable(),
+  hand: z.boolean().nullable(),
+  light: z.boolean().nullable(),
+});
+
+export const lowVisionResultsSchema = z
+  .strictObject({
+    rightEyeDegree: lowVisionAnswersSchema.nullable().optional(),
+    leftEyeDegree: lowVisionAnswersSchema.nullable().optional(),
+    rightEyeDegreeAfterGlasses: lowVisionAnswersSchema.nullable().optional(),
+    leftEyeDegreeAfterGlasses: lowVisionAnswersSchema.nullable().optional(),
+  })
+  .optional();

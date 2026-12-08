@@ -1,4 +1,7 @@
+import type { LowVisionResults } from "@/lib/utils/lowVision";
+
 export type EyesightFormValues = {
+  lowVisionResults?: LowVisionResults | null;
   rightEyeDegreeAfterGlasses?: string | null;
   leftEyeDegreeAfterGlasses?: string | null;
 
@@ -15,6 +18,7 @@ export type EyesightFormValues = {
 
 /** Blank values for a visit without a saved eyesight record. */
 export const BLANK_EYESIGHT: EyesightFormValues = {
+  lowVisionResults: {},
   rightEyeDegreeAfterGlasses: "",
   leftEyeDegreeAfterGlasses: "",
 

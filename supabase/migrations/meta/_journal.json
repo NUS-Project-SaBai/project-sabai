@@ -330,6 +330,13 @@
       "when": 1796714749261,
       "tag": "0046_dental_referral_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796716955189,
+      "tag": "0047_independent_low_vision",
+      "breakpoints": true
     }
   ]
 }
