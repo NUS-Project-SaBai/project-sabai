@@ -14,8 +14,7 @@ import { Button } from "@/components/interactive/Button/Button";
 import FormSection from "@/components/interactive/inputs/FormSection";
 import { HeightWeightChart } from "@/components/vitals/HeightWeightChart";
 import {
-  classifyBloodPressure,
-  describeBloodPressureThreshold,
+  collectVitalClinicalFlags,
   hasLowHeightAndWeight,
 } from "@/lib/utils/vitals";
 import { calculateAge } from "@/lib/utils/patient";
@@ -66,20 +65,34 @@ export function VitalsForm({ visitId, visitDate, patient }: VitalsFormProps) {
   // Track input values typed by user
   const watchedSystolic = useWatch({ control, name: "systolic" });
   const watchedDiastolic = useWatch({ control, name: "diastolic" });
+  const watchedTemperature = useWatch({ control, name: "temperature" });
 
-  const systolicValue =
-    watchedSystolic === "" || watchedSystolic == null
-      ? null
-      : Number(watchedSystolic);
-  const diastolicValue =
-    watchedDiastolic === "" || watchedDiastolic == null
-      ? null
-      : Number(watchedDiastolic);
+  const clinicalFlags = collectVitalClinicalFlags({
+    systolic:
+      watchedSystolic === "" || watchedSystolic == null
+        ? null
+        : Number(watchedSystolic),
+    diastolic:
+      watchedDiastolic === "" || watchedDiastolic == null
+        ? null
+        : Number(watchedDiastolic),
+    temperature:
+      watchedTemperature === "" || watchedTemperature == null
+        ? null
+        : Number(watchedTemperature),
+    height: chartHeight,
+    weight: chartWeight,
+    dateOfBirth: patient.dateOfBirth,
+    gender: patient.gender,
+    asOf: new Date(visitDate),
+  });
 
-  const bloodPressureStatus =
-    systolicValue !== null && diastolicValue !== null
-      ? classifyBloodPressure(systolicValue, diastolicValue)
-      : null;
+  const bloodPressureFlags = clinicalFlags.filter((flag) =>
+    ["hypotension", "pre-htn", "htn"].includes(flag.id),
+  );
+  const otherClinicalFlags = clinicalFlags.filter(
+    (flag) => !["hypotension", "pre-htn", "htn"].includes(flag.id),
+  );
 
   const { data: vitalData, isLoading: vitalsLoading } =
     trpc.vitalsRouter.getByVisitId.useQuery(
@@ -178,6 +191,27 @@ export function VitalsForm({ visitId, visitDate, patient }: VitalsFormProps) {
               review these measurements.
             </div>
           )}
+          {otherClinicalFlags.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {otherClinicalFlags.map((flag) => (
+                <span
+                  key={flag.id}
+                  className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
+                    flag.severity === "warning"
+                      ? "bg-warning-subtle text-warning"
+                      : "bg-danger-subtle text-danger"
+                  }`}
+                  title={flag.detail}
+                >
+                  <HiExclamationTriangle
+                    aria-hidden="true"
+                    className="mr-1 h-4 w-4"
+                  />
+                  {flag.label}
+                </span>
+              ))}
+            </div>
+          )}
         </FormSection>
 
         {/* Growth chart: below Body Measurements on narrow screens, pinned in a
@@ -221,28 +255,25 @@ export function VitalsForm({ visitId, visitDate, patient }: VitalsFormProps) {
             <RHFInput name="heartRate" label="Heart Rate (BPM)" type="number" />
           </div>
 
-          {bloodPressureStatus && (
-            <div className="mt-4 flex items-center gap-2">
+          {bloodPressureFlags.map((flag) => (
+            <div key={flag.id} className="mt-4 flex items-center gap-2">
               <span
-                className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset
-                    ${
-                      bloodPressureStatus === "Pre-HTN"
-                        ? "bg-warning-subtle text-warning"
-                        : "bg-danger-subtle text-danger"
-                    }`}
+                className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
+                  flag.severity === "warning"
+                    ? "bg-warning-subtle text-warning"
+                    : "bg-danger-subtle text-danger"
+                }`}
               >
                 <HiExclamationTriangle
                   aria-hidden="true"
                   className="mr-1 h-4 w-4"
                 />
-                {bloodPressureStatus}
+                {flag.label}
               </span>
 
-              <span className="text-xs text-text-muted">
-                {describeBloodPressureThreshold(bloodPressureStatus)}
-              </span>
+              <span className="text-xs text-text-muted">{flag.detail}</span>
             </div>
-          )}
+          ))}
         </FormSection>
 
         {/* Blood & metabolic */}

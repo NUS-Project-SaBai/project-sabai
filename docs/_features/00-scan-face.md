@@ -75,13 +75,16 @@ are required.
 If the patient's date of birth indicates that they are under 18, the form also
 shows optional **Child Vitals** fields:
 
-- **Scoliosis:** Normal or Abnormal
+- **Scoliosis:** Yes or No (Yes means scoliosis is present)
 - **Pallor:** Yes or No
 - **Puberty:** the items shown depend on the selected **Gender**. Until a
   gender is selected, the section shows **Select a gender to screen for
   puberty.**
   - Male: **Voice Change** and **Pubarche (Pubic Hair Growth)**, each Yes or No
   - Female: **Menarche** and **Thelarche (Breast Development)**, each Yes or No
+
+These Yes/No answers are shown as clinical flags above vitals on the consults
+page for the registration visit.
 
 If a puberty item is set to **Yes**, an age field for it appears (for example,
 **Pubarche Age**). If entered, the age must be at least 1 and cannot exceed the

@@ -56,6 +56,17 @@ All fields are optional. The form is grouped into sections:
 - If no field has been changed since it was loaded, a "No form field changed!" message is shown and nothing is saved. 
 - On success a "Vitals saved successfully!" confirmation appears; on failure a "Failed to save vitals." message is shown. 
 
+## Clinical Flags
+
+While entering readings, the form flags:
+
+- **Hypotension** when systolic ≤ 90 mmHg or diastolic ≤ 60 mmHg
+- **Pre-HTN** / **HTN** using the existing high blood-pressure thresholds
+- **Fever** when temperature > 37.5 °C
+- **Low Height** / **Low Weight** when a paediatric measurement is below the CDC 3rd percentile for age and sex
+
+The same flags also appear above vitals on the consults page.
+
 ## Upcoming Features
 
 - Add field-level validation for physiologically plausible ranges (e.g range of values accepted for each fields, flag out abnormal fields)
