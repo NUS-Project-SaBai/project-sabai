@@ -101,9 +101,13 @@ export function VisitSummaryPanel({
         eyesight?.lowVisionResults?.rightEyeDegreeAfterGlasses,
       ],
       readings: [
-        eyesight?.rightEyeDegree,
+        eyesight?.lowVisionResults?.rightEyeDegree
+          ? null
+          : eyesight?.rightEyeDegree,
         eyesight?.rightEyePinhole,
-        eyesight?.rightEyeDegreeAfterGlasses,
+        eyesight?.lowVisionResults?.rightEyeDegreeAfterGlasses
+          ? null
+          : eyesight?.rightEyeDegreeAfterGlasses,
       ],
     },
     {
@@ -113,9 +117,13 @@ export function VisitSummaryPanel({
         eyesight?.lowVisionResults?.leftEyeDegreeAfterGlasses,
       ],
       readings: [
-        eyesight?.leftEyeDegree,
+        eyesight?.lowVisionResults?.leftEyeDegree
+          ? null
+          : eyesight?.leftEyeDegree,
         eyesight?.leftEyePinhole,
-        eyesight?.leftEyeDegreeAfterGlasses,
+        eyesight?.lowVisionResults?.leftEyeDegreeAfterGlasses
+          ? null
+          : eyesight?.leftEyeDegreeAfterGlasses,
       ],
     },
   ];
@@ -128,6 +136,9 @@ export function VisitSummaryPanel({
     readings.some((value) => value?.trim().toUpperCase() === "HM"),
   );
 
+  const noCfEyes = eyes.filter(({ answers }) =>
+    answers.some((answer) => answer?.fingers === false),
+  );
   const noHmEyes = eyes.filter(({ answers }) =>
     answers.some((answer) => answer?.hand === false),
   );
@@ -145,7 +156,10 @@ export function VisitSummaryPanel({
         patient={patient}
       />
 
-      {(nlpEyes.length > 0 || hmEyes.length > 0 || noHmEyes.length > 0) && (
+      {(nlpEyes.length > 0 ||
+        hmEyes.length > 0 ||
+        noHmEyes.length > 0 ||
+        noCfEyes.length > 0) && (
         <div
           role="alert"
           className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 font-semibold text-red-800"
@@ -154,6 +168,12 @@ export function VisitSummaryPanel({
             <p>
               No light perception (NLP):{" "}
               {nlpEyes.map(({ label }) => label).join(" and ")}.
+            </p>
+          )}
+          {noCfEyes.length > 0 && (
+            <p>
+              Unable to count fingers:{" "}
+              {noCfEyes.map(({ label }) => label).join(" and ")}.
             </p>
           )}
           {noHmEyes.length > 0 && (

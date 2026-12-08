@@ -13,8 +13,10 @@ import toast from "react-hot-toast";
 import { BLANK_EYESIGHT, EyesightFormValues } from "@/types/eyesight";
 import { SnellenGuide } from "@/components/vision/SnellenGuide";
 import {
+  ACUITY_FIELDS,
   legacyLowVisionAnswers,
   lowVisionAcuity,
+  needsLowVisionChecks,
   type AcuityField,
   type LowVisionAnswers,
 } from "@/lib/utils/lowVision";
@@ -119,7 +121,7 @@ function LowVisionControls({
   const value = useWatch({ control, name })?.trim().toUpperCase() ?? "";
   const results = useWatch({ control, name: "lowVisionResults" });
   const answers = results?.[name] ?? legacyLowVisionAnswers(value);
-  const disabled = value.startsWith("6/");
+  const disabled = value.startsWith("6/") && !needsLowVisionChecks(value);
   function record(check: keyof LowVisionAnswers, answer: boolean) {
     const updated = { ...answers, [check]: answer };
     setValue(
@@ -130,16 +132,20 @@ function LowVisionControls({
       },
       { shouldDirty: true },
     );
-    setValue(name, lowVisionAcuity(updated), {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
+    setValue(
+      name,
+      needsLowVisionChecks(value) ? value : lowVisionAcuity(updated),
+      {
+        shouldDirty: true,
+        shouldValidate: true,
+      },
+    );
   }
   return (
     <fieldset className="mt-3 space-y-2">
       <legend className="text-sm font-medium">{label}: low vision</legend>
       <p className="text-xs text-slate-600">
-        If the largest letter cannot be read, complete all three checks.
+        For 6/60, 6/120, or an unreadable top row, complete all three checks.
       </p>
       {(
         [
@@ -269,6 +275,28 @@ export function EyesightForm({ visitId }: { visitId: number }) {
     if (!isDirty) {
       toast.error("No form field changed!");
       return;
+    }
+
+    for (const field of ACUITY_FIELDS) {
+      if (!needsLowVisionChecks(data[field] ?? "")) continue;
+      const answers = data.lowVisionResults?.[field];
+      const previous = eyesightData?.lowVisionResults?.[field];
+      const checks = ["fingers", "hand", "light"] as const;
+      const changed =
+        data[field] !== eyesightData?.[field] ||
+        checks.some((check) => answers?.[check] !== previous?.[check]);
+      if (
+        changed &&
+        checks.some((check) => typeof answers?.[check] !== "boolean")
+      ) {
+        const label = EYE_SECTIONS.flatMap((section) => section.fields).find(
+          (item) => item.name === field,
+        )?.label;
+        toast.error(
+          `Complete counting fingers, hand movement, and light perception for ${label} before saving.`,
+        );
+        return;
+      }
     }
 
     const payload = { visitId, ...toEyesightPayload(data) };

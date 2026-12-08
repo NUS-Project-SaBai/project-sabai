@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { eyesight } from "@/db/schema";
@@ -8,7 +8,13 @@ import {
   pinholeSchema,
   lowVisionResultsSchema,
 } from "@/lib/validation/eyesight";
-import { ACUITY_FIELDS, lowVisionAcuity } from "@/lib/utils/lowVision";
+import {
+  ACUITY_FIELDS,
+  lowVisionAcuity,
+  needsLowVisionChecks,
+  LOW_VISION_SNELLEN_PATTERN,
+  type AcuityField,
+} from "@/lib/utils/lowVision";
 import { throwNotFound } from "@/server/utils/dbErrors";
 
 /**
@@ -68,13 +74,23 @@ function eyesightUpdate(
 ) {
   const data = { ...input };
   const answersToSave = { ...input.lowVisionResults };
+  const acuityUpdates: Partial<Record<AcuityField, string | SQL>> = {};
   for (const field of ACUITY_FIELDS) {
     const answers = input.lowVisionResults?.[field];
-    if (answers) data[field] = lowVisionAcuity(answers);
-    else if (input[field] !== undefined) answersToSave[field] = null;
+    if (answers) {
+      const measured = input[field];
+      if (needsLowVisionChecks(measured ?? ""))
+        acuityUpdates[field] = measured!;
+      else
+        acuityUpdates[field] =
+          measured === undefined
+            ? sql`case when ${eyesight[field]} ~* ${LOW_VISION_SNELLEN_PATTERN} then ${eyesight[field]} else ${lowVisionAcuity(answers)} end`
+            : lowVisionAcuity(answers);
+    } else if (input[field] !== undefined) answersToSave[field] = null;
   }
   return {
     ...data,
+    ...acuityUpdates,
     lowVisionResults:
       Object.keys(answersToSave).length === 0
         ? undefined
@@ -95,7 +111,8 @@ export const eyesightRouter = router({
       const insertData = { ...input };
       for (const field of ACUITY_FIELDS) {
         const answers = input.lowVisionResults?.[field];
-        if (answers) insertData[field] = lowVisionAcuity(answers);
+        if (answers && !needsLowVisionChecks(input[field] ?? ""))
+          insertData[field] = lowVisionAcuity(answers);
       }
       const [eyesightRecord] = await db
         .insert(eyesight)

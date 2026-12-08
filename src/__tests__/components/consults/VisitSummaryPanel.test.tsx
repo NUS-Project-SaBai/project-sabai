@@ -164,3 +164,66 @@ it("flags independent No HM and NLP answers even when the acuity is CF", () => {
     "No hand movement detected: Right eye.",
   );
 });
+
+it.each([
+  [
+    "6/60",
+    { fingers: false, hand: true, light: true },
+    "Unable to count fingers",
+    ["No hand movement", "No light perception", "Hand movement only"],
+  ],
+  [
+    "6/120",
+    { fingers: true, hand: false, light: true },
+    "No hand movement",
+    ["Unable to count fingers", "No light perception", "Hand movement only"],
+  ],
+  [
+    "6/60-1",
+    { fingers: true, hand: true, light: false },
+    "No light perception",
+    ["Unable to count fingers", "No hand movement", "Hand movement only"],
+  ],
+] as const)(
+  "flags only failed checks for %s",
+  (reading, answers, failed, passing) => {
+    visionQuery.mockReturnValue({
+      data: {
+        rightEyeDegree: reading,
+        lowVisionResults: { rightEyeDegree: answers },
+      },
+      isLoading: false,
+    });
+    render(
+      <VisitSummaryPanel
+        visitId={1}
+        visitDate="2026-12-08"
+        patient={{ dateOfBirth: new Date("2010-01-01"), gender: "female" }}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(failed);
+    for (const text of passing)
+      expect(screen.getByRole("alert")).not.toHaveTextContent(text);
+  },
+);
+
+it.each([
+  { fingers: true, hand: true, light: true },
+  { fingers: null, hand: null, light: null },
+])("does not flag passed or unperformed independent checks %j", (answers) => {
+  visionQuery.mockReturnValue({
+    data: {
+      rightEyeDegree: "6/120",
+      lowVisionResults: { rightEyeDegree: answers },
+    },
+    isLoading: false,
+  });
+  render(
+    <VisitSummaryPanel
+      visitId={1}
+      visitDate="2026-12-08"
+      patient={{ dateOfBirth: new Date("2010-01-01"), gender: "female" }}
+    />,
+  );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});

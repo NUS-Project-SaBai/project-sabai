@@ -1,6 +1,7 @@
 import {
   BLANK_LOW_VISION,
   lowVisionAcuity,
+  needsLowVisionChecks,
   type LowVisionAnswers,
 } from "./lowVision";
 
@@ -201,12 +202,19 @@ export function guideAdvance(state: GuideState, event: GuideEvent): GuideState {
         const value = event.value.trim().toUpperCase();
         // A fresh reading replaces any pinhole value taken on an earlier pass.
         return {
-          step: afterAcuity(eye, value),
+          step: needsLowVisionChecks(value)
+            ? { kind: "fingers", eye }
+            : afterAcuity(eye, value),
           results: {
             ...results,
             [acuityKey(eye)]: value,
             [pinholeKey(eye)]: "",
-            lowVision: { ...results.lowVision, [eye]: null },
+            lowVision: {
+              ...results.lowVision,
+              [eye]: needsLowVisionChecks(value)
+                ? { ...BLANK_LOW_VISION }
+                : null,
+            },
           },
         };
       }
@@ -243,10 +251,14 @@ export function guideAdvance(state: GuideState, event: GuideEvent): GuideState {
             ? { kind: "hand", eye: step.eye }
             : step.kind === "hand"
               ? { kind: "light", eye: step.eye }
-              : afterEye(step.eye),
+              : afterAcuity(step.eye, results[acuityKey(step.eye)]),
         results: {
           ...results,
-          [acuityKey(step.eye)]: lowVisionAcuity(answers),
+          [acuityKey(step.eye)]: needsLowVisionChecks(
+            results[acuityKey(step.eye)],
+          )
+            ? results[acuityKey(step.eye)]
+            : lowVisionAcuity(answers),
           lowVision: { ...results.lowVision, [step.eye]: answers },
         },
       };

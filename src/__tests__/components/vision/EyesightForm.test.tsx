@@ -844,4 +844,129 @@ describe("EyesightForm", () => {
       ).getByRole("button", { name: "No" }),
     ).toHaveAttribute("aria-pressed", "true");
   });
+  test.each([
+    ["6/60", false],
+    ["6/120", false],
+    ["6/60", true],
+    ["6/120", true],
+  ])(
+    "collects all checks at %s with after-glasses=%s and saves the Snellen reading",
+    async (reading, afterGlasses) => {
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+      renderForm();
+      await user.click(
+        screen.getByRole("button", {
+          name: afterGlasses ? "Guided test after glasses" : "Guided test",
+        }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Start with the right eye" }),
+      );
+      for (const eye of ["Right", "Left"]) {
+        await user.click(
+          screen.getByRole("button", { name: `Line ${reading}` }),
+        );
+        await user.click(
+          screen.getByRole("button", {
+            name: `Record ${reading}`,
+          }),
+        );
+        expect(
+          screen.getByRole("heading", { name: `${eye} eye: Counting fingers` }),
+        ).toBeInTheDocument();
+        await user.click(
+          screen.getByRole("button", { name: "Yes, check hand movement" }),
+        );
+        expect(
+          screen.getByRole("heading", { name: `${eye} eye: Hand movement` }),
+        ).toBeInTheDocument();
+        await user.click(
+          screen.getByRole("button", { name: "No, check light perception" }),
+        );
+        await user.click(
+          screen.getByRole("button", { name: "Yes, light perceived" }),
+        );
+        if (!afterGlasses)
+          await user.click(
+            screen.getByRole("button", { name: "Skip pinhole" }),
+          );
+      }
+      await user.click(
+        screen.getByRole("button", { name: "Fill in the form" }),
+      );
+      const field = afterGlasses
+        ? "Right Eye After Glasses"
+        : "Right Eye Degree";
+      expect(screen.getByLabelText(field, { exact: true })).toHaveValue(
+        reading,
+      );
+      const group = within(
+        screen.getByRole("group", { name: `${field}: low vision` }),
+      );
+      expect(
+        within(
+          group.getByRole("group", { name: "Counting fingers" }),
+        ).getByRole("button", { name: "Yes" }),
+      ).toBeEnabled();
+      await user.click(screen.getByRole("button", { name: "Save Records" }));
+      const name = afterGlasses
+        ? "rightEyeDegreeAfterGlasses"
+        : "rightEyeDegree";
+      expect(createMutate.mock.calls[0][0]).toMatchObject({
+        [name]: reading,
+        lowVisionResults: {
+          [name]: { fingers: true, hand: false, light: true },
+        },
+      });
+    },
+  );
+  test("requires all three checks for a newly entered poor Snellen reading", async () => {
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(
+      screen.getByLabelText("Right Eye Degree", { exact: true }),
+      "6/60",
+    );
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(createMutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Complete counting fingers, hand movement, and light perception",
+    );
+    const eye = within(
+      screen.getByRole("group", { name: "Right Eye Degree: low vision" }),
+    );
+    for (const check of [
+      "Counting fingers",
+      "Hand movement",
+      "Light perception",
+    ]) {
+      await user.click(
+        within(eye.getByRole("group", { name: check })).getByRole("button", {
+          name: "Yes",
+        }),
+      );
+    }
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(createMutate).toHaveBeenCalledOnce();
+  });
+
+  test("allows comments on an unchanged legacy poor Snellen record", async () => {
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: { id: 7, visitId: VISIT_ID, rightEyeDegree: "6/120" },
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(screen.getByLabelText("Comments"), "Reviewed");
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(updateMutate).toHaveBeenCalledOnce();
+  });
 });

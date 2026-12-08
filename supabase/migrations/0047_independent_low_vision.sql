@@ -1,0 +1,1 @@
+ALTER TABLE "eyesight" ADD COLUMN "low_vision_results" jsonb;

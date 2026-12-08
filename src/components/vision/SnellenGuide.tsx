@@ -109,8 +109,16 @@ function LowVisionReview({ answers }: { answers?: LowVisionAnswers | null }) {
   if (!answers) return null;
   return (
     <span className="block text-xs font-normal">
-      CF: {answers.fingers ? "Yes" : "No"} · HM: {answers.hand ? "Yes" : "No"} ·
-      LP: {answers.light ? "Yes" : "No"}
+      CF:{" "}
+      {answers.fingers === null
+        ? "Not recorded"
+        : answers.fingers
+          ? "Yes"
+          : "No"}{" "}
+      · HM:{" "}
+      {answers.hand === null ? "Not recorded" : answers.hand ? "Yes" : "No"} ·
+      LP:{" "}
+      {answers.light === null ? "Not recorded" : answers.light ? "Yes" : "No"}
     </span>
   );
 }

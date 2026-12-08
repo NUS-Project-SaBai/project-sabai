@@ -44,3 +44,9 @@ export function legacyLowVisionAnswers(acuity: string): LowVisionAnswers {
       return { ...BLANK_LOW_VISION };
   }
 }
+
+/** These chart readings require all three additional independent checks. */
+export const LOW_VISION_SNELLEN_PATTERN = "^6/(60|120)([+-][0-9]{1,2})?$";
+export function needsLowVisionChecks(value: string): boolean {
+  return new RegExp(LOW_VISION_SNELLEN_PATTERN, "i").test(value.trim());
+}

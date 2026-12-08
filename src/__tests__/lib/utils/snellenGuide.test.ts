@@ -162,6 +162,31 @@ describe("guide state machine", () => {
     },
   );
 
+  it.each(["6/60", "6/120", "6/60+1", "6/60-1", "6/120+1", "6/120-1"])(
+    "requires all checks for %s in each eye while preserving the chart reading",
+    (reading) => {
+      let state = run({ type: "start" });
+      for (const eye of ["right", "left"] as const) {
+        state = guideAdvance(state, { type: "read", value: reading });
+        expect(state.step).toEqual({ kind: "fingers", eye });
+        state = guideAdvance(state, { type: "answer", yes: true });
+        expect(state.step).toEqual({ kind: "hand", eye });
+        state = guideAdvance(state, { type: "answer", yes: true });
+        expect(state.step).toEqual({ kind: "light", eye });
+        state = guideAdvance(state, { type: "answer", yes: false });
+        expect(state.results[`${eye}EyeDegree`]).toBe(reading);
+        expect(state.results.lowVision?.[eye]).toEqual({
+          fingers: true,
+          hand: true,
+          light: false,
+        });
+        expect(state.step).toEqual({ kind: "pinhole", eye });
+        state = guideAdvance(state, { type: "skip" });
+      }
+      expect(state.step).toEqual({ kind: "review" });
+    },
+  );
+
   it("leaves a skipped eye blank", () => {
     const state = run(
       { type: "start" },

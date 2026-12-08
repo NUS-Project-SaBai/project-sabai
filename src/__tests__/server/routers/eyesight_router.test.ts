@@ -113,6 +113,44 @@ describe("eyesightRouter independent low-vision answers", () => {
     });
   });
 
+  it.each(["6/60", "6/120", "6/60-1", "6/120+1"])(
+    "preserves %s during create, upsert, and answer-only partial updates",
+    async (reading) => {
+      const created = await caller.eyesightRouter.create({
+        visitId,
+        rightEyeDegree: reading,
+        leftEyeDegreeAfterGlasses: reading,
+        lowVisionResults: {
+          rightEyeDegree: right,
+          leftEyeDegreeAfterGlasses: left,
+        },
+      });
+      expect(created.rightEyeDegree).toBe(reading);
+      expect(created.leftEyeDegreeAfterGlasses).toBe(reading);
+      await caller.eyesightRouter.create({
+        visitId,
+        lowVisionResults: { rightEyeDegree: left },
+      });
+      await caller.eyesightRouter.updateByVisitId({
+        visitId,
+        lowVisionResults: { rightEyeDegree: right },
+      });
+      await caller.eyesightRouter.update({
+        id: created.id,
+        lowVisionResults: { leftEyeDegreeAfterGlasses: right },
+      });
+      const saved = await caller.eyesightRouter.getByVisitId({ visitId });
+      expect(saved).toMatchObject({
+        rightEyeDegree: reading,
+        leftEyeDegreeAfterGlasses: reading,
+        lowVisionResults: {
+          rightEyeDegree: right,
+          leftEyeDegreeAfterGlasses: right,
+        },
+      });
+    },
+  );
+
   it("keeps legacy codes when no independent answers were recorded", async () => {
     const created = await caller.eyesightRouter.create({
       visitId,
