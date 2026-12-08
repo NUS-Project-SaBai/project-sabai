@@ -128,6 +128,9 @@ export function formatReading(denominator: number, modifier = 0): string {
  * next line (`plus`). Half or more of a line read is a pass → `6/n-i` (just
  * passing is −⌊n/2⌋, e.g. 6/9-3); half or fewer on the next line is a fail →
  * extras on this line as `6/n+i`. The two never overlap.
+ *
+ * 6/7.5 is an exception: the clinic records just-passing as −4 even though the
+ * drawn line has 7 E's (⌊7/2⌋ would only allow −3).
  */
 export function modifierLimits(denominator: number): {
   minus: number;
@@ -140,7 +143,7 @@ export function modifierLimits(denominator: number): {
   if (!line) return { minus: 0, plus: 0 };
   const next = CHART_LINES[index + 1];
   return {
-    minus: Math.floor(line.directions.length / 2),
+    minus: denominator === 7.5 ? 4 : Math.floor(line.directions.length / 2),
     plus: next ? Math.floor(next.directions.length / 2) : 0,
   };
 }

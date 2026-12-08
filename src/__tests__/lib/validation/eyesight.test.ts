@@ -16,6 +16,7 @@ describe("visualAcuitySchema", () => {
     "6/9+2", // passed 6/9, read 2 letters of the next line
     "6/9-2", // missed 2 letters on the 6/9 line
     "6/9-3", // just passing: missed half the letters on the 6/9 line
+    "6/7.5-4", // just passing on the 6/7.5 line (clinic allows −4)
     "6/6-3", // just passing on the 6/6 line
     "CF",
     "HM",
