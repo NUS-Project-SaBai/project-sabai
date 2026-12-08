@@ -14,6 +14,10 @@ jobs:
       url: ${{ steps.deploy.outputs.url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history + tags so next.config can resolve git describe / tags
+          # into the sidebar version label at build time.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
