@@ -1,9 +1,17 @@
 import { z } from "zod";
-import { eq, desc, inArray } from "drizzle-orm";
+import { eq, desc, asc, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
 import { consults, diagnosis } from "@/db/schema/consults";
+import {
+  medicationActiveIngredients,
+  medicationBrands,
+  medicationStock,
+  orderItems,
+  orders,
+} from "@/db/schema/pharmacy";
+import { referrals } from "@/db/schema/referrals";
 import { withUserTransaction } from "@/db/withUserTransaction";
 import { createOrderInTransaction } from "@/server/utils/createOrder";
 import { insertReferral } from "@/server/utils/createReferral";
@@ -13,6 +21,28 @@ import {
   updateConsultInput,
 } from "@/server/schemas/consults";
 import { throwNotFound } from "@/server/utils/dbErrors";
+
+/** Medicine name/unit for each order, via its reserved stock rows. */
+function fetchOrderMedications(orderIds: number[]) {
+  return db
+    .select({
+      orderId: orderItems.orderId,
+      activeIngredientName: medicationActiveIngredients.name,
+      unitOfMeasurement: medicationActiveIngredients.unitOfMeasurement,
+    })
+    .from(orderItems)
+    .innerJoin(medicationStock, eq(orderItems.stockId, medicationStock.id))
+    .innerJoin(
+      medicationBrands,
+      eq(medicationStock.medicationBrandId, medicationBrands.id),
+    )
+    .innerJoin(
+      medicationActiveIngredients,
+      eq(medicationBrands.activeIngredientId, medicationActiveIngredients.id),
+    )
+    .where(inArray(orderItems.orderId, orderIds))
+    .orderBy(asc(orderItems.orderId), asc(medicationStock.id));
+}
 
 export const consultsRouter = router({
   /**
@@ -72,7 +102,9 @@ export const consultsRouter = router({
 
   /**
    * Retrieves all consults for a visit, most recent first. Each consult
-   * carries `isAuthor` so the UI can block editing by other doctors.
+   * carries diagnoses, orders (prescriptions), referrals, and `isAuthor`
+   * so the UI can show history and block editing by other doctors.
+   * Orders and referrals are read-only in the previous-consults view.
    */
   getByVisitId: protectedProcedure
     .input(z.object({ visitId: z.number().int().positive() }))
@@ -84,17 +116,73 @@ export const consultsRouter = router({
         .orderBy(desc(consults.date));
 
       const ids = rows.map((c) => c.id);
-      const diagnoses = ids.length
-        ? await db
-            .select()
-            .from(diagnosis)
-            .where(inArray(diagnosis.consultId, ids))
-        : [];
+      if (ids.length === 0) {
+        return [];
+      }
+
+      const [diagnoses, orderRows, referralRows] = await Promise.all([
+        db.select().from(diagnosis).where(inArray(diagnosis.consultId, ids)),
+        db
+          .select({
+            id: orders.id,
+            consultId: orders.consultId,
+            quantity: orders.quantity,
+            dosageInstructions: orders.dosageInstructions,
+            status: orders.status,
+          })
+          .from(orders)
+          .where(inArray(orders.consultId, ids))
+          .orderBy(asc(orders.id)),
+        db
+          .select({
+            id: referrals.id,
+            consultId: referrals.consultId,
+            referredFor: referrals.referredFor,
+            referralSummary: referrals.referralSummary,
+            referralNotes: referrals.referralNotes,
+            referralState: referrals.referralState,
+          })
+          .from(referrals)
+          .where(inArray(referrals.consultId, ids))
+          .orderBy(asc(referrals.id)),
+      ]);
+
+      const orderIds = orderRows.map((order) => order.id);
+      const medicationRows =
+        orderIds.length > 0 ? await fetchOrderMedications(orderIds) : [];
+
+      // One order can reserve several stock rows of the same ingredient;
+      // keep the first name/unit seen per order.
+      const medicationByOrderId = new Map<
+        number,
+        { activeIngredientName: string; unitOfMeasurement: string }
+      >();
+      for (const row of medicationRows) {
+        if (!medicationByOrderId.has(row.orderId)) {
+          medicationByOrderId.set(row.orderId, {
+            activeIngredientName: row.activeIngredientName,
+            unitOfMeasurement: row.unitOfMeasurement,
+          });
+        }
+      }
 
       return rows.map((consult) => ({
         ...consult,
         isAuthor: consult.doctorId === ctx.appUser.id,
         diagnoses: diagnoses.filter((d) => d.consultId === consult.id),
+        orders: orderRows
+          .filter((order) => order.consultId === consult.id)
+          .map((order) => {
+            const medication = medicationByOrderId.get(order.id);
+            return {
+              ...order,
+              activeIngredientName: medication?.activeIngredientName ?? null,
+              unitOfMeasurement: medication?.unitOfMeasurement ?? null,
+            };
+          }),
+        referrals: referralRows.filter(
+          (referral) => referral.consultId === consult.id,
+        ),
       }));
     }),
 

@@ -264,10 +264,9 @@ test("renders every dental history question with its options", () => {
     "Tooth sensitivity": ["Yes", "No"],
     "Bleeding gums": ["Yes", "No"],
     "Brushing frequency": [
-      "Once",
-      "Twice",
-      "3+ times",
-      "Occasionally",
+      "More than twice a day",
+      "Once a day",
+      "Less than once a day",
       "Never",
     ],
     "Fluoride toothpaste": ["Yes", "No", "Unknown"],
@@ -456,7 +455,7 @@ test("loads each visit's saved record when switching visits and discards unsaved
       id: 1,
       visitId: latest.id,
       toothache: true,
-      brushingFrequency: "twice",
+      brushingFrequency: "once a day",
       otherDentalHistory: "Braces",
       chiefComplaint: "Pain in lower left molar",
       calculus: true,
@@ -474,7 +473,7 @@ test("loads each visit's saved record when switching visits and discards unsaved
   const olderDate = formatVisitDate(older.date);
 
   await waitFor(() => expect(radio("Toothache", "Yes")).toBeChecked());
-  expect(radio("Brushing frequency", "Twice")).toBeChecked();
+  expect(radio("Brushing frequency", "Once a day")).toBeChecked();
   expect(otherHistoryInput()).toHaveValue("Braces");
   expect(chiefComplaintInput()).toHaveValue("Pain in lower left molar");
   expect(radio("Calculus", "Present")).toBeChecked();
@@ -493,7 +492,7 @@ test("loads each visit's saved record when switching visits and discards unsaved
   );
   expect(dentalQuery).toHaveBeenLastCalledWith({ visitId: older.id });
   expect(radio("Toothache", "No")).toBeChecked();
-  expect(radio("Brushing frequency", "Twice")).not.toBeChecked();
+  expect(radio("Brushing frequency", "Once a day")).not.toBeChecked();
   expect(radio("Bleeding gums", "Yes")).not.toBeChecked();
   expect(otherHistoryInput()).toHaveValue("");
   expect(chiefComplaintInput()).toHaveValue("");
@@ -521,7 +520,7 @@ test("creates a record for a visit without one, sending unanswered fields as nul
   );
 
   await user.click(radio("Toothache", "Yes"));
-  await user.click(radio("Brushing frequency", "3+ times"));
+  await user.click(radio("Brushing frequency", "More than twice a day"));
   await user.type(otherHistoryInput(), "  Braces  ");
   await user.type(chiefComplaintInput(), "  Bleeding when brushing  ");
   await user.click(radio("Lymphadenopathy", "Not assessed"));
@@ -551,7 +550,7 @@ test("creates a record for a visit without one, sending unanswered fields as nul
     currentToothache: null,
     toothSensitivity: null,
     bleedingGums: null,
-    brushingFrequency: "3+ times",
+    brushingFrequency: "more than twice a day",
     fluorideToothpaste: null,
     sugarConsumption: null,
     otherDentalHistory: "Braces",
@@ -595,7 +594,7 @@ test("creates a record for a visit without one, sending unanswered fields as nul
     id: 5,
     visitId: latest.id,
     toothache: true,
-    brushingFrequency: "3+ times",
+    brushingFrequency: "more than twice a day",
     otherDentalHistory: "Braces",
     chiefComplaint: "Bleeding when brushing",
   });

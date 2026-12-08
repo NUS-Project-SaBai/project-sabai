@@ -99,6 +99,70 @@ function ConsultCard({ consult, editingId, onEdit }: ConsultCardProps) {
 
       <Field label="Plan" value={consult.treatmentPlan} />
       <Field label="Remarks" value={consult.remarks} />
+
+      {consult.orders.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            Orders
+          </p>
+          <ul className="mt-1 space-y-2">
+            {consult.orders.map((order) => {
+              const medication =
+                order.activeIngredientName ?? "Unknown medication";
+              const unit = order.unitOfMeasurement
+                ? ` ${order.unitOfMeasurement}`
+                : "";
+
+              return (
+                <li
+                  key={order.id}
+                  className="break-words text-sm text-slate-700"
+                >
+                  <p>
+                    <span className="font-medium">{medication}</span>
+                    {" — "}
+                    Qty: {order.quantity}
+                    {unit}
+                    {" · "}
+                    {order.status}
+                  </p>
+                  <p className="text-slate-600">{order.dosageInstructions}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {consult.referrals.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            Referral
+          </p>
+          <ul className="mt-1 space-y-2">
+            {consult.referrals.map((referral) => (
+              <li
+                key={referral.id}
+                className="break-words text-sm text-slate-700"
+              >
+                <p>
+                  <span className="font-medium">{referral.referredFor}</span>
+                  {" · "}
+                  {referral.referralState}
+                </p>
+                {referral.referralSummary ? (
+                  <p className="text-slate-600">{referral.referralSummary}</p>
+                ) : null}
+                {referral.referralNotes ? (
+                  <p className="whitespace-pre-wrap text-slate-600">
+                    {referral.referralNotes}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </article>
   );
 }
