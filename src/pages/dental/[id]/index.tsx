@@ -3,6 +3,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import { DentalConsultationForm } from "@/components/dental/DentalConsultationForm";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
+import { PatientPageHeading } from "@/components/patient/PatientPageHeading";
 import { formatPatientNameWithId } from "@/lib/utils/patient";
 import { VisitScopedPatientPage } from "@/components/visits/VisitScopedPatientPage";
 
@@ -16,25 +17,26 @@ export default function PatientDentalPage() {
       patientId={Number(id)}
       autoSelect="first"
       emptyVisitsMessage="No visits found for this patient. Please create a visit first."
-      header={(patient) => (
-        <>
-          <Breadcrumbs
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Dental", href: "/dental" },
-              {
-                label: `Dental - ${formatPatientNameWithId(patient.id, patient.name)}`,
-              },
-            ]}
-          />
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-slate-900">
-              Patient Dental -{" "}
-              {formatPatientNameWithId(patient.id, patient.name)}
-            </h1>
-          </div>
-        </>
-      )}
+      header={(patient) => {
+        const patientLabel = formatPatientNameWithId(patient.id, patient.name);
+
+        return (
+          <>
+            <Breadcrumbs
+              items={[
+                { label: "Home", href: "/" },
+                { label: "Dental", href: "/dental" },
+                { label: `Dental - ${patientLabel}` },
+              ]}
+            />
+            <PatientPageHeading
+              pictureUrl={patient.patientImageUrl}
+              patientName={patient.name}
+              title={`Patient Dental - ${patientLabel}`}
+            />
+          </>
+        );
+      }}
     >
       {(patient, selectedVisit) =>
         selectedVisit ? (
