@@ -9,7 +9,11 @@ import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { paths } from "@/utils/paths";
-import { calculateAge, formatPatientId } from "@/lib/utils/patient";
+import {
+  calculateAge,
+  formatPatientId,
+  formatPatientNameWithId,
+} from "@/lib/utils/patient";
 import { genderDropdown } from "@/types/patient";
 import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
 
@@ -107,7 +111,7 @@ export default function PatientPage() {
           items={[
             { label: "Home", href: paths.home() },
             { label: "Patients", href: paths.patient() },
-            { label: patient.name },
+            { label: formatPatientNameWithId(patient.id, patient.name) },
           ]}
         />
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
@@ -120,7 +124,7 @@ export default function PatientPage() {
             />
             <div className="flex-1">
               <h1 className="text-2xl font-semibold text-slate-900">
-                {patient.name}
+                {formatPatientNameWithId(patient.id, patient.name)}
               </h1>
               <p className="text-slate-600">
                 {ageYears} yrs • {genderLabel}

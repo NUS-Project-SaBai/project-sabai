@@ -5,7 +5,7 @@ import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { EyesightForm } from "@/components/vision/EyesightForm";
 import { EyesightFormValues } from "@/types/eyesight";
-import { formatPatientId } from "@/lib/utils/patient";
+import { formatPatientNameWithId } from "@/lib/utils/patient";
 import {
   VisitPlaceholder,
   VisitScopedPatientPage,
@@ -26,18 +26,18 @@ function UpdateVisionPage() {
             items={[
               { label: "Home", href: "/" },
               { label: "Vision", href: "/vision" },
-              { label: `Update Vision — ${patient.name}` },
+              {
+                label: `Update Vision — ${formatPatientNameWithId(patient.id, patient.name)}`,
+              },
             ]}
           />
 
           <div className="flex justify-between items-center mb-8">
             <div>
               <h1 className="text-3xl font-bold text-slate-900">
-                Update Vision — {patient.name}
+                Update Vision —{" "}
+                {formatPatientNameWithId(patient.id, patient.name)}
               </h1>
-              <p className="mt-2 text-slate-600">
-                Patient ID: {formatPatientId(patient.id)}
-              </p>
             </div>
           </div>
         </>

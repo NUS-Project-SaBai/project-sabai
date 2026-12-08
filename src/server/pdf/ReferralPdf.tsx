@@ -10,7 +10,11 @@ import {
   renderToBuffer,
 } from "@react-pdf/renderer";
 import type { RouterOutput } from "@/utils/trpc";
-import { calculateAge, formatPatientCode } from "@/lib/utils/patient";
+import {
+  calculateAge,
+  formatPatientCode,
+  formatPatientNameWithId,
+} from "@/lib/utils/patient";
 import { formatDate } from "@/lib/utils/date";
 import { capitalise } from "@/lib/utils/string";
 import { REFERRAL_SERVICE_CLASS_LABELS } from "@/lib/constants/referralServiceClasses";
@@ -199,7 +203,10 @@ function ReferralPdf({ data }: { data: ReferralPdfData }) {
 
         {/* Labels and section names follow the referral and consult pages. */}
         <SectionTitle>Patient Details</SectionTitle>
-        <Field label="Name" value={patient.name} />
+        <Field
+          label="Name"
+          value={formatPatientNameWithId(patient.id, patient.name)}
+        />
         <Field label="Patient ID" value={patientCode} />
         <Field label="Village" value={village.name} />
         <Field label="Gender" value={gender} />

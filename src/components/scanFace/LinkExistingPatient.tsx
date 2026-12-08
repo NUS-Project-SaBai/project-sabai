@@ -6,7 +6,7 @@ import { PatientPhoto } from "@/components/PatientPhoto";
 import { trpc } from "@/utils/trpc";
 import { Mode } from "@/types/scan";
 import useDebounce from "@/hooks/useDebounce";
-import { formatPatientId } from "@/lib/utils/patient";
+import { formatPatientId, formatPatientNameWithId } from "@/lib/utils/patient";
 import { createPatientSearch } from "@/lib/utils/patient-search";
 import { useRecentVisitGuard } from "./useRecentVisitGuard";
 import DuplicateVisitModal from "./DuplicateVisitModal";
@@ -146,7 +146,7 @@ export default function LinkExistingPatient({
               />
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-slate-900">
-                  {patient.name}
+                  {formatPatientNameWithId(patient.id, patient.name)}
                 </p>
                 <p className="text-xs text-slate-500">
                   {`ID: ${formatPatientId(patient.id)}${

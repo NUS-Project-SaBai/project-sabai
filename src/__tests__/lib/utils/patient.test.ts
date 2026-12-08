@@ -1,6 +1,7 @@
 import {
   formatPatientCode,
   formatPatientId,
+  formatPatientNameWithId,
   calculateAge,
 } from "@/lib/utils/patient";
 
@@ -18,6 +19,12 @@ describe("formatPatientId", () => {
 describe("formatPatientCode", () => {
   it("prefixes the village code when present", () => {
     expect(formatPatientCode("PC", 12)).toBe("PC0012");
+  });
+});
+
+describe("formatPatientNameWithId", () => {
+  it("appends the padded id in parentheses", () => {
+    expect(formatPatientNameWithId(12, "Alice Tan")).toBe("Alice Tan (0012)");
   });
 });
 

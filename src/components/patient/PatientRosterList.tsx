@@ -6,6 +6,7 @@ import QueryStateView from "@/components/interactive/QueryStateView";
 import TableCell from "@/components/TableCell";
 import TableHeader from "@/components/TableHeader";
 import TableRow from "@/components/TableRow";
+import { formatPatientNameWithId } from "@/lib/utils/patient";
 import { trpc } from "@/utils/trpc";
 import type {
   PatientsRouterListWithLatestVisitItem,
@@ -82,7 +83,7 @@ export default function PatientRosterList({
                 id={patient.id}
               />
             }
-            name={patient.name}
+            name={formatPatientNameWithId(patient.id, patient.name)}
           >
             {renderCardExtras?.(patient)}
             {action(patient)}
@@ -116,7 +117,7 @@ export default function PatientRosterList({
                 )}
                 <TableCell>
                   <span className="text-sm font-medium text-slate-900">
-                    {patient.name}
+                    {formatPatientNameWithId(patient.id, patient.name)}
                   </span>
                 </TableCell>
                 {extraColumns.map((column) => (

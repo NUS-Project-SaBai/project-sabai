@@ -100,7 +100,7 @@ describe("PatientTopMenuLayout search", () => {
       isRefetching: false,
     });
     rerender(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
-    expect(screen.getByText(patient.name)).toBeInTheDocument();
+    expect(screen.getByText("Somchai Phuket (0001)")).toBeInTheDocument();
 
     mockPatientsResult({
       data: [{ ...patient, name: "Nok" }],
@@ -108,18 +108,18 @@ describe("PatientTopMenuLayout search", () => {
       isRefetching: false,
     });
     rerender(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
-    expect(screen.queryByText(patient.name)).not.toBeInTheDocument();
+    expect(screen.queryByText("Somchai Phuket (0001)")).not.toBeInTheDocument();
     expect(screen.getByText("No matching patients found.")).toBeInTheDocument();
 
     searchFor("PC0002");
-    expect(screen.getByText("Nok")).toBeInTheDocument();
+    expect(screen.getByText("Nok (0001)")).toBeInTheDocument();
     mockPatientsResult({
       data: [],
       isLoading: false,
       isRefetching: false,
     });
     rerender(<PatientTopMenuLayout>Page content</PatientTopMenuLayout>);
-    expect(screen.queryByText("Nok")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nok (0001)")).not.toBeInTheDocument();
     expect(screen.getByText("No matching patients found.")).toBeInTheDocument();
   });
 

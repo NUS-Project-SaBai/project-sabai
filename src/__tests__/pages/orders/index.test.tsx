@@ -204,7 +204,7 @@ describe("OrdersPage", () => {
     const row = within(getBodyRows()[0]);
 
     expect(row.getByText("TT0001")).toBeInTheDocument();
-    expect(row.getByText("Alice Tan")).toBeInTheDocument();
+    expect(row.getByText("Alice Tan (0001)")).toBeInTheDocument();
 
     expect(row.getByText("Diagnosis 1")).toBeInTheDocument();
     expect(row.getByText("Category: Musculoskeletal")).toBeInTheDocument();
@@ -318,13 +318,13 @@ describe("OrdersPage", () => {
       const rows = getBodyRows();
       expect(rows).toHaveLength(3);
 
-      expect(within(rows[0]).getByText("Alice Tan")).toBeInTheDocument();
+      expect(within(rows[0]).getByText("Alice Tan (0001)")).toBeInTheDocument();
       expect(within(rows[0]).getByText(/7 October 2026/)).toBeInTheDocument();
 
-      expect(within(rows[1]).getByText("Bob Lim")).toBeInTheDocument();
+      expect(within(rows[1]).getByText("Bob Lim (0002)")).toBeInTheDocument();
       expect(within(rows[1]).getByText(/10 October 2026/)).toBeInTheDocument();
 
-      expect(within(rows[2]).getByText("Alice Tan")).toBeInTheDocument();
+      expect(within(rows[2]).getByText("Alice Tan (0001)")).toBeInTheDocument();
       expect(within(rows[2]).getByText(/14 October 2026/)).toBeInTheDocument();
     });
 
@@ -333,7 +333,7 @@ describe("OrdersPage", () => {
       await screen.findByRole("table");
 
       const aliceRows = getBodyRows().filter((row) =>
-        within(row).queryByText("Alice Tan"),
+        within(row).queryByText("Alice Tan (0001)"),
       );
       expect(aliceRows).toHaveLength(2);
       for (const row of aliceRows) {

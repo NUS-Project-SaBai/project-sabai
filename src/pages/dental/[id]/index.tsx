@@ -3,7 +3,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import { DentalConsultationForm } from "@/components/dental/DentalConsultationForm";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
-import { formatPatientId } from "@/lib/utils/patient";
+import { formatPatientNameWithId } from "@/lib/utils/patient";
 import { VisitScopedPatientPage } from "@/components/visits/VisitScopedPatientPage";
 
 export default function PatientDentalPage() {
@@ -22,16 +22,16 @@ export default function PatientDentalPage() {
             items={[
               { label: "Home", href: "/" },
               { label: "Dental", href: "/dental" },
-              { label: `Dental - ${patient.name}` },
+              {
+                label: `Dental - ${formatPatientNameWithId(patient.id, patient.name)}`,
+              },
             ]}
           />
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-slate-900">
-              Patient Dental - {patient.name}
+              Patient Dental -{" "}
+              {formatPatientNameWithId(patient.id, patient.name)}
             </h1>
-            <p className="mt-2 text-slate-600">
-              Patient ID: {formatPatientId(patient.id)}
-            </p>
           </div>
         </>
       )}

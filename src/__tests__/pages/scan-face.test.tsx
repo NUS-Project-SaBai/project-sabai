@@ -638,8 +638,8 @@ describe("ScanFacePage", () => {
     // Then: a table of matching patients is displayed
     await waitFor(() => {
       expect(screen.getByText("Found matches:")).toBeInTheDocument();
-      expect(screen.getByText("John Doe")).toBeInTheDocument();
-      expect(screen.getByText("Jane Smith")).toBeInTheDocument();
+      expect(screen.getByText("John Doe (0001)")).toBeInTheDocument();
+      expect(screen.getByText("Jane Smith (0002)")).toBeInTheDocument();
       expect(screen.getByText("0001")).toBeInTheDocument();
       expect(screen.getByText("0002")).toBeInTheDocument();
     });
@@ -1055,27 +1055,27 @@ describe("ScanFacePage", () => {
     const search = screen.getByPlaceholderText("Search by name or ID");
     await user.type(search, "Ada");
 
-    expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
+    expect(await screen.findByText("Ada Lovelace (0012)")).toBeInTheDocument();
     expect(screen.getByText("ID: 0012 • ID-99")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Update face" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Grace Hopper")).not.toBeInTheDocument();
+    expect(screen.queryByText("Grace Hopper (0044)")).not.toBeInTheDocument();
 
     await user.clear(search);
     await user.type(search, "gh-1");
-    expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
-    expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
+    expect(await screen.findByText("Grace Hopper (0044)")).toBeInTheDocument();
+    expect(screen.queryByText("Ada Lovelace (0012)")).not.toBeInTheDocument();
 
     await user.clear(search);
     await user.type(search, "0012");
-    expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
-    expect(screen.queryByText("Grace Hopper")).not.toBeInTheDocument();
+    expect(await screen.findByText("Ada Lovelace (0012)")).toBeInTheDocument();
+    expect(screen.queryByText("Grace Hopper (0044)")).not.toBeInTheDocument();
 
     await user.clear(search);
     await user.type(search, "SV44");
-    expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
-    expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
+    expect(await screen.findByText("Grace Hopper (0044)")).toBeInTheDocument();
+    expect(screen.queryByText("Ada Lovelace (0012)")).not.toBeInTheDocument();
 
     await user.clear(search);
     await user.type(search, "zzzz-no-patient");

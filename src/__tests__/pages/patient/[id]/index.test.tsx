@@ -188,7 +188,7 @@ describe("PatientPage", () => {
       render(<PatientPage />);
 
       expect(
-        screen.getByRole("heading", { name: "John Doe" }),
+        screen.getByRole("heading", { name: "John Doe (0001)" }),
       ).toBeInTheDocument();
       expect(
         document.querySelector(
