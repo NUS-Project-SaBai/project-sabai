@@ -3,7 +3,7 @@ import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import { formatPatientId } from "@/lib/utils/patient";
+import { calculateAge, formatPatientId } from "@/lib/utils/patient";
 import { ConsultForm } from "@/components/consults/ConsultForm";
 import { PreviousConsults } from "@/components/consults/PreviousConsults";
 import { VisitSummaryPanel } from "@/components/consults/VisitSummaryPanel";
@@ -11,6 +11,7 @@ import { BLANK_CONSULT } from "@/types/consults";
 import { toConsultFormValues } from "@/lib/mappers/consult.mapper";
 import PatientDocuments from "@/components/patient-documents/PatientDocuments";
 import type { ConsultWithDiagnoses } from "@/types/consults";
+import { genderDropdown } from "@/types/patient";
 import {
   VisitPlaceholder,
   VisitScopedPatientPage,
@@ -28,29 +29,36 @@ function ConsultsPage() {
       autoSelect="single"
       containerClassName="w-full max-w-7xl"
       emptyVisitsMessage="No visits found for this patient. Please create a visit first to record a consult."
-      header={(patient) => (
-        <>
-          <Breadcrumbs
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Consults", href: "/consults" },
-              { label: `Consult — ${patient.name}` },
-            ]}
-          />
+      header={(patient) => {
+        const genderLabel =
+          genderDropdown.find((g) => g.value === patient.gender)?.label ??
+          patient.gender;
+        const ageYears = calculateAge(patient.dateOfBirth);
 
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold text-slate-900">
-                Consult — {patient.name}
-              </h1>
-              <p className="mt-2 text-slate-600">
-                Patient ID: {formatPatientId(patient.id)}
-              </p>
+        return (
+          <>
+            <Breadcrumbs
+              items={[
+                { label: "Home", href: "/" },
+                { label: "Consults", href: "/consults" },
+                { label: `Consult — ${patient.name}` },
+              ]}
+            />
+
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="text-3xl font-bold text-slate-900">
+                  Consult — {patient.name}
+                </h1>
+                <p className="mt-2 text-slate-600">
+                  {`Patient ID: ${formatPatientId(patient.id)} • ${ageYears} yrs • ${genderLabel}`}
+                </p>
+              </div>
+              <PatientDocuments patientId={patient.id} />
             </div>
-            <PatientDocuments patientId={patient.id} />
-          </div>
-        </>
-      )}
+          </>
+        );
+      }}
     >
       {(patient, selectedVisit) =>
         selectedVisit ? (
