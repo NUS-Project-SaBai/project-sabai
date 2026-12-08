@@ -365,6 +365,36 @@ describe("EyesightForm", () => {
       expect(screen.getByLabelText(/right eye degree/i)).toHaveValue("6/9-3");
     });
 
+    test("records just-passing 6/7.5-4 from four missed E's", async () => {
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+      renderForm();
+      await openGuide(user);
+      await user.click(
+        screen.getByRole("button", { name: /Start with the right eye/ }),
+      );
+
+      await user.click(screen.getByRole("button", { name: "Line 6/7.5" }));
+      for (const n of [1, 2, 3, 4]) {
+        await user.click(
+          screen.getByRole("button", {
+            name: `Missed E ${n} on line 6/7.5`,
+          }),
+        );
+      }
+      expect(screen.getByRole("status")).toHaveTextContent("6/7.5-4");
+      await user.click(screen.getByRole("button", { name: "Record 6/7.5-4" }));
+      await user.click(screen.getByRole("button", { name: "Skip this eye" }));
+      await user.click(
+        screen.getByRole("button", { name: "Fill in the form" }),
+      );
+
+      expect(screen.getByLabelText(/right eye degree/i)).toHaveValue("6/7.5-4");
+    });
+
     test("records the new 6/15 acuity line and 6/7.5 pinhole line without saving", async () => {
       mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
         data: null,

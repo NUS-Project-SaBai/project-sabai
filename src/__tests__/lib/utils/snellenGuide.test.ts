@@ -63,15 +63,16 @@ describe("readings", () => {
     expect(modifierLimits(24)).toEqual({ minus: 2, plus: 2 });
     expect(modifierLimits(15)).toEqual({ minus: 2, plus: 2 });
     expect(modifierLimits(9)).toEqual({ minus: 3, plus: 3 });
-    expect(modifierLimits(7.5)).toEqual({ minus: 3, plus: 3 });
+    expect(modifierLimits(7.5)).toEqual({ minus: 4, plus: 3 });
     expect(modifierLimits(6)).toEqual({ minus: 3, plus: 0 });
   });
 
-  it("formats just-passing readings such as 6/9-3", () => {
+  it("formats just-passing readings such as 6/9-3 and 6/7.5-4", () => {
     expect(formatReading(9, -3)).toBe("6/9-3");
     expect(formatReading(6, -3)).toBe("6/6-3");
-    expect(formatReading(7.5, -3)).toBe("6/7.5-3");
+    expect(formatReading(7.5, -4)).toBe("6/7.5-4");
     expect(visualAcuitySchema.safeParse("6/9-3").success).toBe(true);
+    expect(visualAcuitySchema.safeParse("6/7.5-4").success).toBe(true);
   });
 
   it("asks for a pinhole only when it can help", () => {
