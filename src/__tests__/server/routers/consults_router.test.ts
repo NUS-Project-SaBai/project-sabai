@@ -7,7 +7,7 @@
 //          and at least one login linked to public.users (`pnpm seed:users`).
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { appRouter } from "@/server/routers/_app";
 import { db } from "@/db/drizzle";
 import type { Context } from "@/server/context";
@@ -19,9 +19,16 @@ import {
   patients,
   villageCodes,
   users,
+  orders,
+  orderItems,
+  medicationActiveIngredients,
+  medicationBrands,
+  medicationStock,
+  stockChanges,
 } from "@/db/schema";
 import { CONSULT_EDIT_WINDOW_MS } from "@/lib/constants/consults";
 import { getLinkedTestUser } from "./testUsers";
+import { randomInt, randomUUID } from "node:crypto";
 
 const SEED_PATIENT = {
   name: "Referral Test Patient",
@@ -83,6 +90,17 @@ describe("consultsRouter (integration)", () => {
       .where(eq(consults.visitId, visitId));
     const ids = consultRows.map((c) => c.id);
     if (ids.length > 0) {
+      const orderRows = await db
+        .select({ id: orders.id })
+        .from(orders)
+        .where(inArray(orders.consultId, ids));
+      const orderIds = orderRows.map((row) => row.id);
+      if (orderIds.length > 0) {
+        await db
+          .delete(orderItems)
+          .where(inArray(orderItems.orderId, orderIds));
+        await db.delete(orders).where(inArray(orders.id, orderIds));
+      }
       for (const id of ids) {
         await db.delete(referrals).where(eq(referrals.consultId, id));
         await db.delete(diagnosis).where(eq(diagnosis.consultId, id));
@@ -225,6 +243,117 @@ describe("consultsRouter (integration)", () => {
     it("returns an empty array for a visit with no consults", async () => {
       const rows = await caller.consultsRouter.getByVisitId({ visitId });
       expect(rows).toHaveLength(0);
+    });
+
+    it("includes orders and referrals on each consult", async () => {
+      const ingredientName = `Consult orders ${randomUUID()}`;
+      const [{ id: ingredientId }] = await db
+        .insert(medicationActiveIngredients)
+        .values({
+          id: randomInt(1_000_000_000, 2_147_483_647),
+          name: ingredientName,
+          unitOfMeasurement: "tablets",
+          fallBelow: 0,
+        })
+        .returning({ id: medicationActiveIngredients.id });
+
+      const [{ id: brandId }] = await db
+        .insert(medicationBrands)
+        .values({
+          id: randomInt(1_000_000_000, 2_147_483_647),
+          name: `Consult brand ${randomUUID()}`,
+          activeIngredientId: ingredientId,
+        })
+        .returning({ id: medicationBrands.id });
+
+      await db.insert(medicationStock).values({
+        medicationBrandId: brandId,
+        quantity: 20,
+        expiry: new Date("2099-01-01"),
+        location: "Shelf A",
+        stockStatus: "active",
+      });
+
+      try {
+        const created = await caller.consultsRouter.create({
+          visitId,
+          diagnoses: [{ details: "Fever", category: "Infectious Diseases" }],
+          referral: {
+            referredFor: "Diagnostic",
+            referralSummary: "Chest X-ray",
+            referralNotes: "Persistent cough",
+          },
+          orders: [
+            {
+              activeIngredientId: ingredientId,
+              quantity: 5,
+              dosageInstructions: "1 tab twice daily",
+            },
+          ],
+        });
+
+        const rows = await caller.consultsRouter.getByVisitId({ visitId });
+        const row = rows.find((consult) => consult.id === created.id);
+
+        expect(row?.orders).toEqual([
+          expect.objectContaining({
+            quantity: 5,
+            dosageInstructions: "1 tab twice daily",
+            status: "PENDING",
+            activeIngredientName: ingredientName,
+            unitOfMeasurement: "tablets",
+          }),
+        ]);
+        expect(row?.referrals).toEqual([
+          expect.objectContaining({
+            referredFor: "Diagnostic",
+            referralSummary: "Chest X-ray",
+            referralNotes: "Persistent cough",
+            referralState: "New",
+          }),
+        ]);
+      } finally {
+        // Orders hold FKs onto reserved stock, so clear them before stock rows.
+        const consultRows = await db
+          .select({ id: consults.id })
+          .from(consults)
+          .where(eq(consults.visitId, visitId));
+        const consultIds = consultRows.map((row) => row.id);
+        if (consultIds.length > 0) {
+          const orderRows = await db
+            .select({ id: orders.id })
+            .from(orders)
+            .where(inArray(orders.consultId, consultIds));
+          const orderIds = orderRows.map((row) => row.id);
+          if (orderIds.length > 0) {
+            await db
+              .delete(orderItems)
+              .where(inArray(orderItems.orderId, orderIds));
+            await db.delete(orders).where(inArray(orders.id, orderIds));
+          }
+        }
+
+        const stockIds = (
+          await db
+            .select({ id: medicationStock.id })
+            .from(medicationStock)
+            .where(eq(medicationStock.medicationBrandId, brandId))
+        ).map((row) => row.id);
+        if (stockIds.length > 0) {
+          await db
+            .delete(stockChanges)
+            .where(inArray(stockChanges.stockId, stockIds));
+          await db
+            .delete(medicationStock)
+            .where(inArray(medicationStock.id, stockIds));
+        }
+        await db
+          .delete(medicationBrands)
+          .where(eq(medicationBrands.id, brandId));
+        await db
+          .delete(medicationActiveIngredients)
+          .where(eq(medicationActiveIngredients.id, ingredientId));
+      }
     });
   });
 
