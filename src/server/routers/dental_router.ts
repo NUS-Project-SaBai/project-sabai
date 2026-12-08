@@ -207,28 +207,46 @@ export const dentalRouter = router({
         }
       }
 
-      const updatedDental = await db.transaction(async (tx) => {
-        // Drizzle rejects an empty SET, so a diagnoses-only update just
-        // looks the record up.
-        const [updated] =
-          Object.keys(updateData).length > 0
-            ? await tx
-                .update(dental)
-                .set(updateData)
-                .where(eq(dental.id, id))
-                .returning()
-            : await tx.select().from(dental).where(eq(dental.id, id));
+      const updatedDental = await db
+        .transaction(async (tx) => {
+          // Drizzle rejects an empty SET, so a diagnoses-only update just
+          // looks the record up.
+          const [updated] =
+            Object.keys(updateData).length > 0
+              ? await tx
+                  .update(dental)
+                  .set(updateData)
+                  .where(eq(dental.id, id))
+                  .returning()
+              : await tx.select().from(dental).where(eq(dental.id, id));
 
-        if (!updated) throwNotFound(`Dental record ${id} not found`);
+          if (!updated) throwNotFound(`Dental record ${id} not found`);
 
-        if (diagnoses) {
-          await tx
-            .delete(dentalDiagnosis)
-            .where(eq(dentalDiagnosis.dentalId, id));
-          await insertDiagnoses(tx, id, diagnoses);
-        }
-        return withDiagnoses(tx, updated);
-      });
+          if (diagnoses) {
+            await tx
+              .delete(dentalDiagnosis)
+              .where(eq(dentalDiagnosis.dentalId, id));
+            await insertDiagnoses(tx, id, diagnoses);
+          }
+          return withDiagnoses(tx, updated);
+        })
+        .catch((error: unknown) => {
+          const wrapped = error as {
+            constraint_name?: string;
+            cause?: { constraint_name?: string };
+          };
+          if (
+            (wrapped.cause?.constraint_name ?? wrapped.constraint_name) ===
+            "dental_referral_already_issued"
+          ) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "This dental referral has already been issued. Manage its status on the Referrals page.",
+            });
+          }
+          throw error;
+        });
       return withMouthPhotoUrl(updatedDental);
     }),
 });

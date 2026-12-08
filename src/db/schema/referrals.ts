@@ -9,11 +9,14 @@ import {
   uuid,
   boolean,
   numeric,
+  check,
 } from "drizzle-orm/pg-core";
 
 import { REFERRAL_STATES } from "@/lib/constants/referralStates";
 import { GUARDIANS_CONTACTED } from "@/lib/constants/referralGuardiansContacted";
 import { REFERRAL_SERVICE_CLASSES } from "@/lib/constants/referralServiceClasses";
+import { sql } from "drizzle-orm";
+import { dental } from "./dental";
 import { consults } from "./consults";
 import { users } from "./users";
 import { referralPartners } from "./referralPartners";
@@ -61,51 +64,64 @@ Money section:
 - amountPaidRiels: Amount paid in Cambodian riels, whole numbers only.
 - memberWhoPaidId: Foreign key referencing the user (public.users) who paid.
 */
-export const referrals = pgTable("referrals", {
-  id: serial("id").primaryKey(),
-  referredFor: text("referred_for").notNull(),
-  referredToId: uuid("referred_to_id").references(() => referralPartners.id, {
-    onDelete: "restrict",
-  }),
-  referralSummary: varchar("referral_summary", { length: 255 }),
-  referralNotes: text("referral_notes"),
-  referralState: referralStateEnum("referral_state").default("New").notNull(),
-  consultId: integer("consult_id")
-    .notNull()
-    .references(() => consults.id, {
+export const referrals = pgTable(
+  "referrals",
+  {
+    id: serial("id").primaryKey(),
+    referredFor: text("referred_for").notNull(),
+    referredToId: uuid("referred_to_id").references(() => referralPartners.id, {
       onDelete: "restrict",
     }),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .notNull()
-    .$onUpdate(() => new Date()),
+    referralSummary: varchar("referral_summary", { length: 255 }),
+    referralNotes: text("referral_notes"),
+    referralState: referralStateEnum("referral_state").default("New").notNull(),
+    consultId: integer("consult_id").references(() => consults.id, {
+      onDelete: "restrict",
+    }),
+    dentalId: integer("dental_id")
+      .unique()
+      .references(() => dental.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
 
-  // Referral booth section
-  memberInChargeId: uuid("member_in_charge_id").references(() => users.id),
-  guardiansContacted: guardiansContactedEnum("guardians_contacted"),
-  classOfService: referralServiceClassEnum("class_of_service"),
-  descriptionOfService: text("description_of_service"),
-  patientSummaryFromScreening: text("patient_summary_from_screening"),
-  remarksAtBooth: text("remarks_at_booth"),
-  referralRunId: integer("referral_run_id").references(() => referralRuns.id, {
-    onDelete: "restrict",
-  }),
+    // Referral booth section
+    memberInChargeId: uuid("member_in_charge_id").references(() => users.id),
+    guardiansContacted: guardiansContactedEnum("guardians_contacted"),
+    classOfService: referralServiceClassEnum("class_of_service"),
+    descriptionOfService: text("description_of_service"),
+    patientSummaryFromScreening: text("patient_summary_from_screening"),
+    remarksAtBooth: text("remarks_at_booth"),
+    referralRunId: integer("referral_run_id").references(
+      () => referralRuns.id,
+      {
+        onDelete: "restrict",
+      },
+    ),
 
-  // Referral party section
-  memberOnRunId: uuid("member_on_run_id").references(() => users.id),
-  presentAtReferralParty: boolean("present_at_referral_party")
-    .default(false)
-    .notNull(),
-  referralOutcome: text("referral_outcome"),
-  followUp: boolean("follow_up").default(false).notNull(),
-  doctorsUpdated: boolean("doctors_updated").default(false).notNull(),
+    // Referral party section
+    memberOnRunId: uuid("member_on_run_id").references(() => users.id),
+    presentAtReferralParty: boolean("present_at_referral_party")
+      .default(false)
+      .notNull(),
+    referralOutcome: text("referral_outcome"),
+    followUp: boolean("follow_up").default(false).notNull(),
+    doctorsUpdated: boolean("doctors_updated").default(false).notNull(),
 
-  // Money section
-  amountPaidUsd: numeric("amount_paid_usd", { precision: 10, scale: 2 }),
-  amountPaidRiels: integer("amount_paid_riels"),
-  memberWhoPaidId: uuid("member_who_paid_id").references(() => users.id),
-}).enableRLS();
+    // Money section
+    amountPaidUsd: numeric("amount_paid_usd", { precision: 10, scale: 2 }),
+    amountPaidRiels: integer("amount_paid_riels"),
+    memberWhoPaidId: uuid("member_who_paid_id").references(() => users.id),
+  },
+  (table) => [
+    check(
+      "referrals_exactly_one_source",
+      sql`(${table.consultId} is null) <> (${table.dentalId} is null)`,
+    ),
+  ],
+).enableRLS();
 
 export type Referral = typeof referrals.$inferSelect;
 export type NewReferral = typeof referrals.$inferInsert;
