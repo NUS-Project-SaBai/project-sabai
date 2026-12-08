@@ -566,11 +566,12 @@ describe("ScanFacePage", () => {
 
   it("displays an error message when the AWS face search fails", async () => {
     const user = userEvent.setup();
+    const mockMutate = vi.fn();
 
     // Given: the face search mutation returns an error
     mockTrpc.patientsRouter.searchPatientsByPicture.useMutation.mockReturnValue(
       {
-        mutate: vi.fn(),
+        mutate: mockMutate,
         isIdle: false,
         isPending: false,
         isError: true,
@@ -583,11 +584,32 @@ describe("ScanFacePage", () => {
     // When: the capture button is clicked
     await user.click(screen.getByRole("button", { name: "Capture" }));
 
-    // Then: a server error message is displayed
+    // Then: a server error message is displayed with the usual recovery options
     await waitFor(() => {
       expect(
         screen.getByText(/server encountered an error/i),
       ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Link Existing Patient" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Register New Patient" }),
+    ).toBeInTheDocument();
+
+    // Given: the failed search already ran once after capture
+    expect(mockMutate).toHaveBeenCalledTimes(1);
+
+    // When: "Try again" is clicked
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    // Then: the face search is retried with the captured photo
+    expect(mockMutate).toHaveBeenCalledTimes(2);
+    expect(mockMutate).toHaveBeenLastCalledWith({
+      picture: "data:image/jpeg;base64,mock-string-data",
     });
   });
 

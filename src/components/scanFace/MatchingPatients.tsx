@@ -81,12 +81,30 @@ export default function MatchingPatients({
 
   if (searchPatientsByPictureQuery.isError) {
     return (
-      <div className="flex flex-col items-center gap-4">
-        <h2 className="text-xl font-bold mb-4 text-center py-10">
-          The server encountered an error while trying to find matches. Please
-          try again later.
+      <div className="flex flex-col items-center gap-3 py-6 text-center">
+        <h2 className="text-lg font-semibold text-gray-700">
+          The server encountered an error while trying to find matches.
         </h2>
-        <LinkExistingPatientButton setMode={setMode} />
+        <p className="text-sm text-gray-400">
+          Retry the search, link this photo to an existing patient, or register
+          a new one.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3 mt-4">
+          <Button
+            colour="emerald"
+            variant="outline"
+            title="Try again"
+            onClick={() =>
+              searchPatientsByPictureQuery.mutate({ picture: imgDetails })
+            }
+          />
+          <LinkExistingPatientButton setMode={setMode} />
+          <Button
+            onClick={() => setMode(Mode.REGISTERING)}
+            colour="indigo"
+            title="Register New Patient"
+          />
+        </div>
       </div>
     );
   }
