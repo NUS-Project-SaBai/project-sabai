@@ -1,3 +1,10 @@
+import {
+  BLANK_LOW_VISION,
+  lowVisionAcuity,
+  needsLowVisionChecks,
+  type LowVisionAnswers,
+} from "./lowVision";
+
 /**
  * Guided visual acuity test: a small state machine that walks the tester
  * through both eyes (right first) and produces values the eyesight form
@@ -46,7 +53,7 @@ export const PINHOLE_THRESHOLD = "6/12";
 export type GuideStep =
   | { kind: "setup" }
   | { kind: "acuity"; eye: GuideEye }
-  /** Low-vision ladder, entered when the top line cannot be read. */
+  /** Independent low-vision checks, entered when the top line cannot be read. */
   | { kind: "fingers"; eye: GuideEye }
   | { kind: "hand"; eye: GuideEye }
   | { kind: "light"; eye: GuideEye }
@@ -54,6 +61,7 @@ export type GuideStep =
   | { kind: "review" };
 
 export interface GuideResults {
+  lowVision?: Partial<Record<GuideEye, LowVisionAnswers | null>>;
   rightEyeDegree: string;
   leftEyeDegree: string;
   rightEyePinhole: string;
@@ -194,18 +202,31 @@ export function guideAdvance(state: GuideState, event: GuideEvent): GuideState {
         const value = event.value.trim().toUpperCase();
         // A fresh reading replaces any pinhole value taken on an earlier pass.
         return {
-          step: afterAcuity(eye, value),
+          step: needsLowVisionChecks(value)
+            ? { kind: "fingers", eye }
+            : afterAcuity(eye, value),
           results: {
             ...results,
             [acuityKey(eye)]: value,
             [pinholeKey(eye)]: "",
+            lowVision: {
+              ...results.lowVision,
+              [eye]: needsLowVisionChecks(value)
+                ? { ...BLANK_LOW_VISION }
+                : null,
+            },
           },
         };
       }
       if (event.type === "cannotRead")
         return {
           step: { kind: "fingers", eye },
-          results: { ...results, [acuityKey(eye)]: "", [pinholeKey(eye)]: "" },
+          results: {
+            ...results,
+            [acuityKey(eye)]: "",
+            [pinholeKey(eye)]: "",
+            lowVision: { ...results.lowVision, [eye]: { ...BLANK_LOW_VISION } },
+          },
         };
       if (event.type === "skip")
         return {
@@ -216,24 +237,32 @@ export function guideAdvance(state: GuideState, event: GuideEvent): GuideState {
     }
 
     case "fingers":
-      if (event.type !== "answer") return state;
-      return event.yes
-        ? set(acuityKey(step.eye), "CF", afterAcuity(step.eye, "CF"))
-        : { step: { kind: "hand", eye: step.eye }, results };
-
     case "hand":
+    case "light": {
       if (event.type !== "answer") return state;
-      return event.yes
-        ? set(acuityKey(step.eye), "HM", afterEye(step.eye))
-        : { step: { kind: "light", eye: step.eye }, results };
-
-    case "light":
-      if (event.type !== "answer") return state;
-      return set(
-        acuityKey(step.eye),
-        event.yes ? "LP" : "NLP",
-        afterEye(step.eye),
-      );
+      const answers = {
+        ...BLANK_LOW_VISION,
+        ...results.lowVision?.[step.eye],
+        [step.kind]: event.yes,
+      };
+      return {
+        step:
+          step.kind === "fingers"
+            ? { kind: "hand", eye: step.eye }
+            : step.kind === "hand"
+              ? { kind: "light", eye: step.eye }
+              : afterAcuity(step.eye, results[acuityKey(step.eye)]),
+        results: {
+          ...results,
+          [acuityKey(step.eye)]: needsLowVisionChecks(
+            results[acuityKey(step.eye)],
+          )
+            ? results[acuityKey(step.eye)]
+            : lowVisionAcuity(answers),
+          lowVision: { ...results.lowVision, [step.eye]: answers },
+        },
+      };
+    }
 
     case "pinhole": {
       const { eye } = step;

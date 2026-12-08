@@ -101,6 +101,7 @@ describe("guide state machine", () => {
     state = guideAdvance(state, { type: "read", value: "6/9-1" });
     expect(state.step).toEqual({ kind: "review" });
     expect(state.results).toEqual({
+      lowVision: { right: null, left: null },
       rightEyeDegree: "6/6",
       leftEyeDegree: "6/9-1",
       rightEyePinhole: "",
@@ -130,30 +131,61 @@ describe("guide state machine", () => {
     );
   });
 
-  it("walks the low-vision ladder", () => {
-    const blind = run({ type: "start" }, { type: "cannotRead" });
-    expect(blind.step).toEqual({ kind: "fingers", eye: "right" });
+  it.each([
+    [true, true, true, "CF"],
+    [true, true, false, "CF"],
+    [true, false, true, "CF"],
+    [true, false, false, "CF"],
+    [false, true, true, "HM"],
+    [false, true, false, "HM"],
+    [false, false, true, "LP"],
+    [false, false, false, "NLP"],
+  ] as const)(
+    "records CF=%s HM=%s LP=%s independently for both eyes",
+    (fingers, hand, light, code) => {
+      let state = run({ type: "start" });
+      for (const eye of ["right", "left"] as const) {
+        state = guideAdvance(state, { type: "cannotRead" });
+        state = guideAdvance(state, { type: "answer", yes: fingers });
+        expect(state.step).toEqual({ kind: "hand", eye });
+        state = guideAdvance(state, { type: "answer", yes: hand });
+        expect(state.step).toEqual({ kind: "light", eye });
+        state = guideAdvance(state, { type: "answer", yes: light });
+        expect(state.results[`${eye}EyeDegree`]).toBe(code);
+        expect(state.results.lowVision?.[eye]).toEqual({
+          fingers,
+          hand,
+          light,
+        });
+      }
+      expect(state.step).toEqual({ kind: "review" });
+    },
+  );
 
-    const cf = guideAdvance(blind, { type: "answer", yes: true });
-    expect(cf.results.rightEyeDegree).toBe("CF");
-    expect(cf.step).toEqual({ kind: "acuity", eye: "left" });
-
-    const hand = guideAdvance(blind, { type: "answer", yes: false });
-    expect(hand.step).toEqual({ kind: "hand", eye: "right" });
-    const hm = guideAdvance(hand, { type: "answer", yes: true });
-    expect(hm.results.rightEyeDegree).toBe("HM");
-    expect(hm.step).toEqual({ kind: "acuity", eye: "left" });
-
-    const light = guideAdvance(hand, { type: "answer", yes: false });
-    expect(light.step).toEqual({ kind: "light", eye: "right" });
-    expect(
-      guideAdvance(light, { type: "answer", yes: true }).results.rightEyeDegree,
-    ).toBe("LP");
-    expect(
-      guideAdvance(light, { type: "answer", yes: false }).results
-        .rightEyeDegree,
-    ).toBe("NLP");
-  });
+  it.each(["6/60", "6/120", "6/60+1", "6/60-1", "6/120+1", "6/120-1"])(
+    "requires all checks for %s in each eye while preserving the chart reading",
+    (reading) => {
+      let state = run({ type: "start" });
+      for (const eye of ["right", "left"] as const) {
+        state = guideAdvance(state, { type: "read", value: reading });
+        expect(state.step).toEqual({ kind: "fingers", eye });
+        state = guideAdvance(state, { type: "answer", yes: true });
+        expect(state.step).toEqual({ kind: "hand", eye });
+        state = guideAdvance(state, { type: "answer", yes: true });
+        expect(state.step).toEqual({ kind: "light", eye });
+        state = guideAdvance(state, { type: "answer", yes: false });
+        expect(state.results[`${eye}EyeDegree`]).toBe(reading);
+        expect(state.results.lowVision?.[eye]).toEqual({
+          fingers: true,
+          hand: true,
+          light: false,
+        });
+        expect(state.step).toEqual({ kind: "pinhole", eye });
+        state = guideAdvance(state, { type: "skip" });
+      }
+      expect(state.step).toEqual({ kind: "review" });
+    },
+  );
 
   it("leaves a skipped eye blank", () => {
     const state = run(

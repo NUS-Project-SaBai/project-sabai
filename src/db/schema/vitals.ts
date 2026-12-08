@@ -5,7 +5,10 @@ import {
   text,
   integer,
   numeric,
+  jsonb,
 } from "drizzle-orm/pg-core";
+
+import type { LowVisionResults } from "@/lib/utils/lowVision";
 
 import { visits } from "./patients";
 import { VITALS_NUMERIC_COLUMNS } from "@/lib/constants/vitals";
@@ -75,6 +78,7 @@ Eyesight Table:
 - right_prescribed_glasses_degree: Prescribed glasses degree for the right eye.
 */
 export const eyesight = pgTable("eyesight", {
+  lowVisionResults: jsonb("low_vision_results").$type<LowVisionResults>(),
   id: serial("id").primaryKey(),
   visitId: integer("visit_id")
     .notNull()

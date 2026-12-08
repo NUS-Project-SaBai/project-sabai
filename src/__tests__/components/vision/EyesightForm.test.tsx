@@ -450,7 +450,15 @@ describe("EyesightForm", () => {
         screen.getByRole("button", { name: "Cannot read the top line" }),
       );
       expect(screen.getByText(/hold up fingers 1 metre/i)).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Yes, record CF" }));
+      await user.click(
+        screen.getByRole("button", { name: "Yes, check hand movement" }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Yes, check light perception" }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Yes, light perceived" }),
+      );
 
       // Then: the review lists both eyes, and filling the form copies them in
       expect(screen.getByText("Check the readings")).toBeInTheDocument();
@@ -652,26 +660,25 @@ describe("EyesightForm", () => {
         expect(
           screen.getByRole("heading", { name: `${eye} eye: Hand movement` }),
         ).toBeInTheDocument();
-        if (outcome === "HM") {
-          await user.click(
-            screen.getByRole("button", { name: "Yes, record HM" }),
-          );
-        } else {
-          await user.click(
-            screen.getByRole("button", { name: "No, check light perception" }),
-          );
-          expect(
-            screen.getByRole("heading", {
-              name: `${eye} eye: Light perception`,
-            }),
-          ).toBeInTheDocument();
-          expect(screen.getByText(/use a pen torch/i)).toBeInTheDocument();
-          await user.click(
-            screen.getByRole("button", {
-              name: outcome === "LP" ? "Yes, record LP" : "No, record NLP",
-            }),
-          );
-        }
+        await user.click(
+          screen.getByRole("button", {
+            name:
+              outcome === "HM"
+                ? "Yes, check light perception"
+                : "No, check light perception",
+          }),
+        );
+        expect(
+          screen.getByRole("heading", { name: `${eye} eye: Light perception` }),
+        ).toBeInTheDocument();
+        await user.click(
+          screen.getByRole("button", {
+            name:
+              outcome === "NLP"
+                ? "No, light not perceived"
+                : "Yes, light perceived",
+          }),
+        );
       }
       await user.click(
         screen.getByRole("button", { name: "Fill in the form" }),
@@ -768,7 +775,7 @@ describe("EyesightForm", () => {
       "aria-pressed",
       "true",
     );
-    expect(light.getByRole("button", { name: "Yes" })).toBeDisabled();
+    expect(light.getByRole("button", { name: "Yes" })).toBeEnabled();
     await user.click(hand.getByRole("button", { name: "No" }));
     await user.click(light.getByRole("button", { name: "No" }));
     expect(screen.getByLabelText("Right Eye Degree")).toHaveValue("NLP");
@@ -779,5 +786,187 @@ describe("EyesightForm", () => {
       rightEyeDegree: "NLP",
       leftEyeDegree: "6/6",
     });
+  });
+  test("edits all three checks independently and retains the answers after reload", async () => {
+    let saved = {
+      id: 7,
+      visitId: VISIT_ID,
+      rightEyeDegree: "CF",
+      leftEyeDegree: "6/6",
+      lowVisionResults: {
+        rightEyeDegree: { fingers: true, hand: true, light: true },
+        leftEyeDegreeAfterGlasses: { fingers: false, hand: false, light: true },
+      },
+    };
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockImplementation(() => ({
+      data: saved,
+      isLoading: false,
+    }));
+    updateMutate.mockImplementation((payload) => {
+      saved = { ...saved, ...payload };
+    });
+    const user = userEvent.setup();
+    const view = renderForm();
+    const eye = within(
+      screen.getByRole("group", { name: "Right Eye Degree: low vision" }),
+    );
+    await user.click(
+      within(eye.getByRole("group", { name: "Light perception" })).getByRole(
+        "button",
+        { name: "No" },
+      ),
+    );
+    await user.click(
+      within(eye.getByRole("group", { name: "Hand movement" })).getByRole(
+        "button",
+        { name: "No" },
+      ),
+    );
+    expect(screen.getByLabelText("Right Eye Degree")).toHaveValue("CF");
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(updateMutate.mock.calls[0][0].lowVisionResults).toEqual({
+      rightEyeDegree: { fingers: true, hand: false, light: false },
+      leftEyeDegreeAfterGlasses: { fingers: false, hand: false, light: true },
+    });
+    view.unmount();
+    renderForm();
+    const reloaded = within(
+      screen.getByRole("group", { name: "Right Eye Degree: low vision" }),
+    );
+    expect(
+      within(
+        reloaded.getByRole("group", { name: "Counting fingers" }),
+      ).getByRole("button", { name: "Yes" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(
+        reloaded.getByRole("group", { name: "Light perception" }),
+      ).getByRole("button", { name: "No" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+  test.each([
+    ["6/60", false],
+    ["6/120", false],
+    ["6/60", true],
+    ["6/120", true],
+  ])(
+    "collects all checks at %s with after-glasses=%s and saves the Snellen reading",
+    async (reading, afterGlasses) => {
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+      renderForm();
+      await user.click(
+        screen.getByRole("button", {
+          name: afterGlasses ? "Guided test after glasses" : "Guided test",
+        }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Start with the right eye" }),
+      );
+      for (const eye of ["Right", "Left"]) {
+        await user.click(
+          screen.getByRole("button", { name: `Line ${reading}` }),
+        );
+        await user.click(
+          screen.getByRole("button", {
+            name: `Record ${reading}`,
+          }),
+        );
+        expect(
+          screen.getByRole("heading", { name: `${eye} eye: Counting fingers` }),
+        ).toBeInTheDocument();
+        await user.click(
+          screen.getByRole("button", { name: "Yes, check hand movement" }),
+        );
+        expect(
+          screen.getByRole("heading", { name: `${eye} eye: Hand movement` }),
+        ).toBeInTheDocument();
+        await user.click(
+          screen.getByRole("button", { name: "No, check light perception" }),
+        );
+        await user.click(
+          screen.getByRole("button", { name: "Yes, light perceived" }),
+        );
+        if (!afterGlasses)
+          await user.click(
+            screen.getByRole("button", { name: "Skip pinhole" }),
+          );
+      }
+      await user.click(
+        screen.getByRole("button", { name: "Fill in the form" }),
+      );
+      const field = afterGlasses
+        ? "Right Eye After Glasses"
+        : "Right Eye Degree";
+      expect(screen.getByLabelText(field, { exact: true })).toHaveValue(
+        reading,
+      );
+      const group = within(
+        screen.getByRole("group", { name: `${field}: low vision` }),
+      );
+      expect(
+        within(
+          group.getByRole("group", { name: "Counting fingers" }),
+        ).getByRole("button", { name: "Yes" }),
+      ).toBeEnabled();
+      await user.click(screen.getByRole("button", { name: "Save Records" }));
+      const name = afterGlasses
+        ? "rightEyeDegreeAfterGlasses"
+        : "rightEyeDegree";
+      expect(createMutate.mock.calls[0][0]).toMatchObject({
+        [name]: reading,
+        lowVisionResults: {
+          [name]: { fingers: true, hand: false, light: true },
+        },
+      });
+    },
+  );
+  test("requires all three checks for a newly entered poor Snellen reading", async () => {
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(
+      screen.getByLabelText("Right Eye Degree", { exact: true }),
+      "6/60",
+    );
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(createMutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Complete counting fingers, hand movement, and light perception",
+    );
+    const eye = within(
+      screen.getByRole("group", { name: "Right Eye Degree: low vision" }),
+    );
+    for (const check of [
+      "Counting fingers",
+      "Hand movement",
+      "Light perception",
+    ]) {
+      await user.click(
+        within(eye.getByRole("group", { name: check })).getByRole("button", {
+          name: "Yes",
+        }),
+      );
+    }
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(createMutate).toHaveBeenCalledOnce();
+  });
+
+  test("allows comments on an unchanged legacy poor Snellen record", async () => {
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: { id: 7, visitId: VISIT_ID, rightEyeDegree: "6/120" },
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(screen.getByLabelText("Comments"), "Reviewed");
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(updateMutate).toHaveBeenCalledOnce();
   });
 });

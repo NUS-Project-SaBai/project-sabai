@@ -22,6 +22,7 @@ export type EyesightPayload = Omit<CreateEyesightInput, "visitId">;
  */
 export function toEyesightPayload(data: EyesightFormValues): EyesightPayload {
   return {
+    lowVisionResults: data.lowVisionResults ?? undefined,
     rightEyeDegreeAfterGlasses:
       data.rightEyeDegreeAfterGlasses === undefined
         ? undefined
