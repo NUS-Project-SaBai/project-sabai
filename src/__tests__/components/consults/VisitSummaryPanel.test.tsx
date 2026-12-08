@@ -79,3 +79,15 @@ it("shows HM and NLP findings together for different eyes", () => {
     "No light perception (NLP): Left eye.",
   );
 });
+
+it("shows an explicit warning when vision records cannot be loaded", () => {
+  visionQuery.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: true,
+  });
+  render(<VisitSummaryPanel visitId={1} />);
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Unable to load vision records. HM/NLP findings could not be checked.",
+  );
+});

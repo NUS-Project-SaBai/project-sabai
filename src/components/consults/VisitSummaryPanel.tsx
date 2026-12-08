@@ -83,8 +83,11 @@ export function VisitSummaryPanel({
 }) {
   const { data: vitals, isLoading: vitalsLoading } =
     trpc.vitalsRouter.getByVisitId.useQuery({ visitId });
-  const { data: eyesight, isLoading: eyesightLoading } =
-    trpc.eyesightRouter.getByVisitId.useQuery({ visitId });
+  const {
+    data: eyesight,
+    isLoading: eyesightLoading,
+    isError: eyesightError,
+  } = trpc.eyesightRouter.getByVisitId.useQuery({ visitId });
 
   if (vitalsLoading || eyesightLoading) {
     return <LoadingSpinner message="Loading vitals..." className="p-6" />;
@@ -205,7 +208,11 @@ export function VisitSummaryPanel({
       {/* Eyesight / Vision section */}
       <section className="space-y-4">
         <h2 className="text-base font-bold text-slate-900">Vision</h2>
-        {eyesight === null ? (
+        {eyesightError ? (
+          <p role="alert" className="font-semibold text-red-800">
+            Unable to load vision records. HM/NLP findings could not be checked.
+          </p>
+        ) : eyesight === null ? (
           <p className="text-sm text-slate-500">
             No vision recorded for this visit.
           </p>

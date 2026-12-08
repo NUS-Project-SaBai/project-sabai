@@ -5,7 +5,7 @@ import { z } from "zod";
  * safe to import on both server and client. Request-shape schemas live in the
  * router.
  *
- * Per clinic SOP: Snellen fractions 6/6..6/120 (6m tumbling-E chart) with an
+ * Per clinic SOP: Snellen fractions 6/6..6/120 (clinic tumbling-E chart) with an
  * optional "+N"/"-N" suffix for letters read over/under on the next line
  * (e.g. "6/9+2", "6/9-3"), plus the low-vision codes CF (counting fingers),
  * HM (hand movement), LP (light perception), NLP (no light perception).

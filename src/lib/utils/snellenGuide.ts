@@ -17,7 +17,7 @@ export interface ChartLine {
   directions: readonly ChartDirection[];
 }
 
-/** Lines of the 6 m tumbling-E chart, largest first. */
+/** Clinic tumbling-E chart lines, largest first, retaining the printed Snellen labels. */
 export const CHART_LINES: readonly ChartLine[] = [
   { denominator: 120, directions: ["down"] },
   { denominator: 60, directions: ["left", "right", "down"] },

@@ -1,3 +1,4 @@
+import { VisitSummaryPanel } from "@/components/consults/VisitSummaryPanel";
 import { EyesightForm } from "@/components/vision/EyesightForm";
 import { trpc } from "@/utils/trpc";
 import { Toaster, toast } from "react-hot-toast";
@@ -15,6 +16,9 @@ import { ReactNode } from "react";
 vi.mock("@/utils/trpc", () => ({
   trpc: {
     useUtils: vi.fn(),
+    vitalsRouter: {
+      getByVisitId: { useQuery: () => ({ data: null, isLoading: false }) },
+    },
     eyesightRouter: {
       getByVisitId: { useQuery: vi.fn() },
       create: { useMutation: vi.fn() },
@@ -680,4 +684,57 @@ describe("EyesightForm", () => {
     },
   );
 
+  test.each(["HM", "NLP"])(
+    "clears an old %s pinhole on reassessment, including save and reload into consults",
+    async (oldCode) => {
+      let saved = {
+        id: 10,
+        visitId: VISIT_ID,
+        rightEyeDegree: oldCode,
+        rightEyePinhole: oldCode,
+        leftEyeDegree: "6/6",
+      };
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockImplementation(() => ({
+        data: saved,
+        isLoading: false,
+      }));
+      updateMutate.mockImplementation((payload) => {
+        saved = { ...saved, ...JSON.parse(JSON.stringify(payload)) };
+      });
+      const user = userEvent.setup();
+      const { unmount } = renderForm();
+      await user.click(screen.getByRole("button", { name: "Guided test" }));
+      await user.click(
+        screen.getByRole("button", { name: /Start with the right eye/ }),
+      );
+      await user.click(screen.getByRole("button", { name: "Line 6/6" }));
+      await user.click(screen.getByRole("button", { name: "Record 6/6" }));
+      await user.click(screen.getByRole("button", { name: "Skip this eye" }));
+      await user.click(
+        screen.getByRole("button", { name: "Fill in the form" }),
+      );
+      await user.click(screen.getByRole("button", { name: /Save Records/ }));
+      expect(updateMutate.mock.calls[0][0]).toMatchObject({
+        rightEyeDegree: "6/6",
+        rightEyePinhole: "",
+      });
+      unmount();
+      render(<VisitSummaryPanel visitId={VISIT_ID} />);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    },
+  );
+
+  test("instructs the tester to use a 3 metre distance", async () => {
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole("button", { name: "Guided test" }));
+    expect(screen.getByText("3 metres", { exact: true })).toBeInTheDocument();
+    expect(
+      screen.queryByText("6 metres", { exact: true }),
+    ).not.toBeInTheDocument();
+  });
 });
