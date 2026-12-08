@@ -1,4 +1,5 @@
 import FormSection from "@/components/interactive/inputs/FormSection";
+import { RHFTextArea } from "@/components/interactive/RHF/RHFTextArea";
 import { RHFInput } from "@/components/interactive/RHF/RHFInput";
 import { RHFRadio, toOptions } from "@/components/interactive/RHF/RHFRadio";
 import { nullableTextOptions } from "@/components/interactive/RHF/useRHFRegister";
@@ -25,28 +26,34 @@ export function DentalReferralSection() {
           name="referredFor"
           label="Referred for"
           radioOptions={reasonOptions}
+          inline
         />
         <RHFRadio
           name="referralPriority"
           label="Priority"
           radioOptions={priorityOptions}
+          inline
         />
-        <RHFInput
-          name="referralNotes"
-          label="Referral notes"
-          type="text"
-          placeholder="e.g. Deep caries, needs restorative treatment"
-          maxLength={DENTAL_TEXT_MAX}
-          registerOptions={nullableTextOptions}
-        />
-        <RHFInput
-          name="recommendedFacility"
-          label="Recommended facility"
-          type="text"
-          placeholder="e.g. Provincial Dental Clinic"
-          maxLength={DENTAL_TEXT_MAX}
-          registerOptions={nullableTextOptions}
-        />
+        <div className="md:col-span-2">
+          <RHFTextArea
+            name="referralNotes"
+            label="Referral notes"
+            rows={4}
+            placeholder="e.g. Deep caries, needs restorative treatment"
+            maxLength={DENTAL_TEXT_MAX}
+            registerOptions={nullableTextOptions}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <RHFInput
+            name="recommendedFacility"
+            label="Recommended facility"
+            type="text"
+            placeholder="e.g. Provincial Dental Clinic"
+            maxLength={DENTAL_TEXT_MAX}
+            registerOptions={nullableTextOptions}
+          />
+        </div>
       </div>
     </FormSection>
   );
