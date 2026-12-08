@@ -25,7 +25,8 @@ export const dateOfBirthSchema = dateOfBirthDay.refine(
 
 /**
  * The nine demographics fields shared by registration and editing. Both forms
- * use this exact schema, so the create and edit paths cannot drift apart.
+ * compose this schema (edit also uses the registration extensions below), so
+ * the create and edit demographics paths cannot drift apart.
  */
 export const patientDemographicsSchema = z.object({
   name: z

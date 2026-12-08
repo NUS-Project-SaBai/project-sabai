@@ -15,3 +15,12 @@ export type Gender = (typeof GENDER_VALUES)[number];
  * patient router, and the referral booth so the age cut-off cannot drift.
  */
 export const PEDIATRIC_AGE_THRESHOLD = 18;
+
+/**
+ * Yes = scoliosis present (stored as "abnormal"); No = absent ("normal").
+ * Shared by registration and edit so the labels/values cannot drift.
+ */
+export const SCOLIOSIS_OPTIONS = [
+  { label: "Yes", value: "abnormal" },
+  { label: "No", value: "normal" },
+] as const;

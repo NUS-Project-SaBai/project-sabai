@@ -4,9 +4,9 @@ import { genderDropdown } from "@/types/patient";
 
 /**
  * The nine patient demographics fields, shared by registration and editing.
- * Must be rendered inside a `FormProvider`: both forms use
- * `patientDemographicsSchema` (see `@/lib/validation/patients`), so this JSX is
- * the only place the field names and labels are declared.
+ * Must be rendered inside a `FormProvider`. Both forms extend
+ * `patientDemographicsSchema` (see `@/lib/validation/patients`); registration
+ * remarks and child vitals live in `PatientRegistrationFields`.
  */
 export function PatientDemographicsFields() {
   return (
