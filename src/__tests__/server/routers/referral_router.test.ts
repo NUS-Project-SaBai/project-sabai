@@ -157,12 +157,15 @@ describe("referralRouter (integration)", () => {
         referralNotes: "urgent",
       });
       const rows = await caller.referralRouter.list();
-      const row = rows.find((r) => r.consultId === consultId);
+      const row = rows.find(
+        (r) => r.source === "referral" && r.consultId === consultId,
+      );
       expect(row).toBeDefined();
       expect(row!.patientId).toBe(patientId);
       expect(row!.patientName).toBe(SEED_PATIENT.name);
       expect(row!.doctorId).toBe(userId);
       expect(row!.referralNotes).toBe("urgent");
+      expect(row!.source).toBe("referral");
     });
 
     it("includes patient photo and village code", async () => {
@@ -171,7 +174,9 @@ describe("referralRouter (integration)", () => {
       // When
       const rows = await caller.referralRouter.list();
       // Then - the row carries the photo URL and the village id, code and colour
-      const row = rows.find((r) => r.consultId === consultId);
+      const row = rows.find(
+        (r) => r.source === "referral" && r.consultId === consultId,
+      );
       expect(row).toBeDefined();
       expect(row!.patientImagePublicId).toBe(SEED_PATIENT.patientImagePublicId);
       expect(row!.patientImageUrl).toBe(EXPECTED_IMAGE_URL);
@@ -194,7 +199,7 @@ describe("referralRouter (integration)", () => {
       const rows = await caller.referralRouter.list();
       // Then - the later referral comes first
       const ids = rows
-        .filter((r) => r.consultId === consultId)
+        .filter((r) => r.source === "referral" && r.consultId === consultId)
         .map((r) => r.id);
       expect(ids).toEqual([second.id, first.id]);
     });
@@ -215,7 +220,9 @@ describe("referralRouter (integration)", () => {
         // When
         const rows = await caller.referralRouter.list();
         // Then - the referral keeps the village of the consult's visit
-        const row = rows.find((r) => r.consultId === consultId);
+        const row = rows.find(
+          (r) => r.source === "referral" && r.consultId === consultId,
+        );
         expect(row!.villageCodeId).toBe(villageCodeId);
         expect(row!.villageCode).toBe(VILLAGE_CODE.code);
       } finally {
@@ -223,6 +230,57 @@ describe("referralRouter (integration)", () => {
         await db
           .delete(villageCodes)
           .where(eq(villageCodes.id, laterVillageCodeId));
+      }
+    });
+
+    it("includes dental referrals that asked for further care", async () => {
+      const { dental } = await import("@/db/schema/dental");
+      const [{ id: dentalId }] = await db
+        .insert(dental)
+        .values({
+          visitId,
+          referredFor: "extraction",
+          referralPriority: "urgent",
+          referralNotes: "Deep caries",
+          recommendedFacility: "Provincial Dental Clinic",
+        })
+        .returning({ id: dental.id });
+
+      try {
+        const rows = await caller.referralRouter.list();
+        const row = rows.find(
+          (r) => r.source === "dental" && r.id === dentalId,
+        );
+        expect(row).toMatchObject({
+          source: "dental",
+          referredFor: "Dental",
+          referralSummary: "extraction · urgent",
+          referralNotes:
+            "Deep caries\nRecommended facility: Provincial Dental Clinic",
+          consultId: null,
+          patientId,
+          patientName: SEED_PATIENT.name,
+          villageCode: VILLAGE_CODE.code,
+        });
+      } finally {
+        await db.delete(dental).where(eq(dental.id, dentalId));
+      }
+    });
+
+    it("omits dental records that were not referred", async () => {
+      const { dental } = await import("@/db/schema/dental");
+      const [{ id: dentalId }] = await db
+        .insert(dental)
+        .values({ visitId, referredFor: "not referred" })
+        .returning({ id: dental.id });
+
+      try {
+        const rows = await caller.referralRouter.list();
+        expect(
+          rows.some((r) => r.source === "dental" && r.id === dentalId),
+        ).toBe(false);
+      } finally {
+        await db.delete(dental).where(eq(dental.id, dentalId));
       }
     });
   });
@@ -543,10 +601,14 @@ describe("referralRouter (integration)", () => {
       // When
       const rows = await caller.referralRouter.list();
       // Then - the sent one carries the partner's name, the other null
-      expect(rows.find((r) => r.id === sent.id)?.referredToName).toBe(
-        "Booth Test Hospital",
-      );
-      expect(rows.find((r) => r.id === unsent.id)?.referredToName).toBeNull();
+      expect(
+        rows.find((r) => r.source === "referral" && r.id === sent.id)
+          ?.referredToName,
+      ).toBe("Booth Test Hospital");
+      expect(
+        rows.find((r) => r.source === "referral" && r.id === unsent.id)
+          ?.referredToName,
+      ).toBeNull();
     });
 
     it("clears fields sent as null or blank text", async () => {
@@ -920,7 +982,9 @@ describe("referralRouter (integration)", () => {
       // Then - the referral and the list both carry the run's date and time
       expect(updated.referralRunId).toBe(runId);
       const rows = await caller.referralRouter.list();
-      expect(rows.find((r) => r.id === created.id)).toMatchObject({
+      expect(
+        rows.find((r) => r.source === "referral" && r.id === created.id),
+      ).toMatchObject({
         referralRunId: runId,
         runDate: RUN_DATE,
         runTime: "09:00:00",

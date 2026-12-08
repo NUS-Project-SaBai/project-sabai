@@ -35,6 +35,7 @@ const mockTrpc = vi.hoisted(() => ({
 vi.mock("@/utils/trpc", () => ({ trpc: mockTrpc }));
 
 const BASE_REFERRAL = {
+  source: "referral" as const,
   referralSummary: null,
   referralNotes: null,
   referralState: "New",
@@ -188,10 +189,10 @@ describe("ReferralsPage", () => {
     // Given - there are no referrals yet
     mockList({ data: [] });
     render(<ReferralsPage />);
-    // Then - the empty state says referrals come from consults
+    // Then - the empty state says referrals come from consults and dental
     expect(
       screen.getByText(
-        "No referrals yet. Referrals made during consults will appear here.",
+        "No referrals yet. Referrals made during consults or dental visits will appear here.",
       ),
     ).toBeInTheDocument();
   });
@@ -228,6 +229,44 @@ describe("ReferralsPage", () => {
 
     // And - a referral not sent anywhere yet says so
     expect(within(rows[1]).getByText("Not chosen yet")).toBeInTheDocument();
+  });
+
+  it("lists dental referrals with a link to the dental consult", () => {
+    // Given - a dental referral from the dental form (not the referrals table)
+    mockList({
+      data: [
+        {
+          ...BOB,
+          id: 7,
+          source: "dental",
+          referredFor: "Dental",
+          referralSummary: "extraction · urgent",
+          referralState: "New",
+          consultId: null,
+          doctorId: null,
+        },
+      ],
+    });
+    render(<ReferralsPage />);
+    // Then - it shows as Dental and links to the dental page, without PDF/status controls
+    const [row] = getBodyRows();
+    const dental = within(row);
+    expect(dental.getByText("extraction · urgent")).toBeInTheDocument();
+    expect(dental.getByText("Referred for: Dental")).toBeInTheDocument();
+    expect(
+      dental.getByRole("link", { name: "Dental consultation" }),
+    ).toHaveAttribute("href", "/dental/34");
+    expect(
+      dental.queryByRole("link", { name: "Referral Details" }),
+    ).not.toBeInTheDocument();
+    expect(
+      dental.queryByRole("link", { name: "View Referral PDF" }),
+    ).not.toBeInTheDocument();
+    expect(
+      dental.queryByRole("combobox", { name: "Referral status" }),
+    ).not.toBeInTheDocument();
+    expect(dental.getByText("Status: New")).toBeInTheDocument();
+    expect(dental.getByText("Bus run: Not scheduled")).toBeInTheDocument();
   });
 
   describe("view toggle", () => {
