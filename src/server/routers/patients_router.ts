@@ -650,31 +650,6 @@ export const patientsRouter = router({
           updateData.identificationNumber.trim();
       }
 
-      // Reject an identificationNumber that already belongs to a different
-      // patient. This is the guard against creating duplicate IDs via updates.
-      if (updateData.identificationNumber) {
-        const [conflict] = await db
-          .select({ id: patients.id })
-          .from(patients)
-          .where(
-            and(
-              eq(
-                patients.identificationNumber,
-                updateData.identificationNumber,
-              ),
-              ne(patients.id, id),
-            ),
-          )
-          .limit(1);
-
-        if (conflict) {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: "Another patient already has this identification number.",
-          });
-        }
-      }
-
       let uploaded: ReplacementImage | null = null;
 
       // Client sends a new base64 image (recapture)

@@ -48,7 +48,7 @@ describe("patient.mapper", () => {
       toPatientUpdateInput(baseValues, 9, { pediatric: true }),
     ).toMatchObject({
       id: 9,
-      identificationNumber: " AB123 ",
+      identificationNumber: "AB123",
       registrationRemarks: "school bus",
       scoliosis: "abnormal",
       pallor: true,
@@ -66,7 +66,7 @@ describe("patient.mapper", () => {
     ).toEqual({
       id: 9,
       name: "Somchai",
-      identificationNumber: " AB123 ",
+      identificationNumber: "AB123",
       contactNo: "0812345678",
       gender: "male",
       drugAllergy: "None",
@@ -76,6 +76,14 @@ describe("patient.mapper", () => {
       hasSabaiCard: false,
       registrationRemarks: null,
     });
+  });
+
+  it("omits a blank identification number on update", () => {
+    expect(
+      toPatientUpdateInput({ ...baseValues, identificationNumber: "   " }, 9, {
+        pediatric: false,
+      }),
+    ).not.toHaveProperty("identificationNumber");
   });
 
   it("limits puberty payload to the patient's gender", () => {

@@ -92,10 +92,13 @@ export function toPatientUpdateInput(
 ) {
   const { pediatric } = extras;
 
+  const identificationNumber = values.identificationNumber.trim() || undefined;
+
   return {
     id,
     name: values.name,
-    identificationNumber: values.identificationNumber,
+    // Blank stays optional: omit rather than send an empty string.
+    ...(identificationNumber ? { identificationNumber } : {}),
     contactNo: values.contactNo,
     gender: values.gender,
     drugAllergy: values.drugAllergy,
