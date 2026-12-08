@@ -55,7 +55,7 @@ const historyFields: {
   { name: "bleedingGums", label: "Bleeding gums", options: yesNoOptions },
   {
     name: "brushingFrequency",
-    label: "Daily brushing frequency",
+    label: "Brushing frequency",
     options: toOptions(brushingFrequencyValues),
   },
   {

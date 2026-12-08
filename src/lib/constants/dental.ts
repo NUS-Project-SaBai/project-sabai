@@ -1,9 +1,8 @@
 export const yesNoUnknownValues = ["yes", "no", "unknown"] as const;
 export const brushingFrequencyValues = [
-  "once",
-  "twice",
-  "3+ times",
-  "occasionally",
+  "more than twice a day",
+  "once a day",
+  "less than once a day",
   "never",
 ] as const;
 export const sugarConsumptionValues = ["low", "moderate", "high"] as const;

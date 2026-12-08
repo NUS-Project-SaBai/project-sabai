@@ -198,7 +198,7 @@ describe("dentalRouter (integration)", () => {
         previousDentalVisit: "unknown",
         toothache: true,
         bleedingGums: false,
-        brushingFrequency: "3+ times",
+        brushingFrequency: "more than twice a day",
         otherDentalHistory: "Braces",
       });
 
@@ -209,7 +209,7 @@ describe("dentalRouter (integration)", () => {
         previousDentalVisit: "unknown",
         toothache: true,
         bleedingGums: false,
-        brushingFrequency: "3+ times",
+        brushingFrequency: "more than twice a day",
         otherDentalHistory: "Braces",
       });
     });
