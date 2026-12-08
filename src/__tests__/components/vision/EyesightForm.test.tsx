@@ -1,7 +1,13 @@
 import { EyesightForm } from "@/components/vision/EyesightForm";
 import { trpc } from "@/utils/trpc";
 import { Toaster, toast } from "react-hot-toast";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FormProvider, useForm } from "react-hook-form";
 import { ReactNode } from "react";
@@ -319,6 +325,44 @@ describe("EyesightForm", () => {
           ),
         ).toBe(true);
       }
+    });
+
+    test("selects a line by tapping the row and records just-passing 6/9-3", async () => {
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+      renderForm();
+      await openGuide(user);
+      await user.click(
+        screen.getByRole("button", { name: /Start with the right eye/ }),
+      );
+
+      // Click the row (not an E) to pick the line without marking misses.
+      fireEvent.click(
+        screen.getByRole("button", { name: "Line 6/9" }).parentElement!,
+      );
+      expect(screen.getByRole("status")).toHaveTextContent(/6\/9/);
+      expect(screen.getByRole("status")).toHaveTextContent(/whole line/);
+
+      await user.click(
+        screen.getByRole("button", { name: "Missed E 1 on line 6/9" }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Missed E 2 on line 6/9" }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Missed E 3 on line 6/9" }),
+      );
+      expect(screen.getByRole("status")).toHaveTextContent("6/9-3");
+      await user.click(screen.getByRole("button", { name: "Record 6/9-3" }));
+      await user.click(screen.getByRole("button", { name: "Skip this eye" }));
+      await user.click(
+        screen.getByRole("button", { name: "Fill in the form" }),
+      );
+
+      expect(screen.getByLabelText(/right eye degree/i)).toHaveValue("6/9-3");
     });
 
     test("records the new 6/15 acuity line and 6/7.5 pinhole line without saving", async () => {

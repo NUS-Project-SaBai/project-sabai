@@ -315,7 +315,8 @@ export function SnellenGuide({
                       which way every E points.
                     </li>
                     <li>
-                      Stop at the first line where they get half or more wrong.
+                      Stop at the first line where they get more than half
+                      wrong.
                     </li>
                   </>
                 ) : (
@@ -345,9 +346,9 @@ export function SnellenGuide({
                   id={`chart-label-${step.kind}`}
                   className="mb-1 font-semibold"
                 >
-                  Tap the lowest line the patient read more than half of. Then
-                  tap any E&apos;s they missed on that line, or any they got on
-                  the next line.
+                  Tap the lowest line the patient read half or more of. Then tap
+                  any E&apos;s they missed on that line, or any they got on the
+                  next line.
                 </p>
                 <div
                   role="group"
@@ -368,10 +369,11 @@ export function SnellenGuide({
                       <div
                         key={row.denominator}
                         data-line={row.denominator}
+                        onClick={() => pick(row.denominator)}
                         className={cn(
-                          "flex min-h-11 w-full items-center gap-2 border-b border-border px-2 py-1 last:border-b-0 sm:gap-3 sm:px-3 sm:py-1.5",
+                          "flex min-h-11 w-full cursor-pointer items-center gap-2 border-b border-border px-2 py-1 last:border-b-0 hover:bg-accent/40 sm:gap-3 sm:px-3 sm:py-1.5",
                           picked &&
-                            "bg-primary/10 outline-2 -outline-offset-2 outline-primary",
+                            "bg-primary/10 outline-2 -outline-offset-2 outline-primary hover:bg-primary/10",
                           isNext && adjust?.kind === "plus" && "bg-accent/60",
                         )}
                       >
@@ -379,7 +381,10 @@ export function SnellenGuide({
                           type="button"
                           aria-pressed={picked}
                           aria-label={`Line 6/${row.denominator}`}
-                          onClick={() => pick(row.denominator)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            pick(row.denominator);
+                          }}
                           className={cn(
                             "flex min-h-11 w-14 shrink-0 cursor-pointer items-center justify-center rounded-md font-mono text-sm font-bold text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                             picked && "bg-primary/15",
@@ -412,7 +417,10 @@ export function SnellenGuide({
                                 aria-pressed={marked}
                                 aria-label={label}
                                 disabled={faded}
-                                onClick={() => toggleE(row.denominator, i)}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  toggleE(row.denominator, i);
+                                }}
                                 className={cn(
                                   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default",
                                   faded

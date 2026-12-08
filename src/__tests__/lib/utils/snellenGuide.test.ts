@@ -28,6 +28,7 @@ describe("readings", () => {
       "6/9+2",
       "6/9",
       "6/9-2",
+      "6/9-3",
       "6/12",
       "6/120",
       "CF",
@@ -55,15 +56,22 @@ describe("readings", () => {
   });
 
   it("limits misses and next-line extras from the half-line pass rule", () => {
-    // Pass (> half) → 6/n-i; fail (≤ half on next) → 6/n+i. Caps keep options short.
+    // Pass (≥ half) → 6/n-i (just passing is −⌊n/2⌋); fail (≤ half on next) → 6/n+i.
     expect(modifierLimits(120)).toEqual({ minus: 0, plus: 1 });
     expect(modifierLimits(60)).toEqual({ minus: 1, plus: 2 });
-    expect(modifierLimits(36)).toEqual({ minus: 1, plus: 2 });
+    expect(modifierLimits(36)).toEqual({ minus: 2, plus: 2 });
     expect(modifierLimits(24)).toEqual({ minus: 2, plus: 2 });
     expect(modifierLimits(15)).toEqual({ minus: 2, plus: 2 });
-    expect(modifierLimits(9)).toEqual({ minus: 2, plus: 3 });
-    expect(modifierLimits(7.5)).toEqual({ minus: 2, plus: 3 });
-    expect(modifierLimits(6)).toEqual({ minus: 2, plus: 0 });
+    expect(modifierLimits(9)).toEqual({ minus: 3, plus: 3 });
+    expect(modifierLimits(7.5)).toEqual({ minus: 3, plus: 3 });
+    expect(modifierLimits(6)).toEqual({ minus: 3, plus: 0 });
+  });
+
+  it("formats just-passing readings such as 6/9-3", () => {
+    expect(formatReading(9, -3)).toBe("6/9-3");
+    expect(formatReading(6, -3)).toBe("6/6-3");
+    expect(formatReading(7.5, -3)).toBe("6/7.5-3");
+    expect(visualAcuitySchema.safeParse("6/9-3").success).toBe(true);
   });
 
   it("asks for a pinhole only when it can help", () => {
