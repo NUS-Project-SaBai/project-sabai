@@ -83,12 +83,40 @@ export function VisitSummaryPanel({
 }) {
   const { data: vitals, isLoading: vitalsLoading } =
     trpc.vitalsRouter.getByVisitId.useQuery({ visitId });
-  const { data: eyesight, isLoading: eyesightLoading } =
-    trpc.eyesightRouter.getByVisitId.useQuery({ visitId });
+  const {
+    data: eyesight,
+    isLoading: eyesightLoading,
+    isError: eyesightError,
+  } = trpc.eyesightRouter.getByVisitId.useQuery({ visitId });
 
   if (vitalsLoading || eyesightLoading) {
     return <LoadingSpinner message="Loading vitals..." className="p-6" />;
   }
+
+  const eyes = [
+    {
+      label: "Right eye",
+      readings: [
+        eyesight?.rightEyeDegree,
+        eyesight?.rightEyePinhole,
+        eyesight?.rightEyeDegreeAfterGlasses,
+      ],
+    },
+    {
+      label: "Left eye",
+      readings: [
+        eyesight?.leftEyeDegree,
+        eyesight?.leftEyePinhole,
+        eyesight?.leftEyeDegreeAfterGlasses,
+      ],
+    },
+  ];
+  const nlpEyes = eyes.filter(({ readings }) =>
+    readings.some((value) => value?.trim().toUpperCase() === "NLP"),
+  );
+  const hmEyes = eyes.filter(({ readings }) =>
+    readings.some((value) => value?.trim().toUpperCase() === "HM"),
+  );
 
   const bloodPressure = formatBloodPressure(
     vitals?.systolic,
@@ -102,6 +130,26 @@ export function VisitSummaryPanel({
         visitDate={visitDate}
         patient={patient}
       />
+
+      {(nlpEyes.length > 0 || hmEyes.length > 0) && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 font-semibold text-red-800"
+        >
+          {nlpEyes.length > 0 && (
+            <p>
+              No light perception (NLP):{" "}
+              {nlpEyes.map(({ label }) => label).join(" and ")}.
+            </p>
+          )}
+          {hmEyes.length > 0 && (
+            <p>
+              Hand movement only (HM):{" "}
+              {hmEyes.map(({ label }) => label).join(" and ")}.
+            </p>
+          )}
+        </div>
+      )}
 
       <section className="space-y-4">
         <h2 className="text-base font-bold text-slate-900">Vitals</h2>
@@ -168,7 +216,11 @@ export function VisitSummaryPanel({
       {/* Eyesight / Vision section */}
       <section className="space-y-4">
         <h2 className="text-base font-bold text-slate-900">Vision</h2>
-        {eyesight === null ? (
+        {eyesightError ? (
+          <p role="alert" className="font-semibold text-red-800">
+            Unable to load vision records. HM/NLP findings could not be checked.
+          </p>
+        ) : eyesight === null ? (
           <p className="text-sm text-slate-500">
             No vision recorded for this visit.
           </p>

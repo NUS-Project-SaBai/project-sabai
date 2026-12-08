@@ -12,7 +12,8 @@ export type EyesightPayload = Omit<CreateEyesightInput, "visitId">;
 
 /**
  * After-glasses fields use null to clear a score; omitted values stay unchanged.
- * Unlike vitals, the remaining eyesight fields send a blank field as
+ * Empty pinhole readings clear old results.
+ * The remaining eyesight fields send a blank field as
  * `undefined` (`|| undefined`), so a cleared field is omitted from the request
  * rather than explicitly set to NULL. This divergence is intentional and
  * mirrors the router/column behaviour this form has always used.
@@ -31,8 +32,8 @@ export function toEyesightPayload(data: EyesightFormValues): EyesightPayload {
         : data.leftEyeDegreeAfterGlasses?.trim() || null,
     leftEyeDegree: data.leftEyeDegree || undefined,
     rightEyeDegree: data.rightEyeDegree || undefined,
-    leftEyePinhole: data.leftEyePinhole || undefined,
-    rightEyePinhole: data.rightEyePinhole || undefined,
+    leftEyePinhole: data.leftEyePinhole ?? undefined,
+    rightEyePinhole: data.rightEyePinhole ?? undefined,
     leftAstigmatism: data.leftAstigmatism || undefined,
     rightAstigmatism: data.rightAstigmatism || undefined,
     leftPrescribedGlassesDegree: data.leftPrescribedGlassesDegree || undefined,

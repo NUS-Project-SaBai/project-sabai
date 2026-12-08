@@ -53,3 +53,20 @@ test("keeps corrected acuity separate, supports clearing, and omits untouched co
       .leftEyeDegreeAfterGlasses,
   ).toBeNull();
 });
+
+test("sends explicit blank pinholes so reassessment clears old HM/NLP findings", () => {
+  expect(
+    toEyesightPayload({
+      rightEyeDegree: "6/6",
+      rightEyePinhole: "",
+      leftEyeDegree: "CF",
+      leftEyePinhole: "",
+    }),
+  ).toMatchObject({
+    rightEyeDegree: "6/6",
+    rightEyePinhole: "",
+    leftEyeDegree: "CF",
+    leftEyePinhole: "",
+  });
+  expect(toEyesightPayload({}).rightEyePinhole).toBeUndefined();
+});

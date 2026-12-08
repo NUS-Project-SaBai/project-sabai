@@ -79,7 +79,7 @@ describe("readings", () => {
     expect(needsPinhole("6/12")).toBe(false);
     expect(needsPinhole("6/12-1")).toBe(true);
     expect(needsPinhole("6/60")).toBe(true);
-    expect(needsPinhole("CF")).toBe(true);
+    expect(needsPinhole("CF")).toBe(false);
     expect(needsPinhole("HM")).toBe(false);
     expect(needsPinhole("NLP")).toBe(false);
   });
@@ -136,7 +136,7 @@ describe("guide state machine", () => {
 
     const cf = guideAdvance(blind, { type: "answer", yes: true });
     expect(cf.results.rightEyeDegree).toBe("CF");
-    expect(cf.step).toEqual({ kind: "pinhole", eye: "right" });
+    expect(cf.step).toEqual({ kind: "acuity", eye: "left" });
 
     const hand = guideAdvance(blind, { type: "answer", yes: false });
     expect(hand.step).toEqual({ kind: "hand", eye: "right" });
