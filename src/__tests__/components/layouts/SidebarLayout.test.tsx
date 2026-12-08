@@ -14,6 +14,11 @@ vi.mock("@/components/VillageSelector", () => ({
   default: () => <div />,
 }));
 
+vi.mock("@/lib/appVersion", () => ({
+  getAppVersionLabel: () => "v1.2.3-4-gabcd123",
+  getAppVersionTitle: () => "main · abcd123",
+}));
+
 describe("SidebarLayout mobile menu", () => {
   const getMobileMenu = () => screen.getByTestId("mobile-sidebar-menu");
 
@@ -41,5 +46,13 @@ describe("SidebarLayout mobile menu", () => {
     await user.click(within(menu).getByRole("link", { name: /vitals/i }));
 
     expect(menu).toHaveClass("hidden");
+  });
+
+  it("shows build version in the desktop sidebar", () => {
+    render(<SidebarLayout>content</SidebarLayout>);
+
+    const version = screen.getByTestId("app-version");
+    expect(version).toHaveTextContent("v1.2.3-4-gabcd123");
+    expect(version).toHaveAttribute("title", "main · abcd123");
   });
 });
