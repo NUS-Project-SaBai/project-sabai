@@ -109,6 +109,7 @@ beforeEach(() => {
   toast.remove();
   savedRecords = {};
   vi.mocked(trpc.useUtils).mockReturnValue({
+    referralRouter: { invalidate: vi.fn() },
     dentalRouter: { getByVisitId: { setData, invalidate } },
   } as unknown as ReturnType<typeof trpc.useUtils>);
   dentalQuery.mockImplementation(

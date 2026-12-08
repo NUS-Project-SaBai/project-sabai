@@ -15,13 +15,12 @@ import {
   diagnosis,
   dental,
 } from "@/db/schema";
-import { and, eq, ne, desc, asc } from "drizzle-orm";
+import { and, eq, ne, desc, asc, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { PG_INTEGER_MAX } from "@/lib/constants/postgres";
 import { getPgErrorCode, PG_FOREIGN_KEY_VIOLATION } from "@/db/pgErrors";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
 import { insertReferral } from "@/server/utils/createReferral";
-import { listDentalReferrals } from "@/server/utils/listDentalReferrals";
 import { calculateAge } from "@/lib/utils/patient";
 import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import { REFERRAL_CATEGORIES } from "@/lib/constants/referralCategories";
@@ -61,6 +60,8 @@ const enrichedReferralQuery = () =>
       referralNotes: referrals.referralNotes,
       referralState: referrals.referralState,
       consultId: referrals.consultId,
+      dentalId: referrals.dentalId,
+      recommendedFacility: dental.recommendedFacility,
       createdAt: referrals.createdAt,
       updatedAt: referrals.updatedAt,
       // Referral booth section
@@ -83,7 +84,10 @@ const enrichedReferralQuery = () =>
       amountPaidUsd: referrals.amountPaidUsd,
       amountPaidRiels: referrals.amountPaidRiels,
       memberWhoPaidId: referrals.memberWhoPaidId,
-      consultDate: consults.date,
+      consultDate:
+        sql<Date>`coalesce(${consults.date}, ${visits.date})`.mapWith(
+          visits.date,
+        ),
       doctorId: consults.doctorId,
       patientId: patients.id,
       patientName: patients.name,
@@ -102,8 +106,12 @@ const enrichedReferralQuery = () =>
       runTime: referralRuns.time,
     })
     .from(referrals)
-    .innerJoin(consults, eq(referrals.consultId, consults.id))
-    .innerJoin(visits, eq(consults.visitId, visits.id))
+    .leftJoin(consults, eq(referrals.consultId, consults.id))
+    .leftJoin(dental, eq(referrals.dentalId, dental.id))
+    .innerJoin(
+      visits,
+      eq(visits.id, sql`coalesce(${consults.visitId}, ${dental.visitId})`),
+    )
     .innerJoin(patients, eq(visits.patientId, patients.id))
     .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
     .leftJoin(referralPartners, eq(referrals.referredToId, referralPartners.id))
@@ -172,36 +180,16 @@ function fetchConsultDiagnoses(consultId: number) {
 }
 
 export const referralRouter = router({
-  // Consult referrals plus dental referrals that asked for further care.
-  // Dental rows share the list shape (`source: "dental"`) but have no booth /
-  // run / detail page yet — schema stopgap until dental uses `referrals`.
   list: protectedProcedure.query(async () => {
-    const [consultReferrals, dentalReferrals] = await Promise.all([
-      enrichedReferralQuery().orderBy(
-        desc(referrals.createdAt),
-        desc(referrals.id),
-      ),
-      listDentalReferrals(),
-    ]);
-
-    const combined = [
-      ...consultReferrals.map((row) => ({
-        ...getPatientWithImageUrl(row),
-        source: "referral" as const,
-      })),
-      ...dentalReferrals.map(getPatientWithImageUrl),
-    ];
-
-    // Newest first; id alone is not unique across the two tables, so source
-    // breaks remaining ties.
-    combined.sort((a, b) => {
-      const byTime = b.createdAt.getTime() - a.createdAt.getTime();
-      if (byTime !== 0) return byTime;
-      if (a.source !== b.source) return a.source < b.source ? -1 : 1;
-      return b.id - a.id;
-    });
-
-    return combined;
+    const rows = await enrichedReferralQuery().orderBy(
+      desc(referrals.createdAt),
+      desc(referrals.id),
+    );
+    return rows.map((row) => ({
+      ...getPatientWithImageUrl(row),
+      source:
+        row.dentalId == null ? ("referral" as const) : ("dental" as const),
+    }));
   }),
 
   // Get a single referral by ID with full enrichment
@@ -229,8 +217,14 @@ export const referralRouter = router({
             priority: dental.referralPriority,
             notes: dental.referralNotes,
             facility: dental.recommendedFacility,
-            createdAt: dental.createdAt,
+            createdAt: referrals.createdAt,
+            guardiansContacted: referrals.guardiansContacted,
+            classOfService: referrals.classOfService,
+            descriptionOfService: referrals.descriptionOfService,
+            patientSummaryFromScreening: referrals.patientSummaryFromScreening,
+            remarksAtBooth: referrals.remarksAtBooth,
           },
+          partner: { name: referralPartners.name },
           visitDate: visits.date,
           patient: {
             id: patients.id,
@@ -242,6 +236,11 @@ export const referralRouter = router({
           village: { code: villageCodes.code, name: villageCodes.name },
         })
         .from(dental)
+        .innerJoin(referrals, eq(referrals.dentalId, dental.id))
+        .leftJoin(
+          referralPartners,
+          eq(referrals.referredToId, referralPartners.id),
+        )
         .innerJoin(visits, eq(dental.visitId, visits.id))
         .innerJoin(patients, eq(visits.patientId, patients.id))
         .innerJoin(villageCodes, eq(visits.villageCodeId, villageCodes.id))
@@ -282,8 +281,12 @@ export const referralRouter = router({
         referralId: referrals.id,
       })
       .from(referrals)
-      .innerJoin(consults, eq(referrals.consultId, consults.id))
-      .innerJoin(visits, eq(consults.visitId, visits.id))
+      .leftJoin(consults, eq(referrals.consultId, consults.id))
+      .leftJoin(dental, eq(referrals.dentalId, dental.id))
+      .innerJoin(
+        visits,
+        eq(visits.id, sql`coalesce(${consults.visitId}, ${dental.visitId})`),
+      )
       .orderBy(visits.patientId, desc(referrals.createdAt), desc(referrals.id));
   }),
   // Get all referrals for a consult

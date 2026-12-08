@@ -231,7 +231,7 @@ describe("ReferralsPage", () => {
     expect(within(rows[1]).getByText("Not chosen yet")).toBeInTheDocument();
   });
 
-  it("lists dental referrals with a link to the dental consult", () => {
+  it("gives dental referrals the shared details and status controls", () => {
     // Given - a dental referral from the dental form (not the referrals table)
     mockList({
       data: [
@@ -239,6 +239,7 @@ describe("ReferralsPage", () => {
           ...BOB,
           id: 7,
           source: "dental",
+          dentalId: 17,
           referredFor: "Dental",
           referralSummary: "extraction · urgent",
           referralState: "New",
@@ -248,25 +249,23 @@ describe("ReferralsPage", () => {
       ],
     });
     render(<ReferralsPage />);
-    // Then - it shows as Dental and links to the dental page, with a PDF link and read-only status
+    // Then - it shows the same workflow controls as a medical referral
     const [row] = getBodyRows();
     const dental = within(row);
     expect(dental.getByText("extraction · urgent")).toBeInTheDocument();
     expect(dental.getByText("Referred for: Dental")).toBeInTheDocument();
     expect(
+      dental.getByRole("link", { name: "Referral Details" }),
+    ).toHaveAttribute("href", "/referrals/7");
+    expect(
       dental.getByRole("link", { name: "Dental consultation" }),
     ).toHaveAttribute("href", "/dental/34");
     expect(
-      dental.queryByRole("link", { name: "Referral Details" }),
-    ).not.toBeInTheDocument();
-    expect(
       dental.getByRole("link", { name: "View Referral PDF" }),
-    ).toHaveAttribute("href", expect.stringMatching(/\?source=dental$/));
+    ).toHaveAttribute("href", "/api/referrals/17/pdf?source=dental");
     expect(
-      dental.queryByRole("combobox", { name: "Referral status" }),
-    ).not.toBeInTheDocument();
-    expect(dental.getByText("Status: New")).toBeInTheDocument();
-    expect(dental.getByText("Bus run: Not scheduled")).toBeInTheDocument();
+      dental.getByRole("combobox", { name: "Referral status" }),
+    ).toBeInTheDocument();
   });
 
   describe("view toggle", () => {

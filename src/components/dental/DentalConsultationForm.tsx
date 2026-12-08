@@ -132,6 +132,9 @@ function DentalConsultationFormBody({
       // Write the saved row straight into the cache so a second save updates
       // this record instead of creating a duplicate while a refetch is pending.
       utils.dentalRouter.getByVisitId.setData({ visitId }, saved);
+      if (saved.referredFor && saved.referredFor !== "not referred") {
+        void utils.referralRouter.invalidate();
+      }
       methods.reset(toFormValues(saved));
       toast.success("Dental consultation saved!");
     },
@@ -154,7 +157,16 @@ function DentalConsultationFormBody({
       );
     },
   });
-  const updateMutation = trpc.dentalRouter.update.useMutation(mutationOptions);
+  const updateMutation = trpc.dentalRouter.update.useMutation({
+    ...mutationOptions,
+    onError: (error) => {
+      if (error.data?.code === "CONFLICT") {
+        toast.error(error.message);
+        return;
+      }
+      mutationOptions.onError();
+    },
+  });
 
   const onSubmit = (values: DentalConsultationFormValues) => {
     if (!isDirty) {

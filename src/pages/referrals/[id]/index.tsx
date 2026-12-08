@@ -72,7 +72,11 @@ function ReferralDetailsPage() {
         actions={
           // One equal-width column, like the PatientDocuments buttons it holds.
           <div className="flex w-full flex-col gap-2 sm:w-auto">
-            <ReferralPdfLink referralId={referral.id} size="medium" />
+            <ReferralPdfLink
+              dental={referral.dentalId != null}
+              referralId={referral.dentalId ?? referral.id}
+              size="medium"
+            />
             <PatientDocuments patientId={referral.patientId} showTakePhoto />
           </div>
         }
@@ -95,6 +99,16 @@ function ReferralDetailsPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <dl className="divide-y divide-slate-100 px-6">
+          {referral.dentalId != null && (
+            <>
+              <DetailRow label="Dental Reason and Priority">
+                {referral.referralSummary || "—"}
+              </DetailRow>
+              <DetailRow label="Recommended Facility">
+                {referral.recommendedFacility || "—"}
+              </DetailRow>
+            </>
+          )}
           <DetailRow label="Referral Status">
             <div className="max-w-xs">
               <ReferralStateDropdown
@@ -116,11 +130,17 @@ function ReferralDetailsPage() {
           </DetailRow>
           <DetailRow label="Consultation">
             <Link
-              href={paths.consultsDetail(referral.patientId)}
+              href={
+                referral.dentalId != null
+                  ? paths.dentalDetail(referral.patientId)
+                  : paths.consultsDetail(referral.patientId)
+              }
               className="inline-flex items-center gap-2 rounded-lg border border-indigo-600 px-3 py-2 text-sm text-indigo-600 transition hover:bg-indigo-50"
             >
               <HiOutlineEye className="h-5 w-5" />
-              Go to patient&apos;s consults
+              {referral.dentalId != null
+                ? "Dental consultation"
+                : "Go to patient’s consults"}
             </Link>
           </DetailRow>
         </dl>
