@@ -108,11 +108,14 @@ function measuredValues(results: GuideResults): Partial<GuideResults> {
  */
 export function SnellenGuide({
   current,
+  afterGlasses = false,
   onApply,
   onClose,
 }: {
   /** What the form holds now, to show what a reading would replace. */
   current: GuideResults;
+  /** Measure corrected acuity with the fitted glasses, without a pinhole step. */
+  afterGlasses?: boolean;
   onApply: (values: Partial<GuideResults>) => void;
   onClose: () => void;
 }) {
@@ -160,8 +163,10 @@ export function SnellenGuide({
   }
 
   function send(event: GuideEvent) {
-    const next = guideAdvance(state, event);
+    let next = guideAdvance(state, event);
     if (next === state) return;
+    if (afterGlasses && next.step.kind === "pinhole")
+      next = guideAdvance(next, { type: "skip" });
     setHistory((previous) => [...previous, state]);
     show(next);
   }
@@ -254,7 +259,9 @@ export function SnellenGuide({
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden bg-card p-0 sm:max-w-2xl">
         <DialogHeader className="shrink-0 gap-0.5 border-b border-border bg-muted py-2.5 pr-12 pl-4 text-left">
           <DialogTitle className="text-base font-bold text-foreground">
-            Guided vision test
+            {afterGlasses
+              ? "Guided vision test after glasses"
+              : "Guided vision test"}
           </DialogTitle>
           <DialogDescription className="text-xs">
             Step {progress.position} of {progress.total}: {progress.label}
@@ -272,14 +279,28 @@ export function SnellenGuide({
               <h3 className="text-base font-bold text-foreground">
                 Before you start
               </h3>
+              {afterGlasses && (
+                <p className="font-semibold">
+                  The patient must wear the fitted glasses throughout this test.
+                  Results go into the after-glasses fields.
+                </p>
+              )}
               <ol className="flex list-decimal flex-col gap-1.5 pl-5">
                 <li>
-                  Seat or stand the patient <strong>6 metres</strong> from the
+                  Seat or stand the patient <strong>3 metres</strong> from the
                   tumbling-E chart, with the chart at eye level and well lit.
                 </li>
                 <li>
                   Have something to cover one eye (an occluder or the
-                  patient&apos;s own palm) and a <strong>pinhole</strong>.
+                  patient&apos;s own palm)
+                  {afterGlasses ? (
+                    "."
+                  ) : (
+                    <>
+                      {" "}
+                      and a <strong>pinhole</strong>.
+                    </>
+                  )}
                 </li>
                 <li>
                   Teach the task on the biggest E: the patient points their

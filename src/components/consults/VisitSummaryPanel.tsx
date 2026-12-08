@@ -177,6 +177,14 @@ export function VisitSummaryPanel({
             <ReadOnlyField label="Right Eye" value={eyesight?.rightEyeDegree} />
             <ReadOnlyField label="Left Eye" value={eyesight?.leftEyeDegree} />
             <ReadOnlyField
+              label="Right Eye After Glasses"
+              value={eyesight?.rightEyeDegreeAfterGlasses}
+            />
+            <ReadOnlyField
+              label="Left Eye After Glasses"
+              value={eyesight?.leftEyeDegreeAfterGlasses}
+            />
+            <ReadOnlyField
               label="Right Eye Pinhole"
               value={eyesight?.rightEyePinhole}
             />

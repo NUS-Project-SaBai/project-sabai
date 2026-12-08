@@ -82,6 +82,8 @@ export const eyesight = pgTable("eyesight", {
     .references(() => visits.id, {
       onDelete: "cascade",
     }),
+  rightEyeDegreeAfterGlasses: text("right_eye_degree_after_glasses"),
+  leftEyeDegreeAfterGlasses: text("left_eye_degree_after_glasses"),
   leftEyeDegree: text("left_eye_degree"),
   rightEyeDegree: text("right_eye_degree"),
   leftEyePinhole: text("left_eye_pinhole"),

@@ -34,3 +34,22 @@ describe("toEyesightPayload", () => {
     expect(toEyesightPayload({})).not.toHaveProperty("visitId");
   });
 });
+
+test("keeps corrected acuity separate, supports clearing, and omits untouched corrected scores", () => {
+  expect(
+    toEyesightPayload({
+      rightEyeDegree: "6/60",
+      rightEyeDegreeAfterGlasses: " 6/9 ",
+      leftEyeDegreeAfterGlasses: "",
+    }),
+  ).toMatchObject({
+    rightEyeDegree: "6/60",
+    rightEyeDegreeAfterGlasses: "6/9",
+    leftEyeDegreeAfterGlasses: null,
+  });
+  expect(toEyesightPayload({}).rightEyeDegreeAfterGlasses).toBeUndefined();
+  expect(
+    toEyesightPayload({ leftEyeDegreeAfterGlasses: null })
+      .leftEyeDegreeAfterGlasses,
+  ).toBeNull();
+});

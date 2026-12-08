@@ -1,4 +1,7 @@
 export type EyesightFormValues = {
+  rightEyeDegreeAfterGlasses?: string | null;
+  leftEyeDegreeAfterGlasses?: string | null;
+
   leftEyeDegree?: string | null;
   rightEyeDegree?: string | null;
   leftEyePinhole?: string | null;
@@ -12,6 +15,9 @@ export type EyesightFormValues = {
 
 /** Blank values for a visit without a saved eyesight record. */
 export const BLANK_EYESIGHT: EyesightFormValues = {
+  rightEyeDegreeAfterGlasses: "",
+  leftEyeDegreeAfterGlasses: "",
+
   leftEyeDegree: "",
   rightEyeDegree: "",
   leftEyePinhole: "",
