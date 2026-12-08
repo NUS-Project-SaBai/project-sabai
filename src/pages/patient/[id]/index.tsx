@@ -1,7 +1,6 @@
 import { formatDate } from "@/lib/utils/date";
 import { formatVisitTime } from "@/lib/utils/visit";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
-import { PatientPhoto } from "@/components/PatientPhoto";
 import PatientDetailSkeleton from "@/components/PatientDetailSkeleton";
 import PageTitle from "@/components/PageTitle";
 import { trpc } from "@/utils/trpc";
@@ -16,6 +15,7 @@ import {
 } from "@/lib/utils/patient";
 import { genderDropdown } from "@/types/patient";
 import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
+import { PatientPageHeading } from "@/components/patient/PatientPageHeading";
 
 function parsePatientId(id: string | string[] | undefined) {
   if (typeof id !== "string") {
@@ -115,23 +115,18 @@ export default function PatientPage() {
           ]}
         />
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-          <div className="flex items-center gap-4 mb-6">
-            <PatientPhoto
-              pictureUrl={patient.patientImageUrl}
-              height={64}
-              width={64}
-              className="h-16 w-16 rounded-lg object-cover border border-slate-200"
-            />
-            <div className="flex-1">
-              <h1 className="text-2xl font-semibold text-slate-900">
-                {formatPatientNameWithId(patient.id, patient.name)}
-              </h1>
+          <PatientPageHeading
+            size="record"
+            pictureUrl={patient.patientImageUrl}
+            patientName={patient.name}
+            title={formatPatientNameWithId(patient.id, patient.name)}
+            subtitle={
               <p className="text-slate-600">
                 {ageYears} yrs • {genderLabel}
               </p>
-            </div>
-            <EditPatientDetailsButton patient={patient} />
-          </div>
+            }
+            actions={<EditPatientDetailsButton patient={patient} />}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {details.map((detail) => (

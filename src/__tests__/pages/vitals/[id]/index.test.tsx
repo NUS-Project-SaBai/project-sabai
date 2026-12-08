@@ -48,6 +48,7 @@ const MOCK_PATIENT = {
   name: "John Doe",
   dateOfBirth: new Date("2010-01-01"),
   gender: "male" as const,
+  patientImageUrl: "https://example.com/patient-photo.jpg",
 };
 
 // Single visit to trigger the auto-select useEffect, so VitalsForm render without needing dropdown interaction
@@ -103,6 +104,22 @@ describe("VitalsForm", () => {
     mockTrpc.vitalsRouter.updateByVisitId.useMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
+    });
+  });
+
+  test("shows the patient's photo in the page heading", async () => {
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByRole("img", { name: "John Doe" })).toHaveAttribute(
+        "src",
+        "https://example.com/patient-photo.jpg",
+      );
     });
   });
 

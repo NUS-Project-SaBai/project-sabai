@@ -3,6 +3,7 @@ import { FormProvider, useForm } from "react-hook-form";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { PatientPageHeading } from "@/components/patient/PatientPageHeading";
 import { EyesightForm } from "@/components/vision/EyesightForm";
 import { EyesightFormValues } from "@/types/eyesight";
 import { formatPatientNameWithId } from "@/lib/utils/patient";
@@ -20,28 +21,27 @@ function UpdateVisionPage() {
       patientId={Number(patientId)}
       autoSelect="single"
       emptyVisitsMessage="No visits found for this patient. Please create a visit first to update glasses prescription."
-      header={(patient) => (
-        <>
-          <Breadcrumbs
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Vision", href: "/vision" },
-              {
-                label: `Update Vision — ${formatPatientNameWithId(patient.id, patient.name)}`,
-              },
-            ]}
-          />
+      header={(patient) => {
+        const patientLabel = formatPatientNameWithId(patient.id, patient.name);
 
-          <div className="flex justify-between items-center mb-8">
-            <div>
-              <h1 className="text-3xl font-bold text-slate-900">
-                Update Vision —{" "}
-                {formatPatientNameWithId(patient.id, patient.name)}
-              </h1>
-            </div>
-          </div>
-        </>
-      )}
+        return (
+          <>
+            <Breadcrumbs
+              items={[
+                { label: "Home", href: "/" },
+                { label: "Vision", href: "/vision" },
+                { label: `Update Vision — ${patientLabel}` },
+              ]}
+            />
+
+            <PatientPageHeading
+              pictureUrl={patient.patientImageUrl}
+              patientName={patient.name}
+              title={`Update Vision — ${patientLabel}`}
+            />
+          </>
+        );
+      }}
     >
       {(_patient, selectedVisit) =>
         selectedVisit ? (

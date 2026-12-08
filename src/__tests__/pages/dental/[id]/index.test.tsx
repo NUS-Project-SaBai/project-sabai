@@ -140,7 +140,11 @@ beforeEach(() => {
     isReady: true,
   } as unknown as ReturnType<typeof useRouter>);
   patientQuery.mockReturnValue({
-    data: { id: 1, name: "John Doe" },
+    data: {
+      id: 1,
+      name: "John Doe",
+      patientImageUrl: "https://example.com/patient-photo.jpg",
+    },
     isLoading: false,
     isError: false,
   } as unknown as ReturnType<typeof patientQuery>);
@@ -149,6 +153,15 @@ beforeEach(() => {
     isLoading: false,
     isError: false,
   } as unknown as ReturnType<typeof visitsQuery>);
+});
+
+test("shows the patient's photo in the page heading", () => {
+  render(<PatientDentalPage />);
+
+  expect(screen.getByRole("img", { name: "John Doe" })).toHaveAttribute(
+    "src",
+    "https://example.com/patient-photo.jpg",
+  );
 });
 
 test("selects the newest visit and preserves a manual choice on refetch, then resets for a different patient", async () => {

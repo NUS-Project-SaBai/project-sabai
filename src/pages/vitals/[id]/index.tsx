@@ -3,6 +3,7 @@ import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import { EditPatientDetailsButton } from "@/components/patient/EditPatientDetailsButton";
+import { PatientPageHeading } from "@/components/patient/PatientPageHeading";
 import {
   VisitPlaceholder,
   VisitScopedPatientPage,
@@ -19,27 +20,28 @@ export default function PatientVitalsPage() {
       patientId={Number(id)}
       autoSelect="single"
       emptyVisitsMessage="No visits found for patient."
-      header={(patient) => (
-        <>
-          <Breadcrumbs
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Vitals", href: "/vitals" },
-              {
-                label: `Vitals for — ${formatPatientNameWithId(patient.id, patient.name)}`,
-              },
-            ]}
-          />
+      header={(patient) => {
+        const patientLabel = formatPatientNameWithId(patient.id, patient.name);
 
-          <div className="flex items-start justify-between gap-4 mb-8">
-            <h1 className="text-3xl font-bold text-slate-900">
-              Patient Vitals —{" "}
-              {formatPatientNameWithId(patient.id, patient.name)}
-            </h1>
-            <EditPatientDetailsButton patient={patient} />
-          </div>
-        </>
-      )}
+        return (
+          <>
+            <Breadcrumbs
+              items={[
+                { label: "Home", href: "/" },
+                { label: "Vitals", href: "/vitals" },
+                { label: `Vitals for — ${patientLabel}` },
+              ]}
+            />
+
+            <PatientPageHeading
+              pictureUrl={patient.patientImageUrl}
+              patientName={patient.name}
+              title={`Patient Vitals — ${patientLabel}`}
+              actions={<EditPatientDetailsButton patient={patient} />}
+            />
+          </>
+        );
+      }}
     >
       {(patient, selectedVisit) =>
         selectedVisit ? (

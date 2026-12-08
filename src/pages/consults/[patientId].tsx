@@ -3,16 +3,14 @@ import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import {
-  calculateAge,
-  formatPatientNameWithId,
-} from "@/lib/utils/patient";
+import { calculateAge, formatPatientNameWithId } from "@/lib/utils/patient";
 import { ConsultForm } from "@/components/consults/ConsultForm";
 import { PreviousConsults } from "@/components/consults/PreviousConsults";
 import { VisitSummaryPanel } from "@/components/consults/VisitSummaryPanel";
 import { BLANK_CONSULT } from "@/types/consults";
 import { toConsultFormValues } from "@/lib/mappers/consult.mapper";
 import PatientDocuments from "@/components/patient-documents/PatientDocuments";
+import { PatientPageHeading } from "@/components/patient/PatientPageHeading";
 import type { ConsultWithDiagnoses } from "@/types/consults";
 import { genderDropdown } from "@/types/patient";
 import {
@@ -49,17 +47,17 @@ function ConsultsPage() {
               ]}
             />
 
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h1 className="text-3xl font-bold text-slate-900">
-                  Consult — {patientLabel}
-                </h1>
+            <PatientPageHeading
+              pictureUrl={patient.patientImageUrl}
+              patientName={patient.name}
+              title={`Consult — ${patientLabel}`}
+              subtitle={
                 <p className="mt-2 text-slate-600">
                   {`${ageYears} yrs • ${genderLabel}`}
                 </p>
-              </div>
-              <PatientDocuments patientId={patient.id} />
-            </div>
+              }
+              actions={<PatientDocuments patientId={patient.id} />}
+            />
           </>
         );
       }}
