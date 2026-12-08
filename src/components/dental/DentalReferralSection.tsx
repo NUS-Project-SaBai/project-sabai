@@ -25,11 +25,13 @@ export function DentalReferralSection() {
           name="referredFor"
           label="Referred for"
           radioOptions={reasonOptions}
+          inline
         />
         <RHFRadio
           name="referralPriority"
           label="Priority"
           radioOptions={priorityOptions}
+          inline
         />
         <RHFInput
           name="referralNotes"
