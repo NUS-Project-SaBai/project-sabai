@@ -30,6 +30,11 @@ Once a visit is chosen, the page splits into two halves: a read-only reference p
 
 The left panel shows read-only data already recorded for the selected visit, so the clinician can reference it while consulting:
 
+- **Clinical Flags** (above vitals, when any apply):
+  - Hypotension when BP is ≤ 90/60 mmHg
+  - Fever when temperature is > 37.5 °C
+  - Low Height / Low Weight when either measurement is below the CDC growth-chart 3rd percentile for age and sex
+  - Registration screening Yes/No answers for **Scoliosis**, **Pallor**, and gender-scoped **Puberty** milestones from scan-face registration
 - **Vitals**: Height, Weight, BMI (computed automatically), Blood Pressure, Heart Rate, Temperature, Urine Dip Test, Hemocue Hb Count, Non-Fasting Blood Glucose, Fasting Blood Glucose, HbA1c, and Diabetes Mellitus status. Shows "No vitals recorded for this visit." if empty. Below the vitals readings, **Registration Remarks** (from check-in) and **Additional Clinical Remarks** (from vitals) are shown together.
 - **Vision**: Right/Left Eye degree and Right/Left Eye pinhole. Shows "No vision recorded for this visit." if empty.
 

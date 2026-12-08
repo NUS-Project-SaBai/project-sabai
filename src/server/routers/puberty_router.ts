@@ -2,7 +2,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { router, protectedProcedure } from "@/server/trpc";
 import { db } from "@/db/drizzle";
-import { puberty } from "@/db/schema/vitals";
+import { puberty, vitals } from "@/db/schema/vitals";
 import { GENDER_VALUES } from "@/lib/constants/patients";
 import { refinePubertyAges } from "@/lib/constants/puberty";
 
@@ -134,6 +134,23 @@ export const pubertyRouter = router({
         .limit(1);
 
       return pubertyRecord[0] ?? null;
+    }),
+
+  /**
+   * Retrieves the puberty screening record for a visit by joining through the
+   * visit's vitals row.
+   */
+  getByVisitId: protectedProcedure
+    .input(z.object({ visitId: z.number().int().positive() }))
+    .query(async ({ input }) => {
+      const rows = await db
+        .select(selectPubertyFields)
+        .from(puberty)
+        .innerJoin(vitals, eq(puberty.vitalId, vitals.id))
+        .where(eq(vitals.visitId, input.visitId))
+        .limit(1);
+
+      return rows[0] ?? null;
     }),
 
   /**

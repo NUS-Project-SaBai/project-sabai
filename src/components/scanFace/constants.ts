@@ -14,7 +14,8 @@ export type {
   PubertyPayload,
 } from "@/lib/constants/puberty";
 
+/** Yes = scoliosis present (stored as "abnormal"); No = absent ("normal"). */
 export const SCOLIOSIS_OPTIONS: DropdownOption[] = [
-  { label: "Normal", value: "normal" },
-  { label: "Abnormal", value: "abnormal" },
+  { label: "Yes", value: "abnormal" },
+  { label: "No", value: "normal" },
 ];

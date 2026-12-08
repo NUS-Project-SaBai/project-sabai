@@ -1,11 +1,13 @@
 import { ReactNode } from "react";
 import { trpc } from "@/utils/trpc";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import { ClinicalFlagsPanel } from "@/components/consults/ClinicalFlagsPanel";
 import {
   computeBmi,
   formatBloodPressure,
   formatDiabetes,
 } from "@/lib/utils/vitals";
+import type { Gender } from "@/types/patient";
 
 /**
  * A single read-only vitals field
@@ -70,10 +72,14 @@ function VitalsGroup({
  */
 export function VisitSummaryPanel({
   visitId,
+  visitDate,
   registrationRemarks,
+  patient,
 }: {
   visitId: number;
+  visitDate: Date | string;
   registrationRemarks?: string | null;
+  patient: { dateOfBirth: Date; gender: Gender };
 }) {
   const { data: vitals, isLoading: vitalsLoading } =
     trpc.vitalsRouter.getByVisitId.useQuery({ visitId });
@@ -91,6 +97,12 @@ export function VisitSummaryPanel({
 
   return (
     <div className="space-y-8">
+      <ClinicalFlagsPanel
+        visitId={visitId}
+        visitDate={visitDate}
+        patient={patient}
+      />
+
       <section className="space-y-4">
         <h2 className="text-base font-bold text-slate-900">Vitals</h2>
         {vitals === null ? (

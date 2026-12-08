@@ -43,7 +43,12 @@ vi.mock("@/utils/trpc", () => ({
 const mockTrpc = trpc as any;
 const mockUseRouter = useRouter as ReturnType<typeof vi.fn>;
 
-const MOCK_PATIENT = { id: 1, name: "John Doe" };
+const MOCK_PATIENT = {
+  id: 1,
+  name: "John Doe",
+  dateOfBirth: new Date("2010-01-01"),
+  gender: "male" as const,
+};
 
 // Single visit to trigger the auto-select useEffect, so VitalsForm render without needing dropdown interaction
 const MOCK_VISITS = [
@@ -320,8 +325,53 @@ describe("VitalsForm", () => {
 
       expect(screen.queryByText("Pre-HTN")).not.toBeInTheDocument();
       expect(screen.queryByText("HTN")).not.toBeInTheDocument();
+      expect(screen.queryByText("Hypotension")).not.toBeInTheDocument();
     },
   );
+
+  test.each([
+    ["90", "70"],
+    ["100", "60"],
+    ["85", "55"],
+  ])("shows Hypotension warning symbol", async (systolic, diastolic) => {
+    const user = userEvent.setup();
+
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+
+    renderPage();
+
+    await user.type(
+      await screen.findByLabelText("Systolic Blood Pressure (mmHg)"),
+      systolic,
+    );
+    await user.type(
+      await screen.findByLabelText("Diastolic Blood Pressure (mmHg)"),
+      diastolic,
+    );
+
+    expect(await screen.findByText("Hypotension")).toBeInTheDocument();
+  });
+
+  test("shows Fever warning when temperature is above 37.5", async () => {
+    const user = userEvent.setup();
+
+    mockTrpc.vitalsRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+
+    renderPage();
+
+    await user.type(
+      await screen.findByLabelText("Body Temperature (°C)"),
+      "37.6",
+    );
+
+    expect(await screen.findByText("Fever")).toBeInTheDocument();
+  });
 
   test.each([
     ["130", "80"],

@@ -9,6 +9,7 @@ import { medicationBrandRouter } from "./medication_brand_router";
 import { medicationStockRouter } from "./medication_stock_router";
 import { visitsRouter } from "./visits_router";
 import { vitalsRouter } from "./vitals_router";
+import { childVitalsRouter } from "./child_vitals_router";
 import { eyesightRouter } from "./eyesight_router";
 import { pubertyRouter } from "./puberty_router";
 import { consultsRouter } from "./consults_router";
@@ -31,6 +32,7 @@ export const appRouter = router({
   medicationStockRouter: medicationStockRouter,
   visitsRouter: visitsRouter,
   vitalsRouter: vitalsRouter,
+  childVitalsRouter: childVitalsRouter,
   eyesightRouter: eyesightRouter,
   pubertyRouter: pubertyRouter,
   consultsRouter: consultsRouter,
