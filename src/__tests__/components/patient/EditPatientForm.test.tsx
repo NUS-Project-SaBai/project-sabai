@@ -100,10 +100,8 @@ it("allows saving without an identification number", async () => {
     />,
   );
   await user.click(screen.getByRole("button", { name: "Save Changes" }));
-  expect(mutate).toHaveBeenCalledWith(
-    expect.objectContaining({ identificationNumber: "" }),
-    expect.anything(),
-  );
+  expect(mutate).toHaveBeenCalledTimes(1);
+  expect(mutate.mock.calls[0][0]).not.toHaveProperty("identificationNumber");
 });
 
 it("requires DOB and contact before submitting a changed ISO DOB", async () => {

@@ -163,4 +163,55 @@ describe("patientsRouter registration screening on getById/update", () => {
       pubarche: false,
     });
   });
+
+  it("allows updating a patient when another patient already has the same identification number", async () => {
+    const sharedId = "SHARED-ID-EDIT";
+    const [{ id: otherPatientId }] = await db
+      .insert(patients)
+      .values({
+        ...SEED_PATIENT,
+        name: "Other Shared Id Patient",
+        identificationNumber: sharedId,
+        patientImagePublicId: "test/edit-screening-other",
+      })
+      .returning({ id: patients.id });
+
+    try {
+      const updated = await caller.patientsRouter.update({
+        id: patientId,
+        name: "Edit Screening Patient",
+        identificationNumber: sharedId,
+        contactNo: "0811111111",
+        gender: "male",
+        drugAllergy: "NKDA",
+        dateOfBirth: "2014-04-01",
+        hasPoorCard: false,
+        hasBS2Card: false,
+        hasSabaiCard: false,
+      });
+
+      expect(updated).toMatchObject({
+        id: patientId,
+        identificationNumber: sharedId,
+      });
+    } finally {
+      await db.delete(patients).where(eq(patients.id, otherPatientId));
+    }
+  });
+
+  it("allows updating a patient without an identification number", async () => {
+    const updated = await caller.patientsRouter.update({
+      id: patientId,
+      name: "Edit Screening Patient",
+      contactNo: "0811111111",
+      gender: "male",
+      drugAllergy: "NKDA",
+      dateOfBirth: "2014-04-01",
+      hasPoorCard: false,
+      hasBS2Card: false,
+      hasSabaiCard: false,
+    });
+
+    expect(updated).toMatchObject({ id: patientId });
+  });
 });
