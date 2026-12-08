@@ -27,6 +27,7 @@ import {
   stockChanges,
 } from "@/db/schema";
 import { CONSULT_EDIT_WINDOW_MS } from "@/lib/constants/consults";
+import { withUserTransaction } from "@/db/withUserTransaction";
 import { getLinkedTestUser } from "./testUsers";
 import { randomInt, randomUUID } from "node:crypto";
 
@@ -266,12 +267,14 @@ describe("consultsRouter (integration)", () => {
         })
         .returning({ id: medicationBrands.id });
 
-      await db.insert(medicationStock).values({
-        medicationBrandId: brandId,
-        quantity: 20,
-        expiry: new Date("2099-01-01"),
-        location: "Shelf A",
-        stockStatus: "active",
+      await withUserTransaction(userId, async (tx) => {
+        await tx.insert(medicationStock).values({
+          medicationBrandId: brandId,
+          quantity: 20,
+          expiry: new Date("2099-01-01"),
+          location: "Shelf A",
+          stockStatus: "active",
+        });
       });
 
       try {
