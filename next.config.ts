@@ -55,9 +55,14 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["react-icons"],
   },
   async redirects() {
-    // "/" used to render the whole shell and then redirect from an effect,
-    // costing a hydration + extra client navigation before any page data.
-    return [{ source: "/", destination: "/patient", permanent: false }];
+    // Site has moved — send every request to the canonical domain.
+    return [
+      {
+        source: "/:path*",
+        destination: "https://projectsabai.app/:path*",
+        permanent: true,
+      },
+    ];
   },
 };
 
