@@ -10,6 +10,7 @@ import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropd
 import { ReferralRunDropdown } from "@/components/referrals/ReferralRunDropdown";
 import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
 import { ReferredToBadge } from "@/components/referrals/ReferredToBadge";
+import { formatPatientNameWithId } from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
 import type { RouterOutput } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
@@ -134,7 +135,10 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
                 id={referral.patientId}
               />
             }
-            name={referral.patientName}
+            name={formatPatientNameWithId(
+              referral.patientId,
+              referral.patientName,
+            )}
           >
             <div className="space-y-1 text-sm">
               <ReferralSummary referral={referral} />
@@ -188,7 +192,12 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
                         id={referral.patientId}
                       />
                     </p>
-                    <p className="text-slate-900">{referral.patientName}</p>
+                    <p className="text-slate-900">
+                      {formatPatientNameWithId(
+                        referral.patientId,
+                        referral.patientName,
+                      )}
+                    </p>
                     <ReferralSummary referral={referral} />
                   </div>
                 </TableCell>

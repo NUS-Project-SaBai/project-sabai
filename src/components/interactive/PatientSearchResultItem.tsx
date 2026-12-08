@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { calculateAge } from "@/lib/utils/patient";
+import { calculateAge, formatPatientNameWithId } from "@/lib/utils/patient";
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { PatientCode } from "@/components/PatientCode";
 import { PatientsRouterListWithLatestVisitItem } from "@/utils/trpc-types";
@@ -29,7 +29,9 @@ export default function PatientSearchResultItem({
         className="rounded-lg border border-slate-200"
       />
       <div className="flex min-w-0 flex-col">
-        <span className="font-medium truncate">{patient.name}</span>
+        <span className="font-medium truncate">
+          {formatPatientNameWithId(patient.id, patient.name)}
+        </span>
         <span className="flex items-center gap-1 text-xs text-neutral-700">
           ID:
           <PatientCode

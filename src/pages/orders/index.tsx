@@ -10,6 +10,7 @@ import {
   PendingOrderItem,
   type PendingVisit,
 } from "@/components/orders/PendingOrderItem";
+import { formatPatientNameWithId } from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 
@@ -67,7 +68,10 @@ function OrdersBasePage() {
                           className="font-medium text-slate-900"
                         />
                         <p className="whitespace-normal text-slate-900">
-                          {visit.patientName}
+                          {formatPatientNameWithId(
+                            visit.patientId,
+                            visit.patientName,
+                          )}
                         </p>
                         <PatientPhoto
                           pictureUrl={visit.patientImageUrl}

@@ -206,7 +206,7 @@ describe("ReferralsPage", () => {
 
     const first = within(rows[0]);
     expect(first.getByText("SB0012")).toBeInTheDocument();
-    expect(first.getByText("Alice Tan")).toBeInTheDocument();
+    expect(first.getByText("Alice Tan (0012)")).toBeInTheDocument();
     expect(first.getByText("Chest X-ray")).toBeInTheDocument();
     expect(first.getByText("Referred for: Chronic")).toBeInTheDocument();
     // The first partner created gets the first hue, red
@@ -354,7 +354,9 @@ describe("ReferralsPage", () => {
 
       const secondDay = screen.getByRole("region", { name: "Wed 9 Dec 2026" });
       const [aliceOnDayTwo] = getBodyRows(secondDay);
-      expect(within(aliceOnDayTwo).getByText("Alice Tan")).toBeInTheDocument();
+      expect(
+        within(aliceOnDayTwo).getByText("Alice Tan (0012)"),
+      ).toBeInTheDocument();
       expect(
         within(aliceOnDayTwo).getByText("Referred for: Eyes"),
       ).toBeInTheDocument();
@@ -369,7 +371,7 @@ describe("ReferralsPage", () => {
       });
       const rows = getBodyRows(unscheduled);
       expect(rows).toHaveLength(1);
-      expect(within(rows[0]).getByText("Bob Lim")).toBeInTheDocument();
+      expect(within(rows[0]).getByText("Bob Lim (0034)")).toBeInTheDocument();
     });
 
     it("leaves out completed referrals", () => {
@@ -380,7 +382,7 @@ describe("ReferralsPage", () => {
       const [morningRun] = within(firstDay).getAllByRole("region");
       const rows = getBodyRows(morningRun);
       expect(rows).toHaveLength(1);
-      expect(within(rows[0]).getByText("Alice Tan")).toBeInTheDocument();
+      expect(within(rows[0]).getByText("Alice Tan (0012)")).toBeInTheDocument();
       expect(
         screen.queryByText("Referred for: Dental"),
       ).not.toBeInTheDocument();

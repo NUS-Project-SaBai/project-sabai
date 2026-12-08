@@ -13,6 +13,14 @@ export function formatPatientCode(villageCode: string | null, id: number) {
 }
 
 /**
+ * Name with padded ID for display, e.g. "Alice Tan (0012)".
+ * Use wherever a patient is identified by name so similar names stay distinguishable.
+ */
+export function formatPatientNameWithId(id: number, name: string) {
+  return `${name} (${formatPatientId(id)})`;
+}
+
+/**
  * Age in whole years on a given date (today by default).
  * @param asOf - Date to measure the age at, e.g. the date a referral was made.
  */

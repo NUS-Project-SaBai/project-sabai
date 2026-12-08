@@ -179,7 +179,11 @@ describe("shared patient query", () => {
     );
     resolvePatients(source);
     await waitFor(() => expect(searchResultIds()[0]).toBe(1));
-    expect(tableNames()).toEqual(["Somchai Phuket", "Niran", "Nok"]);
+    expect(tableNames()).toEqual([
+      "Somchai Phuket (0001)",
+      "Niran (0002)",
+      "Nok (0012)",
+    ]);
     expect(
       queryClient
         .getQueryData<PatientsRouterListWithLatestVisitOutput>(patientListKey)
@@ -284,7 +288,7 @@ describe("shared patient query", () => {
       target: { value: "Nok" },
     });
     fireEvent.submit(container.querySelector("form")!);
-    await waitFor(() => expect(tableNames()).toEqual(["Nok"]));
+    await waitFor(() => expect(tableNames()).toEqual(["Nok (0001)"]));
     await waitFor(() =>
       expect(screen.getByLabelText("Patient detail name")).toHaveTextContent(
         "Nok",
@@ -344,7 +348,10 @@ describe("shared patient query", () => {
     });
     fireEvent.submit(container.querySelector("form")!);
     await waitFor(() =>
-      expect(tableNames()).toEqual(["Somchai Phuket", "New Patient"]),
+      expect(tableNames()).toEqual([
+        "Somchai Phuket (0001)",
+        "New Patient (0020)",
+      ]),
     );
     await waitFor(() => expect(searchResultIds()).toEqual([1, 20]));
   });
@@ -382,7 +389,7 @@ describe("shared patient query", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close edit form" }));
     expect(container.querySelector("form")).not.toBeInTheDocument();
     finishSave();
-    await waitFor(() => expect(tableNames()).toEqual(["Nok"]));
+    await waitFor(() => expect(tableNames()).toEqual(["Nok (0001)"]));
     await waitFor(() =>
       expect(screen.getByLabelText("Patient detail name")).toHaveTextContent(
         "Nok",

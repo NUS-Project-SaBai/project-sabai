@@ -8,7 +8,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { Mode } from "@/types/scan";
 import { Button } from "@/components/interactive/Button/Button";
 import { MdPersonSearch } from "react-icons/md";
-import { formatPatientId } from "@/lib/utils/patient";
+import { formatPatientId, formatPatientNameWithId } from "@/lib/utils/patient";
 import toast from "react-hot-toast";
 import { useRecentVisitGuard } from "./useRecentVisitGuard";
 import DuplicateVisitModal from "./DuplicateVisitModal";
@@ -172,7 +172,7 @@ export default function MatchingPatients({
               </TableCell>
               <TableCell>
                 <div className="text-sm font-medium text-slate-900">
-                  {patient.name}
+                  {formatPatientNameWithId(patient.id, patient.name)}
                 </div>
               </TableCell>
               <TableCell>

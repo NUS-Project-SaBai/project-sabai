@@ -163,7 +163,7 @@ describe("ReferralDetailsPage", () => {
         .getByRole("region", { name: "Patient Details" })
         .querySelector('img[src="https://img/p/alice"]'),
     ).toBeInTheDocument();
-    expect(overview.getByText("Alice Tan")).toBeInTheDocument();
+    expect(overview.getByText("Alice Tan (0012)")).toBeInTheDocument();
     expect(overview.getByText("SB0012")).toBeInTheDocument();
     expect(overview.getByText(/\d+ yrs • Female/)).toBeInTheDocument();
   });

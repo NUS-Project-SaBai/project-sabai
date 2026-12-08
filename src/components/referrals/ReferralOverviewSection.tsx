@@ -1,7 +1,7 @@
 import { PatientPhoto } from "@/components/PatientPhoto";
 import { PatientCode } from "@/components/PatientCode";
 import { DetailRow } from "@/components/referrals/DetailRow";
-import { calculateAge } from "@/lib/utils/patient";
+import { calculateAge, formatPatientNameWithId } from "@/lib/utils/patient";
 import { genderDropdown } from "@/types/patient";
 import type { RouterOutput } from "@/utils/trpc";
 
@@ -69,7 +69,7 @@ export function ReferralOverviewSection({
         />
         <div>
           <p className="text-lg font-semibold text-slate-900">
-            {referral.patientName}
+            {formatPatientNameWithId(referral.patientId, referral.patientName)}
           </p>
           <p className="text-sm text-slate-600">
             <PatientCode

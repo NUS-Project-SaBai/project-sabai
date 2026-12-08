@@ -3,7 +3,10 @@ import { useRouter } from "next/router";
 import withDefaultLayout from "@/components/layouts/withDefaultLayout";
 import PatientTopMenuLayout from "@/components/layouts/PatientTopMenuLayout";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import { calculateAge, formatPatientId } from "@/lib/utils/patient";
+import {
+  calculateAge,
+  formatPatientNameWithId,
+} from "@/lib/utils/patient";
 import { ConsultForm } from "@/components/consults/ConsultForm";
 import { PreviousConsults } from "@/components/consults/PreviousConsults";
 import { VisitSummaryPanel } from "@/components/consults/VisitSummaryPanel";
@@ -34,6 +37,7 @@ function ConsultsPage() {
           genderDropdown.find((g) => g.value === patient.gender)?.label ??
           patient.gender;
         const ageYears = calculateAge(patient.dateOfBirth);
+        const patientLabel = formatPatientNameWithId(patient.id, patient.name);
 
         return (
           <>
@@ -41,17 +45,17 @@ function ConsultsPage() {
               items={[
                 { label: "Home", href: "/" },
                 { label: "Consults", href: "/consults" },
-                { label: `Consult — ${patient.name}` },
+                { label: `Consult — ${patientLabel}` },
               ]}
             />
 
             <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="text-3xl font-bold text-slate-900">
-                  Consult — {patient.name}
+                  Consult — {patientLabel}
                 </h1>
                 <p className="mt-2 text-slate-600">
-                  {`Patient ID: ${formatPatientId(patient.id)} • ${ageYears} yrs • ${genderLabel}`}
+                  {`${ageYears} yrs • ${genderLabel}`}
                 </p>
               </div>
               <PatientDocuments patientId={patient.id} />
