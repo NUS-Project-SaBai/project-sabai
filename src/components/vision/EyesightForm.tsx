@@ -1,4 +1,4 @@
-import { RegisterOptions, useFormContext } from "react-hook-form";
+import { RegisterOptions, useFormContext, useWatch } from "react-hook-form";
 import { useEffect, useState } from "react";
 import { Eye } from "lucide-react";
 import type { Eyesight } from "@/db/schema/vitals";
@@ -101,6 +101,126 @@ const EYE_SECTIONS: {
     ],
   },
 ];
+
+type AcuityField =
+  | "leftEyeDegree"
+  | "rightEyeDegree"
+  | "leftEyeDegreeAfterGlasses"
+  | "rightEyeDegreeAfterGlasses";
+
+function LowVisionControls({
+  name,
+  label,
+}: {
+  name: AcuityField;
+  label: string;
+}) {
+  const { control, setValue } = useFormContext<EyesightFormValues>();
+  const value = useWatch({ control, name })?.trim().toUpperCase() ?? "";
+  return (
+    <LowVisionButtons
+      key={value}
+      value={value}
+      label={label}
+      onRecord={(result) =>
+        setValue(name, result, { shouldDirty: true, shouldValidate: true })
+      }
+    />
+  );
+}
+
+function LowVisionButtons({
+  value,
+  label,
+  onRecord,
+}: {
+  value: string;
+  label: string;
+  onRecord: (value: string) => void;
+}) {
+  const [pending, setPending] = useState<"hand" | "light" | null>(null);
+  const lightEnabled =
+    pending === "light" ||
+    (pending === null && (value === "LP" || value === "NLP"));
+  const handEnabled = lightEnabled || pending === "hand" || value === "HM";
+
+  return (
+    <fieldset className="mt-3 space-y-2">
+      <legend className="text-sm font-medium">{label}: low vision</legend>
+      <p className="text-xs text-slate-600">
+        Use when the largest letter cannot be read.
+      </p>
+      {[
+        {
+          label: "Counting fingers",
+          enabled: true,
+          yes: "CF",
+          no: () => setPending("hand"),
+          noSelected: handEnabled,
+        },
+        {
+          label: "Hand movement",
+          enabled: handEnabled,
+          yes: "HM",
+          no: () => setPending("light"),
+          noSelected: lightEnabled,
+        },
+        {
+          label: "Light perception",
+          enabled: lightEnabled,
+          yes: "LP",
+          no: () => onRecord("NLP"),
+          noSelected: pending === null && value === "NLP",
+        },
+      ].map((check) => (
+        <div
+          key={check.label}
+          role="group"
+          aria-label={check.label}
+          className="flex flex-wrap items-center gap-2 text-sm"
+        >
+          <span>{check.label}</span>
+          <button
+            type="button"
+            disabled={!check.enabled}
+            aria-pressed={
+              pending === null &&
+              value === check.yes &&
+              !(check.yes === "CF" && handEnabled) &&
+              !(check.yes === "HM" && lightEnabled)
+            }
+            className="rounded border px-3 py-1 aria-pressed:bg-blue-100 disabled:opacity-40"
+            onClick={() => {
+              setPending(null);
+              onRecord(check.yes);
+            }}
+          >
+            Yes
+          </button>
+          <button
+            type="button"
+            disabled={!check.enabled}
+            aria-pressed={check.noSelected}
+            className="rounded border px-3 py-1 aria-pressed:bg-blue-100 disabled:opacity-40"
+            onClick={() => {
+              if (check.label === "Light perception") setPending(null);
+              check.no();
+            }}
+          >
+            No
+          </button>
+        </div>
+      ))}
+      {pending && (
+        <p role="status" className="text-sm">
+          Complete the{" "}
+          {pending === "hand" ? "hand movement" : "light perception"} check to
+          update the result.
+        </p>
+      )}
+    </fieldset>
+  );
+}
 
 export function EyesightForm({ visitId }: { visitId: number }) {
   const {
@@ -240,13 +360,20 @@ export function EyesightForm({ visitId }: { visitId: number }) {
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {section.fields.map((field) => (
-              <RHFInput
-                key={field.name}
-                name={field.name}
-                label={field.label}
-                type="text"
-                registerOptions={field.registerOptions}
-              />
+              <div key={field.name}>
+                <RHFInput
+                  name={field.name}
+                  label={field.label}
+                  type="text"
+                  registerOptions={field.registerOptions}
+                />
+                {(field.name === "leftEyeDegree" ||
+                  field.name === "rightEyeDegree" ||
+                  field.name === "leftEyeDegreeAfterGlasses" ||
+                  field.name === "rightEyeDegreeAfterGlasses") && (
+                  <LowVisionControls name={field.name} label={field.label} />
+                )}
+              </div>
             ))}
           </div>
         </section>
