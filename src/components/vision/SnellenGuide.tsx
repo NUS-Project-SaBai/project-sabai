@@ -179,10 +179,12 @@ export function SnellenGuide({
 
   const modifierOptions = (() => {
     if (pickedLine === null) return [];
-    const { minus } = modifierLimits(pickedLine);
+    const { minus, plus } = modifierLimits(pickedLine);
     const options = [{ value: 0, label: "Whole line read" }];
     for (let n = 1; n <= minus; n++)
       options.unshift({ value: -n, label: `Missed ${n}` });
+    for (let n = 1; n <= plus; n++)
+      options.push({ value: n, label: `+${n} on next line` });
     return options;
   })();
 
