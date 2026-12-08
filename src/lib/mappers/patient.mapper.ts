@@ -75,10 +75,95 @@ export function toPatientCreateInput(
   };
 }
 
-/** Update payload: the same nine demographics fields plus the patient id. */
+export type PatientUpdateExtras = {
+  /** Child vitals are only screened for patients below the pediatric age. */
+  pediatric: boolean;
+};
+
+/**
+ * Update payload: demographics plus the same registration screening fields as
+ * create. `registrationRemarks` is always sent (blank clears the column).
+ * Child vitals are only attached when the patient is pediatric.
+ */
 export function toPatientUpdateInput(
-  values: PatientDemographicsValues,
+  values: PatientRegistrationValues,
   id: number,
+  extras: PatientUpdateExtras,
 ) {
-  return { id, ...values };
+  const { pediatric } = extras;
+
+  return {
+    id,
+    name: values.name,
+    identificationNumber: values.identificationNumber,
+    contactNo: values.contactNo,
+    gender: values.gender,
+    drugAllergy: values.drugAllergy,
+    dateOfBirth: values.dateOfBirth,
+    hasPoorCard: values.hasPoorCard,
+    hasBS2Card: values.hasBS2Card,
+    hasSabaiCard: values.hasSabaiCard,
+    registrationRemarks: values.registrationRemarks?.trim() || null,
+    ...(pediatric && {
+      scoliosis: values.scoliosis || undefined,
+      pallor: values.pallor ?? undefined,
+      ...toPubertyPayload(values),
+    }),
+  };
+}
+
+/** Registration screening fields returned by `patientsRouter.getById`. */
+export type PatientRegistrationScreening = {
+  registrationRemarks?: string | null;
+  scoliosis?: string | null;
+  pallor?: boolean | null;
+  voiceChange?: boolean | null;
+  voiceChangeAge?: number | null;
+  pubarche?: boolean | null;
+  pubarcheAge?: number | null;
+  menarche?: boolean | null;
+  menarcheAge?: number | null;
+  thelarche?: boolean | null;
+  thelarcheAge?: number | null;
+};
+
+/**
+ * Prefills the shared registration form. `dateOfBirth` must already be a
+ * `yyyy-MM-DD` string (see `toDateInputValue`). Ages are strings because RHF
+ * number inputs store text until the mapper converts them.
+ */
+export function toPatientRegistrationFormValues(
+  patient: Omit<PatientDemographicsValues, "identificationNumber"> &
+    PatientRegistrationScreening & {
+      identificationNumber?: string | null;
+    },
+): PatientRegistrationValues {
+  const ageString = (value: number | null | undefined) =>
+    value == null ? undefined : String(value);
+
+  return {
+    name: patient.name,
+    identificationNumber: patient.identificationNumber ?? "",
+    contactNo: patient.contactNo,
+    gender: patient.gender,
+    drugAllergy: patient.drugAllergy,
+    dateOfBirth: patient.dateOfBirth,
+    hasPoorCard: patient.hasPoorCard,
+    hasBS2Card: patient.hasBS2Card,
+    hasSabaiCard: patient.hasSabaiCard,
+    registrationRemarks: patient.registrationRemarks ?? "",
+    scoliosis:
+      patient.scoliosis === "normal" || patient.scoliosis === "abnormal"
+        ? patient.scoliosis
+        : "",
+    pallor: patient.pallor ?? null,
+    voiceChange: patient.voiceChange ?? null,
+    voiceChangeAge: ageString(patient.voiceChangeAge),
+    pubarche: patient.pubarche ?? null,
+    pubarcheAge: ageString(patient.pubarcheAge),
+    menarche: patient.menarche ?? null,
+    menarcheAge: ageString(patient.menarcheAge),
+    thelarche: patient.thelarche ?? null,
+    thelarcheAge: ageString(patient.thelarcheAge),
+  };
 }

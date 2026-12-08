@@ -46,6 +46,22 @@ const patient: PatientsRouterListWithLatestVisitItem = {
   villageCode: "PC",
   villageColorHex: "#ff0000",
 };
+
+/** getById shape for EditPatientForm, including registration screening fields. */
+const editPatient = {
+  ...patient,
+  registrationRemarks: null,
+  scoliosis: null,
+  pallor: null,
+  voiceChange: null,
+  voiceChangeAge: null,
+  pubarche: null,
+  pubarcheAge: null,
+  menarche: null,
+  menarcheAge: null,
+  thelarche: null,
+  thelarcheAge: null,
+};
 const patientListKey = getQueryKey(
   testTrpc.patientsRouter.listWithLatestVisit,
   undefined,
@@ -131,7 +147,7 @@ function DismissibleEditForm() {
   return (
     <>
       <button onClick={() => setOpen(false)}>Close edit form</button>
-      {open && <EditPatientForm patient={patient} />}
+      {open && <EditPatientForm patient={editPatient} />}
     </>
   );
 }
@@ -257,7 +273,7 @@ describe("shared patient query", () => {
         return patients;
       },
       <>
-        <EditPatientForm patient={patient} />
+        <EditPatientForm patient={editPatient} />
         <PatientDetailName />
       </>,
     );

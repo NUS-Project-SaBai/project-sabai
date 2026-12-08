@@ -5,21 +5,28 @@ import toast from "react-hot-toast";
 import { trpc, RouterOutput } from "@/utils/trpc";
 import { Button } from "@/components/interactive/Button/Button";
 import { toDateInputValue } from "@/lib/utils/date";
+import { calculateAge } from "@/lib/utils/patient";
+import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  patientDemographicsSchema,
-  type PatientDemographicsValues,
+  patientRegistrationSchema,
+  type PatientRegistrationValues,
 } from "@/lib/validation/patients";
-import { toPatientUpdateInput } from "@/lib/mappers/patient.mapper";
+import {
+  toPatientRegistrationFormValues,
+  toPatientUpdateInput,
+} from "@/lib/mappers/patient.mapper";
 import { PatientDemographicsFields } from "@/components/patient/PatientDemographicsFields";
+import { PatientRegistrationFields } from "@/components/patient/PatientRegistrationFields";
 
 type Patient = NonNullable<RouterOutput["patientsRouter"]["getById"]>;
 
 /**
- * Reusable form for editing an existing patient's  details. Prefills
- * from the given patient and persists via `patientsRouter.update`. Supports
- * re-capturing the patient's photo; the new image is only sent when the user
- * actually retakes it, otherwise the existing photo is left untouched.
+ * Reusable form for editing an existing patient's details. Prefills from the
+ * given patient (including registration remarks and pediatric screening) and
+ * persists via `patientsRouter.update`. Supports re-capturing the patient's
+ * photo; the new image is only sent when the user actually retakes it,
+ * otherwise the existing photo is left untouched.
  */
 export default function EditPatientForm({
   patient,
@@ -28,9 +35,9 @@ export default function EditPatientForm({
   patient: Patient;
   onSuccess?: () => void;
 }) {
-  const form = useForm<PatientDemographicsValues>({
-    resolver: zodResolver(patientDemographicsSchema),
-    defaultValues: {
+  const form = useForm<PatientRegistrationValues>({
+    resolver: zodResolver(patientRegistrationSchema),
+    defaultValues: toPatientRegistrationFormValues({
       name: patient.name,
       identificationNumber: patient.identificationNumber ?? "",
       contactNo: patient.contactNo ?? "",
@@ -40,7 +47,18 @@ export default function EditPatientForm({
       hasPoorCard: patient.hasPoorCard,
       hasBS2Card: patient.hasBS2Card,
       hasSabaiCard: patient.hasSabaiCard,
-    },
+      registrationRemarks: patient.registrationRemarks,
+      scoliosis: patient.scoliosis,
+      pallor: patient.pallor,
+      voiceChange: patient.voiceChange,
+      voiceChangeAge: patient.voiceChangeAge,
+      pubarche: patient.pubarche,
+      pubarcheAge: patient.pubarcheAge,
+      menarche: patient.menarche,
+      menarcheAge: patient.menarcheAge,
+      thelarche: patient.thelarche,
+      thelarcheAge: patient.thelarcheAge,
+    }),
   });
 
   const [imageDetails, setImageDetails] = useState<string | null>(
@@ -50,23 +68,28 @@ export default function EditPatientForm({
   const utils = trpc.useUtils();
   const updateMutation = trpc.patientsRouter.update.useMutation({
     onSuccess() {
-      // The roster and this patient's detail view are the only consumers of an
-      // edit; refetch them instead of every patientsRouter query.
+      // The roster, this patient's detail view, and visit-scoped screens are
+      // the consumers of an edit; refetch them instead of every query.
       void Promise.all([
         utils.patientsRouter.getById.invalidate({ id: patient.id }),
         utils.patientsRouter.listWithLatestVisit.invalidate(),
+        utils.visitsRouter.getByPatientId.invalidate({
+          patientId: patient.id,
+        }),
       ]);
     },
   });
 
-  const handleSubmit = (data: PatientDemographicsValues) => {
+  const handleSubmit = (data: PatientRegistrationValues) => {
     // A freshly captured photo is a base64 data URL; the prefilled value is a
     // remote Cloudinary URL. Only send patientImage when it's a new capture.
     const isNewPhoto = imageDetails?.startsWith("data:") ?? false;
+    const patientAge = calculateAge(new Date(data.dateOfBirth + "T00:00:00"));
+    const isPediatric = patientAge < PEDIATRIC_AGE_THRESHOLD;
 
     updateMutation.mutate(
       {
-        ...toPatientUpdateInput(data, patient.id),
+        ...toPatientUpdateInput(data, patient.id, { pediatric: isPediatric }),
         ...(isNewPhoto ? { patientImage: imageDetails! } : {}),
       },
       {
@@ -98,6 +121,7 @@ export default function EditPatientForm({
         className="space-y-4"
       >
         <PatientDemographicsFields />
+        <PatientRegistrationFields />
         <WebcamInput
           imageDetails={imageDetails}
           setImageDetails={setImageDetails}

@@ -11,7 +11,7 @@ import { vitals, childVitals, puberty } from "@/db/schema/vitals";
 import { villageCodes } from "@/db/schema/villageCodes";
 import { TRPCError } from "@trpc/server";
 import { dateOfBirthInput } from "@/server/schemas/patients";
-import { eq, and, ne, desc, inArray, isNotNull } from "drizzle-orm";
+import { eq, and, ne, desc, asc, inArray, isNotNull } from "drizzle-orm";
 import {
   generateFaceprint,
   searchFaceprint,
@@ -21,13 +21,203 @@ import { dataUrlToFile } from "@/lib/utils/files";
 import { calculateAge } from "@/lib/utils/patient";
 import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import { openVisitForPatient } from "@/server/utils/visits";
-import { ALL_PUBERTY_ITEMS, refinePubertyAges } from "@/lib/constants/puberty";
+import {
+  ALL_PUBERTY_ITEMS,
+  PUBERTY_ITEMS_BY_GENDER,
+  refinePubertyAges,
+  type PubertyPayload,
+} from "@/lib/constants/puberty";
 import { throwNotFound } from "@/server/utils/dbErrors";
 import { blankToNull, blankToOmitted } from "@/lib/validation/text";
+import type { Gender } from "@/lib/constants/patients";
 
 // Gender-scoped puberty milestones, derived from the shared table so the
 // registration UI, request validation, and mappers cannot drift apart.
 const ALL_PUBERTY_FIELDS = ALL_PUBERTY_ITEMS.map(({ flag }) => flag);
+
+/** Registration screening columns joined off the patient's earliest visit. */
+const registrationScreeningFields = {
+  registrationRemarks: visits.registrationRemarks,
+  scoliosis: childVitals.scoliosis,
+  pallor: childVitals.pallor,
+  voiceChange: puberty.voiceChange,
+  voiceChangeAge: puberty.voiceChangeAge,
+  pubarche: puberty.pubarche,
+  pubarcheAge: puberty.pubarcheAge,
+  menarche: puberty.menarche,
+  menarcheAge: puberty.menarcheAge,
+  thelarche: puberty.thelarche,
+  thelarcheAge: puberty.thelarcheAge,
+};
+
+/**
+ * Loads registration remarks and pediatric screening from the patient's
+ * earliest visit (the one created at registration). Returns null when the
+ * patient has no visits yet.
+ */
+async function getRegistrationScreening(patientId: number) {
+  const [row] = await db
+    .select({
+      visitId: visits.id,
+      vitalId: vitals.id,
+      ...registrationScreeningFields,
+    })
+    .from(visits)
+    .leftJoin(vitals, eq(vitals.visitId, visits.id))
+    .leftJoin(childVitals, eq(childVitals.vitalId, vitals.id))
+    .leftJoin(puberty, eq(puberty.vitalId, vitals.id))
+    .where(eq(visits.patientId, patientId))
+    .orderBy(asc(visits.date), asc(visits.id))
+    .limit(1);
+
+  return row ?? null;
+}
+
+type RegistrationScreeningInput = {
+  registrationRemarks?: string | null;
+  scoliosis?: "normal" | "abnormal";
+  pallor?: boolean;
+} & PubertyPayload;
+
+/**
+ * Writes registration remarks onto the earliest visit and upserts pediatric
+ * screening (child vitals + puberty) onto that visit's vitals row. Mirrors the
+ * create path so edit cannot store screening against a later check-in.
+ */
+async function saveRegistrationScreening(
+  patientId: number,
+  input: RegistrationScreeningInput,
+  isPediatric: boolean,
+  gender: Gender,
+) {
+  const {
+    registrationRemarks,
+    scoliosis,
+    pallor,
+    voiceChange,
+    voiceChangeAge,
+    pubarche,
+    pubarcheAge,
+    menarche,
+    menarcheAge,
+    thelarche,
+    thelarcheAge,
+  } = input;
+
+  const pubertyData = {
+    voiceChange,
+    voiceChangeAge,
+    pubarche,
+    pubarcheAge,
+    menarche,
+    menarcheAge,
+    thelarche,
+    thelarcheAge,
+  };
+  const hasPuberty = ALL_PUBERTY_FIELDS.some(
+    (field) => pubertyData[field] !== undefined,
+  );
+  const hasChildVitals =
+    isPediatric &&
+    (scoliosis !== undefined || pallor !== undefined || hasPuberty);
+
+  const [firstVisit] = await db
+    .select({ id: visits.id })
+    .from(visits)
+    .where(eq(visits.patientId, patientId))
+    .orderBy(asc(visits.date), asc(visits.id))
+    .limit(1);
+
+  if (!firstVisit) {
+    return;
+  }
+
+  await db.transaction(async (tx) => {
+    if (registrationRemarks !== undefined) {
+      await tx
+        .update(visits)
+        .set({ registrationRemarks })
+        .where(eq(visits.id, firstVisit.id));
+    }
+
+    if (!hasChildVitals) {
+      return;
+    }
+
+    const [existingVital] = await tx
+      .select({ id: vitals.id })
+      .from(vitals)
+      .where(eq(vitals.visitId, firstVisit.id))
+      .limit(1);
+
+    const vitalId =
+      existingVital?.id ??
+      (
+        await tx
+          .insert(vitals)
+          .values({ visitId: firstVisit.id })
+          .returning({ id: vitals.id })
+      )[0].id;
+
+    const childValues = {
+      ...(scoliosis !== undefined ? { scoliosis } : {}),
+      ...(pallor !== undefined ? { pallor } : {}),
+    };
+
+    if (Object.keys(childValues).length > 0) {
+      const [existingChild] = await tx
+        .select({ id: childVitals.id })
+        .from(childVitals)
+        .where(eq(childVitals.vitalId, vitalId))
+        .limit(1);
+
+      if (existingChild) {
+        await tx
+          .update(childVitals)
+          .set(childValues)
+          .where(eq(childVitals.vitalId, vitalId));
+      } else {
+        await tx.insert(childVitals).values({ ...childValues, vitalId });
+      }
+    }
+
+    if (!hasPuberty) {
+      return;
+    }
+
+    // Null opposite-gender milestones so a gender change cannot leave stale
+    // screening answers on the registration visit.
+    const oppositeGender: Gender = gender === "male" ? "female" : "male";
+    const oppositeClears = Object.fromEntries(
+      PUBERTY_ITEMS_BY_GENDER[oppositeGender].flatMap(({ flag, age }) => [
+        [flag, null],
+        [age, null],
+      ]),
+    );
+
+    const pubertyValues = {
+      ...oppositeClears,
+      ...Object.fromEntries(
+        Object.entries(pubertyData).filter(([, value]) => value !== undefined),
+      ),
+    };
+
+    const [existingPuberty] = await tx
+      .select({ id: puberty.id })
+      .from(puberty)
+      .where(eq(puberty.vitalId, vitalId))
+      .limit(1);
+
+    if (existingPuberty) {
+      await tx
+        .update(puberty)
+        .set(pubertyValues)
+        .where(eq(puberty.vitalId, vitalId));
+    } else {
+      await tx.insert(puberty).values({ ...pubertyValues, vitalId });
+    }
+  });
+}
 
 type ReplacementImage = {
   imageUpdate: {
@@ -195,7 +385,7 @@ export const patientsRouter = router({
     return result.map(getPatientWithImageUrl);
   }),
 
-  // Get single patient by ID with village details
+  // Get single patient by ID with village details and registration screening
   getById: protectedProcedure
     .input(z.object({ id: z.number().int() }))
     .query(async ({ input }) => {
@@ -205,12 +395,26 @@ export const patientsRouter = router({
         .where(eq(patients.id, input.id))
         .limit(1);
 
-      if (result) {
-        // Create patientImageUrl via map function based on patientImagePublicId and CLOUDINARY_URL
-        return getPatientWithImageUrl(result);
+      if (!result) {
+        return null;
       }
 
-      return null;
+      const screening = await getRegistrationScreening(input.id);
+      // Create patientImageUrl via map function based on patientImagePublicId and CLOUDINARY_URL
+      return {
+        ...getPatientWithImageUrl(result),
+        registrationRemarks: screening?.registrationRemarks ?? null,
+        scoliosis: screening?.scoliosis ?? null,
+        pallor: screening?.pallor ?? null,
+        voiceChange: screening?.voiceChange ?? null,
+        voiceChangeAge: screening?.voiceChangeAge ?? null,
+        pubarche: screening?.pubarche ?? null,
+        pubarcheAge: screening?.pubarcheAge ?? null,
+        menarche: screening?.menarche ?? null,
+        menarcheAge: screening?.menarcheAge ?? null,
+        thelarche: screening?.thelarche ?? null,
+        thelarcheAge: screening?.thelarcheAge ?? null,
+      };
     }),
 
   // Create new patient
@@ -376,26 +580,70 @@ export const patientsRouter = router({
   // Update patient
   update: protectedProcedure
     .input(
-      z.object({
-        id: z.coerce.number().int(), // ID must be included for updates
-        // A blank field is omitted so a partial update leaves the column alone.
-        name: z.preprocess(blankToOmitted, z.string().optional()),
-        identificationNumber: z.preprocess(
-          blankToOmitted,
-          z.string().optional(),
+      z
+        .object({
+          id: z.coerce.number().int(), // ID must be included for updates
+          // A blank field is omitted so a partial update leaves the column alone.
+          name: z.preprocess(blankToOmitted, z.string().optional()),
+          identificationNumber: z.preprocess(
+            blankToOmitted,
+            z.string().optional(),
+          ),
+          contactNo: z.preprocess(blankToOmitted, z.string().optional()),
+          gender: z.preprocess(blankToOmitted, z.enum(genderValues).optional()),
+          dateOfBirth: z.preprocess(
+            blankToOmitted,
+            dateOfBirthInput.optional(),
+          ),
+          drugAllergy: z.preprocess(blankToOmitted, z.string().optional()),
+          hasPoorCard: z.boolean().optional(),
+          hasBS2Card: z.boolean().optional(),
+          hasSabaiCard: z.boolean().optional(),
+          patientImage: z.string().optional(),
+          // Same registration screening fields as create. Omitted remarks leave
+          // the visit column alone; blank/null clears it.
+          registrationRemarks: z
+            .string()
+            .nullish()
+            .transform((value) =>
+              value === undefined ? undefined : blankToNull(value),
+            ),
+          scoliosis: z.enum(["normal", "abnormal"]).optional(),
+          pallor: z.boolean().optional(),
+          voiceChange: z.boolean().optional(),
+          voiceChangeAge: z.number().int().positive().optional(),
+          pubarche: z.boolean().optional(),
+          pubarcheAge: z.number().int().positive().optional(),
+          menarche: z.boolean().optional(),
+          menarcheAge: z.number().int().positive().optional(),
+          thelarche: z.boolean().optional(),
+          thelarcheAge: z.number().int().positive().optional(),
+        })
+        .superRefine((data, ctx) =>
+          refinePubertyAges(data, ctx, {
+            gender: data.gender,
+            ageRule: "requiresTrue",
+            pairs: ALL_PUBERTY_ITEMS,
+          }),
         ),
-        contactNo: z.preprocess(blankToOmitted, z.string().optional()),
-        gender: z.preprocess(blankToOmitted, z.enum(genderValues).optional()),
-        dateOfBirth: z.preprocess(blankToOmitted, dateOfBirthInput.optional()),
-        drugAllergy: z.preprocess(blankToOmitted, z.string().optional()),
-        hasPoorCard: z.boolean().optional(),
-        hasBS2Card: z.boolean().optional(),
-        hasSabaiCard: z.boolean().optional(),
-        patientImage: z.string().optional(),
-      }),
     )
     .mutation(async ({ input }) => {
-      const { id, patientImage, ...updateData } = input;
+      const {
+        id,
+        patientImage,
+        registrationRemarks,
+        scoliosis,
+        pallor,
+        voiceChange,
+        voiceChangeAge,
+        pubarche,
+        pubarcheAge,
+        menarche,
+        menarcheAge,
+        thelarche,
+        thelarcheAge,
+        ...updateData
+      } = input;
 
       if (updateData.identificationNumber !== undefined) {
         updateData.identificationNumber =
@@ -444,7 +692,11 @@ export const patientsRouter = router({
         .where(eq(patients.id, id))
         .returning();
 
-      if (result && uploaded) {
+      if (!result) {
+        return null;
+      }
+
+      if (uploaded) {
         await deleteReplacedPatientAssets(
           id,
           uploaded.previous,
@@ -452,7 +704,45 @@ export const patientsRouter = router({
         );
       }
 
-      return result ? getPatientWithImageUrl(result) : null;
+      // Re-derive pediatric status from the saved DOB (post-update) so a DOB
+      // correction decides whether child vitals are written.
+      const isPediatric =
+        calculateAge(result.dateOfBirth) < PEDIATRIC_AGE_THRESHOLD;
+
+      await saveRegistrationScreening(
+        id,
+        {
+          registrationRemarks,
+          scoliosis,
+          pallor,
+          voiceChange,
+          voiceChangeAge,
+          pubarche,
+          pubarcheAge,
+          menarche,
+          menarcheAge,
+          thelarche,
+          thelarcheAge,
+        },
+        isPediatric,
+        result.gender,
+      );
+
+      const screening = await getRegistrationScreening(id);
+      return {
+        ...getPatientWithImageUrl(result),
+        registrationRemarks: screening?.registrationRemarks ?? null,
+        scoliosis: screening?.scoliosis ?? null,
+        pallor: screening?.pallor ?? null,
+        voiceChange: screening?.voiceChange ?? null,
+        voiceChangeAge: screening?.voiceChangeAge ?? null,
+        pubarche: screening?.pubarche ?? null,
+        pubarcheAge: screening?.pubarcheAge ?? null,
+        menarche: screening?.menarche ?? null,
+        menarcheAge: screening?.menarcheAge ?? null,
+        thelarche: screening?.thelarche ?? null,
+        thelarcheAge: screening?.thelarcheAge ?? null,
+      };
     }),
 
   // Replace a patient's face photo with a newly captured picture and open a visit.
