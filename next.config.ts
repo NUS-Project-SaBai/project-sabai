@@ -55,11 +55,12 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["react-icons"],
   },
   async redirects() {
-    // Site has moved — send every request to the canonical domain.
+    // Site has moved — send every request to the canonical homepage.
+    // Paths differ on the new host, so do not preserve the request path.
     return [
       {
         source: "/:path*",
-        destination: "https://projectsabai.app/:path*",
+        destination: "https://projectsabai.app",
         permanent: true,
       },
     ];

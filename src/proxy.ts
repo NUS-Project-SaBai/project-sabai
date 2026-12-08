@@ -3,15 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 const CANONICAL_ORIGIN = "https://projectsabai.app";
 
 /**
- * Permanently redirect every matched request to the canonical domain.
- * Auth/session handling lives on projectsabai.app now.
+ * Permanently redirect every matched request to the canonical homepage.
+ * Paths differ on the new host, so the request path is not preserved.
  */
-export function proxy(request: NextRequest) {
-  const destination = new URL(
-    request.nextUrl.pathname + request.nextUrl.search,
-    CANONICAL_ORIGIN,
-  );
-  return NextResponse.redirect(destination, 308);
+export function proxy(_request: NextRequest) {
+  return NextResponse.redirect(CANONICAL_ORIGIN, 308);
 }
 
 export const config = {
