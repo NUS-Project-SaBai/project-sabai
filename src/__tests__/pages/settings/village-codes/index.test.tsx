@@ -78,6 +78,8 @@ describe("VillageCodesPage", () => {
     vi.resetAllMocks();
     toast.remove(); // remove actually removes everything immediately.
     //dismiss might cause conflicts if multiple testcases are using toasts.
+    // Drafts from ChangeModal's useSaveOnWrite must not leak across cases.
+    window.localStorage.clear();
 
     // Mock the mutations with default implementations
     mockTrpc.villageCodesRouter.create.useMutation.mockReturnValue({
@@ -266,12 +268,8 @@ describe("VillageCodesPage", () => {
     render(<VillageCodesPage />);
 
     await user.click(screen.getByRole("button", { name: "New Village Code" }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE),
-      ).toBeInTheDocument();
-    });
+    // Wait for showModal (rAF); typing before the dialog is open drops keystrokes.
+    await screen.findByRole("dialog");
 
     await user.type(
       screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE),
@@ -319,12 +317,7 @@ describe("VillageCodesPage", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "New Village Code" }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE),
-      ).toBeInTheDocument();
-    });
+    await screen.findByRole("dialog");
 
     await user.type(
       screen.getByPlaceholderText(FORM_PLACEHOLDERS.CODE),
@@ -337,10 +330,8 @@ describe("VillageCodesPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const toastEl = screen.getByRole("status");
-
-    expect(toastEl).toBeInTheDocument();
-    expect(toastEl.textContent).toBe("Village code created!");
+    const toastEl = await screen.findByRole("status");
+    expect(toastEl).toHaveTextContent("Village code created!");
   });
 
   it("toggles show hidden checkbox", async () => {

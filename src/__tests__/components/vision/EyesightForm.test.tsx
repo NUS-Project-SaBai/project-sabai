@@ -298,14 +298,16 @@ describe("EyesightForm", () => {
       const chart = screen.getByRole("group", { name: /Tap the lowest line/ });
       expect(
         within(chart)
-          .getAllByRole("button")
+          .getAllByRole("button", { name: /^Line 6\// })
           .map((row) => row.getAttribute("aria-label")),
       ).toEqual(expectedRows.map(([denominator]) => `Line 6/${denominator}`));
       for (const [denominator, rotations] of expectedRows) {
-        const row = within(chart).getByRole("button", {
+        const lineButton = within(chart).getByRole("button", {
           name: `Line 6/${denominator}`,
         });
-        const symbols = row.querySelectorAll<SVGElement>(
+        const row = lineButton.parentElement;
+        expect(row).not.toBeNull();
+        const symbols = row!.querySelectorAll<SVGElement>(
           'svg[viewBox="0 0 5 5"]',
         );
         expect([...symbols].map((symbol) => symbol.style.transform)).toEqual(
@@ -331,13 +333,25 @@ describe("EyesightForm", () => {
         screen.getByRole("button", { name: /Start with the right eye/ }),
       );
       await user.click(screen.getByRole("button", { name: "Line 6/15" }));
-      expect(
-        screen.getByRole("radio", { name: "Missed 2" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("radio", { name: "+2 on next line" }),
-      ).toBeInTheDocument();
-      await user.click(screen.getByRole("radio", { name: "Missed 2" }));
+      await user.click(
+        screen.getByRole("button", { name: "Missed E 1 on line 6/15" }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Missed E 2 on line 6/15" }),
+      );
+      expect(screen.getByRole("status")).toHaveTextContent("6/15-2");
+      await user.click(
+        screen.getByRole("button", {
+          name: "Extra E 1 on next line 6/12",
+        }),
+      );
+      expect(screen.getByRole("status")).toHaveTextContent("6/15+1");
+      await user.click(
+        screen.getByRole("button", { name: "Missed E 1 on line 6/15" }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Missed E 2 on line 6/15" }),
+      );
       await user.click(screen.getByRole("button", { name: "Record 6/15-2" }));
       await user.click(screen.getByRole("button", { name: "Line 6/7.5" }));
       await user.click(screen.getByRole("button", { name: "Record 6/7.5" }));
@@ -369,7 +383,11 @@ describe("EyesightForm", () => {
         screen.getByRole("button", { name: /Start with the right eye/ }),
       );
       await user.click(screen.getByRole("button", { name: "Line 6/18" }));
-      await user.click(screen.getByRole("radio", { name: "+1 on next line" }));
+      await user.click(
+        screen.getByRole("button", {
+          name: "Extra E 1 on next line 6/15",
+        }),
+      );
       await user.click(screen.getByRole("button", { name: "Record 6/18+1" }));
       expect(screen.getByText(/right eye: pinhole/i)).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Line 6/9" }));

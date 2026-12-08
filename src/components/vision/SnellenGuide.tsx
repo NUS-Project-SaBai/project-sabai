@@ -77,16 +77,6 @@ const keysFor = (eye: "right" | "left") =>
     pinhole: `${eye}EyePinhole`,
   }) as const;
 
-/** A bordered label around a visually hidden radio, filled when chosen. */
-const chipClassName = (selected: boolean) =>
-  cn(
-    "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-3 text-sm font-medium whitespace-nowrap select-none",
-    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid",
-    selected
-      ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
-      : "border-input bg-card text-foreground hover:bg-accent",
-  );
-
 function SayToPatient({ children }: { children: ReactNode }) {
   return (
     <p className="border-l-4 border-primary bg-muted px-3 py-2">
@@ -130,7 +120,14 @@ export function SnellenGuide({
   const [history, setHistory] = useState<GuideState[]>([]);
   /** Chart line picked on the current step (not recorded until confirmed). */
   const [pickedLine, setPickedLine] = useState<number | null>(null);
-  const [modifier, setModifier] = useState(0);
+  /**
+   * E indices tapped for the ±i fine-tune: misses on the picked line, or
+   * extras read on the next line. Mutually exclusive, matching the old radios.
+   */
+  const [adjust, setAdjust] = useState<{
+    kind: "miss" | "plus";
+    indices: number[];
+  } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const adjustRef = useRef<HTMLDivElement>(null);
 
@@ -140,12 +137,25 @@ export function SnellenGuide({
   const otherEyeName = eye === "left" ? "right" : "left";
   const progress = guideProgress(step);
   const unaided = eye ? state.results[keysFor(eye).acuity] : "";
+  const pickedIndex =
+    pickedLine === null
+      ? -1
+      : CHART_LINES.findIndex((line) => line.denominator === pickedLine);
+  const nextLine =
+    pickedIndex >= 0 ? (CHART_LINES[pickedIndex + 1] ?? null) : null;
+  const modifier =
+    adjust == null
+      ? 0
+      : adjust.kind === "miss"
+        ? -adjust.indices.length
+        : adjust.indices.length;
+  const markedIndices = new Set(adjust?.indices ?? []);
 
   /** Shows a step from its top: the dialog keeps its scroll position otherwise. */
   function show(next: GuideState) {
     setState(next);
     setPickedLine(null);
-    setModifier(0);
+    setAdjust(null);
     requestAnimationFrame(() => bodyRef.current?.scrollTo?.({ top: 0 }));
   }
 
@@ -170,23 +180,60 @@ export function SnellenGuide({
 
   function pick(denominator: number) {
     setPickedLine(denominator);
-    setModifier(0);
-    // On a phone the fine-tune row and the reading sit below the chart.
+    setAdjust(null);
+    // On a phone the reading status sits below the chart.
     requestAnimationFrame(() =>
       adjustRef.current?.scrollIntoView?.({ block: "nearest" }),
     );
   }
 
-  const modifierOptions = (() => {
-    if (pickedLine === null) return [];
-    const { minus, plus } = modifierLimits(pickedLine);
-    const options = [{ value: 0, label: "Whole line read" }];
-    for (let n = 1; n <= minus; n++)
-      options.unshift({ value: -n, label: `Missed ${n}` });
-    for (let n = 1; n <= plus; n++)
-      options.push({ value: n, label: `+${n} on next line` });
-    return options;
-  })();
+  /** Toggle an E as a miss on the picked line or an extra on the next line. */
+  function toggleE(denominator: number, index: number) {
+    const onNext = nextLine !== null && denominator === nextLine.denominator;
+
+    // A tap on any other line starts a new base reading from that line.
+    if (pickedLine !== denominator && !onNext) {
+      const { minus } = modifierLimits(denominator);
+      setPickedLine(denominator);
+      setAdjust(minus > 0 ? { kind: "miss", indices: [index] } : null);
+      requestAnimationFrame(() =>
+        adjustRef.current?.scrollIntoView?.({ block: "nearest" }),
+      );
+      return;
+    }
+
+    if (denominator === pickedLine) {
+      const { minus } = modifierLimits(denominator);
+      if (minus === 0) return;
+      setAdjust((previous) => {
+        if (previous?.kind !== "miss") {
+          return { kind: "miss", indices: [index] };
+        }
+        if (previous.indices.includes(index)) {
+          const indices = previous.indices.filter((i) => i !== index);
+          return indices.length > 0 ? { kind: "miss", indices } : null;
+        }
+        if (previous.indices.length >= minus) return previous;
+        return { kind: "miss", indices: [...previous.indices, index] };
+      });
+      return;
+    }
+
+    // Extras the patient got on the failed next line → +i.
+    const { plus } = modifierLimits(pickedLine!);
+    if (plus === 0) return;
+    setAdjust((previous) => {
+      if (previous?.kind !== "plus") {
+        return { kind: "plus", indices: [index] };
+      }
+      if (previous.indices.includes(index)) {
+        const indices = previous.indices.filter((i) => i !== index);
+        return indices.length > 0 ? { kind: "plus", indices } : null;
+      }
+      if (previous.indices.length >= plus) return previous;
+      return { kind: "plus", indices: [...previous.indices, index] };
+    });
+  }
 
   /** The reading the picked line and adjustment describe, e.g. "6/9-1". */
   const reading =
@@ -298,7 +345,9 @@ export function SnellenGuide({
                   id={`chart-label-${step.kind}`}
                   className="mb-1 font-semibold"
                 >
-                  Tap the lowest line the patient read more than half of
+                  Tap the lowest line the patient read more than half of. Then
+                  tap any E&apos;s they missed on that line, or any they got on
+                  the next line.
                 </p>
                 <div
                   role="group"
@@ -307,56 +356,103 @@ export function SnellenGuide({
                 >
                   {CHART_ROWS.map((row) => {
                     const picked = pickedLine === row.denominator;
-                    const below =
-                      pickedLine !== null && row.denominator < pickedLine;
+                    const isNext =
+                      nextLine !== null &&
+                      row.denominator === nextLine.denominator;
+                    const faded =
+                      pickedLine !== null &&
+                      row.denominator < pickedLine &&
+                      !isNext;
+                    const markKind = picked ? "miss" : isNext ? "plus" : null;
                     return (
-                      <button
+                      <div
                         key={row.denominator}
-                        type="button"
-                        aria-pressed={picked}
-                        aria-label={`Line 6/${row.denominator}`}
-                        onClick={() => pick(row.denominator)}
+                        data-line={row.denominator}
                         className={cn(
-                          "flex min-h-11 w-full cursor-pointer items-center gap-3 border-b border-border px-3 py-1.5 text-left last:border-b-0 hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                          "flex min-h-11 w-full items-center gap-2 border-b border-border px-2 py-1 last:border-b-0 sm:gap-3 sm:px-3 sm:py-1.5",
                           picked &&
                             "bg-primary/10 outline-2 -outline-offset-2 outline-primary",
+                          isNext && adjust?.kind === "plus" && "bg-accent/60",
                         )}
                       >
-                        <span className="w-14 shrink-0 font-mono text-sm font-bold text-foreground">
-                          6/{row.denominator}
-                        </span>
-                        <span
-                          aria-hidden
+                        <button
+                          type="button"
+                          aria-pressed={picked}
+                          aria-label={`Line 6/${row.denominator}`}
+                          onClick={() => pick(row.denominator)}
                           className={cn(
-                            "flex min-w-0 flex-1 items-center justify-center text-black transition-opacity motion-reduce:transition-none",
-                            below && "opacity-25",
+                            "flex min-h-11 w-14 shrink-0 cursor-pointer items-center justify-center rounded-md font-mono text-sm font-bold text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                            picked && "bg-primary/15",
                           )}
-                          style={{ gap: Math.max(6, row.size * 0.6) }}
                         >
-                          {row.turns.map((turn, i) => (
-                            <svg
-                              key={i}
-                              viewBox="0 0 5 5"
-                              width={row.size}
-                              height={row.size}
-                              className="shrink-0"
-                              style={{ transform: `rotate(${turn}deg)` }}
-                            >
-                              <path
-                                d="M0 0H5V1H1V2H5V3H1V4H5V5H0Z"
-                                fill="currentColor"
-                              />
-                            </svg>
-                          ))}
+                          6/{row.denominator}
+                        </button>
+                        <span
+                          className={cn(
+                            "flex min-w-0 flex-1 flex-wrap items-center justify-center text-black transition-opacity motion-reduce:transition-none",
+                            faded && "opacity-25",
+                          )}
+                          style={{ gap: Math.max(4, row.size * 0.35) }}
+                        >
+                          {row.turns.map((turn, i) => {
+                            const marked =
+                              markKind !== null &&
+                              adjust?.kind === markKind &&
+                              markedIndices.has(i);
+                            const label =
+                              markKind === "miss"
+                                ? `Missed E ${i + 1} on line 6/${row.denominator}`
+                                : markKind === "plus"
+                                  ? `Extra E ${i + 1} on next line 6/${row.denominator}`
+                                  : `E ${i + 1} on line 6/${row.denominator}`;
+                            return (
+                              <button
+                                key={`${row.denominator}-${i}-${turn}`}
+                                type="button"
+                                aria-pressed={marked}
+                                aria-label={label}
+                                disabled={faded}
+                                onClick={() => toggleE(row.denominator, i)}
+                                className={cn(
+                                  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1 text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default",
+                                  faded
+                                    ? "cursor-default"
+                                    : "cursor-pointer hover:bg-accent",
+                                  marked &&
+                                    markKind === "miss" &&
+                                    "bg-destructive/15 text-destructive outline-2 -outline-offset-2 outline-destructive",
+                                  marked &&
+                                    markKind === "plus" &&
+                                    "bg-primary/20 text-primary outline-2 -outline-offset-2 outline-primary",
+                                )}
+                              >
+                                <svg
+                                  viewBox="0 0 5 5"
+                                  width={row.size}
+                                  height={row.size}
+                                  className="shrink-0"
+                                  style={{
+                                    transform: `rotate(${turn}deg)`,
+                                  }}
+                                >
+                                  <path
+                                    d="M0 0H5V1H1V2H5V3H1V4H5V5H0Z"
+                                    fill="currentColor"
+                                  />
+                                </svg>
+                              </button>
+                            );
+                          })}
                         </span>
                         <Check
                           aria-hidden
                           className={cn(
                             "size-4 shrink-0 text-primary",
-                            (pickedLine === null || below) && "invisible",
+                            (pickedLine === null || faded || isNext) &&
+                              "invisible",
                           )}
                         />
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -367,35 +463,8 @@ export function SnellenGuide({
               </div>
 
               {pickedLine !== null ? (
-                <div ref={adjustRef} className="flex flex-col gap-1">
-                  <span
-                    id={`adjust-label-${step.kind}`}
-                    className="font-semibold"
-                  >
-                    Fine-tune the 6/{pickedLine} line
-                  </span>
-                  <div
-                    role="radiogroup"
-                    aria-labelledby={`adjust-label-${step.kind}`}
-                    className="flex flex-wrap gap-1"
-                  >
-                    {modifierOptions.map((option) => (
-                      <label
-                        key={option.value}
-                        className={chipClassName(modifier === option.value)}
-                      >
-                        <input
-                          type="radio"
-                          name={`modifier-${step.kind}`}
-                          className="sr-only"
-                          checked={modifier === option.value}
-                          onChange={() => setModifier(option.value)}
-                        />
-                        {option.label}
-                      </label>
-                    ))}
-                  </div>
-                  <p role="status" className="mt-1">
+                <div ref={adjustRef}>
+                  <p role="status">
                     {step.kind === "pinhole" && pinholeOutcome === "NI" ? (
                       <>
                         <span className="font-mono font-bold">{reading}</span>{" "}
@@ -411,6 +480,22 @@ export function SnellenGuide({
                         <span className="font-mono text-base font-bold text-foreground">
                           {reading}
                         </span>
+                        {adjust?.kind === "miss" ? (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            ({adjust.indices.length} missed on this line)
+                          </span>
+                        ) : adjust?.kind === "plus" ? (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            ({adjust.indices.length} on the next line)
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            (whole line)
+                          </span>
+                        )}
                       </>
                     )}
                   </p>
