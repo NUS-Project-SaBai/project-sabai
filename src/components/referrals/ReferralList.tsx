@@ -16,7 +16,36 @@ import { paths } from "@/utils/paths";
 
 export type ReferralListItem = RouterOutput["referralRouter"]["list"][number];
 
+function isDentalReferral(referral: ReferralListItem) {
+  return referral.source === "dental";
+}
+
+function listItemKey(referral: ReferralListItem) {
+  return `${referral.source}-${referral.id}`;
+}
+
 function ReferralLinks({ referral }: { referral: ReferralListItem }) {
+  if (isDentalReferral(referral)) {
+    return (
+      <div className="flex w-full flex-col gap-2">
+        <Link
+          href={paths.dentalDetail(referral.patientId)}
+          className="inline-flex items-center justify-center gap-2 whitespace-normal rounded-lg bg-emerald-600 px-3 py-2 text-center text-sm text-white transition hover:bg-emerald-700"
+        >
+          <HiOutlinePencilSquare className="h-5 w-5 shrink-0" />
+          Dental consultation
+        </Link>
+        <Link
+          href={paths.consultsDetail(referral.patientId)}
+          className="inline-flex items-center justify-center gap-2 whitespace-normal rounded-lg border border-slate-300 px-3 py-2 text-center text-sm text-slate-800 transition hover:bg-slate-50"
+        >
+          <HiOutlineEye className="h-5 w-5 shrink-0" />
+          Go to patient&apos;s consults
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="flex w-full flex-col gap-2">
       <Link
@@ -44,6 +73,17 @@ function ReferralLinks({ referral }: { referral: ReferralListItem }) {
 
 /** Status above bus run: one column in the table, one block on a card. */
 function ReferralDropdowns({ referral }: { referral: ReferralListItem }) {
+  // Dental referrals are not in the `referrals` table, so status and bus run
+  // cannot be saved yet.
+  if (isDentalReferral(referral)) {
+    return (
+      <div className="w-full space-y-2 text-sm text-slate-600">
+        <p>Status: {referral.referralState}</p>
+        <p>Bus run: Not scheduled</p>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full space-y-2">
       <ReferralStateDropdown
@@ -85,7 +125,7 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
       <PatientCardList>
         {referrals.map((referral) => (
           <PatientCard
-            key={referral.id}
+            key={listItemKey(referral)}
             pictureUrl={referral.patientImageUrl}
             patientCode={
               <PatientCode
@@ -135,7 +175,7 @@ export function ReferralList({ referrals }: { referrals: ReferralListItem[] }) {
           />
           <tbody className="divide-y divide-slate-200 bg-white">
             {referrals.map((referral) => (
-              <TableRow key={referral.id}>
+              <TableRow key={listItemKey(referral)}>
                 <TableCell>
                   <PatientPhoto pictureUrl={referral.patientImageUrl} />
                 </TableCell>

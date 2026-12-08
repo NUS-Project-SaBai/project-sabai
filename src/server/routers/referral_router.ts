@@ -20,6 +20,7 @@ import { PG_INTEGER_MAX } from "@/lib/constants/postgres";
 import { getPgErrorCode, PG_FOREIGN_KEY_VIOLATION } from "@/db/pgErrors";
 import { getPatientWithImageUrl } from "@/server/utils/cloudinary";
 import { insertReferral } from "@/server/utils/createReferral";
+import { listDentalReferrals } from "@/server/utils/listDentalReferrals";
 import { calculateAge } from "@/lib/utils/patient";
 import { PEDIATRIC_AGE_THRESHOLD } from "@/lib/constants/patients";
 import { REFERRAL_CATEGORIES } from "@/lib/constants/referralCategories";
@@ -170,15 +171,36 @@ function fetchConsultDiagnoses(consultId: number) {
 }
 
 export const referralRouter = router({
-  // List all referrals enriched with patient, village, and consult details, newest first
+  // Consult referrals plus dental referrals that asked for further care.
+  // Dental rows share the list shape (`source: "dental"`) but have no booth /
+  // run / detail page yet — schema stopgap until dental uses `referrals`.
   list: protectedProcedure.query(async () => {
-    // id breaks ties between referrals created at the same timestamp.
-    const result = await enrichedReferralQuery().orderBy(
-      desc(referrals.createdAt),
-      desc(referrals.id),
-    );
+    const [consultReferrals, dentalReferrals] = await Promise.all([
+      enrichedReferralQuery().orderBy(
+        desc(referrals.createdAt),
+        desc(referrals.id),
+      ),
+      listDentalReferrals(),
+    ]);
 
-    return result.map(getPatientWithImageUrl);
+    const combined = [
+      ...consultReferrals.map((row) => ({
+        ...getPatientWithImageUrl(row),
+        source: "referral" as const,
+      })),
+      ...dentalReferrals.map(getPatientWithImageUrl),
+    ];
+
+    // Newest first; id alone is not unique across the two tables, so source
+    // breaks remaining ties.
+    combined.sort((a, b) => {
+      const byTime = b.createdAt.getTime() - a.createdAt.getTime();
+      if (byTime !== 0) return byTime;
+      if (a.source !== b.source) return a.source < b.source ? -1 : 1;
+      return b.id - a.id;
+    });
+
+    return combined;
   }),
 
   // Get a single referral by ID with full enrichment

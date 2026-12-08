@@ -43,7 +43,7 @@ function ReferralsPage() {
         isError={isError}
         isEmpty={!referrals || referrals.length === 0}
         loadingMessage="Loading referrals..."
-        emptyMessage="No referrals yet. Referrals made during consults will appear here."
+        emptyMessage="No referrals yet. Referrals made during consults or dental visits will appear here."
         onRetry={refetch}
       >
         {referrals ? (
