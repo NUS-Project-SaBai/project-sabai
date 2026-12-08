@@ -42,23 +42,23 @@ const CHART_ROWS = CHART_LINES.map((line, row) => ({
 const LOW_VISION = {
   fingers: {
     title: "Counting fingers",
-    todo: "Stand about 1 metre in front of the patient and hold up 1 to 4 fingers. Try three times with a different number each time.",
+    todo: "Hold up fingers 1 metre away from the patient and ask how many fingers are up.",
     say: "How many fingers am I holding up?",
     question: "Did the patient count the fingers correctly?",
     yes: "Yes, record CF",
-    no: "No",
+    no: "No, check hand movement",
   },
   hand: {
     title: "Hand movement",
-    todo: "Wave your hand slowly about 30 cm in front of the eye, then hold it still. Repeat a few times.",
+    todo: "Move your hand in front of the eye being tested and ask whether the patient can see movement.",
     say: "Is my hand moving or still?",
     question: "Can the patient tell when the hand is moving?",
     yes: "Yes, record HM",
-    no: "No",
+    no: "No, check light perception",
   },
   light: {
     title: "Light perception",
-    todo: "Shine a torch into the eye from close by, switching it on and off. Make sure the other eye is fully covered.",
+    todo: "Use a pen torch to shine light into the eye being tested. Keep the other eye covered.",
     say: "Tell me when the light is on.",
     question: "Can the patient tell when the light is on?",
     yes: "Yes, record LP",

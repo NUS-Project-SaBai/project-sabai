@@ -437,15 +437,12 @@ describe("EyesightForm", () => {
       await user.click(screen.getByRole("button", { name: "Line 6/9" }));
       await user.click(screen.getByRole("button", { name: /Record 6\/9/ }));
 
-      // And: the left eye cannot read the chart but counts fingers, with no
-      // improvement through the pinhole
+      // And: the left eye cannot read the chart but counts fingers at 1 metre
       await user.click(
         screen.getByRole("button", { name: "Cannot read the top line" }),
       );
+      expect(screen.getByText(/hold up fingers 1 metre/i)).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Yes, record CF" }));
-      await user.click(
-        screen.getByRole("button", { name: "No improvement (NI)" }),
-      );
 
       // Then: the review lists both eyes, and filling the form copies them in
       expect(screen.getByText("Check the readings")).toBeInTheDocument();
@@ -458,7 +455,7 @@ describe("EyesightForm", () => {
       expect(screen.getByLabelText(/right eye degree/i)).toHaveValue("6/18+1");
       expect(screen.getByLabelText(/right eye pinhole/i)).toHaveValue("6/9");
       expect(screen.getByLabelText(/left eye degree/i)).toHaveValue("CF");
-      expect(screen.getByLabelText(/left eye pinhole/i)).toHaveValue("NI");
+      expect(screen.getByLabelText(/left eye pinhole/i)).toHaveValue("");
     });
 
     test("leaves a skipped eye as it was and can go back a step", async () => {
@@ -617,4 +614,70 @@ describe("EyesightForm", () => {
       leftEyeDegreeAfterGlasses: "6/6",
     });
   });
+
+  test.each(["HM", "LP", "NLP"])(
+    "records %s independently for each eye after failing the biggest letter",
+    async (outcome) => {
+      mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+        data: null,
+        isLoading: false,
+      });
+      const user = userEvent.setup();
+      renderForm();
+      await user.click(screen.getByRole("button", { name: "Guided test" }));
+      await user.click(
+        screen.getByRole("button", { name: /start with the right eye/i }),
+      );
+      for (const eye of ["Right", "Left"]) {
+        await user.click(
+          screen.getByRole("button", { name: "Cannot read the top line" }),
+        );
+        expect(
+          screen.getByRole("heading", { name: `${eye} eye: Counting fingers` }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText(/hold up fingers 1 metre/i),
+        ).toBeInTheDocument();
+        await user.click(
+          screen.getByRole("button", { name: "No, check hand movement" }),
+        );
+        expect(
+          screen.getByRole("heading", { name: `${eye} eye: Hand movement` }),
+        ).toBeInTheDocument();
+        if (outcome === "HM") {
+          await user.click(
+            screen.getByRole("button", { name: "Yes, record HM" }),
+          );
+        } else {
+          await user.click(
+            screen.getByRole("button", { name: "No, check light perception" }),
+          );
+          expect(
+            screen.getByRole("heading", {
+              name: `${eye} eye: Light perception`,
+            }),
+          ).toBeInTheDocument();
+          expect(screen.getByText(/use a pen torch/i)).toBeInTheDocument();
+          await user.click(
+            screen.getByRole("button", {
+              name: outcome === "LP" ? "Yes, record LP" : "No, record NLP",
+            }),
+          );
+        }
+      }
+      await user.click(
+        screen.getByRole("button", { name: "Fill in the form" }),
+      );
+      expect(screen.getByLabelText(/right eye degree/i)).toHaveValue(outcome);
+      expect(screen.getByLabelText(/left eye degree/i)).toHaveValue(outcome);
+      expect(createMutate).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: /save records/i }));
+      expect(createMutate.mock.calls[0][0]).toMatchObject({
+        visitId: VISIT_ID,
+        rightEyeDegree: outcome,
+        leftEyeDegree: outcome,
+      });
+    },
+  );
+
 });

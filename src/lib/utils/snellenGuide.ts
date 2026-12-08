@@ -137,14 +137,14 @@ export function modifierLimits(denominator: number): {
   };
 }
 
-/** Whether a pinhole check is worth doing for this unaided reading. */
+/** Chart readings worse than 6/12 get a pinhole check; low-vision codes finish the eye. */
 export function needsPinhole(acuity: string): boolean {
   const rank = acuityRank(acuity);
-  // Below hand movement a pinhole cannot help, and the patient cannot use the chart.
+  // The low-vision ladder records CF, HM, LP or NLP directly.
   return (
     rank !== null &&
     rank < acuityRank(PINHOLE_THRESHOLD)! &&
-    rank >= LOW_VISION_RANK.CF!
+    rank > LOW_VISION_RANK.CF!
   );
 }
 
