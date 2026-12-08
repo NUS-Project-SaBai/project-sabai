@@ -248,7 +248,7 @@ describe("ReferralsPage", () => {
       ],
     });
     render(<ReferralsPage />);
-    // Then - it shows as Dental and links to the dental page, without PDF/status controls
+    // Then - it shows as Dental and links to the dental page, with a PDF link and read-only status
     const [row] = getBodyRows();
     const dental = within(row);
     expect(dental.getByText("extraction · urgent")).toBeInTheDocument();
@@ -260,8 +260,8 @@ describe("ReferralsPage", () => {
       dental.queryByRole("link", { name: "Referral Details" }),
     ).not.toBeInTheDocument();
     expect(
-      dental.queryByRole("link", { name: "View Referral PDF" }),
-    ).not.toBeInTheDocument();
+      dental.getByRole("link", { name: "View Referral PDF" }),
+    ).toHaveAttribute("href", expect.stringMatching(/\?source=dental$/));
     expect(
       dental.queryByRole("combobox", { name: "Referral status" }),
     ).not.toBeInTheDocument();

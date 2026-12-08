@@ -43,6 +43,11 @@ function ReferralLinks({ referral }: { referral: ReferralListItem }) {
           <HiOutlineEye className="h-5 w-5 shrink-0" />
           Go to patient&apos;s consults
         </Link>
+        <ReferralPdfLink
+          dental
+          referralId={referral.id}
+          className="whitespace-normal px-3 py-2 text-center text-sm"
+        />
       </div>
     );
   }

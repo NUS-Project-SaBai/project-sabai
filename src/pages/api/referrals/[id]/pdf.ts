@@ -6,7 +6,8 @@ import { appRouter } from "@/server/routers/_app";
 import {
   referralPdfFilename,
   renderReferralPdf,
-  type ReferralPdfData,
+  dentalReferralPdfFilename,
+  renderDentalReferralPdf,
 } from "@/server/pdf/ReferralPdf";
 
 /**
@@ -34,9 +35,26 @@ export default async function handler(
   const ctx = await createContext({ req, res });
   const caller = appRouter.createCaller(ctx);
 
-  let data: ReferralPdfData;
+  const source = req.query.source;
+  if (source !== undefined && source !== "dental") {
+    return res.status(400).json({ error: "Invalid referral source" });
+  }
+
+  let report: { filename: string; pdf: Buffer };
   try {
-    data = await caller.referralRouter.getPdfData({ id });
+    if (source === "dental") {
+      const data = await caller.referralRouter.getDentalPdfData({ id });
+      report = {
+        filename: dentalReferralPdfFilename(data),
+        pdf: await renderDentalReferralPdf(data),
+      };
+    } else {
+      const data = await caller.referralRouter.getPdfData({ id });
+      report = {
+        filename: referralPdfFilename(data),
+        pdf: await renderReferralPdf(data),
+      };
+    }
   } catch (err) {
     // The caller hands back every failure as a TRPCError; a database error
     // arrives as INTERNAL_SERVER_ERROR carrying the database's own message.
@@ -53,13 +71,9 @@ export default async function handler(
     return res.status(status).json({ error: error.message });
   }
 
-  const pdf = await renderReferralPdf(data);
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader(
-    "Content-Disposition",
-    `inline; filename="${referralPdfFilename(data)}"`,
-  );
+  res.setHeader("Content-Disposition", `inline; filename="${report.filename}"`);
   // Patient data: never let a shared cache keep a copy.
   res.setHeader("Cache-Control", "private, no-store");
-  res.status(200).send(pdf);
+  res.status(200).send(report.pdf);
 }

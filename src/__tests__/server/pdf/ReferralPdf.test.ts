@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import {
   referralPdfFilename,
   renderReferralPdf,
+  renderDentalReferralPdf,
   type ReferralPdfData,
 } from "@/server/pdf/ReferralPdf";
 
@@ -94,4 +95,23 @@ describe("referralPdfFilename()", () => {
       }),
     ).toBe("referral42_P_C__0012.pdf");
   });
+});
+
+it("renders a dental referral with the Khmer font and multiline notes", async () => {
+  const { patient, village, consult } = MOCK_REFERRAL_PDF_DATA;
+  const pdf = await renderDentalReferralPdf({
+    patient,
+    village,
+    visitDate: consult.date,
+    referral: {
+      id: 1,
+      createdAt: null,
+      reason: "restorative",
+      priority: "urgent",
+      notes: "Review tooth.\nArrange follow-up.",
+      facility: "Dental clinic",
+    },
+  });
+  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(pdf.length).toBeGreaterThan(5000);
 });
