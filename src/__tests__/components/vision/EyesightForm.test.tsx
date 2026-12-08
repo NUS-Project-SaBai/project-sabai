@@ -495,4 +495,126 @@ describe("EyesightForm", () => {
       expect(screen.getByLabelText(/left eye degree/i)).toHaveValue("6/6");
     });
   });
+
+  test("after-glasses guide records both corrected scores without changing original readings or prescription", async () => {
+    const saved = {
+      id: 7,
+      visitId: VISIT_ID,
+      rightEyeDegree: "6/60",
+      leftEyeDegree: "6/36",
+      rightEyePinhole: "6/18",
+      leftEyePinhole: "6/24",
+      rightPrescribedGlassesDegree: "+1.00",
+      leftPrescribedGlassesDegree: "-0.50",
+    };
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: saved,
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(
+      screen.getByRole("button", { name: "Guided test after glasses" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Guided vision test after glasses" }),
+    ).toHaveTextContent("wear the fitted glasses");
+    expect(screen.getByText("3 metres", { exact: true })).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: /Start with the right eye/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "Line 6/15" }));
+    await user.click(
+      screen.getByRole("button", { name: "Missed E 1 on line 6/15" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Record 6/15-1" }));
+    expect(
+      screen.getByRole("heading", { name: /Left eye: visual acuity/ }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Line 6/6" }));
+    await user.click(screen.getByRole("button", { name: "Record 6/6" }));
+    await user.click(screen.getByRole("button", { name: "Fill in the form" }));
+    expect(screen.getByLabelText("Right Eye After Glasses")).toHaveValue(
+      "6/15-1",
+    );
+    expect(screen.getByLabelText("Left Eye After Glasses")).toHaveValue("6/6");
+    expect(screen.getByLabelText("Right Eye Degree")).toHaveValue("6/60");
+    expect(screen.getByLabelText("Left Eye Degree")).toHaveValue("6/36");
+    expect(screen.getByLabelText("Right Eye Pinhole")).toHaveValue("6/18");
+    expect(screen.getByLabelText("Left Eye Pinhole")).toHaveValue("6/24");
+    expect(updateMutate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(updateMutate.mock.calls[0][0]).toMatchObject({
+      visitId: VISIT_ID,
+      rightEyeDegree: "6/60",
+      leftEyeDegree: "6/36",
+      rightEyePinhole: "6/18",
+      leftEyePinhole: "6/24",
+      rightPrescribedGlassesDegree: "+1.00",
+      leftPrescribedGlassesDegree: "-0.50",
+      rightEyeDegreeAfterGlasses: "6/15-1",
+      leftEyeDegreeAfterGlasses: "6/6",
+    });
+  });
+
+  test("after-glasses skip preserves the other corrected score and cancellation makes no changes", async () => {
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: {
+        id: 7,
+        visitId: VISIT_ID,
+        rightEyeDegreeAfterGlasses: "6/9",
+        leftEyeDegreeAfterGlasses: "6/12",
+      },
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(
+      screen.getByRole("button", { name: "Guided test after glasses" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Start with the right eye/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "Line 6/6" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByLabelText("Right Eye After Glasses")).toHaveValue("6/9");
+    await user.click(
+      screen.getByRole("button", { name: "Guided test after glasses" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Start with the right eye/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "Line 6/6" }));
+    await user.click(screen.getByRole("button", { name: "Record 6/6" }));
+    await user.click(screen.getByRole("button", { name: "Skip this eye" }));
+    expect(screen.getByText("Replaces", { exact: false })).toHaveTextContent(
+      "6/9",
+    );
+    await user.click(screen.getByRole("button", { name: "Fill in the form" }));
+    expect(screen.getByLabelText("Right Eye After Glasses")).toHaveValue("6/6");
+    expect(screen.getByLabelText("Left Eye After Glasses")).toHaveValue("6/12");
+    expect(updateMutate).not.toHaveBeenCalled();
+  });
+
+  test("creates a visit record from corrected readings and rejects invalid corrected acuity", async () => {
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    const right = screen.getByLabelText("Right Eye After Glasses");
+    await user.type(right, "not valid");
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(createMutate).not.toHaveBeenCalled();
+    await user.clear(right);
+    await user.type(right, "6/9");
+    await user.type(screen.getByLabelText("Left Eye After Glasses"), "6/6");
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(createMutate.mock.calls[0][0]).toMatchObject({
+      visitId: VISIT_ID,
+      rightEyeDegreeAfterGlasses: "6/9",
+      leftEyeDegreeAfterGlasses: "6/6",
+    });
+  });
 });

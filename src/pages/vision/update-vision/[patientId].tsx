@@ -46,7 +46,7 @@ function UpdateVisionPage() {
       {(_patient, selectedVisit) =>
         selectedVisit ? (
           <div className="p-6">
-            <VisionForm visitId={selectedVisit.id} />
+            <VisionForm key={selectedVisit.id} visitId={selectedVisit.id} />
           </div>
         ) : (
           <div className="p-6">

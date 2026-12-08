@@ -85,6 +85,21 @@ const EYE_SECTIONS: {
       },
     ],
   },
+  {
+    title: "Visual Acuity After Glasses",
+    fields: [
+      {
+        name: "rightEyeDegreeAfterGlasses",
+        label: "Right Eye After Glasses",
+        registerOptions: { validate: validateVisualAcuity },
+      },
+      {
+        name: "leftEyeDegreeAfterGlasses",
+        label: "Left Eye After Glasses",
+        registerOptions: { validate: validateVisualAcuity },
+      },
+    ],
+  },
 ];
 
 export function EyesightForm({ visitId }: { visitId: number }) {
@@ -96,7 +111,10 @@ export function EyesightForm({ visitId }: { visitId: number }) {
     setValue,
   } = useFormContext<EyesightFormValues>();
   /** The form's acuity and pinhole values when the guide opened; null while it is closed. */
-  const [guideFrom, setGuideFrom] = useState<GuideResults | null>(null);
+  const [guideFrom, setGuideFrom] = useState<{
+    afterGlasses: boolean;
+    current: GuideResults;
+  } | null>(null);
 
   const { data: eyesightData, isLoading: eyesightLoading } =
     trpc.eyesightRouter.getByVisitId.useQuery(
@@ -130,17 +148,40 @@ export function EyesightForm({ visitId }: { visitId: number }) {
 
   if (eyesightLoading) return <LoadingSpinner message="Loading vision data" />;
 
-  function openGuide() {
+  function openGuide(afterGlasses = false) {
     const values = getValues();
     setGuideFrom({
-      rightEyeDegree: values.rightEyeDegree ?? "",
-      leftEyeDegree: values.leftEyeDegree ?? "",
-      rightEyePinhole: values.rightEyePinhole ?? "",
-      leftEyePinhole: values.leftEyePinhole ?? "",
+      afterGlasses,
+      current: {
+        rightEyeDegree:
+          (afterGlasses
+            ? values.rightEyeDegreeAfterGlasses
+            : values.rightEyeDegree) ?? "",
+        leftEyeDegree:
+          (afterGlasses
+            ? values.leftEyeDegreeAfterGlasses
+            : values.leftEyeDegree) ?? "",
+        rightEyePinhole: afterGlasses ? "" : (values.rightEyePinhole ?? ""),
+        leftEyePinhole: afterGlasses ? "" : (values.leftEyePinhole ?? ""),
+      },
     });
   }
 
   function applyGuide(values: Partial<GuideResults>) {
+    if (guideFrom?.afterGlasses) {
+      if (values.rightEyeDegree !== undefined)
+        setValue("rightEyeDegreeAfterGlasses", values.rightEyeDegree, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      if (values.leftEyeDegree !== undefined)
+        setValue("leftEyeDegreeAfterGlasses", values.leftEyeDegree, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      setGuideFrom(null);
+      return;
+    }
     for (const [key, value] of Object.entries(values) as [
       keyof GuideResults,
       string,
@@ -178,7 +219,7 @@ export function EyesightForm({ visitId }: { visitId: number }) {
           colour="white"
           variant="outline"
           size="small"
-          onClick={openGuide}
+          onClick={() => openGuide()}
         />
       </div>
 
@@ -187,6 +228,16 @@ export function EyesightForm({ visitId }: { visitId: number }) {
           <h2 className="text-sm font-semibold text-slate-700">
             {section.title}
           </h2>
+          {section.title === "Visual Acuity After Glasses" && (
+            <Button
+              title="Guided test after glasses"
+              icon={<Eye aria-hidden className="size-4" />}
+              colour="white"
+              variant="outline"
+              size="small"
+              onClick={() => openGuide(true)}
+            />
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {section.fields.map((field) => (
               <RHFInput
@@ -221,7 +272,8 @@ export function EyesightForm({ visitId }: { visitId: number }) {
       </div>
       {guideFrom ? (
         <SnellenGuide
-          current={guideFrom}
+          current={guideFrom.current}
+          afterGlasses={guideFrom.afterGlasses}
           onApply={applyGuide}
           onClose={() => setGuideFrom(null)}
         />

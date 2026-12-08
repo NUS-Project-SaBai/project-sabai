@@ -13,6 +13,8 @@ import { throwNotFound } from "@/server/utils/dbErrors";
 const selectEyesightFields = {
   id: eyesight.id,
   visitId: eyesight.visitId,
+  rightEyeDegreeAfterGlasses: eyesight.rightEyeDegreeAfterGlasses,
+  leftEyeDegreeAfterGlasses: eyesight.leftEyeDegreeAfterGlasses,
   leftEyeDegree: eyesight.leftEyeDegree,
   rightEyeDegree: eyesight.rightEyeDegree,
   leftEyePinhole: eyesight.leftEyePinhole,
@@ -32,6 +34,8 @@ const selectEyesightFields = {
  */
 const createEyesightInput = z.object({
   visitId: z.number().int().positive(),
+  rightEyeDegreeAfterGlasses: visualAcuitySchema.nullable(),
+  leftEyeDegreeAfterGlasses: visualAcuitySchema.nullable(),
   leftEyeDegree: visualAcuitySchema,
   rightEyeDegree: visualAcuitySchema,
   leftEyePinhole: pinholeSchema,
@@ -67,6 +71,8 @@ export const eyesightRouter = router({
         .onConflictDoUpdate({
           target: eyesight.visitId,
           set: {
+            rightEyeDegreeAfterGlasses: input.rightEyeDegreeAfterGlasses,
+            leftEyeDegreeAfterGlasses: input.leftEyeDegreeAfterGlasses,
             leftEyeDegree: input.leftEyeDegree,
             rightEyeDegree: input.rightEyeDegree,
             leftEyePinhole: input.leftEyePinhole,
