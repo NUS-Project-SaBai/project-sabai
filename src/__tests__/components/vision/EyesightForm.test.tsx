@@ -747,4 +747,37 @@ describe("EyesightForm", () => {
       screen.queryByText("6 metres", { exact: true }),
     ).not.toBeInTheDocument();
   });
+  test("edits a recorded HM result through light perception and saves NLP", async () => {
+    mockTrpc.eyesightRouter.getByVisitId.useQuery.mockReturnValue({
+      data: {
+        id: 7,
+        visitId: VISIT_ID,
+        rightEyeDegree: "HM",
+        leftEyeDegree: "6/6",
+      },
+      isLoading: false,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    const eye = within(
+      screen.getByRole("group", { name: "Right Eye Degree: low vision" }),
+    );
+    const hand = within(eye.getByRole("group", { name: "Hand movement" }));
+    const light = within(eye.getByRole("group", { name: "Light perception" }));
+    expect(hand.getByRole("button", { name: "Yes" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(light.getByRole("button", { name: "Yes" })).toBeDisabled();
+    await user.click(hand.getByRole("button", { name: "No" }));
+    await user.click(light.getByRole("button", { name: "No" }));
+    expect(screen.getByLabelText("Right Eye Degree")).toHaveValue("NLP");
+    expect(screen.getByLabelText("Left Eye Degree")).toHaveValue("6/6");
+    expect(updateMutate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Save Records" }));
+    expect(updateMutate.mock.calls[0][0]).toMatchObject({
+      rightEyeDegree: "NLP",
+      leftEyeDegree: "6/6",
+    });
+  });
 });
