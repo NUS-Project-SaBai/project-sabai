@@ -20,6 +20,7 @@ const mockTrpc = vi.hoisted(() => ({
   })),
   referralRouter: {
     getById: { useQuery: vi.fn() },
+    getDentalPdfData: { useQuery: vi.fn() },
     updateState: { useMutation: vi.fn() },
     updateBooth: { useMutation: vi.fn() },
     updateParty: { useMutation: vi.fn() },
@@ -266,4 +267,39 @@ describe("ReferralDetailsPage", () => {
     // Then - the bus run dropdown shows that run
     expect(screen.getByRole("combobox", { name: "Bus run" })).toHaveValue("1");
   });
+});
+
+test("shows dental referral details and the dental PDF instead of using the medical referral ID", () => {
+  vi.mocked(useRouter).mockReturnValue({
+    isReady: true,
+    query: { id: "11", source: "dental" },
+  } as unknown as ReturnType<typeof useRouter>);
+  mockTrpc.referralRouter.getDentalPdfData.useQuery.mockReturnValue({
+    data: {
+      patient: { id: 12, name: "Sample Patient" },
+      visitDate: new Date("2026-12-08"),
+      referral: {
+        reason: "extraction",
+        priority: "urgent",
+        notes: "Review lower molar",
+        facility: "Dental Clinic",
+      },
+    },
+  });
+  render(<ReferralDetailsPage />);
+  expect(
+    screen.getByRole("heading", { name: "Referral Details" }),
+  ).toBeInTheDocument();
+  for (const value of [
+    "extraction",
+    "urgent",
+    "Review lower molar",
+    "Dental Clinic",
+  ]) {
+    expect(screen.getByText(value)).toBeInTheDocument();
+  }
+  expect(
+    screen.getByRole("link", { name: "View Referral PDF" }),
+  ).toHaveAttribute("href", "/api/referrals/11/pdf?source=dental");
+  expect(mockTrpc.referralRouter.getById.useQuery).not.toHaveBeenCalled();
 });

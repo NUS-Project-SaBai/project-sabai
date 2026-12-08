@@ -16,13 +16,94 @@ import { ReferralStateDropdown } from "@/components/referrals/ReferralStateDropd
 import { ReferralPdfLink } from "@/components/referrals/ReferralPdfLink";
 import { ReferralRunDropdown } from "@/components/referrals/ReferralRunDropdown";
 import ReferralsLayout from "@/components/referrals/ReferralsLayout";
-import { formatPatientCode } from "@/lib/utils/patient";
+import {
+  formatPatientCode,
+  formatPatientNameWithId,
+} from "@/lib/utils/patient";
 import { formatVisitDate } from "@/lib/utils/visit";
 import { trpc } from "@/utils/trpc";
 import { paths } from "@/utils/paths";
 import PatientDocuments from "@/components/patient-documents/PatientDocuments";
 
 function ReferralDetailsPage() {
+  const { query } = useRouter();
+  return query.source === "dental" ? (
+    <DentalReferralDetails />
+  ) : (
+    <MedicalReferralDetails />
+  );
+}
+
+function DentalReferralDetails() {
+  const router = useRouter();
+  const id = Number(router.query.id);
+  const { data, isLoading, isError, refetch } =
+    trpc.referralRouter.getDentalPdfData.useQuery(
+      { id },
+      { enabled: router.isReady && Number.isInteger(id) && id > 0 },
+    );
+
+  return (
+    <div className="min-h-screen flex-1 p-4 sm:p-6">
+      <PageTitle title="Referral Details" />
+      <QueryStateView
+        isLoading={!router.isReady || isLoading}
+        isError={isError}
+        isEmpty={!data}
+        emptyMessage="Dental referral not found."
+        loadingMessage="Loading referral..."
+        onRetry={refetch}
+      >
+        {data && (
+          <>
+            <PageHeader
+              breadcrumbs={[
+                { label: "Home", href: "/" },
+                { label: "Referrals", href: paths.referrals() },
+                { label: "Referral Details" },
+              ]}
+              title="Referral Details"
+              description="Dental referral"
+              actions={<ReferralPdfLink dental referralId={id} size="medium" />}
+            />
+            <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-6">
+              <DetailRow label="Patient">
+                {formatPatientNameWithId(data.patient.id, data.patient.name)}
+              </DetailRow>
+              <DetailRow label="Visit">
+                {formatVisitDate(data.visitDate)}
+              </DetailRow>
+              <DetailRow label="Referred for">
+                {data.referral.reason ?? "—"}
+              </DetailRow>
+              <DetailRow label="Priority">
+                {data.referral.priority ?? "—"}
+              </DetailRow>
+              <DetailRow label="Referral notes">
+                <p className="whitespace-pre-wrap break-words">
+                  {data.referral.notes || "—"}
+                </p>
+              </DetailRow>
+              <DetailRow label="Recommended facility">
+                {data.referral.facility || "—"}
+              </DetailRow>
+              <DetailRow label="Consultation">
+                <Link
+                  href={paths.dentalDetail(data.patient.id)}
+                  className="text-indigo-600 underline"
+                >
+                  Go to dental consultation
+                </Link>
+              </DetailRow>
+            </dl>
+          </>
+        )}
+      </QueryStateView>
+    </div>
+  );
+}
+
+function MedicalReferralDetails() {
   const router = useRouter();
   const referralId = Number(router.query.id);
 

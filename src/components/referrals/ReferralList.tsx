@@ -26,36 +26,13 @@ function listItemKey(referral: ReferralListItem) {
 }
 
 function ReferralLinks({ referral }: { referral: ReferralListItem }) {
-  if (isDentalReferral(referral)) {
-    return (
-      <div className="flex w-full flex-col gap-2">
-        <Link
-          href={paths.dentalDetail(referral.patientId)}
-          className="inline-flex items-center justify-center gap-2 whitespace-normal rounded-lg bg-emerald-600 px-3 py-2 text-center text-sm text-white transition hover:bg-emerald-700"
-        >
-          <HiOutlinePencilSquare className="h-5 w-5 shrink-0" />
-          Dental consultation
-        </Link>
-        <Link
-          href={paths.consultsDetail(referral.patientId)}
-          className="inline-flex items-center justify-center gap-2 whitespace-normal rounded-lg border border-slate-300 px-3 py-2 text-center text-sm text-slate-800 transition hover:bg-slate-50"
-        >
-          <HiOutlineEye className="h-5 w-5 shrink-0" />
-          Go to patient&apos;s consults
-        </Link>
-        <ReferralPdfLink
-          dental
-          referralId={referral.id}
-          className="whitespace-normal px-3 py-2 text-center text-sm"
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="flex w-full flex-col gap-2">
       <Link
-        href={paths.referralsDetail(referral.id)}
+        href={
+          paths.referralsDetail(referral.id) +
+          (isDentalReferral(referral) ? "?source=dental" : "")
+        }
         className="inline-flex items-center justify-center gap-2 whitespace-normal rounded-lg bg-emerald-600 px-3 py-2 text-center text-sm text-white transition hover:bg-emerald-700"
       >
         <HiOutlinePencilSquare className="h-5 w-5 shrink-0" />
@@ -70,6 +47,7 @@ function ReferralLinks({ referral }: { referral: ReferralListItem }) {
       </Link>
       {/* Sized like the links above rather than a Button size */}
       <ReferralPdfLink
+        dental={isDentalReferral(referral)}
         referralId={referral.id}
         className="whitespace-normal px-3 py-2 text-center text-sm"
       />

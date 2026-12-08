@@ -231,7 +231,7 @@ describe("ReferralsPage", () => {
     expect(within(rows[1]).getByText("Not chosen yet")).toBeInTheDocument();
   });
 
-  it("lists dental referrals with a link to the dental consult", () => {
+  it("lists dental referrals with a link to their referral details", () => {
     // Given - a dental referral from the dental form (not the referrals table)
     mockList({
       data: [
@@ -248,17 +248,14 @@ describe("ReferralsPage", () => {
       ],
     });
     render(<ReferralsPage />);
-    // Then - it shows as Dental and links to the dental page, with a PDF link and read-only status
+    // Then - it shows as Dental and links to the referral details, with a PDF link and read-only status
     const [row] = getBodyRows();
     const dental = within(row);
     expect(dental.getByText("extraction · urgent")).toBeInTheDocument();
     expect(dental.getByText("Referred for: Dental")).toBeInTheDocument();
     expect(
-      dental.getByRole("link", { name: "Dental consultation" }),
-    ).toHaveAttribute("href", "/dental/34");
-    expect(
-      dental.queryByRole("link", { name: "Referral Details" }),
-    ).not.toBeInTheDocument();
+      dental.getByRole("link", { name: "Referral Details" }),
+    ).toHaveAttribute("href", "/referrals/7?source=dental");
     expect(
       dental.getByRole("link", { name: "View Referral PDF" }),
     ).toHaveAttribute("href", expect.stringMatching(/\?source=dental$/));
