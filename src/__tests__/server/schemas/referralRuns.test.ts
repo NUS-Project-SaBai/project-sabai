@@ -6,12 +6,25 @@ import {
 const message = (result: { error?: { issues: { message: string }[] } }) =>
   result.error?.issues[0].message;
 
+/** Local YYYY-MM-DD for today + N days so past-date validation stays green. */
+function futureLocalDate(daysAhead = 1): string {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + daysAhead);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 describe("referral run schemas", () => {
+  const futureDate = futureLocalDate(1);
+
   it("accepts a local date and HH:MM time, and defaults to active", () => {
     expect(
-      createReferralRunInput.parse({ date: "2026-12-08", time: "09:00" }),
+      createReferralRunInput.parse({ date: futureDate, time: "09:00" }),
     ).toEqual({
-      date: "2026-12-08",
+      date: futureDate,
       time: "09:00",
       isAcceptingNewReferrals: true,
     });
@@ -27,7 +40,7 @@ describe("referral run schemas", () => {
 
   it("accepts HH:MM:SS, the format the router returns", () => {
     expect(
-      createReferralRunInput.safeParse({ date: "2026-12-08", time: "09:00:00" })
+      createReferralRunInput.safeParse({ date: futureDate, time: "09:00:00" })
         .success,
     ).toBe(true);
   });
@@ -35,7 +48,7 @@ describe("referral run schemas", () => {
   it("rejects values that are not a time of day", () => {
     for (const time of ["9am", "25:00", "09:60", ""]) {
       expect(
-        message(createReferralRunInput.safeParse({ date: "2026-12-08", time })),
+        message(createReferralRunInput.safeParse({ date: futureDate, time })),
       ).toBe("Enter a valid time");
     }
   });
@@ -44,7 +57,7 @@ describe("referral run schemas", () => {
     expect(
       updateReferralRunInput.safeParse({
         id: 1,
-        date: "2026-12-08",
+        date: futureDate,
         time: "13:00",
       }).success,
     ).toBe(false);
