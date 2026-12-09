@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 
 const CANONICAL_ORIGIN = "https://projectsabai.app";
 
@@ -6,7 +6,7 @@ const CANONICAL_ORIGIN = "https://projectsabai.app";
  * Permanently redirect every matched request to the canonical homepage.
  * Paths differ on the new host, so the request path is not preserved.
  */
-export function proxy(_request: NextRequest) {
+export function proxy() {
   return NextResponse.redirect(CANONICAL_ORIGIN, 308);
 }
 
