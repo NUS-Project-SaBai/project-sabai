@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FormProvider, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
@@ -45,12 +45,13 @@ export function ConsultForm({
   onCancelEdit,
 }: ConsultFormProps) {
   const isEditing = !!editingConsult;
+  const draftKey = `consult-draft:v1:${visitId}`;
 
   const methods = useForm<ConsultFormValues>({
     resolver: zodResolver(consultFormSchema),
     defaultValues,
   });
-  const { control, handleSubmit, watch, reset } = methods;
+  const { control, handleSubmit, watch, reset, subscribe } = methods;
 
   const referredFor = watch("referredFor");
   const showReferralFields = referredFor !== "Not Referred";
@@ -72,6 +73,25 @@ export function ConsultForm({
     control,
     name: "orders",
   });
+
+  useEffect(() => {
+    if (isEditing) return;
+
+    const draft = localStorage.getItem(draftKey);
+    if (draft !== null) reset(JSON.parse(draft));
+    const blankDraft = JSON.stringify(BLANK_CONSULT);
+
+    // Write immediately so navigating away cannot lose the last keystrokes.
+    return subscribe({
+      formState: { values: true },
+      callback: ({ values }) => {
+        const serialized = JSON.stringify(values);
+        // Field arrays emit again after reset; keep a cleared draft cleared.
+        if (serialized === blankDraft) localStorage.removeItem(draftKey);
+        else localStorage.setItem(draftKey, serialized);
+      },
+    });
+  }, [draftKey, isEditing, reset, subscribe]);
 
   const [orderModalIsOpen, setOrderModalIsOpen] = useState<boolean>(false);
 
@@ -129,6 +149,7 @@ export function ConsultForm({
         }
 
         methods.reset(BLANK_CONSULT);
+        localStorage.removeItem(draftKey);
         setIsSaving(false);
       },
       onError: () => {
